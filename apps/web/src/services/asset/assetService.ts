@@ -5,6 +5,7 @@ import { createId } from "../../utils/id";
 const URL_CACHE = new Map<string, string>();
 
 export const BASELINE_GLB_ASSET_ID = "baseline-asset-glb-park";
+export const BASELINE_GLB_SX5H_ASSET_ID = "baseline-asset-glb-sx5h";
 export const BASELINE_GSPLAT_CHILLER_ASSET_ID = "baseline-asset-gsplat-chiller";
 export const BASELINE_GSPLAT_PARK_ASSET_ID = "baseline-asset-gsplat-park";
 
@@ -16,6 +17,14 @@ export const BASELINE_MODEL_SPECS: ReadonlyArray<{
   fileName: string;
   fileSize: number;
 }> = [
+  {
+    id: BASELINE_GLB_SX5H_ASSET_ID,
+    name: "山西省第五人民医院全院区三维建模 (GLB)",
+    type: "glb",
+    url: "/models/shanxi_5th_hospital.glb",
+    fileName: "shanxi_5th_hospital.glb",
+    fileSize: 93000,
+  },
   {
     id: BASELINE_GLB_ASSET_ID,
     name: "冷热源站三维网格基准模型 (GLB)",
