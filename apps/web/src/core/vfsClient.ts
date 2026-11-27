@@ -5,11 +5,15 @@ export interface AuthHeadersConfig {
   tenantId: string;
   customerId?: string | null;
   actor: string;
+  token?: string | null;
 }
 
 export interface LoginSession {
+  token?: string;
+  refreshToken?: string;
   username: string;
   role: UserRole;
+  authority?: string;
   tenant_id: string;
   customer_id: string | null;
   actor: string;
@@ -75,6 +79,40 @@ export interface TenantSettings {
   llm_model: string;
 }
 
+export interface NormalRangeSpec {
+  min?: number;
+  max?: number;
+  unit?: string;
+  when?: string;
+}
+
+export interface StandardKeyItem {
+  code: string;
+  name: string;
+  unit?: string;
+  precision?: number;
+  modbusReg?: string;
+  diagnosis?: {
+    normalRange?: NormalRangeSpec[];
+    faultMeaning?: string;
+    actions?: string[];
+    faultCodes?: string[];
+    docRef?: string;
+  } | null;
+}
+
+export interface FaultCodeEntry {
+  code: string;
+  codes?: string[];
+  category?: string;
+  severity?: string;
+  desc: string;
+  analysis: string;
+  solution: string;
+  docRef?: string;
+  modbusResetReg?: string;
+}
+
 export interface RuntimeDeviceMeta {
   id: string;
   name: string;
@@ -91,6 +129,9 @@ export interface RuntimeDeviceMeta {
     heatRange: [number, number];
   } | null;
   primaryKeys: string[];
+  rpcMethods?: unknown[];
+  measurePoints?: unknown[];
+  modelId?: string | null;
   attributes: Record<string, unknown>;
 }
 
@@ -109,6 +150,9 @@ export interface DashboardRuntimeContext {
   roles: Record<string, RuntimeDeviceMeta[]>;
   devices: Record<string, RuntimeDeviceMeta>;
   telemetryDict: Record<string, { label: string; unit: string; precision: number; category: string }>;
+  standardKeys?: StandardKeyItem[];
+  faultCodes?: FaultCodeEntry[];
+  alarmCatalog?: Record<string, FaultCodeEntry>;
   bindingGaps: Array<{ role: string; name: string; blocksCard: boolean }>;
 }
 
@@ -119,6 +163,7 @@ export interface SandboxWidgetOverride {
   file_path: string;
   title: string;
   manifest: {
+    bundleAlias?: string;
     requiredRoles?: string[];
     usesSiteAttrs?: string[];
   };
@@ -129,10 +174,12 @@ export interface SandboxWidgetOverride {
 export interface WidgetLibraryItem {
   id: string;
   plugin_id: string;
+  fqn?: string;
   title: string;
   slot: "left" | "right";
   description: string;
   manifest: {
+    bundleAlias?: string;
     requiredRoles?: string[];
     usesSiteAttrs?: string[];
   };
@@ -155,7 +202,7 @@ export interface AlarmRecord {
   type: string;
   severity: string;
   status: string;
-  details?: { message?: string; code?: string };
+  details?: { message?: string; code?: string; modbusResetReg?: string };
 }
 
 export interface DualTrackBuildResult {
@@ -221,6 +268,9 @@ function buildHeaders(auth: AuthHeadersConfig): Record<string, string> {
     "X-TB-Tenant-Id": auth.tenantId,
     "X-TB-Actor": auth.actor,
   };
+  if (auth.token) {
+    headers["X-Authorization"] = `Bearer ${auth.token}`;
+  }
   if (auth.customerId) {
     headers["X-TB-Customer-Id"] = auth.customerId;
   }
@@ -255,6 +305,20 @@ export const studioApi = {
     }
     return (await res.json()) as LoginSession;
   },
+
+  getCoreDictionaries: (auth: AuthHeadersConfig) =>
+    apiJson<{ version: number; standardKeys: StandardKeyItem[] }>("/api/energy/core-dictionaries", auth),
+
+  getFaultCodes: (auth: AuthHeadersConfig, code?: string, deviceId?: string) => {
+    const q = new URLSearchParams();
+    if (code) q.set("code", code);
+    if (deviceId) q.set("deviceId", deviceId);
+    const qs = q.toString();
+    return apiJson<{ total: number; items: FaultCodeEntry[] }>(`/api/energy/fault-codes${qs ? `?${qs}` : ""}`, auth);
+  },
+
+  listWidgetsBundles: (auth: AuthHeadersConfig) =>
+    apiJson<Array<{ alias: string; title: string }>>("/api/widgetsBundles", auth),
 
   listTenantCustomers: (auth: AuthHeadersConfig) =>
     apiJson<TenantCustomerCard[]>("/api/tenant/customers", auth),
@@ -394,7 +458,7 @@ export const studioApi = {
     apiJson<WidgetLibraryItem[]>("/api/ai-studio/widget-library", auth),
 
   publishWidgetToLibrary: (dashboardId: string, filePath: string, auth: AuthHeadersConfig) =>
-    apiJson<{ id: string; plugin_id: string; title: string }>("/api/ai-studio/widget-library/publish", auth, {
+    apiJson<{ id: string; plugin_id: string; fqn?: string; title: string }>("/api/ai-studio/widget-library/publish", auth, {
       method: "POST",
       body: JSON.stringify({ dashboard_id: dashboardId, file_path: filePath }),
     }),
@@ -411,12 +475,19 @@ export const studioApi = {
 
   sendDeviceRpc: (deviceId: string, method: string, params: Record<string, unknown>, auth: AuthHeadersConfig) =>
     apiJson<{ status: string; running: boolean; latest: Record<string, unknown> }>(
-      `/api/plugins/rpc/twoway/${encodeURIComponent(deviceId)}`,
+      `/api/rpc/twoway/${encodeURIComponent(deviceId)}`,
       auth,
       {
         method: "POST",
         body: JSON.stringify({ method, params }),
       },
+    ),
+
+  simulateFaultAlarm: (code: string, auth: AuthHeadersConfig) =>
+    apiJson<{ alarmId: string; code: string; message: string }>(
+      `/api/alarm/simulate?code=${encodeURIComponent(code)}`,
+      auth,
+      { method: "POST" },
     ),
 
   listAlarms: (auth: AuthHeadersConfig, limit = 12) =>
@@ -451,7 +522,7 @@ export const studioApi = {
 
   getHistoryTelemetry: (entityId: string, keys: string[], startTs: number, endTs: number, auth: AuthHeadersConfig) =>
     apiJson<Record<string, Array<{ ts: number; value: unknown }>>>(
-      `/api/plugins/telemetry/DEVICE/${encodeURIComponent(entityId)}/values/timeseries/history?keys=${encodeURIComponent(keys.join(","))}&startTs=${startTs}&endTs=${endTs}`,
+      `/api/plugins/telemetry/DEVICE/${encodeURIComponent(entityId)}/values/timeseries?keys=${encodeURIComponent(keys.join(","))}&startTs=${startTs}&endTs=${endTs}`,
       auth,
     ),
 

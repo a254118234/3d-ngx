@@ -63,8 +63,8 @@ function renderTreeNodes(
 }
 
 /**
- * 100% Declarative Semantic-Role Widget Registry for 3d-ngx:
- * Renders all 8 standard energy/HVAC/PQ/alarm/control cards with ZERO hardcoded device IDs.
+ * 100% Declarative Semantic-Role Widget Registry for 3d-ngx (ThingsBoard Aligned, Pure Heat Pump Focus):
+ * Renders standard plant power, cluster thermal, hydronic ΔT, antifreeze, compressor/VFD, and manual fault-code cards.
  */
 export function WidgetRenderer({
   widget,
@@ -103,19 +103,24 @@ export function WidgetRenderer({
     return typeof raw === "number" ? raw : 0;
   };
 
+  const strVal = (eid: string | undefined, key: string): string => {
+    if (!eid) return "";
+    const raw = telemetry[eid]?.[key]?.value;
+    return raw !== undefined && raw !== null ? String(raw) : "";
+  };
+
   if (widget.type === "power-quality-overview") {
     const meterId = resolveRoleIds("inlet_meter")[0] ?? boundEntityIds[0];
     const chillerIds = resolveRoleIds("heat_pump_units");
-    const totalKw = numVal(meterId, "active_power_kw") || numVal(meterId, "load_power_kw");
-    const hvacKw = chillerIds.reduce((a, id) => a + numVal(id, "system_power_kw"), 0);
+    const totalKw = numVal(meterId, "active_power_kw") || numVal(meterId, "load_power_kw") || numVal(meterId, "power_total");
+    const hvacKw = chillerIds.reduce((a, id) => a + (numVal(id, "system_power_kw") || numVal(id, "power_total")), 0);
     const hasHvac = (widget.roleBindings ?? []).includes("heat_pump_units") && chillerIds.length > 0;
     const pf = meterId ? telemetry[meterId]?.power_factor?.value : undefined;
     const freq = meterId ? telemetry[meterId]?.frequency_hz?.value : undefined;
     const unbal = numVal(meterId, "voltage_unbalance_pct");
-    const thdu = numVal(meterId, "voltage_thd_pct");
     const demand = numVal(meterId, "realtime_demand_kw");
     const totalMwh = (numVal(meterId, "active_energy_kwh") || numVal(meterId, "total_energy_kwh")) / 1000;
-    const meterDisplay = (meterId && runtimeCtx?.devices[meterId]?.displayName) || "总进线";
+    const meterDisplay = (meterId && runtimeCtx?.devices[meterId]?.displayName) || "冷热站总进线";
 
     return (
       <div style={CARD_GLASS_STYLE}>
@@ -125,11 +130,11 @@ export function WidgetRenderer({
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           <div>
-            <div style={{ fontSize: 11, color: "#94a3b8" }}>总有功功率</div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>冷热站总有功</div>
             <div style={{ fontSize: 17, fontWeight: 700, color: "#38bdf8" }}>{totalKw.toFixed(1)} kW</div>
           </div>
           <div>
-            <div style={{ fontSize: 11, color: "#94a3b8" }}>{hasHvac ? "冷热源总功率" : "实时需量"}</div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>{hasHvac ? "热泵群总功率" : "实时用电需量"}</div>
             <div style={{ fontSize: 17, fontWeight: 700, color: "#4ade80" }}>
               {(hasHvac ? hvacKw : demand).toFixed(1)} kW
             </div>
@@ -141,14 +146,170 @@ export function WidgetRenderer({
             </div>
           </div>
           <div>
-            <div style={{ fontSize: 11, color: "#94a3b8" }}>累计有功电能</div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>累计耗电量</div>
             <div style={{ fontSize: 14, fontWeight: 700, color: "#fbbf24" }}>{totalMwh > 0 ? `${totalMwh.toFixed(1)} MWh` : "--"}</div>
           </div>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginTop: 8, fontSize: 11 }}>
-          <div style={{ color: unbal > 2 ? "#f87171" : "#4ade80" }}>不平衡度：{unbal.toFixed(2)}%</div>
-          <div style={{ color: thdu > 5 ? "#f87171" : "#4ade80" }}>谐波 THDu：{thdu.toFixed(2)}%</div>
+        <div style={{ marginTop: 8, fontSize: 11, color: unbal > 2.0 ? "#f87171" : "#4ade80" }}>
+          供电三相电压不平衡度：{unbal.toFixed(2)}%（热泵手册 §7.2 限值 &lt; 2.0%）
         </div>
+      </div>
+    );
+  }
+
+  if (widget.type === "hvac-hydronic-envelope-card") {
+    const chillerIds = resolveRoleIds("heat_pump_units");
+    const dts = chillerIds.map((id) => numVal(id, "water_delta_t_c")).filter((v) => v > 0);
+    const dps = chillerIds.map((id) => numVal(id, "water_pressure_drop_kpa")).filter((v) => v > 0);
+    const avgDt = dts.length ? dts.reduce((a, b) => a + b, 0) / dts.length : 0;
+    const avgDp = dps.length ? dps.reduce((a, b) => a + b, 0) / dps.length : 0;
+    const mode = numVal(chillerIds[0], "sys_mode") || numVal(chillerIds[0], "system_mode");
+    const outTemp = numVal(chillerIds[0], "water_out_temp") || numVal(chillerIds[0], "outlet_water_temp_c");
+    const dtOk = avgDt === 0 || (avgDt >= 2.8 && avgDt <= 8.0);
+    const dpOk = avgDp === 0 || (avgDp >= 40.0 && avgDp <= 85.0);
+
+    return (
+      <div style={CARD_GLASS_STYLE}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#cbd5e1", marginBottom: 8 }}>
+          <strong>{widget.title}</strong>
+          <span style={{ fontSize: 11, color: "#38bdf8" }}>{mode === 1 ? "制热 30~60°C" : "制冷 5~20°C"}</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>平均进出水温差 ΔT</div>
+            <div style={{ fontSize: 17, fontWeight: 700, color: dtOk ? "#4ade80" : "#f87171" }}>
+              {avgDt > 0 ? `${avgDt.toFixed(2)} °C` : "--"}
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>板换水侧压降</div>
+            <div style={{ fontSize: 17, fontWeight: 700, color: dpOk ? "#38bdf8" : "#fbbf24" }}>
+              {avgDp > 0 ? `${avgDp.toFixed(1)} kPa` : "--"}
+            </div>
+          </div>
+        </div>
+        <div style={{ marginTop: 8, fontSize: 11, color: "#94a3b8", lineHeight: 1.4 }}>
+          出水 {outTemp > 0 ? `${outTemp.toFixed(1)}°C` : "--"} · 规范包络：ΔT 2.8~8.0°C（稳态 3~7°C）· 压降 40~85kPa（滤网预警 WP804）
+        </div>
+      </div>
+    );
+  }
+
+  if (widget.type === "hvac-antifreeze-guard-card") {
+    const chillerIds = resolveRoleIds("heat_pump_units");
+    const envId = resolveRoleIds("env_sensor")[0];
+    const margins = chillerIds.map((id) => numVal(id, "antifreeze_margin_c")).filter((v) => v !== 0);
+    const minMargin = margins.length ? Math.min(...margins) : 11.0;
+    const glycol = numVal(chillerIds[0], "glycol_pct");
+    const amb = numVal(envId, "ambient_temp_c") || numVal(chillerIds[0], "ambient_temp") || 24.0;
+    const freezePt = glycol >= 40 ? -23 : glycol >= 30 ? -15 : glycol >= 20 ? -9 : glycol >= 10 ? -4 : 0;
+
+    return (
+      <div style={CARD_GLASS_STYLE}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#cbd5e1", marginBottom: 8 }}>
+          <strong>{widget.title}</strong>
+          <span style={{ fontSize: 11, color: minMargin < 5 ? "#f87171" : "#4ade80" }}>裕度 {minMargin.toFixed(1)}K</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, fontSize: 11 }}>
+          <div>
+            <div style={{ color: "#94a3b8" }}>乙二醇浓度 / 冰点</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "#38bdf8" }}>{glycol.toFixed(0)}% ({freezePt}°C)</div>
+          </div>
+          <div>
+            <div style={{ color: "#94a3b8" }}>室外环境干球温度</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "#fbbf24" }}>{amb.toFixed(1)} °C</div>
+          </div>
+        </div>
+        <div style={{ marginTop: 7, fontSize: 10.5, color: minMargin < 5 ? "#fca5a5" : "#94a3b8" }}>
+          {minMargin < 5 ? "⚠ 逼近 WT787/RT831 防冻红线：严禁拉闸断电，立即核查水泵联锁！" : "● 满足手册 §8.6 防冻要求（冬季停机请保持主电源与伴热带常通）"}
+        </div>
+      </div>
+    );
+  }
+
+  if (widget.type === "compressor-refrigerant-card") {
+    const chillerIds = resolveRoleIds("heat_pump_units");
+    const maxDisT = chillerIds.length ? Math.max(...chillerIds.map((id) => numVal(id, "discharge_temp_c"))) : 0;
+    const maxDisP = chillerIds.length ? Math.max(...chillerIds.map((id) => numVal(id, "discharge_pressure_kpa"))) : 0;
+    const avgSucP = chillerIds.length ? chillerIds.reduce((a, id) => a + numVal(id, "suction_pressure_kpa"), 0) / chillerIds.length : 0;
+    const maxIpm = chillerIds.length ? Math.max(...chillerIds.map((id) => numVal(id, "ipm_temp_c"))) : 0;
+    const hpMargin = Math.max(0, 4200 - maxDisP);
+
+    return (
+      <div style={CARD_GLASS_STYLE}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#cbd5e1", marginBottom: 8 }}>
+          <strong>{widget.title}</strong>
+          <span style={{ fontSize: 11, color: "#94a3b8" }}>R410A · 高压限值 4200kPa</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>最高排气压力 (裕度 {hpMargin.toFixed(0)})</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: maxDisP >= 4050 ? "#f87171" : "#38bdf8" }}>
+              {maxDisP > 0 ? `${maxDisP.toFixed(0)} kPa` : "--"}
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>平均吸气压力</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "#60a5fa" }}>
+              {avgSucP > 0 ? `${avgSucP.toFixed(0)} kPa` : "--"}
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>最高排气温度 (≤96°C)</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: maxDisT > 96 ? "#f87171" : "#fb923c" }}>
+              {maxDisT > 0 ? `${maxDisT.toFixed(1)} °C` : "--"}
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>驱动 IPM 温升 (≤98°C)</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: maxIpm > 98 ? "#f87171" : "#4ade80" }}>
+              {maxIpm > 0 ? `${maxIpm.toFixed(1)} °C` : "--"}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (widget.type === "manual-fault-diagnostic-card") {
+    const chillerIds = resolveRoleIds("heat_pump_units");
+    const faultUnitId = chillerIds.find((id) => {
+      const c = strVal(id, "alarm_code");
+      return Boolean(c && c !== "NONE");
+    });
+    const liveCode = faultUnitId ? strVal(faultUnitId, "alarm_code") : "";
+    const previewCode = String(widget.props.defaultPreviewCode ?? "SW754");
+    const code = liveCode || previewCode;
+    const entry = runtimeCtx?.alarmCatalog?.[code];
+    const devLabel = faultUnitId ? runtimeCtx?.devices[faultUnitId]?.displayName : null;
+
+    return (
+      <div style={CARD_GLASS_STYLE}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#cbd5e1", marginBottom: 6 }}>
+          <strong>{widget.title}</strong>
+          <span style={{ fontSize: 10.5, color: liveCode ? "#f87171" : "#38bdf8" }}>
+            {liveCode ? `⚠ 实时 [${code}]` : `📖 预案 [${code}]`}
+          </span>
+        </div>
+        <div style={{ background: "rgba(15,23,42,0.68)", borderRadius: 8, padding: "7px 9px", fontSize: 11, lineHeight: 1.45 }}>
+          <div style={{ fontWeight: 700, color: "#f8fafc" }}>
+            {devLabel ? `${devLabel} · ` : ""}{entry?.desc ?? "高压保护开关动作"}
+          </div>
+          <div style={{ color: "#94a3b8", marginTop: 3 }}>根因：{entry?.analysis ?? "翅片冷凝盘管积尘或轴流风机风量不足"}</div>
+          <div style={{ color: "#7dd3fc", marginTop: 3 }}>处置：{entry?.solution ?? "低压逆气流冲洗翅片，等待60s后执行 Modbus 40057 复位"}</div>
+          <div style={{ color: "#64748b", fontSize: 10, marginTop: 3 }}>
+            依据：{entry?.docRef ?? "风冷热泵手册 §18"} · 复位寄存器：{entry?.modbusResetReg ?? "40057"}
+          </div>
+        </div>
+        {faultUnitId && onOpenDeviceDrawer && (
+          <button
+            type="button"
+            onClick={() => onOpenDeviceDrawer(faultUnitId)}
+            style={{ marginTop: 6, width: "100%", background: "#dc2626", color: "#fff", border: "none", borderRadius: 6, padding: "5px 8px", fontSize: 11, cursor: "pointer" }}
+          >
+            打开 {devLabel} 控台执行远程复位 →
+          </button>
+        )}
       </div>
     );
   }
@@ -215,7 +376,7 @@ export function WidgetRenderer({
     const palette = ["#4ade80", "#fb923c", "#60a5fa", "#f472b6"];
     let subSum = 0;
     chillerMetas.forEach((m, idx) => {
-      const v = numVal(m.id, "system_power_kw");
+      const v = numVal(m.id, "system_power_kw") || numVal(m.id, "power_total");
       subSum += v;
       bars.push({ label: m.displayName.slice(0, 6), val: v, color: palette[idx % palette.length] ?? "#4ade80" });
     });
@@ -248,7 +409,7 @@ export function WidgetRenderer({
     const totalCool = chillerIds.reduce((a, id) => a + numVal(id, "cooling_load_kw") + numVal(id, "heating_load_kw"), 0);
     const cops = chillerIds.map((id) => numVal(id, "cop")).filter((v) => v > 0);
     const avgCop = cops.length > 0 ? cops.reduce((a, b) => a + b, 0) / cops.length : 0;
-    const outTemps = chillerIds.map((id) => numVal(id, "outlet_water_temp_c")).filter((v) => v > 0);
+    const outTemps = chillerIds.map((id) => numVal(id, "water_out_temp") || numVal(id, "outlet_water_temp_c")).filter((v) => v > 0);
     const avgOut = outTemps.length > 0 ? outTemps.reduce((a, b) => a + b, 0) / outTemps.length : 0;
     const loadPct = Math.min(100, (totalCool / Math.max(1, ratedKw)) * 100);
 
@@ -271,7 +432,7 @@ export function WidgetRenderer({
           </div>
           {widget.type === "hvac-cluster-overview" && (
             <div style={{ gridColumn: "1 / -1", fontSize: 11, color: "#94a3b8" }}>
-              平均出水温度：<strong style={{ color: "#60a5fa" }}>{avgOut > 0 ? `${avgOut.toFixed(1)} °C` : "--"}</strong>
+              平均板换出水温度：<strong style={{ color: "#60a5fa" }}>{avgOut > 0 ? `${avgOut.toFixed(1)} °C` : "--"}</strong>
             </div>
           )}
         </div>

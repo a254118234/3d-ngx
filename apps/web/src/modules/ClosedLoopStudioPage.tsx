@@ -70,6 +70,13 @@ export function ClosedLoopStudioPage() {
 
   const busRef = useRef<DualDataBus | null>(null);
 
+  // Sync restored session token & role into studio bus store
+  useEffect(() => {
+    if (session && (auth.role !== session.role || auth.customerId !== session.customer_id || auth.token !== session.token)) {
+      setRole(session.role, session.customer_id, session.token);
+    }
+  }, [session, auth.role, auth.customerId, auth.token, setRole]);
+
   // Open capability drawer automatically when 3D entity is clicked in PlayCanvas
   useEffect(() => {
     if (selectedEntityId && runtimeCtx?.devices[selectedEntityId]) {
@@ -77,13 +84,14 @@ export function ClosedLoopStudioPage() {
     }
   }, [selectedEntityId, runtimeCtx]);
 
-  // Accumulate live trend points from semantic roles
+  // Accumulate live trend points from semantic roles (prefer ThingsBoard standardKeys)
   useEffect(() => {
     const meterId = runtimeCtx?.roles["inlet_meter"]?.[0]?.id;
     const chillerIds = runtimeCtx?.roles["heat_pump_units"]?.map((d) => d.id) ?? [];
-    const loadVal = meterId && typeof telemetry[meterId]?.active_power_kw?.value === "number" ? Number(telemetry[meterId]?.active_power_kw?.value) : 0;
+    const meterRaw = meterId ? (telemetry[meterId]?.power_total?.value ?? telemetry[meterId]?.active_power_kw?.value) : undefined;
+    const loadVal = typeof meterRaw === "number" ? meterRaw : 0;
     const hvacVal = chillerIds.reduce((acc, cid) => {
-      const v = telemetry[cid]?.system_power_kw?.value;
+      const v = telemetry[cid]?.power_total?.value ?? telemetry[cid]?.system_power_kw?.value;
       return acc + (typeof v === "number" ? v : 0);
     }, 0);
     if (loadVal > 0 || hvacVal > 0) {
@@ -157,7 +165,7 @@ export function ClosedLoopStudioPage() {
   const handleAuthenticated = (nextSession: LoginSession) => {
     sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(nextSession));
     setSession(nextSession);
-    setRole(nextSession.role, nextSession.customer_id);
+    setRole(nextSession.role, nextSession.customer_id, nextSession.token);
     if (nextSession.role === "TENANT_ADMIN") {
       setConsoleOpen(true);
     } else {
@@ -490,9 +498,11 @@ export function ClosedLoopStudioPage() {
 
             <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
               {[
-                { label: "🧩 L1 替换基础卡", track: "l1_patch" as const, p: "删除分项用电动态分布卡片，并在左侧新增一个三相电压与电流对称监测卡片" },
-                { label: "💰 L2 峰谷电费微件", track: "l2_widget" as const, p: "写一个峰谷电价与实时电费折算微件，自动读取场站电价属性与语义角色功率" },
+                { label: "🧩 L1 水力防冻卡", track: "l1_patch" as const, p: "新增风冷热泵水力温差 ΔT 与防冻保护卡片" },
+                { label: "🧊 L2 压缩机驱动微件", track: "l2_widget" as const, p: "写一个风冷热泵压缩机排气过热度与变频驱动 IPM 母线健康微件" },
+                { label: "📖 L2 手册故障联查", track: "l2_widget" as const, p: "写一个风冷热泵手册故障码自动联查与复位条件排障微件" },
                 { label: "⚡ L2 群控节能微件", track: "l2_widget" as const, p: "写一个冷热源群控能效诊断微件，聚合全部主机 COP 对比场站基准并支持调优控台" },
+                { label: "💰 L2 峰谷电费微件", track: "l2_widget" as const, p: "写一个峰谷电价与实时电费折算微件，自动读取场站电价属性与语义角色功率" },
               ].map((q) => (
                 <button
                   key={q.label}
@@ -504,6 +514,34 @@ export function ClosedLoopStudioPage() {
                   style={{ background: "#1e293b", color: "#e2e8f0", border: "1px solid #334155", borderRadius: 6, padding: "4px 7px", fontSize: 11, cursor: "pointer" }}
                 >
                   {q.label}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center", background: "#020617", border: "1px solid #1e293b", borderRadius: 6, padding: "5px 7px" }}>
+              <span style={{ fontSize: 10, color: "#94a3b8" }}>手册故障模拟:</span>
+              {[
+                { code: "SW754", label: "SW754 高压" },
+                { code: "RT823", label: "RT823 排气过热" },
+                { code: "VF115", label: "VF115 IPM过温" },
+                { code: "WT787", label: "WT787 板换防冻" },
+                { code: "WP804", label: "WP804 滤网脏堵" },
+              ].map((f) => (
+                <button
+                  key={f.code}
+                  type="button"
+                  onClick={() =>
+                    void studioApi
+                      .simulateFaultAlarm(f.code, undefined, auth)
+                      .then((res) => {
+                        setStatusMsg(`⚠ 已模拟触发手册故障 [${res.code}] · ${res.originatorName}`);
+                        return refreshAlarms();
+                      })
+                      .catch((err) => setStatusMsg(String(err)))
+                  }
+                  style={{ background: "rgba(239,68,68,0.16)", color: "#fca5a5", border: "1px solid rgba(239,68,68,0.35)", borderRadius: 4, padding: "2px 6px", fontSize: 10, cursor: "pointer" }}
+                >
+                  {f.label}
                 </button>
               ))}
             </div>

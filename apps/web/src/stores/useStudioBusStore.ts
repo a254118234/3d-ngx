@@ -7,18 +7,15 @@ export interface TelemetryValueMap {
 }
 
 interface StudioBusState {
-  // Multi-tenant / Customer role context
   auth: AuthHeadersConfig;
-  setRole: (role: UserRole, customerId?: string | null) => void;
+  setRole: (role: UserRole, customerId?: string | null, token?: string | null) => void;
 
-  // Active dashboard & preview config (never mutates persisted config until confirmed)
   dashboardId: string;
   config: DashboardConfig | null;
   pendingProposal: AiProposalResult | null;
   setDashboard: (id: string, cfg: DashboardConfig) => void;
   setPendingProposal: (proposal: AiProposalResult | null) => void;
 
-  // Multi-scene state machine + 2D/3D bidirectional event bus
   activeSceneId: string;
   selectedEntityId: string | null;
   focusCamera: CameraPose | null;
@@ -28,7 +25,6 @@ interface StudioBusState {
   focusEntityFrom2D: (entityId: string, targetSceneId?: string, focusCamera?: CameraPose | null) => void;
   setLruCachedScenes: (sceneIds: string[]) => void;
 
-  // Dual data source telemetry state (demo snapshot vs real WS)
   dataMode: DataMode;
   telemetry: TelemetryValueMap;
   wsConnected: boolean;
@@ -44,14 +40,16 @@ export const useStudioBusStore = create<StudioBusState>((set) => ({
     tenantId: "tenant-001",
     customerId: null,
     actor: "tenant-admin@tianjiao.local",
+    token: null,
   },
-  setRole: (role, customerId = null) =>
+  setRole: (role, customerId = null, token = null) =>
     set((s) => ({
       auth: {
         ...s.auth,
         role,
         customerId: role === "CUSTOMER_USER" ? customerId || "customer-001" : null,
         actor: role === "CUSTOMER_USER" ? `${customerId || "customer-001"}@client.local` : "tenant-admin@tianjiao.local",
+        token: token ?? s.auth.token ?? null,
       },
     })),
 

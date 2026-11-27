@@ -9,13 +9,13 @@ export interface DualDataBusCallbacks {
 }
 
 /**
- * Dual-mode data bus:
- * - 'real': connects to real-time IoT WS (/api/ws/plugins/telemetry)
- * - 'demo': loads static snapshot from /api/dashboard/{id}/snapshot (offline-capable)
+ * ThingsBoard v2 `ENTITY_DATA` Dual-mode Data Bus:
+ * - 'real': connects to ThingsBoard `/api/ws?token=...` using v2 `ENTITY_DATA` subscription commands
+ *   (identical to `packages/data-adapter/src/ws-telemetry.ts`).
+ * - 'demo': loads static snapshot from `/api/dashboard/{id}/snapshot`.
  */
 export class DualDataBus {
   private ws: WebSocket | null = null;
-  private cmdIdToEntity = new Map<number, string>();
   private disposed = false;
 
   async start(
@@ -53,46 +53,59 @@ export class DualDataBus {
     }
 
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const wsUrl = `${protocol}//${window.location.host}/api/ws/plugins/telemetry`;
+    const tokenParam = auth.token ? `?token=${encodeURIComponent(auth.token)}` : "";
+    const wsUrl = `${protocol}//${window.location.host}/api/ws${tokenParam}`;
     const socket = new WebSocket(wsUrl);
     this.ws = socket;
 
     socket.onopen = () => {
       if (this.disposed) return;
       cb.onWsStatus(true);
-      this.cmdIdToEntity.clear();
-      const tsSubCmds = bindings.map((b, idx) => {
-        const cmdId = idx + 1;
-        this.cmdIdToEntity.set(cmdId, b.entityId);
-        return {
-          entityType: b.entityType,
-          entityId: b.entityId,
-          scope: "LATEST_TELEMETRY",
-          cmdId,
-          keys: b.keys.join(","),
-        };
-      });
-      socket.send(JSON.stringify({ tsSubCmds }));
+      const cmds = bindings.map((b, idx) => ({
+        type: "ENTITY_DATA",
+        cmdId: idx + 1,
+        query: {
+          entityFilter: { type: "entityList", entityType: b.entityType, entityList: [b.entityId] },
+          pageLink: { pageSize: 10, page: 0, textSearch: null, sortOrder: null },
+          entityFields: [],
+          latestValues: b.keys.map((key) => ({ type: "TIME_SERIES", key })),
+        },
+      }));
+      socket.send(JSON.stringify({ cmds }));
     };
 
     socket.onmessage = (event) => {
       if (this.disposed) return;
       try {
         const frame = JSON.parse(event.data as string) as {
-          subscriptionId: number;
-          data?: Record<string, Array<[number, unknown]>>;
+          data?: { data?: Array<{ entityId?: { id?: string }; latest?: { TIME_SERIES?: Record<string, { ts?: number; value?: unknown }> } }> };
+          update?: Array<{
+            entityId?: { id?: string };
+            latest?: { TIME_SERIES?: Record<string, { ts?: number; value?: unknown }> };
+            timeseries?: Record<string, Array<{ ts?: number; value?: unknown }>>;
+          }>;
         };
-        const entityId = this.cmdIdToEntity.get(frame.subscriptionId);
-        if (!entityId || !frame.data) return;
-        const updates: Record<string, { ts: number; value: unknown }> = {};
-        for (const [k, tuples] of Object.entries(frame.data)) {
-          const firstTuple = Array.isArray(tuples) ? tuples[0] : undefined;
-          if (firstTuple) {
-            const [ts, value] = firstTuple;
-            updates[k] = { ts, value };
+        const ingestEntity = (entity: {
+          entityId?: { id?: string };
+          latest?: { TIME_SERIES?: Record<string, { ts?: number; value?: unknown }> };
+          timeseries?: Record<string, Array<{ ts?: number; value?: unknown }>>;
+        }) => {
+          const eid = entity.entityId?.id;
+          if (!eid) return;
+          const updates: Record<string, { ts: number; value: unknown }> = {};
+          for (const [k, cell] of Object.entries(entity.latest?.TIME_SERIES ?? {})) {
+            if (cell) updates[k] = { ts: cell.ts ?? Date.now(), value: cell.value };
           }
-        }
-        cb.onTelemetryUpdate(entityId, updates);
+          for (const [k, pts] of Object.entries(entity.timeseries ?? {})) {
+            const first = Array.isArray(pts) ? pts[0] : undefined;
+            if (first) updates[k] = { ts: first.ts ?? Date.now(), value: first.value };
+          }
+          if (Object.keys(updates).length > 0) {
+            cb.onTelemetryUpdate(eid, updates);
+          }
+        };
+        for (const row of frame.data?.data ?? []) ingestEntity(row);
+        for (const row of frame.update ?? []) ingestEntity(row);
       } catch {
         // Ignore malformed frame
       }
@@ -112,6 +125,5 @@ export class DualDataBus {
       this.ws.close();
       this.ws = null;
     }
-    this.cmdIdToEntity.clear();
   }
 }
