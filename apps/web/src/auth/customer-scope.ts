@@ -1,5 +1,5 @@
 
-/** ThingsBoard / 平台用于「未归属客户」的空 UUID，不是一个可管理的真实客户。 */
+/** 平台用于「未归属客户」的空 UUID，不是一个可管理的真实客户。 */
 export const PLATFORM_NULL_CUSTOMER_ID = "13814000-1dd2-11b2-8080-808080808080";
 
 export const LAST_CUSTOMER_STORAGE_KEY = "idt-3d-ngx-last-customer";
