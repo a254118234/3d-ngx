@@ -37,6 +37,13 @@ function buildSandboxHtml(sourceCode: string, frameKey: string): string {
     const roles = (payload && payload.roles) || {};
     const siteAttrs = (payload && payload.siteAttrs) || {};
     const telemetry = (payload && payload.telemetry) || {};
+    const standardKeys = (payload && payload.standardKeys) || [];
+    const alarmCatalog = (payload && payload.alarmCatalog) || {};
+    const diagByCode = {};
+    for (const sk of standardKeys) {
+      if (sk && sk.code && sk.diagnosis) diagByCode[sk.code] = sk.diagnosis;
+    }
+
     const roleList = (r) => roles[r] || [];
     const roleFirst = (r) => roleList(r)[0] || {};
     const roleSum = (r, k) => roleList(r).reduce((a, x) => a + (Number(x[k]) || 0), 0);
@@ -45,7 +52,33 @@ function buildSandboxHtml(sourceCode: string, frameKey: string): string {
       return arr.length ? arr.reduce((a, x) => a + Number(x[k]), 0) / arr.length : 0;
     };
     const formatNum = (v, d = 1) => Number.isFinite(Number(v)) ? Number(v).toFixed(d) : "--";
-    return { roles, siteAttrs, telemetry, roleList, roleFirst, roleSum, roleAvg, formatNum };
+
+    // ThingsBoard `standardKeys[].diagnosis` mode-aware evaluator (`metric-diagnosis.ts` parity)
+    const diagnose = (key, rawVal, sysMode = 0) => {
+      const diag = diagByCode[key];
+      const v = Number(rawVal);
+      if (!diag || !Array.isArray(diag.normalRange) || !diag.normalRange.length || !Number.isFinite(v)) {
+        return { verdict: "unknown", reason: "暂无判据或数值缺失" };
+      }
+      const isHeat = Number(sysMode) === 1 || /热|heat/i.test(String(sysMode));
+      const matched = diag.normalRange.filter((r) => !r.when || (isHeat ? /热|heat/i.test(r.when) : /冷|cool/i.test(r.when)));
+      const cands = matched.length ? matched : diag.normalRange;
+      for (const r of cands) {
+        const lowFail = typeof r.min === "number" && v < r.min;
+        const highFail = typeof r.max === "number" && v > r.max;
+        if (!lowFail && !highFail) return { verdict: "ok", range: r, reason: "正常" };
+      }
+      const p = cands[0];
+      const verdict = typeof p.min === "number" && v < p.min ? "low" : "high";
+      return { verdict, range: p, reason: diag.faultMeaning || "超出正常范围" };
+    };
+
+    const lookupFault = (code) => {
+      const k = String(code || "").trim().toUpperCase();
+      return alarmCatalog[k] || null;
+    };
+
+    return { roles, siteAttrs, telemetry, standardKeys, alarmCatalog, roleList, roleFirst, roleSum, roleAvg, formatNum, diagnose, lookupFault };
   }
 
   function notifyHeight() {
@@ -103,13 +136,10 @@ function buildSandboxHtml(sourceCode: string, frameKey: string): string {
 </html>`;
 }
 
-/**
- * Isolated `<iframe sandbox="allow-scripts">` (NO allow-same-origin) React container for L2 micro-widgets.
- */
 export function SandboxedWidgetFrame({
   frameKey,
   title,
-  badge = "L2 沙箱",
+  badge = "TB·微件",
   sourceCode,
   runtimeCtx,
   telemetry,
@@ -141,6 +171,8 @@ export function SandboxedWidgetFrame({
       roles,
       siteAttrs: runtimeCtx?.siteAttrs ?? {},
       telemetry: flatTelemetry,
+      standardKeys: runtimeCtx?.standardKeys ?? [],
+      alarmCatalog: runtimeCtx?.alarmCatalog ?? {},
     };
   }, [runtimeCtx, telemetry]);
 
