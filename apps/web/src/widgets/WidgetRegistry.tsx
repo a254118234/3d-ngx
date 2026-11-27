@@ -1,5 +1,5 @@
 import type { DashboardConfig, WidgetConfig } from "../core/schema";
-import type { AssetTreeNode } from "../core/vfsClient";
+import type { AssetTreeNode, DashboardRuntimeContext } from "../core/vfsClient";
 import { useStudioBusStore } from "../stores/useStudioBusStore";
 import { PlayCanvasViewport } from "./PlayCanvasViewport";
 
@@ -7,6 +7,7 @@ interface WidgetRenderProps {
   widget: WidgetConfig;
   config: DashboardConfig;
   assetTree: AssetTreeNode[];
+  runtimeCtx?: DashboardRuntimeContext | null;
 }
 
 function renderTreeNodes(
@@ -17,6 +18,7 @@ function renderTreeNodes(
 ) {
   return nodes.map((node) => {
     const isSelected = selectedEntityId === node.id;
+    const displayLabel = (node.label && node.label.length <= 18 ? node.label : node.name) || node.id;
     return (
       <div key={node.id} style={{ paddingLeft: depth * 12 }}>
         <div
@@ -36,7 +38,7 @@ function renderTreeNodes(
         >
           <span>
             {node.entity_type === "ASSET" ? "🏢 " : "⚡ "}
-            {node.name}
+            {displayLabel}
           </span>
           <span style={{ color: "#94a3b8", fontSize: 11 }}>{node.type}</span>
         </div>
@@ -46,7 +48,11 @@ function renderTreeNodes(
   });
 }
 
-export function WidgetRenderer({ widget, config, assetTree }: WidgetRenderProps) {
+/**
+ * Zero-hardcoding Declarative Widget Renderer:
+ * Resolves entity bindings dynamically from `roleBindings` (via `runtimeCtx.roles`) or `dataSourceIds`.
+ */
+export function WidgetRenderer({ widget, config, assetTree, runtimeCtx }: WidgetRenderProps) {
   const telemetry = useStudioBusStore((s) => s.telemetry);
   const selectedEntityId = useStudioBusStore((s) => s.selectedEntityId);
   const focusEntityFrom2D = useStudioBusStore((s) => s.focusEntityFrom2D);
@@ -55,30 +61,117 @@ export function WidgetRenderer({ widget, config, assetTree }: WidgetRenderProps)
     return <PlayCanvasViewport scene3d={config.scene3d} />;
   }
 
-  const boundEntityIds = widget.dataSourceIds
+  const resolveRoleIds = (roleName: string): string[] => {
+    const fromCtx = runtimeCtx?.roles?.[roleName]?.map((d) => d.id) ?? [];
+    if (fromCtx.length > 0) return fromCtx;
+    return config.dataSources.roleBindings?.[roleName] ?? [];
+  };
+
+  const roleIds = (widget.roleBindings ?? []).flatMap((r) => resolveRoleIds(r));
+  const dsEntityIds = widget.dataSourceIds
     .map((dsId) => config.dataSources.realBindings.find((b) => b.id === dsId)?.entityId)
     .filter((id): id is string => Boolean(id));
+  const boundEntityIds = Array.from(new Set([...roleIds, ...dsEntityIds]));
+
+  const numVal = (eid: string | undefined, key: string): number =>
+    eid && typeof telemetry[eid]?.[key]?.value === "number" ? Number(telemetry[eid][key].value) : 0;
+
+  if (widget.type === "power-quality-overview") {
+    const meterId = resolveRoleIds("inlet_meter")[0] ?? boundEntityIds[0];
+    const chillerIds = resolveRoleIds("heat_pump_units");
+    const totalKw = numVal(meterId, "active_power_kw") || numVal(meterId, "load_power_kw");
+    const hvacKw = chillerIds.reduce((a, id) => a + numVal(id, "system_power_kw"), 0);
+    const pf = meterId ? telemetry[meterId]?.power_factor?.value : undefined;
+    const unbal = numVal(meterId, "voltage_unbalance_pct");
+    const thdu = numVal(meterId, "voltage_thd_pct");
+    const meterDisplay = (meterId && runtimeCtx?.devices?.[meterId]?.displayName) || "总进线";
+
+    return (
+      <div style={{ height: "100%", padding: 12, borderRadius: 10, background: "#0f172a", border: "1px solid rgba(56,189,248,0.25)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#cbd5e1", marginBottom: 8 }}>
+          <strong>{widget.title}</strong>
+          <span style={{ color: "#38bdf8", fontSize: 11 }}>{meterDisplay}</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>总有功功率</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: "#38bdf8" }}>{totalKw.toFixed(1)} kW</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>冷热源总功率</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: "#4ade80" }}>{hvacKw.toFixed(1)} kW</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>功率因数</div>
+            <div style={{ fontSize: 14, fontWeight: 600, color: "#c084fc" }}>{pf !== undefined ? String(pf) : "--"}</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>不平衡 / THDu</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: unbal > 2 || thdu > 5 ? "#f87171" : "#4ade80" }}>
+              {unbal.toFixed(2)}% / {thdu.toFixed(2)}%
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (widget.type === "hvac-cluster-overview" || widget.type === "load-rate-gauge") {
+    const chillerIds = resolveRoleIds("heat_pump_units");
+    const ratedKw = Number(runtimeCtx?.siteAttrs?.ratedCoolingKw ?? 430);
+    const totalCool = chillerIds.reduce((a, id) => a + numVal(id, "cooling_load_kw") + numVal(id, "heating_load_kw"), 0);
+    const cops = chillerIds.map((id) => numVal(id, "cop")).filter((v) => v > 0);
+    const avgCop = cops.length ? cops.reduce((a, b) => a + b, 0) / cops.length : 0;
+    const loadPct = Math.min(100, (totalCool / Math.max(1, ratedKw)) * 100);
+
+    return (
+      <div style={{ height: "100%", padding: 12, borderRadius: 10, background: "#0f172a", border: "1px solid rgba(56,189,248,0.25)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#cbd5e1", marginBottom: 8 }}>
+          <strong>{widget.title}</strong>
+          <span style={{ color: "#94a3b8", fontSize: 11 }}>{chillerIds.length} 台主机 · 核定 {ratedKw}kW</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>群控总冷热量</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: "#38bdf8" }}>{totalCool.toFixed(1)} kW</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>平均 COP / 负载率</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: "#4ade80" }}>
+              {avgCop > 0 ? avgCop.toFixed(2) : "--"} ({loadPct.toFixed(0)}%)
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (widget.type === "kpi-card") {
-    const metricKey = String(widget.props.metricKey ?? "");
-    const secondaryKey = widget.props.secondaryKey ? String(widget.props.secondaryKey) : null;
+    const roleKey = typeof widget.props.role === "string" ? widget.props.role : widget.roleBindings?.[0];
+    const targetIds = roleKey ? resolveRoleIds(roleKey) : boundEntityIds;
+    const metricKey = String(widget.props.metricKey ?? "active_power_kw");
     const unit = String(widget.props.unit ?? "");
     const accent = String(widget.props.accentColor ?? "#38bdf8");
-    const values = boundEntityIds
+    const values = targetIds
       .map((eid) => telemetry[eid]?.[metricKey]?.value)
       .filter((v): v is number => typeof v === "number");
-    const displayVal =
+    const agg = String(widget.props.aggregation ?? "first");
+    const numericResult =
       values.length > 0
-        ? (widget.props.aggregation === "sum" ? values.reduce((a, b) => a + b, 0) : values[0]).toFixed(
-            Number(widget.props.precision ?? 1),
-          )
-        : "--";
-    const secVal = secondaryKey && boundEntityIds[0] ? telemetry[boundEntityIds[0]]?.[secondaryKey]?.value : undefined;
-    const isHighlighted = boundEntityIds.includes(selectedEntityId ?? "");
+        ? agg === "sum"
+          ? values.reduce((a, b) => a + b, 0)
+          : agg === "avg"
+            ? values.reduce((a, b) => a + b, 0) / values.length
+            : agg === "max"
+              ? Math.max(...values)
+              : values[0]
+        : null;
+    const displayVal = numericResult !== null ? numericResult.toFixed(Number(widget.props.precision ?? 1)) : "--";
+    const isHighlighted = targetIds.includes(selectedEntityId ?? "");
 
     return (
       <div
-        onClick={() => boundEntityIds[0] && focusEntityFrom2D(boundEntityIds[0])}
+        onClick={() => targetIds[0] && focusEntityFrom2D(targetIds[0])}
         style={{
           height: "100%",
           padding: 12,
@@ -92,14 +185,9 @@ export function WidgetRenderer({ widget, config, assetTree }: WidgetRenderProps)
         }}
       >
         <div style={{ fontSize: 12, color: "#94a3b8" }}>{widget.title}</div>
-        <div style={{ fontSize: 28, fontWeight: 700, color: accent }}>
+        <div style={{ fontSize: 24, fontWeight: 700, color: accent }}>
           {displayVal} <span style={{ fontSize: 13, color: "#cbd5e1" }}>{unit}</span>
         </div>
-        {secVal !== undefined && (
-          <div style={{ fontSize: 12, color: "#94a3b8" }}>
-            {secondaryKey}: <strong style={{ color: "#e2e8f0" }}>{String(secVal)}</strong>
-          </div>
-        )}
       </div>
     );
   }
@@ -107,12 +195,10 @@ export function WidgetRenderer({ widget, config, assetTree }: WidgetRenderProps)
   if (widget.type === "asset-tree-panel") {
     const handleSelect = (node: AssetTreeNode) => {
       const targetScene = typeof node.attributes.scene3d_id === "string" ? node.attributes.scene3d_id : undefined;
-      let focusCamera = null;
       for (const scene of config.scene3d.scenes) {
         const proxy = scene.spatialProxies.find((p) => p.entityId === node.id);
         if (proxy) {
-          focusCamera = proxy.focusCamera ?? scene.camera;
-          focusEntityFrom2D(node.id, targetScene ?? scene.id, focusCamera);
+          focusEntityFrom2D(node.id, targetScene ?? scene.id, proxy.focusCamera ?? scene.camera);
           return;
         }
       }
@@ -127,34 +213,13 @@ export function WidgetRenderer({ widget, config, assetTree }: WidgetRenderProps)
     );
   }
 
-  if (widget.type === "ess-soc-gauge") {
-    const bms = telemetry["dev-bms-001"] ?? {};
-    const inv = telemetry["dev-inv-001"] ?? {};
-    const soc = typeof bms.ess_soc_pct?.value === "number" ? bms.ess_soc_pct.value : 0;
-    const temp = inv.inverter_temp_c?.value;
-    const alarm = bms.alarm_active?.value === true || inv.alarm_active?.value === true;
-
-    return (
-      <div style={{ height: "100%", padding: 12, borderRadius: 8, background: "#0f172a", border: `1px solid ${alarm ? "#ef4444" : "rgba(148,163,184,0.22)"}` }}>
-        <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 8 }}>{widget.title}</div>
-        <div style={{ fontSize: 24, fontWeight: 700, color: "#34d399" }}>{soc.toFixed(1)}% SOC</div>
-        <div style={{ width: "100%", height: 10, background: "#1e293b", borderRadius: 5, margin: "8px 0 12px" }}>
-          <div style={{ width: `${Math.min(100, Math.max(0, soc))}%`, height: "100%", background: "#10b981", borderRadius: 5, transition: "width 0.3s" }} />
-        </div>
-        <div style={{ fontSize: 12, color: "#cbd5e1" }}>逆变器温度：{temp !== undefined ? `${temp} °C` : "--"}</div>
-        <div style={{ fontSize: 12, marginTop: 6, color: alarm ? "#f87171" : "#4ade80", fontWeight: 600 }}>
-          运行状态：{alarm ? "⚠ 存在活动告警（点击 3D 代理查看）" : "● 正常运行"}
-        </div>
-      </div>
-    );
-  }
-
-  // Generic declarative fallback for timeseries-line-chart / alarm-list-panel
+  // Generic semantic-role entity list renderer (uses displayName from runtimeCtx instead of raw technical IDs!)
   return (
     <div style={{ height: "100%", padding: 12, borderRadius: 8, background: "#0f172a", border: "1px solid rgba(148,163,184,0.22)", overflowY: "auto" }}>
       <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 8 }}>{widget.title}</div>
       {boundEntityIds.map((eid) => {
         const kv = telemetry[eid] ?? {};
+        const disp = runtimeCtx?.devices?.[eid]?.displayName || eid;
         return (
           <div
             key={eid}
@@ -169,11 +234,15 @@ export function WidgetRenderer({ widget, config, assetTree }: WidgetRenderProps)
               color: "#e2e8f0",
             }}
           >
-            <div style={{ fontWeight: 600, marginBottom: 2 }}>{eid}</div>
+            <div style={{ fontWeight: 600, marginBottom: 2 }}>{disp}</div>
             <div style={{ color: "#94a3b8", fontSize: 11 }}>
               {Object.entries(kv)
-                .map(([k, v]) => `${k}: ${String(v.value)}`)
-                .join(" | ") || "等待遥测数据..."}
+                .slice(0, 4)
+                .map(([k, v]) => {
+                  const lbl = runtimeCtx?.telemetryDict?.[k]?.label || k;
+                  return `${lbl}: ${String(v.value)}`;
+                })
+                .join(" · ") || "等待遥测数据..."}
             </div>
           </div>
         );
