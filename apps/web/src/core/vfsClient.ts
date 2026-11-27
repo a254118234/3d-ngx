@@ -23,6 +23,76 @@ export interface DashboardDetail extends DashboardSummary {
   configuration: DashboardConfig;
 }
 
+export interface RuntimeDeviceMeta {
+  id: string;
+  name: string;
+  label?: string | null;
+  displayName: string;
+  specNote?: string;
+  type: string;
+  controllable: boolean;
+  capabilities: string[];
+  setpointConfig?: {
+    key: string;
+    step: number;
+    coolRange: [number, number];
+    heatRange: [number, number];
+  } | null;
+  primaryKeys: string[];
+  attributes: Record<string, unknown>;
+}
+
+export interface DashboardRuntimeContext {
+  dashboardId: string;
+  kind: string;
+  readonly: boolean;
+  customerId: string | null;
+  scope: {
+    siteId?: string | null;
+    siteName?: string | null;
+    rootAssetId?: string | null;
+    regionLabel?: string;
+  };
+  siteAttrs: Record<string, unknown>;
+  roles: Record<string, RuntimeDeviceMeta[]>;
+  devices: Record<string, RuntimeDeviceMeta>;
+  telemetryDict: Record<string, { label: string; unit: string; precision: number; category: string }>;
+  bindingGaps: Array<{ role: string; name: string; blocksCard: boolean }>;
+}
+
+export interface SandboxWidgetOverride {
+  id: string;
+  dashboard_id: string;
+  slot: "left" | "right";
+  file_path: string;
+  title: string;
+  manifest: {
+    requiredRoles?: string[];
+    usesSiteAttrs?: string[];
+  };
+  source_code: string;
+  revision: number;
+}
+
+export interface DualTrackBuildResult {
+  track: "l1_patch" | "l2_widget";
+  dashboard_id: string;
+  valid: boolean;
+  summary: string;
+  errors: string[];
+  // L1 fields
+  rationale?: string;
+  patch?: JsonPatchOp[];
+  diff?: DiffEntry[] | string;
+  preview_config?: DashboardConfig | null;
+  // L2 fields
+  slot?: "left" | "right";
+  file_path?: string;
+  title?: string;
+  manifest?: Record<string, unknown>;
+  source_code?: string;
+}
+
 export interface AssetTreeNode {
   id: string;
   entity_type: "ASSET" | "DEVICE";
@@ -96,11 +166,59 @@ export const studioApi = {
   getDashboard: (dashboardId: string, auth: AuthHeadersConfig) =>
     apiJson<DashboardDetail>(`/api/dashboard/${encodeURIComponent(dashboardId)}`, auth),
 
+  getRuntimeContext: (dashboardId: string, auth: AuthHeadersConfig) =>
+    apiJson<DashboardRuntimeContext>(`/api/dashboard/${encodeURIComponent(dashboardId)}/runtime-context`, auth),
+
   cloneDashboard: (templateId: string, title: string, customerId: string, auth: AuthHeadersConfig) =>
     apiJson<DashboardDetail>(`/api/dashboard/${encodeURIComponent(templateId)}/clone`, auth, {
       method: "POST",
       body: JSON.stringify({ title, customer_id: customerId }),
     }),
+
+  promoteToTemplate: (dashboardId: string, title: string, description: string, auth: AuthHeadersConfig) =>
+    apiJson<{ template_id: string; title: string; copied_widget_count: number; copied_l2_plugin_count: number }>(
+      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/promote-template`,
+      auth,
+      {
+        method: "POST",
+        body: JSON.stringify({ title, description }),
+      },
+    ),
+
+  dualTrackBuild: (
+    dashboardId: string,
+    prompt: string,
+    track: "auto" | "l1_patch" | "l2_widget",
+    auth: AuthHeadersConfig,
+  ) =>
+    apiJson<DualTrackBuildResult>(
+      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/build`,
+      auth,
+      {
+        method: "POST",
+        body: JSON.stringify({ prompt, track, slot: "auto" }),
+      },
+    ),
+
+  listCodeOverrides: (dashboardId: string, auth: AuthHeadersConfig) =>
+    apiJson<SandboxWidgetOverride[]>(
+      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/code/overrides`,
+      auth,
+    ),
+
+  applyCodeOverride: (
+    dashboardId: string,
+    payload: { slot: string; file_path: string; title: string; source_code: string; summary: string; manifest?: Record<string, unknown> },
+    auth: AuthHeadersConfig,
+  ) =>
+    apiJson<{ id: string; revision: number; title: string }>(
+      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/code/apply`,
+      auth,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    ),
 
   getSnapshot: (dashboardId: string, auth: AuthHeadersConfig) =>
     apiJson<{ id: string; payload: { entities: Record<string, { name: string; latest: Record<string, Array<{ ts: number; value: unknown }>> }> } }>(

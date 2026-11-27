@@ -2,6 +2,7 @@ export type EntityType = "TENANT" | "CUSTOMER" | "ASSET" | "DEVICE" | "DASHBOARD
 export type DashboardKind = "template" | "instance" | "mirror";
 export type DataMode = "demo" | "real";
 export type UserRole = "TENANT_ADMIN" | "CUSTOMER_USER";
+export type WidgetSlot = "left" | "right" | "center";
 
 export interface DashboardMeta {
   id: string;
@@ -10,6 +11,25 @@ export interface DashboardMeta {
   readonly: boolean;
   revision: number;
   sourceTemplateId?: string | null;
+  description?: string | null;
+  tags?: string[];
+}
+
+export interface ScopeConfig {
+  siteId?: string | null;
+  siteName?: string | null;
+  rootAssetId?: string | null;
+  regionLabel: string;
+}
+
+export interface RoleInterfaceSpec {
+  role: string;
+  name: string;
+  deviceTypes: string[];
+  multi: boolean;
+  required: boolean;
+  blocksCard: boolean;
+  description?: string | null;
 }
 
 export interface LayoutConfig {
@@ -32,10 +52,12 @@ export interface RealBinding {
   entityId: string;
   keys: string[];
   alias?: string;
+  role?: string | null;
 }
 
 export interface DashboardDataSources {
   realBindings: RealBinding[];
+  roleBindings?: Record<string, string[]>;
   demoSnapshotRef: string;
   historyWindowMs: number;
   timeOffsetMs: number;
@@ -59,6 +81,7 @@ export interface SpatialProxy {
   entityType: "ASSET" | "DEVICE";
   entityId: string;
   label: string;
+  role?: string | null;
   shape: "box" | "sphere" | "mesh";
   position: [number, number, number];
   rotation: [number, number, number];
@@ -70,6 +93,7 @@ export interface SpatialProxy {
 export interface SceneOverlay {
   id: string;
   entityId: string;
+  role?: string | null;
   telemetryKey: string;
   label: string;
   unit: string;
@@ -107,14 +131,18 @@ export interface WidgetConfig {
   id: string;
   type: string;
   title: string;
+  slot?: WidgetSlot;
   layout: WidgetLayout;
   dataSourceIds: string[];
+  roleBindings?: string[];
   props: Record<string, unknown>;
 }
 
 export interface DashboardConfig {
   schemaVersion: string;
   meta: DashboardMeta;
+  scope?: ScopeConfig;
+  interfaces?: RoleInterfaceSpec[];
   runtime: DashboardRuntime;
   dataSources: DashboardDataSources;
   scene3d: Scene3DConfig;
@@ -171,7 +199,7 @@ function scanForbiddenScripts(obj: unknown, path: string, errors: string[]): voi
 }
 
 /**
- * Pure declarative JSON Schema validator aligned with 3d-api/app/models/dashboard.py.
+ * Pure declarative JSON Schema validator aligned with 3d-api/app/models/dashboard.py (v2.0.0).
  */
 export function validateDeclarativeDashboard(cfg: DashboardConfig): {
   valid: boolean;
