@@ -33,18 +33,25 @@ export class DualDataBus {
       const snap = await studioApi.getSnapshot(dashboardId, auth);
       const next: TelemetryValueMap = {};
       for (const [eid, item] of Object.entries(snap.payload.entities ?? {})) {
-        next[eid] = {};
+        const entityMap: Record<string, { ts: number; value: unknown }> = {};
         for (const [k, pts] of Object.entries(item.latest ?? {})) {
-          if (pts.length > 0) {
-            next[eid][k] = { ts: pts[0].ts, value: pts[0].value };
+          const firstPt = pts[0];
+          if (firstPt) {
+            entityMap[k] = { ts: firstPt.ts, value: firstPt.value };
           }
         }
+        next[eid] = entityMap;
       }
       cb.onReplaceAll(next);
       return;
     }
 
-    // Real mode: WebSocket telemetry stream /api/ws/plugins/telemetry
+    if (bindings.length === 0) {
+      cb.onWsStatus(false);
+      cb.onReplaceAll({});
+      return;
+    }
+
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const wsUrl = `${protocol}//${window.location.host}/api/ws/plugins/telemetry`;
     const socket = new WebSocket(wsUrl);
@@ -79,8 +86,9 @@ export class DualDataBus {
         if (!entityId || !frame.data) return;
         const updates: Record<string, { ts: number; value: unknown }> = {};
         for (const [k, tuples] of Object.entries(frame.data)) {
-          if (Array.isArray(tuples) && tuples.length > 0) {
-            const [ts, value] = tuples[0];
+          const firstTuple = Array.isArray(tuples) ? tuples[0] : undefined;
+          if (firstTuple) {
+            const [ts, value] = firstTuple;
             updates[k] = { ts, value };
           }
         }

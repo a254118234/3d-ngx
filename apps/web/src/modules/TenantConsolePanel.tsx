@@ -1,0 +1,664 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  studioApi,
+  type AuthHeadersConfig,
+  type DashboardSummary,
+  type LoginSession,
+  type SceneCatalogItem,
+  type TenantCustomerCard,
+  type TenantSettings,
+} from "../core/vfsClient";
+
+interface StudioLoginGateProps {
+  onAuthenticated: (session: LoginSession) => void;
+}
+
+export function StudioLoginGate({ onAuthenticated }: StudioLoginGateProps) {
+  const [username, setUsername] = useState("zh");
+  const [password, setPassword] = useState("123456");
+  const [busy, setBusy] = useState(false);
+  const [errMsg, setErrMsg] = useState("");
+
+  const submitLogin = async (u: string, p: string) => {
+    setBusy(true);
+    setErrMsg("");
+    try {
+      const session = await studioApi.login(u.trim(), p);
+      onAuthenticated(session);
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 999,
+        background: "radial-gradient(circle at 30% 20%, #0f2547 0%, #020617 70%)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 20,
+      }}
+    >
+      <div
+        style={{
+          width: 452,
+          maxWidth: "100%",
+          background: "rgba(15, 23, 42, 0.92)",
+          border: "1px solid rgba(56, 189, 248, 0.3)",
+          borderRadius: 14,
+          padding: 28,
+          boxShadow: "0 24px 64px rgba(0, 0, 0, 0.55)",
+          display: "flex",
+          flexDirection: "column",
+          gap: 14,
+          color: "#f8fafc",
+        }}
+      >
+        <div>
+          <div style={{ fontSize: 20, fontWeight: 700 }}>3D-NGX 数字孪生大屏平台</div>
+          <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 4, lineHeight: 1.5 }}>
+            声明式基线模板 + 语义角色拓扑绑定 + AI 双轨构建（L1 JSON Patch &amp; L2 隔离沙箱微件）。
+          </div>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <input
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder="用户名（zh / kh / kh2）"
+            style={{ padding: "10px 12px", background: "#020617", border: "1px solid #334155", borderRadius: 8, color: "#f8fafc" }}
+          />
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void submitLogin(username, password);
+            }}
+            placeholder="密码（123456）"
+            style={{ padding: "10px 12px", background: "#020617", border: "1px solid #334155", borderRadius: 8, color: "#f8fafc" }}
+          />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void submitLogin(username, password)}
+            style={{
+              padding: 10,
+              background: "linear-gradient(90deg, #0284c7, #2563eb)",
+              color: "#fff",
+              fontWeight: 600,
+              fontSize: 14,
+              border: "none",
+              borderRadius: 8,
+              cursor: "pointer",
+            }}
+          >
+            {busy ? "登录中..." : "登录"}
+          </button>
+          {errMsg && <div style={{ fontSize: 12, color: "#f87171" }}>{errMsg}</div>}
+        </div>
+
+        <div style={{ borderTop: "1px solid #1e293b", paddingTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+          {[
+            { u: "zh", p: "123456", title: "租户管理员（三大菜单控制台 · AI 双轨构建）", sub: "管理多客户大屏 · 实例脱敏升格反哺模板库", color: "#4ade80" },
+            { u: "kh", p: "123456", title: "客户 1：智慧医院后勤客户（2 台热泵 · 430kW）", sub: "纯净全屏直达默认大屏 · 按设备能力动态控台", color: "#38bdf8" },
+            { u: "kh2", p: "123456", title: "客户 2：科技园物业客户（3 台热泵 · 700kW）", sub: "验证同一模板与微件跨客户零改码自适应", color: "#fbbf24" },
+          ].map((acct) => (
+            <button
+              key={acct.u}
+              type="button"
+              onClick={() => {
+                setUsername(acct.u);
+                setPassword(acct.p);
+                void submitLogin(acct.u, acct.p);
+              }}
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: "9px 12px",
+                borderRadius: 8,
+                background: "rgba(30, 41, 59, 0.7)",
+                border: "1px solid #334155",
+                cursor: "pointer",
+                textAlign: "left",
+                color: "#f8fafc",
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 600, color: acct.color, fontSize: 12 }}>{acct.title}</div>
+                <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>{acct.sub}</div>
+              </div>
+              <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 4, background: "#0f172a", border: "1px solid #334155", color: "#cbd5e1" }}>
+                {acct.u} / {acct.p}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type ConsoleTab = "customers" | "customer-dashboards" | "templates" | "settings";
+
+interface TenantConsolePanelProps {
+  auth: AuthHeadersConfig;
+  displayName: string;
+  initialCustomerId?: string | null;
+  onEnterDashboard: (dashboardId: string, openAiDrawer?: boolean) => void;
+  onLogout: () => void;
+}
+
+export function TenantConsolePanel({
+  auth,
+  displayName,
+  initialCustomerId = null,
+  onEnterDashboard,
+  onLogout,
+}: TenantConsolePanelProps) {
+  const [tab, setTab] = useState<ConsoleTab>(initialCustomerId ? "customer-dashboards" : "customers");
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(initialCustomerId);
+  const [customers, setCustomers] = useState<TenantCustomerCard[]>([]);
+  const [dashboards, setDashboards] = useState<DashboardSummary[]>([]);
+  const [sceneCatalog, setSceneCatalog] = useState<SceneCatalogItem[]>([]);
+  const [settings, setSettings] = useState<TenantSettings>({
+    llm_base_url: "https://api.deepseek.com/v1",
+    llm_api_key: "",
+    llm_model: "deepseek-chat",
+  });
+  const [notice, setNotice] = useState<string>("");
+
+  // Create Wizard modal state
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [wizTitle, setWizTitle] = useState("");
+  const [wizCustomerId, setWizCustomerId] = useState("customer-001");
+  const [wizTemplateId, setWizTemplateId] = useState("dash-tpl-energy-001");
+  const [wizSiteId, setWizSiteId] = useState("");
+  const [wizRegionId, setWizRegionId] = useState("");
+  const [wizSceneId, setWizSceneId] = useState("");
+
+  const refreshAll = useCallback(async () => {
+    const [custs, dashes, scenes, cfg] = await Promise.all([
+      studioApi.listTenantCustomers(auth),
+      studioApi.listDashboards(auth),
+      studioApi.listSceneCatalog(auth),
+      studioApi.getTenantSettings(auth),
+    ]);
+    setCustomers(custs);
+    setDashboards(dashes);
+    setSceneCatalog(scenes);
+    setSettings(cfg);
+  }, [auth]);
+
+  useEffect(() => {
+    void refreshAll().catch((err) => setNotice(`加载失败：${err instanceof Error ? err.message : String(err)}`));
+  }, [refreshAll]);
+
+  const templates = dashboards.filter((d) => d.kind === "template" || d.readonly);
+  const activeCustomer = customers.find((c) => c.id === selectedCustomerId) ?? customers[0];
+
+  const openWizard = (prefillCustomerId?: string, prefillTemplateId?: string) => {
+    const cid = prefillCustomerId ?? activeCustomer?.id ?? customers[0]?.id ?? "customer-001";
+    const cust = customers.find((c) => c.id === cid) ?? customers[0];
+    const firstSite = cust?.sites[0];
+    const firstReg = firstSite?.regions[0];
+    const tplId = prefillTemplateId ?? templates[0]?.id ?? "dash-tpl-energy-001";
+    setWizCustomerId(cid);
+    setWizTemplateId(tplId);
+    setWizSiteId(firstSite?.id ?? "");
+    setWizRegionId(firstReg?.id ?? firstSite?.id ?? "");
+    setWizSceneId(firstReg?.defaultSceneId ?? sceneCatalog[0]?.id ?? "scene-park-001");
+    setWizTitle("");
+    setWizardOpen(true);
+  };
+
+  const wizCustomer = customers.find((c) => c.id === wizCustomerId);
+  const wizSites = wizCustomer?.sites ?? [];
+  const wizSite = wizSites.find((s) => s.id === wizSiteId) ?? wizSites[0];
+  const wizRegions = wizSite?.regions ?? [];
+
+  const handleConfirmCreate = async () => {
+    if (!wizTitle.trim()) {
+      setNotice("请输入大屏名称");
+      return;
+    }
+    const chosenReg = wizRegions.find((r) => r.id === wizRegionId) ?? wizRegions[0];
+    const created = await studioApi.createCustomerDashboard(
+      {
+        customer_id: wizCustomerId,
+        template_id: wizTemplateId,
+        title: wizTitle.trim(),
+        site_id: wizSite?.id ?? "",
+        site_name: wizSite?.name ?? "默认场站",
+        root_asset_id: chosenReg?.id ?? wizSite?.id ?? "",
+        region: chosenReg?.regionLabel ?? "全区总览",
+        active_scene_id: wizSceneId || sceneCatalog[0]?.id || "scene-park-001",
+      },
+      auth,
+    );
+    setWizardOpen(false);
+    onEnterDashboard(created.id, true);
+  };
+
+  const handleSaveSettings = async () => {
+    await studioApi.updateTenantSettings(settings, auth);
+    setNotice("✓ 系统大模型设置已持久化保存");
+  };
+
+  return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#020617", display: "flex", color: "#f8fafc" }}>
+      {/* Left 3-Menu Sidebar */}
+      <aside
+        style={{
+          width: 220,
+          background: "#0b1324",
+          borderRight: "1px solid #1e293b",
+          padding: "20px 14px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 6,
+        }}
+      >
+        <div style={{ fontSize: 16, fontWeight: 700, color: "#38bdf8", marginBottom: 14 }}>3D-NGX 租户控制台</div>
+        {[
+          { key: "customers" as const, label: "🏢 客户管理", active: tab === "customers" || tab === "customer-dashboards" },
+          { key: "templates" as const, label: "📦 模板库", active: tab === "templates" },
+          { key: "settings" as const, label: "⚙ 系统设置", active: tab === "settings" },
+        ].map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => setTab(item.key)}
+            style={{
+              width: "100%",
+              textAlign: "left",
+              padding: "10px 12px",
+              borderRadius: 8,
+              background: item.active ? "rgba(2, 132, 199, 0.25)" : "transparent",
+              color: item.active ? "#38bdf8" : "#cbd5e1",
+              border: item.active ? "1px solid rgba(56, 189, 248, 0.35)" : "1px solid transparent",
+              fontSize: 13,
+              fontWeight: 500,
+              cursor: "pointer",
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+
+        <div style={{ marginTop: "auto", borderTop: "1px solid #1e293b", paddingTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ fontSize: 12, color: "#94a3b8" }}>{displayName}</div>
+          <button
+            type="button"
+            onClick={onLogout}
+            style={{ background: "#334155", color: "#f8fafc", border: "none", borderRadius: 6, padding: "6px 10px", cursor: "pointer" }}
+          >
+            退出登录
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main style={{ flex: 1, padding: "26px 32px", overflowY: "auto" }}>
+        {notice && (
+          <div style={{ marginBottom: 14, padding: "8px 14px", borderRadius: 8, background: "rgba(14,165,233,0.14)", border: "1px solid rgba(56,189,248,0.3)", color: "#7dd3fc", fontSize: 12 }}>
+            {notice}
+          </div>
+        )}
+
+        {tab === "customers" && (
+          <section>
+            <div style={{ marginBottom: 20 }}>
+              <h2 style={{ fontSize: 20, margin: 0 }}>客户列表</h2>
+              <p style={{ fontSize: 12, color: "#94a3b8", marginTop: 4 }}>
+                点击任意客户进入其可视化大屏管理；新建大屏时自动按该客户场站与子资产拓扑匹配语义角色。
+              </p>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", gap: 16 }}>
+              {customers.map((c) => {
+                const totalDevs = c.sites.reduce((acc, s) => acc + s.deviceCount, 0);
+                return (
+                  <div
+                    key={c.id}
+                    onClick={() => {
+                      setSelectedCustomerId(c.id);
+                      setTab("customer-dashboards");
+                    }}
+                    style={{
+                      background: "#0f172a",
+                      border: "1px solid #1e293b",
+                      borderRadius: 12,
+                      padding: 16,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 4, border: "1px solid #0284c7", color: "#38bdf8" }}>
+                        🏢 {c.industry}
+                      </span>
+                      <span style={{ fontSize: 12, color: "#94a3b8" }}>{c.dashboard_count} 个大屏</span>
+                    </div>
+                    <div style={{ fontSize: 16, fontWeight: 700, margin: "10px 0 6px" }}>{c.title}</div>
+                    <div style={{ fontSize: 12, color: "#94a3b8" }}>
+                      默认首页：<strong style={{ color: "#cbd5e1" }}>{c.default_dashboard_title ?? "未设定"}</strong>
+                    </div>
+                    <div style={{ fontSize: 11, color: "#64748b", marginTop: 6 }}>
+                      场站 {c.sites.length} 个 · 纳管设备 {totalDevs} 台 · 点击管理大屏 →
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {tab === "customer-dashboards" && activeCustomer && (
+          <section>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => setTab("customers")}
+                  style={{ background: "#1e293b", color: "#f8fafc", border: "1px solid #334155", borderRadius: 6, padding: "6px 12px", cursor: "pointer" }}
+                >
+                  ← 返回客户列表
+                </button>
+                <h2 style={{ fontSize: 20, margin: 0 }}>{activeCustomer.title} · 可视化大屏管理</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => openWizard(activeCustomer.id)}
+                style={{ background: "#7c3aed", color: "#fff", border: "none", borderRadius: 8, padding: "8px 16px", fontWeight: 600, cursor: "pointer" }}
+              >
+                + 新建大屏
+              </button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", gap: 16 }}>
+              {dashboards
+                .filter((d) => d.kind === "instance" && d.customer_id === activeCustomer.id)
+                .map((d) => {
+                  const isDef = activeCustomer.default_dashboard_id === d.id;
+                  return (
+                    <div
+                      key={d.id}
+                      style={{
+                        background: "#0f172a",
+                        border: `1px solid ${isDef ? "#0284c7" : "#1e293b"}`,
+                        borderRadius: 12,
+                        padding: 16,
+                        display: "flex",
+                        flexDirection: "column",
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            padding: "2px 8px",
+                            borderRadius: 4,
+                            border: `1px solid ${isDef ? "#d97706" : "#334155"}`,
+                            color: isDef ? "#fbbf24" : "#94a3b8",
+                          }}
+                        >
+                          {isDef ? "⭐ 客户默认首页" : "实例大屏"}
+                        </span>
+                        <span style={{ fontSize: 11, color: "#64748b" }}>v{d.revision}</span>
+                      </div>
+                      <div style={{ fontSize: 15, fontWeight: 700, margin: "10px 0 6px" }}>{d.title}</div>
+                      <div style={{ fontSize: 11, color: "#94a3b8", flex: 1 }}>来源模板：{d.source_template_id ?? "--"}</div>
+                      <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
+                        <button
+                          type="button"
+                          onClick={() => onEnterDashboard(d.id, false)}
+                          style={{ flex: 1, background: "#7c3aed", color: "#fff", border: "none", borderRadius: 6, padding: "6px 10px", cursor: "pointer" }}
+                        >
+                          ✨ 进入设计
+                        </button>
+                        {!isDef && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void studioApi.setCustomerDefaultDashboard(activeCustomer.id, d.id, auth).then(() => refreshAll())
+                            }
+                            style={{ background: "#1e293b", color: "#e2e8f0", border: "1px solid #334155", borderRadius: 6, padding: "6px 10px", cursor: "pointer" }}
+                          >
+                            设为默认
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void studioApi.deleteDashboard(d.id, auth).then(() => refreshAll())}
+                          style={{ background: "#dc2626", color: "#fff", border: "none", borderRadius: 6, padding: "6px 10px", cursor: "pointer" }}
+                        >
+                          删除
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          </section>
+        )}
+
+        {tab === "templates" && (
+          <section>
+            <div style={{ marginBottom: 20 }}>
+              <h2 style={{ fontSize: 20, margin: 0 }}>声明式基线模板库</h2>
+              <p style={{ fontSize: 12, color: "#94a3b8", marginTop: 4 }}>
+                所有模板仅声明区域槽位与语义角色契约，不含任何具体设备 ID；支持从成熟实例一键脱敏沉淀。
+              </p>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", gap: 16 }}>
+              {templates.map((t) => (
+                <div key={t.id} style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12, padding: 16, display: "flex", flexDirection: "column" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 4, border: "1px solid #16a34a", color: "#4ade80" }}>
+                      {t.source_template_id ? "🌟 实例沉淀模板 · 只读" : "基线模板 · 只读"}
+                    </span>
+                    <span style={{ fontSize: 11, color: "#64748b" }}>v{t.revision}</span>
+                  </div>
+                  <div style={{ fontSize: 15, fontWeight: 700, margin: "10px 0 6px" }}>{t.title}</div>
+                  <div style={{ fontSize: 12, color: "#94a3b8", lineHeight: 1.5, flex: 1 }}>
+                    基于此模板新建客户大屏时，将自动按所选场站与分区匹配真实设备并绑定 3D 视口。
+                  </div>
+                  <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                    <button
+                      type="button"
+                      onClick={() => openWizard(customers[0]?.id, t.id)}
+                      style={{ flex: 1, background: "#0284c7", color: "#fff", border: "none", borderRadius: 6, padding: "6px 10px", cursor: "pointer" }}
+                    >
+                      基于此模板新建大屏
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onEnterDashboard(t.id, false)}
+                      style={{ background: "#1e293b", color: "#e2e8f0", border: "1px solid #334155", borderRadius: 6, padding: "6px 12px", cursor: "pointer" }}
+                    >
+                      预览
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {tab === "settings" && (
+          <section>
+            <div style={{ marginBottom: 20 }}>
+              <h2 style={{ fontSize: 20, margin: 0 }}>系统基础设置</h2>
+              <p style={{ fontSize: 12, color: "#94a3b8", marginTop: 4 }}>
+                统一配置 AI 双轨构建大模型接口（未填 Key 时自动回退内置引擎；场站电价等业务属性由平台服务端属性动态注入）。
+              </p>
+            </div>
+            <div style={{ maxWidth: 540, background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12, padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
+              <div>
+                <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>API Base URL</div>
+                <input
+                  value={settings.llm_base_url}
+                  onChange={(e) => setSettings({ ...settings, llm_base_url: e.target.value })}
+                  style={{ width: "100%", padding: "8px 10px", background: "#020617", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }}
+                />
+              </div>
+              <div>
+                <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>API Key</div>
+                <input
+                  type="password"
+                  value={settings.llm_api_key}
+                  onChange={(e) => setSettings({ ...settings, llm_api_key: e.target.value })}
+                  placeholder="sk-..."
+                  style={{ width: "100%", padding: "8px 10px", background: "#020617", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }}
+                />
+              </div>
+              <div>
+                <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>模型名称（Model）</div>
+                <input
+                  value={settings.llm_model}
+                  onChange={(e) => setSettings({ ...settings, llm_model: e.target.value })}
+                  style={{ width: "100%", padding: "8px 10px", background: "#020617", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleSaveSettings()}
+                style={{ alignSelf: "flex-start", background: "#16a34a", color: "#fff", border: "none", borderRadius: 6, padding: "8px 20px", fontWeight: 600, cursor: "pointer" }}
+              >
+                保存系统设置
+              </button>
+            </div>
+          </section>
+        )}
+      </main>
+
+      {/* Dynamic Topology Create Wizard Modal */}
+      {wizardOpen && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 90,
+            background: "rgba(2,6,23,0.78)",
+            backdropFilter: "blur(6px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 20,
+          }}
+        >
+          <div style={{ width: 450, maxWidth: "100%", background: "#0f172a", border: "1px solid #7c3aed", borderRadius: 14, padding: 22, display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>新建客户可视化大屏（动态拓扑自动绑定）</div>
+            <div>
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>大屏名称</div>
+              <input
+                value={wizTitle}
+                onChange={(e) => setWizTitle(e.target.value)}
+                placeholder="例如：集中冷热源与供配电运行大屏"
+                style={{ width: "100%", padding: "7px 10px", background: "#020617", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }}
+              />
+            </div>
+            <div>
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>所属客户</div>
+              <select
+                value={wizCustomerId}
+                onChange={(e) => {
+                  const nextCid = e.target.value;
+                  setWizCustomerId(nextCid);
+                  const nextCust = customers.find((c) => c.id === nextCid);
+                  const nextSite = nextCust?.sites[0];
+                  setWizSiteId(nextSite?.id ?? "");
+                  setWizRegionId(nextSite?.regions[0]?.id ?? "");
+                }}
+                style={{ width: "100%", padding: "7px 10px", background: "#1e293b", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }}
+              >
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>{c.title}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>选择基线模板</div>
+              <select
+                value={wizTemplateId}
+                onChange={(e) => setWizTemplateId(e.target.value)}
+                style={{ width: "100%", padding: "7px 10px", background: "#1e293b", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }}
+              >
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>{t.title}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>选择场站（来自平台根资产）</div>
+              <select
+                value={wizSite?.id ?? ""}
+                onChange={(e) => {
+                  const sid = e.target.value;
+                  setWizSiteId(sid);
+                  const sObj = wizSites.find((s) => s.id === sid);
+                  setWizRegionId(sObj?.regions[0]?.id ?? sid);
+                }}
+                style={{ width: "100%", padding: "7px 10px", background: "#1e293b", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }}
+              >
+                {wizSites.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}（{s.type}）</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>选择分区域（来自场站 Contains 子资产树）</div>
+              <select
+                value={wizRegionId}
+                onChange={(e) => {
+                  const rid = e.target.value;
+                  setWizRegionId(rid);
+                  const rObj = wizRegions.find((r) => r.id === rid);
+                  if (rObj?.defaultSceneId) setWizSceneId(rObj.defaultSceneId);
+                }}
+                style={{ width: "100%", padding: "7px 10px", background: "#1e293b", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }}
+              >
+                {wizRegions.map((r) => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>初始 3D 实景模型（来自平台模型目录）</div>
+              <select
+                value={wizSceneId}
+                onChange={(e) => setWizSceneId(e.target.value)}
+                style={{ width: "100%", padding: "7px 10px", background: "#1e293b", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }}
+              >
+                {sceneCatalog.map((sc) => (
+                  <option key={sc.id} value={sc.id}>{sc.name}</option>
+                ))}
+              </select>
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <button
+                type="button"
+                onClick={() => void handleConfirmCreate()}
+                style={{ flex: 1, background: "#7c3aed", color: "#fff", border: "none", borderRadius: 6, padding: "8px 12px", fontWeight: 600, cursor: "pointer" }}
+              >
+                创建并进入设计
+              </button>
+              <button
+                type="button"
+                onClick={() => setWizardOpen(false)}
+                style={{ background: "#334155", color: "#fff", border: "none", borderRadius: 6, padding: "8px 14px", cursor: "pointer" }}
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
