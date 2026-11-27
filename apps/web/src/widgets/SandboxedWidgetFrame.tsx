@@ -53,7 +53,7 @@ function buildSandboxHtml(sourceCode: string, frameKey: string): string {
     };
     const formatNum = (v, d = 1) => Number.isFinite(Number(v)) ? Number(v).toFixed(d) : "--";
 
-    // ThingsBoard `standardKeys[].diagnosis` mode-aware evaluator (`metric-diagnosis.ts` parity)
+    // ThingsBoard standardKeys[].diagnosis mode-aware evaluator (metric-diagnosis.ts parity)
     const diagnose = (key, rawVal, sysMode = 0) => {
       const diag = diagByCode[key];
       const v = Number(rawVal);
