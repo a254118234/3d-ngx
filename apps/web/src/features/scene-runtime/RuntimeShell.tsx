@@ -8,6 +8,7 @@ import { WidgetOverlay, hasSummaryCard } from "../scene-widgets/WidgetOverlay";
 import { screenHasAnyTelemetry } from "../scene-widgets/widget-values";
 import { EngineManager } from "../../engine/core/EngineManager";
 import { getAsset, readAssetBuffer, resolveAssetUrl } from "../../services/asset/assetService";
+import { emptyGsplatHmiScene, isGsplatPathOrName } from "../../utils/gsplat-converter";
 import { useAppStore } from "../../stores/app.store";
 import { useDeviceStore } from "../../stores/device.store";
 import { useSceneStore } from "../../stores/scene.store";
@@ -89,9 +90,14 @@ export function RuntimeShell() {
     (async () => {
       const asset = await getAsset(id);
       if (!asset || cancelled) return;
-      setModelUrl(await resolveAssetUrl(asset));
-      const parsed = parseHmiGlb(await readAssetBuffer(id));
-      if (!cancelled) setHmi(parsed);
+      const resolvedUrl = await resolveAssetUrl(asset);
+      setModelUrl(resolvedUrl);
+      if (asset.type === "gsplat" || isGsplatPathOrName(resolvedUrl)) {
+        if (!cancelled) setHmi(emptyGsplatHmiScene(asset.name));
+      } else {
+        const parsed = parseHmiGlb(await readAssetBuffer(id));
+        if (!cancelled) setHmi(parsed);
+      }
     })();
     return () => { cancelled = true; };
   }, [document?.rootAssetId, setHmi]);

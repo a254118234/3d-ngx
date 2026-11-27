@@ -27,6 +27,7 @@ import {
 } from "@idt/data-adapter";
 import { ThemeToggle } from "../../theme/ThemeToggle";
 import { importAssetFile, importPublicModel, resolveAssetUrl, readAssetBuffer } from "../../services/asset/assetService";
+import { emptyGsplatHmiScene, isGsplatPathOrName } from "../../utils/gsplat-converter";
 import { attachHmiSnapshot } from "../../services/scene/sceneService";
 import { useAppStore } from "../../stores/app.store";
 import { useDeviceStore } from "../../stores/device.store";
@@ -358,9 +359,13 @@ export function EditorShell() {
         if (!asset || cancelled) return;
         const url = await resolveAssetUrl(asset);
         if (!cancelled) setModelUrl(url);
-        const buffer = await readAssetBuffer(id);
-        const parsed = parseHmiGlb(buffer);
-        if (!cancelled) setHmi(parsed);
+        if (asset.type === "gsplat" || isGsplatPathOrName(url)) {
+          if (!cancelled) setHmi(emptyGsplatHmiScene(asset.name));
+        } else {
+          const buffer = await readAssetBuffer(id);
+          const parsed = parseHmiGlb(buffer);
+          if (!cancelled) setHmi(parsed);
+        }
       } catch (error) {
         if (!cancelled) message.error(error instanceof Error ? error.message : "模型读取失败");
       }
@@ -420,8 +425,11 @@ export function EditorShell() {
 
   const importGlb = async (file: File) => {
     try {
-      setLoadState("正在解析 GLB…");
-      const parsed = await parseHmiGlb(await file.arrayBuffer());
+      const gsplat = isGsplatPathOrName(file.name);
+      setLoadState(gsplat ? "正在导入三维高斯泼溅模型…" : "正在解析 GLB…");
+      const parsed = gsplat
+        ? emptyGsplatHmiScene(file.name.replace(/\.[^.]+$/, ""))
+        : await parseHmiGlb(await file.arrayBuffer());
       const asset = await importAssetFile(file, { hmiName: parsed.name, bindables: parsed.bindables.length });
       await applyParsedScene(parsed, asset.id, parsed.name);
       let saved = false;
@@ -433,9 +441,11 @@ export function EditorShell() {
       }
       const objectCount = uniqueEntitiesFromParsed(parsed).length;
       message.success(
-        parsed.source === "hmi-extras"
-          ? `已从模型读取 ${objectCount} 个对象${saved ? "，并已自动保存" : ""}`
-          : `模型没有可用的画面文档${saved ? "，并已自动保存" : ""}`,
+        gsplat
+          ? `高斯泼溅实景模型已导入${saved ? "，并已自动保存" : ""}`
+          : parsed.source === "hmi-extras"
+            ? `已从模型读取 ${objectCount} 个对象${saved ? "，并已自动保存" : ""}`
+            : `模型没有可用的画面文档${saved ? "，并已自动保存" : ""}`,
       );
       setLoadState(saved ? "模型已导入并保存" : "模型已导入");
     } catch (error) {

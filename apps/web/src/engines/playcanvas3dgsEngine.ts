@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 import type { CameraPose, Scene3DItem, SpatialProxy } from "../core/schema";
+import { convertSplatBufferToPlyBuffer, isGsplatPathOrName, stripUrlHash } from "../utils/gsplat-converter";
 
 /**
  * LRU scene resource manager to prevent WebGL / 3DGS / GLB VRAM exhaustion across multi-scene switches.
@@ -147,16 +148,43 @@ export class PlayCanvas3DGSEngine {
     }
     this.sceneRoot.addChild(ground);
 
-    // Layer 1b: Load real binary glTF (.glb) via PlayCanvas native container loader when configured
+    // Layer 1b: Load real binary glTF (.glb) or 3DGS Gaussian Splatting (.splat/.ply) via PlayCanvas
     const modelUrl = scene.modelUrl || scene.splatUrl;
     if ((scene.modelType === "glb" || modelUrl.toLowerCase().endsWith(".glb")) && modelUrl) {
-      this.app.assets.loadFromUrl(modelUrl, "container", (err, asset) => {
+      this.app.assets.loadFromUrl(stripUrlHash(modelUrl), "container", (err, asset) => {
         if (err || !asset || !asset.resource) return;
         const container = asset.resource as pc.ContainerResource;
         const glbEntity = container.instantiateRenderEntity();
         glbEntity.setLocalScale(1.0, 1.0, 1.0);
         this.sceneRoot.addChild(glbEntity);
       });
+    } else if (modelUrl && (scene.modelType === "splat" || isGsplatPathOrName(modelUrl))) {
+      const cleanUrl = stripUrlHash(modelUrl);
+      void (async () => {
+        try {
+          let loadUrl = cleanUrl;
+          let revokeLater: string | null = null;
+          if (cleanUrl.toLowerCase().endsWith(".splat")) {
+            const resp = await fetch(cleanUrl);
+            if (!resp.ok) return;
+            const plyBuf = convertSplatBufferToPlyBuffer(await resp.arrayBuffer());
+            loadUrl = URL.createObjectURL(new Blob([plyBuf], { type: "application/octet-stream" }));
+            revokeLater = loadUrl;
+          }
+          const gsplatAsset = new pc.Asset(`gsplat_${Date.now()}`, "gsplat", { url: loadUrl, filename: "scene.ply" });
+          this.app.assets.add(gsplatAsset);
+          gsplatAsset.ready(() => {
+            if (revokeLater) URL.revokeObjectURL(revokeLater);
+            const splatEntity = new pc.Entity("gsplat-base");
+            splatEntity.addComponent("gsplat", { asset: gsplatAsset });
+            splatEntity.setLocalEulerAngles(180, 0, 0);
+            this.sceneRoot.addChild(splatEntity);
+          });
+          this.app.assets.load(gsplatAsset);
+        } catch {
+          // Keep ground + spatial proxies visible on fallback
+        }
+      })();
     }
 
     // Layer 2: Spatial Proxy volumes bound to IoT entity_id

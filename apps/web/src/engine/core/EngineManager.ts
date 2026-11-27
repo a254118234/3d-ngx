@@ -19,6 +19,7 @@ import {
   type AnimTrackLike,
 } from "../animation/track-mount";
 import { disposeSharedPicker } from "../interaction/PickingManager";
+import { convertSplatBufferToPlyBuffer, extractModelFileName, isGsplatPathOrName, stripUrlHash } from "../../utils/gsplat-converter";
 
 export interface LoadedModel {
   url: string;
@@ -177,6 +178,7 @@ export class EngineManager {
   private indicatorState = new Map<string, boolean>();
   private swingState = new Map<string, string>();
   private loadToken = 0;
+  private gsplatTempUrl: string | null = null;
 
   register(app: Application): void {
     if (this.app && this.app !== app) {
@@ -291,8 +293,51 @@ export class EngineManager {
     if (!app) throw new Error("引擎尚未初始化");
     const token = ++this.loadToken;
     this.disposeModel();
+    const cleanUrl = stripUrlHash(url);
 
-    const asset = new Asset(`model_${token}`, "container", { url });
+    if (isGsplatPathOrName(url)) {
+      let gsplatLoadUrl = cleanUrl;
+      const rawName = extractModelFileName(url);
+      let gsplatFileName = rawName.toLowerCase().endsWith(".sog") ? rawName : "scene.ply";
+
+      if (rawName.toLowerCase().endsWith(".splat") || rawName.toLowerCase().endsWith(".ksplat")) {
+        const resp = await fetch(cleanUrl);
+        if (!resp.ok) throw new Error(`高斯泼溅模型下载失败 (${resp.status})`);
+        const plyBuf = convertSplatBufferToPlyBuffer(await resp.arrayBuffer());
+        gsplatLoadUrl = URL.createObjectURL(new Blob([plyBuf], { type: "application/octet-stream" }));
+        this.gsplatTempUrl = gsplatLoadUrl;
+        gsplatFileName = `${rawName.replace(/\.[^.]+$/, "")}.ply`;
+      } else if (rawName.toLowerCase().endsWith(".ply")) {
+        gsplatFileName = rawName;
+      }
+
+      const gsplatAsset = new Asset(`gsplat_${token}`, "gsplat", { url: gsplatLoadUrl, filename: gsplatFileName });
+      app.assets.add(gsplatAsset);
+      await new Promise<void>((resolve, reject) => {
+        gsplatAsset.ready(() => resolve());
+        gsplatAsset.on("error", (err: unknown) => {
+          reject(err instanceof Error ? err : new Error("高斯泼溅模型解析失败"));
+        });
+        app.assets.load(gsplatAsset);
+      });
+      if (token !== this.loadToken) {
+        app.assets.remove(gsplatAsset);
+        gsplatAsset.unload();
+        throw new Error("模型加载已取消");
+      }
+      const root = new Entity("GSplatRoot");
+      root.addComponent("gsplat", { asset: gsplatAsset });
+      root.setLocalEulerAngles(180, 0, 0);
+      app.root.addChild(root);
+      const byName = new Map<string, Entity>([["GSplatRoot", root]]);
+      this.model = { url, asset: gsplatAsset, root, byName };
+      this.resizeToContainer();
+      this.fitCameraToModel(root);
+      this.scheduleOverviewFit();
+      return this.model;
+    }
+
+    const asset = new Asset(`model_${token}`, "container", { url: cleanUrl, filename: extractModelFileName(url) || "model.glb" });
     app.assets.add(asset);
 
     await new Promise<void>((resolve, reject) => {
@@ -379,6 +424,10 @@ export class EngineManager {
 
   disposeModel(): void {
     const app = this.app;
+    if (this.gsplatTempUrl) {
+      URL.revokeObjectURL(this.gsplatTempUrl);
+      this.gsplatTempUrl = null;
+    }
     if (this.model) {
       this.model.root.destroy();
       if (app) app.assets.remove(this.model.asset);
@@ -950,8 +999,10 @@ export class EngineManager {
     if (!camera) return;
     const box = aabbOf(root);
     if (!box) {
-      camera.setPosition(...DEFAULT_ENGINE_CONFIG.cameraPosition);
+      const [px, py, pz] = DEFAULT_ENGINE_CONFIG.cameraPosition;
+      camera.setPosition(px, py, pz);
       camera.lookAt(0, 0, 0);
+      syncOrbitCamera(camera, new Vec3(0, 0, 0), Math.hypot(px, py, pz));
       return;
     }
     const cx = (box.min[0] + box.max[0]) / 2;
@@ -1175,27 +1226,39 @@ function aabbOf(root: Entity): { min: [number, number, number]; max: [number, nu
   let found = false;
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  const mergeBox = (box?: { center?: { x: number; y: number; z: number }; halfExtents?: { x: number; y: number; z: number } } | null) => {
+    const c = box?.center;
+    const h = box?.halfExtents;
+    if (!c || !h) return;
+    if (!Number.isFinite(c.x) || !Number.isFinite(h.x)) return;
+    found = true;
+    min[0] = Math.min(min[0], c.x - h.x);
+    min[1] = Math.min(min[1], c.y - h.y);
+    min[2] = Math.min(min[2], c.z - h.z);
+    max[0] = Math.max(max[0], c.x + h.x);
+    max[1] = Math.max(max[1], c.y + h.y);
+    max[2] = Math.max(max[2], c.z + h.z);
+  };
   const walk = (node: Entity) => {
-    const render = (node as unknown as {
+    const typed = node as unknown as {
       render?: {
         meshInstances?: Array<{
           aabb?: { center?: { x: number; y: number; z: number }; halfExtents?: { x: number; y: number; z: number } };
         }>;
       };
-    }).render;
-    for (const mi of render?.meshInstances ?? []) {
-      const box = mi.aabb;
-      const c = box?.center;
-      const h = box?.halfExtents;
-      if (!c || !h) continue;
-      found = true;
-      min[0] = Math.min(min[0], c.x - h.x);
-      min[1] = Math.min(min[1], c.y - h.y);
-      min[2] = Math.min(min[2], c.z - h.z);
-      max[0] = Math.max(max[0], c.x + h.x);
-      max[1] = Math.max(max[1], c.y + h.y);
-      max[2] = Math.max(max[2], c.z + h.z);
+      gsplat?: {
+        customAabb?: { center?: { x: number; y: number; z: number }; halfExtents?: { x: number; y: number; z: number } };
+        instance?: {
+          meshInstance?: {
+            aabb?: { center?: { x: number; y: number; z: number }; halfExtents?: { x: number; y: number; z: number } };
+          };
+        };
+      };
+    };
+    for (const mi of typed.render?.meshInstances ?? []) {
+      mergeBox(mi.aabb);
     }
+    mergeBox(typed.gsplat?.instance?.meshInstance?.aabb ?? typed.gsplat?.customAabb);
     for (const child of node.children) walk(child as Entity);
   };
   walk(root);

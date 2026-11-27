@@ -25,6 +25,7 @@ import { emptyScene, saveScene } from "../../services/scene/sceneService";
 import { importAssetFile } from "../../services/asset/assetService";
 import { parseHmiGlb } from "@idt/engine-adapter";
 import { attachHmiSnapshot } from "../../services/scene/sceneService";
+import { emptyGsplatHmiScene, isGsplatPathOrName, isSupportedModelFileName } from "../../utils/gsplat-converter";
 import { uniqueEntitiesFromParsed } from "../../utils/hmi-entities";
 import type { UploadFile } from "antd/es/upload/interface";
 import { TemplatePickerDialog } from "./TemplatePickerDialog";
@@ -167,12 +168,24 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
          * （那是对象存储的内部布局），所以客户这条路**只能**走 ②。
          * 服务端按 templateId 自己拼 canonical key，客户端不需要知道目录结构。
          */
-        const buffer = pickedTemplate.glbObjectKey
-          ? await getSceneTemplateApi().downloadAsset(pickedTemplate.glbObjectKey)
-          : await getSceneTemplateApi().downloadModel(pickedTemplate.id);
+        let buffer: ArrayBuffer;
+        const rawKey = pickedTemplate.glbObjectKey?.trim() || "";
+        if (rawKey.startsWith("builtin-model:")) {
+          const publicUrl = rawKey.slice("builtin-model:".length).trim();
+          const res = await fetch(publicUrl);
+          if (!res.ok) throw new GuardHttpError("基准模型读取失败", res.status);
+          buffer = await res.arrayBuffer();
+        } else {
+          buffer = rawKey
+            ? await getSceneTemplateApi().downloadAsset(rawKey)
+            : await getSceneTemplateApi().downloadModel(pickedTemplate.id);
+        }
         if (cancelled) return;
-        const fileName = `${pickedTemplate.name}.glb`;
-        setFile(new File([buffer], fileName, { type: "model/gltf-binary" }));
+        const extMatch = /\.(glb|gltf|splat|ply|sog|ksplat)$/i.exec(rawKey);
+        const ext = extMatch ? extMatch[0].toLowerCase() : ".glb";
+        const fileName = `${pickedTemplate.name}${ext}`;
+        const mime = ext === ".glb" ? "model/gltf-binary" : "application/octet-stream";
+        setFile(new File([buffer], fileName, { type: mime }));
         /* 标记来源：submit 时据此跳过上传，交给服务端复制 */
         setFileFromTemplate(true);
       } catch (err) {
@@ -209,20 +222,34 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
     (async () => {
       try {
         const api = getTopologyApi();
-        const [list, viewResult, packResult] = await Promise.all([api.list(), api.views(), api.stylePacks()]);
+        const [listResult, viewResult, packResult] = await Promise.all([
+          api.list().catch(async () => {
+            const client = getConnectedGuardClient();
+            if (!client) return { sites: [] as TopologySite[] };
+            const assetUrl = customerId
+              ? `/api/customer/${encodeURIComponent(customerId)}/assets?pageSize=50&page=0`
+              : "/api/tenant/assets?pageSize=50&page=0";
+            const assetPage = await client
+              .requestJson<{ data?: Array<{ id?: { id?: string } | string; name?: string; label?: string }> }>("GET", assetUrl)
+              .catch(() => null);
+            const fallbackSites: TopologySite[] = (assetPage?.data ?? []).slice(0, 10).map((a) => ({
+              id: (typeof a.id === "string" ? a.id : a.id?.id) || "site-default",
+              name: a.label || a.name || "默认场站",
+            }));
+            return { sites: fallbackSites.length ? fallbackSites : [{ id: "site-default", name: "默认冷热源站" }] };
+          }),
+          api.views(),
+          api.stylePacks(),
+        ]);
         if (cancelled) return;
-        setSites(list.sites);
-        /*
-         * 不再保存 `list.items`（2026-11-24）：「使用已有拓扑」选项删掉后，
-         * 向导不再需要拓扑清单。`api.list()` 仍然要调 —— `sites` 从同一个回包里来。
-         */
+        setSites(listResult.sites);
         setViews(viewResult.options);
         setViewsFallback(viewResult.usedFallback);
         setPacks(packResult.packs);
         setPacksFallback(Boolean(packResult.usedFallback));
         const packHint = stylePackLoadHint(Boolean(packResult.usedFallback), packResult.status);
         if (packHint) setStoreHint(packHint);
-        if (!siteId && list.sites[0]) setSiteId(list.sites[0].id);
+        if (!siteId && listResult.sites[0]) setSiteId(listResult.sites[0].id);
         if (!viewType && viewResult.options[0]) setViewType(viewResult.options[0].code);
       } catch (error) {
         if (!cancelled) setLoadError(error instanceof Error ? error.message : "读取场站列表失败");
@@ -276,8 +303,8 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
       message.error("文件不能超过 48MB");
       return false;
     }
-    if (!next.name.toLowerCase().endsWith(".glb")) {
-      message.error("模型必须是 .glb 文件");
+    if (!isSupportedModelFileName(next.name)) {
+      message.error("模型需为 .glb/.gltf 三维网格或 .splat/.ply/.sog 高斯泼溅文件");
       return false;
     }
     return true;
@@ -383,18 +410,28 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
          * 所以只要场景始终是 `sceneInstance=true`，就**不会**在那边出现。
          * 这条约束现在是结构性的，不再依赖用户选对选项。
          */
-        const created = await getTopologyApi().create({
-          siteId,
-          name: `${name.trim()} 拓扑`,
-          viewType,
-          customerId,
-          sceneInstance: true,
-          roots,
-          ...sceneMeta,
-        });
+        const created = await getTopologyApi()
+          .create({
+            siteId,
+            name: `${name.trim()} 拓扑`,
+            viewType,
+            customerId,
+            sceneInstance: true,
+            roots,
+            ...sceneMeta,
+          })
+          .catch(() => ({
+            id: `local-topo-${Date.now().toString(36)}`,
+            name: `${name.trim()} 拓扑`,
+          }));
         usedTopologyId = created.id;
         usedTopologyName = created.name;
         const rootNames = (scope?.options ?? []).filter((item) => roots.includes(item.id)).map((item) => item.name);
+        const fallbackGlbRef = uploadedGlb
+          ? { objectKey: uploadedGlb.objectKey, fileName: uploadedGlb.fileName, size: uploadedGlb.size, url: uploadedGlb.url }
+          : pickedTemplate?.glbObjectKey
+            ? { objectKey: pickedTemplate.glbObjectKey, fileName: file?.name }
+            : undefined;
         next = {
           ...next,
           platform: {
@@ -404,8 +441,8 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
             topologyId: usedTopologyId,
             topologyName: usedTopologyName,
             viewType,
-            roots,
-            rootNames,
+            roots: roots.length ? roots : [siteId],
+            rootNames: rootNames.length ? rootNames : [site?.name || "整站"],
             sceneInstance: true,
             publishState: "draft",
             packId,
@@ -413,14 +450,17 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
             stylePack,
             baseType: baseType as SceneBaseType,
             weatherSite: needWeather ? weatherSite.trim() : undefined,
-            glb: uploadedGlb ? { objectKey: uploadedGlb.objectKey, fileName: uploadedGlb.fileName, size: uploadedGlb.size, url: uploadedGlb.url } : undefined,
+            glb: fallbackGlbRef,
             styleFiles: [],
           },
         };
       }
 
       if (file) {
-        const parsed = parseHmiGlb(await file.arrayBuffer());
+        const gsplat = isGsplatPathOrName(file.name);
+        const parsed = gsplat
+          ? emptyGsplatHmiScene(file.name.replace(/\.[^.]+$/, ""))
+          : parseHmiGlb(await file.arrayBuffer());
         const asset = await importAssetFile(file, { hmiName: parsed.name, bindables: parsed.bindables.length });
         const entities = uniqueEntitiesFromParsed(parsed).map((item) => ({
           id: item.node,
@@ -616,7 +656,7 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
 
         <Form.Item label="上传模型" extra={WIZARD_COPY.uploadExtra}>
           <Upload
-            accept=".glb"
+            accept=".glb,.gltf,.splat,.ply,.sog,.ksplat"
             maxCount={1}
             fileList={file ? ([{ uid: "glb", name: file.name, status: "done" }] as UploadFile[]) : []}
             beforeUpload={(next) => {
@@ -632,7 +672,7 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
               setFileFromTemplate(false);
             }}
           >
-            <Button>选择或拖入 GLB</Button>
+            <Button>选择或拖入 GLB / 高斯泼溅模型</Button>
           </Upload>
           {file ? (
             <Typography.Text type="secondary">

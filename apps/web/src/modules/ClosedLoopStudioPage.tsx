@@ -84,7 +84,7 @@ export function ClosedLoopStudioPage() {
     }
   }, [selectedEntityId, runtimeCtx]);
 
-  // Accumulate live trend points from semantic roles (prefer ThingsBoard standardKeys)
+  // Accumulate live trend points from semantic roles (prefer platform standardKeys)
   useEffect(() => {
     const meterId = runtimeCtx?.roles["inlet_meter"]?.[0]?.id;
     const chillerIds = runtimeCtx?.roles["heat_pump_units"]?.map((d) => d.id) ?? [];

@@ -13,8 +13,8 @@ export function AssetPanel({ onImport }: { onImport: (file: File) => void }) {
 
   return (
     <div style={{ padding: 8 }}>
-      <Upload accept=".glb,.gltf,.png,.jpg,.jpeg,.hdr" showUploadList={false} beforeUpload={(f) => { onImport(f); setTimeout(refresh, 300); return false; }}>
-        <Button size="small">导入文件</Button>
+      <Upload accept=".glb,.gltf,.splat,.ply,.sog,.ksplat,.png,.jpg,.jpeg,.hdr" showUploadList={false} beforeUpload={(f) => { onImport(f); setTimeout(refresh, 300); return false; }}>
+        <Button size="small">导入 GLB / 高斯泼溅模型</Button>
       </Upload>
       <List
         size="small"
