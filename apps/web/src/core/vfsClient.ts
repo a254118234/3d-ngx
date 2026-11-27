@@ -292,6 +292,69 @@ async function apiJson<T>(url: string, auth: AuthHeadersConfig, init?: RequestIn
   return (await res.json()) as T;
 }
 
+const DEFAULT_SCENE_CATALOG: SceneCatalogItem[] = [
+  { id: "scene-glb-park-001", name: "园区综合能源站 GLB 孪生场景", modelType: "glb", splatUrl: "", modelUrl: "/assets/models/tianjiao_park.glb" },
+  { id: "scene-park-001", name: "全园冷热源拓扑总览场景", modelType: "splat", splatUrl: "/assets/splats/park_overview.splat", modelUrl: "" },
+  { id: "scene-hospital-001", name: "院区风冷热泵机房场景", modelType: "splat", splatUrl: "/assets/splats/hospital_campus.splat", modelUrl: "" },
+  { id: "scene-chiller-001", name: "热泵水力与防冻环路场景", modelType: "splat", splatUrl: "/assets/splats/chiller_plant.splat", modelUrl: "" },
+];
+
+const FALLBACK_HEAT_PUMP_TEMPLATES: DashboardSummary[] = [
+  {
+    id: "dash-tpl-energy-001",
+    tenant_id: "tenant-001",
+    customer_id: null,
+    title: "风冷热泵冷热站群控标准模板",
+    kind: "template",
+    readonly: true,
+    source_template_id: null,
+    revision: 1,
+    updated_time: 1732700000000,
+  },
+  {
+    id: "dash-tpl-hydronic-001",
+    tenant_id: "tenant-001",
+    customer_id: null,
+    title: "风冷热泵水力温差与冬季乙二醇防冻模板",
+    kind: "template",
+    readonly: true,
+    source_template_id: null,
+    revision: 1,
+    updated_time: 1732700000000,
+  },
+  {
+    id: "dash-tpl-compressor-diag-001",
+    tenant_id: "tenant-001",
+    customer_id: null,
+    title: "风冷热泵涡旋压缩机与变频驱动诊断模板",
+    kind: "template",
+    readonly: true,
+    source_template_id: null,
+    revision: 1,
+    updated_time: 1732700000000,
+  },
+];
+
+async function safeApiJson<T>(url: string, auth: AuthHeadersConfig, init?: RequestInit): Promise<T | null> {
+  try {
+    return await apiJson<T>(url, auth, init);
+  } catch {
+    return null;
+  }
+}
+
+function unwrapTbId(raw: unknown): string {
+  if (typeof raw === "string") return raw.trim();
+  if (raw && typeof raw === "object" && "id" in raw && typeof (raw as { id?: unknown }).id === "string") {
+    return ((raw as { id: string }).id || "").trim();
+  }
+  return "";
+}
+
+function isEmptyTbCustomerId(cid: string | null | undefined): boolean {
+  return !cid || cid.startsWith("13814000-");
+}
+
 export const studioApi = {
   login: async (username: string, password: string): Promise<LoginSession> => {
     const res = await fetch("/api/auth/login", {
@@ -300,10 +363,56 @@ export const studioApi = {
       body: JSON.stringify({ username, password }),
     });
     if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { detail?: string };
-      throw new Error(data.detail || `登录失败 (${res.status})`);
+      const data = (await res.json().catch(() => ({}))) as { detail?: string; message?: string };
+      throw new Error(data.detail || data.message || `登录失败 (${res.status})`);
     }
-    return (await res.json()) as LoginSession;
+    const raw = (await res.json()) as Partial<LoginSession> & { token?: string; refreshToken?: string };
+    if (raw.role && raw.tenant_id) {
+      return raw as LoginSession;
+    }
+    // Pure ThingsBoard `/api/auth/login` returns `{token, refreshToken}` -> enrich via `GET /api/auth/user`
+    const userRes = await fetch("/api/auth/user", {
+      headers: raw.token ? { "X-Authorization": `Bearer ${raw.token}` } : {},
+    });
+    if (!userRes.ok) {
+      throw new Error(`获取用户信息失败 (${userRes.status})`);
+    }
+    const u = (await userRes.json()) as {
+      email?: string;
+      name?: string;
+      firstName?: string;
+      lastName?: string;
+      authority?: string;
+      tenantId?: unknown;
+      customerId?: unknown;
+    };
+    const role: UserRole = u.authority === "CUSTOMER_USER" ? "CUSTOMER_USER" : "TENANT_ADMIN";
+    const tenantId = unwrapTbId(u.tenantId) || "tenant-001";
+    const rawCid = unwrapTbId(u.customerId);
+    const customerId = isEmptyTbCustomerId(rawCid) ? null : rawCid;
+    const displayName = [u.firstName, u.lastName].filter(Boolean).join(" ").trim() || u.name || u.email || username;
+    let defaultDashId: string | null = null;
+    if (customerId && raw.token) {
+      const defRes = await fetch(`/api/energy/customers/${encodeURIComponent(customerId)}/default-scene`, {
+        headers: { "X-Authorization": `Bearer ${raw.token}` },
+      }).catch(() => null);
+      if (defRes?.ok) {
+        const defJson = (await defRes.json().catch(() => ({}))) as { topologyId?: string };
+        defaultDashId = defJson.topologyId || null;
+      }
+    }
+    return {
+      token: raw.token,
+      refreshToken: raw.refreshToken,
+      username: u.email || username,
+      role,
+      authority: u.authority || role,
+      tenant_id: tenantId,
+      customer_id: customerId,
+      actor: u.email || username,
+      display_name: displayName,
+      default_dashboard_id: defaultDashId,
+    };
   },
 
   getCoreDictionaries: (auth: AuthHeadersConfig) =>
@@ -320,22 +429,212 @@ export const studioApi = {
   listWidgetsBundles: (auth: AuthHeadersConfig) =>
     apiJson<Array<{ alias: string; title: string }>>("/api/widgetsBundles", auth),
 
-  listTenantCustomers: (auth: AuthHeadersConfig) =>
-    apiJson<TenantCustomerCard[]>("/api/tenant/customers", auth),
+  listDashboards: async (auth: AuthHeadersConfig): Promise<DashboardSummary[]> => {
+    const isTenant = auth.role === "TENANT_ADMIN";
+    const out: DashboardSummary[] = [];
+    const seen = new Set<string>();
+    const pushRow = (row: DashboardSummary) => {
+      if (!row.id || seen.has(row.id)) return;
+      seen.add(row.id);
+      out.push(row);
+    };
 
-  listSceneCatalog: (auth: AuthHeadersConfig) =>
-    apiJson<SceneCatalogItem[]>("/api/tenant/scene-catalog", auth),
+    if (isTenant) {
+      const tplRes =
+        (await safeApiJson<unknown>("/api/energy/scene-templates", auth)) ??
+        (await safeApiJson<unknown>("/api/energy/scene-template-options", auth));
+      const tplObj = tplRes && typeof tplRes === "object" ? (tplRes as Record<string, unknown>) : {};
+      const tplItems = Array.isArray(tplRes)
+        ? tplRes
+        : Array.isArray(tplObj.items)
+          ? tplObj.items
+          : Array.isArray(tplObj.data)
+            ? tplObj.data
+            : [];
+      for (const raw of tplItems) {
+        const r = raw as Record<string, unknown>;
+        const id = String(r.id || r.templateId || "").trim();
+        if (!id) continue;
+        pushRow({
+          id,
+          tenant_id: auth.tenantId,
+          customer_id: null,
+          title: String(r.label || r.displayName || r.name || r.title || id),
+          kind: "template",
+          readonly: true,
+          source_template_id: null,
+          revision: Number(r.revision || 1),
+          updated_time: Date.now(),
+        });
+      }
+    }
 
-  getTenantSettings: (auth: AuthHeadersConfig) =>
-    apiJson<TenantSettings>("/api/tenant/settings", auth),
+    const topoUrl = isTenant
+      ? "/api/energy/topologies?page=0&pageSize=100&sceneInstance=true"
+      : `/api/energy/topologies?page=0&pageSize=100&sceneInstance=true${auth.customerId ? `&customerId=${encodeURIComponent(auth.customerId)}` : ""}`;
+    const topoRes = await safeApiJson<unknown>(topoUrl, auth);
+    const topoObj = topoRes && typeof topoRes === "object" ? (topoRes as Record<string, unknown>) : {};
+    const topoItems = Array.isArray(topoRes)
+      ? topoRes
+      : Array.isArray(topoObj.items)
+        ? topoObj.items
+        : Array.isArray(topoObj.data)
+          ? topoObj.data
+          : [];
+    for (const raw of topoItems) {
+      const r = raw as Record<string, unknown>;
+      const id = String(r.id || "").trim();
+      if (!id) continue;
+      pushRow({
+        id,
+        tenant_id: auth.tenantId,
+        customer_id: (r.customerId as string | null) ?? auth.customerId ?? null,
+        title: String(r.name || r.title || id),
+        kind: "instance",
+        readonly: false,
+        source_template_id: (r.templateId as string | null) ?? null,
+        revision: Number(r.revision || 1),
+        updated_time: Date.now(),
+      });
+    }
 
-  updateTenantSettings: (settings: TenantSettings, auth: AuthHeadersConfig) =>
-    apiJson<{ status: string; settings: TenantSettings }>("/api/tenant/settings", auth, {
-      method: "PUT",
-      body: JSON.stringify(settings),
-    }),
+    // Fallback to ThingsBoard native `/api/tenant/dashboards` or `/api/customer/{id}/dashboards`
+    if (out.length === 0) {
+      const tbUrl = isTenant
+        ? "/api/tenant/dashboards?pageSize=100&page=0"
+        : `/api/customer/${encodeURIComponent(auth.customerId || "customer-001")}/dashboards?pageSize=100&page=0`;
+      const tbPage = await safeApiJson<{ data?: Array<Record<string, unknown>> }>(tbUrl, auth);
+      for (const d of tbPage?.data ?? []) {
+        const id = unwrapTbId(d.id);
+        if (!id) continue;
+        const assigned = Array.isArray(d.assignedCustomers) ? (d.assignedCustomers[0] as Record<string, unknown> | undefined) : undefined;
+        const assignedCid = assigned ? unwrapTbId(assigned.customerId) : "";
+        const title = String(d.title || d.name || id);
+        const isTpl = d.kind === "template" || Boolean(d.readonly) || title.startsWith("[模板]");
+        pushRow({
+          id,
+          tenant_id: auth.tenantId,
+          customer_id: assignedCid || (isTenant ? null : auth.customerId ?? null),
+          title,
+          kind: isTpl ? "template" : "instance",
+          readonly: isTpl,
+          source_template_id: (d.sourceTemplateId as string | null) ?? null,
+          revision: Number(d.revision || 1),
+          updated_time: Number(d.createdTime || Date.now()),
+        });
+      }
+    }
 
-  createCustomerDashboard: (
+    // Ensure Tenant Template Library always has baseline heat-pump templates even on a fresh bare ThingsBoard instance
+    if (isTenant && !out.some((d) => d.kind === "template")) {
+      for (const tpl of FALLBACK_HEAT_PUMP_TEMPLATES) {
+        pushRow({ ...tpl, tenant_id: auth.tenantId });
+      }
+    }
+    return out;
+  },
+
+  listTenantCustomers: async (auth: AuthHeadersConfig): Promise<TenantCustomerCard[]> => {
+    const [custPage, dashes] = await Promise.all([
+      safeApiJson<{ data?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>>("/api/customers?pageSize=100&page=0", auth).then(
+        async (res) => res ?? (await safeApiJson<{ data?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>>("/api/tenant/customers?pageSize=100&page=0", auth)),
+      ),
+      studioApi.listDashboards(auth),
+    ]);
+    const rawRows = Array.isArray(custPage) ? custPage : (custPage?.data ?? []);
+    const dashById = Object.fromEntries(dashes.map((d) => [d.id, d]));
+
+    return await Promise.all(
+      rawRows
+        .map((r) => ({
+          id: unwrapTbId(r.id),
+          title: String(r.title || r.name || "未命名客户"),
+          info: ((r.additionalInfo ?? r.additional_info ?? {}) as Record<string, unknown>) || {},
+        }))
+        .filter((c) => !isEmptyTbCustomerId(c.id))
+        .map(async (c) => {
+          const [assetsPage, devsPage, defScene] = await Promise.all([
+            safeApiJson<{ data?: Array<Record<string, unknown>> }>(`/api/customer/${encodeURIComponent(c.id)}/assets?pageSize=100&page=0`, auth),
+            safeApiJson<{ data?: Array<Record<string, unknown>> }>(`/api/customer/${encodeURIComponent(c.id)}/devices?pageSize=100&page=0`, auth),
+            safeApiJson<{ topologyId?: string; name?: string }>(`/api/energy/customers/${encodeURIComponent(c.id)}/default-scene`, auth),
+          ]);
+          const assets = assetsPage?.data ?? [];
+          const devs = devsPage?.data ?? [];
+          const siteAssets = assets.filter((a) => {
+            const t = String(a.type || "");
+            return t === "综合能源园区" || t === "场站分组" || t === "site";
+          });
+          const chosenSites = siteAssets.length > 0 ? siteAssets : assets.slice(0, 1);
+          const chosenIds = new Set(chosenSites.map((s) => unwrapTbId(s.id)));
+          const subAssets = assets.filter((a) => !chosenIds.has(unwrapTbId(a.id)));
+
+          const sites: CustomerSiteItem[] = chosenSites.map((s) => {
+            const sid = unwrapTbId(s.id);
+            const sname = String(s.label || s.name || sid);
+            const stype = String(s.type || "综合能源园区");
+            const regions: SiteRegionItem[] = [
+              { id: sid, name: `${sname} · 全区总览`, regionLabel: "全区总览", isFullSite: true, deviceCount: devs.length, defaultSceneId: "scene-glb-park-001" },
+              ...subAssets.map((sub) => {
+                const rid = unwrapTbId(sub.id);
+                const rname = String(sub.label || sub.name || rid);
+                return { id: rid, name: rname, regionLabel: rname, isFullSite: false, deviceCount: devs.length, defaultSceneId: "scene-glb-park-001" };
+              }),
+            ];
+            return { id: sid, name: sname, type: stype, deviceCount: devs.length, defaultSceneId: "scene-glb-park-001", regions };
+          });
+
+          const cDashes = dashes.filter((d) => d.kind === "instance" && d.customer_id === c.id);
+          const defId = defScene?.topologyId || (c.info.defaultDashboardId as string | undefined) || cDashes[0]?.id || null;
+          const defTitle = defId ? (dashById[defId]?.title ?? defScene?.name ?? null) : null;
+          return {
+            id: c.id,
+            title: c.title,
+            industry: String(c.info.industry || "风冷热泵与冷热源"),
+            default_dashboard_id: defId,
+            default_dashboard_title: defTitle,
+            dashboard_count: cDashes.length,
+            sites,
+          };
+        }),
+    );
+  },
+
+  listSceneCatalog: async (auth: AuthHeadersConfig): Promise<SceneCatalogItem[]> => {
+    const packRes = await safeApiJson<{ packs?: Array<{ id?: string; name?: string }> }>("/api/energy/topology-style-packs", auth);
+    if (packRes?.packs?.length) {
+      return DEFAULT_SCENE_CATALOG;
+    }
+    return DEFAULT_SCENE_CATALOG;
+  },
+
+  getTenantSettings: async (auth: AuthHeadersConfig): Promise<TenantSettings> => {
+    const tid = auth.tenantId || "tenant-001";
+    const attrs = await safeApiJson<Array<{ key: string; value: unknown }>>(
+      `/api/plugins/telemetry/TENANT/${encodeURIComponent(tid)}/values/attributes/SERVER_SCOPE?keys=llm_base_url,llm_api_key,llm_model`,
+      auth,
+    );
+    const kv = Object.fromEntries((attrs ?? []).map((a) => [a.key, String(a.value ?? "")]));
+    return {
+      llm_base_url: kv.llm_base_url || "https://api.deepseek.com/v1",
+      llm_api_key: kv.llm_api_key || "",
+      llm_model: kv.llm_model || "deepseek-chat",
+    };
+  },
+
+  updateTenantSettings: async (settings: TenantSettings, auth: AuthHeadersConfig): Promise<{ status: string; settings: TenantSettings }> => {
+    const tid = auth.tenantId || "tenant-001";
+    await apiJson<unknown>(
+      `/api/plugins/telemetry/TENANT/${encodeURIComponent(tid)}/attributes/SERVER_SCOPE`,
+      auth,
+      {
+        method: "POST",
+        body: JSON.stringify(settings),
+      },
+    );
+    return { status: "ok", settings };
+  },
+
+  createCustomerDashboard: async (
     payload: {
       customer_id: string;
       template_id: string;
@@ -347,32 +646,87 @@ export const studioApi = {
       active_scene_id: string;
     },
     auth: AuthHeadersConfig,
-  ) =>
-    apiJson<{
+  ) => {
+    const topoCreated = await safeApiJson<{
       id: string;
-      title: string;
-      auto_bind_report: { boundDeviceCount: number; roleSummary: Record<string, number> };
-    }>("/api/tenant/dashboards/create", auth, {
+      name?: string;
+      title?: string;
+      auto_bind_report?: { boundDeviceCount: number; roleSummary: Record<string, number> };
+    }>("/api/energy/topologies", auth, {
       method: "POST",
-      body: JSON.stringify(payload),
-    }),
+      body: JSON.stringify({
+        customerId: payload.customer_id,
+        templateId: payload.template_id,
+        name: payload.title,
+        siteId: payload.site_id,
+        siteName: payload.site_name,
+        roots: payload.root_asset_id ? [payload.root_asset_id] : [],
+        regionLabel: payload.region,
+        activeSceneId: payload.active_scene_id,
+        sceneInstance: true,
+      }),
+    });
+    if (topoCreated?.id) {
+      return {
+        id: topoCreated.id,
+        title: topoCreated.title || topoCreated.name || payload.title,
+        auto_bind_report: topoCreated.auto_bind_report ?? { boundDeviceCount: 0, roleSummary: {} },
+      };
+    }
+    const tbSaved = await apiJson<{ id: unknown; title?: string }>("/api/dashboard", auth, {
+      method: "POST",
+      body: JSON.stringify({
+        title: payload.title,
+        sourceTemplateId: payload.template_id,
+        assignedCustomers: [{ customerId: { id: payload.customer_id, entityType: "CUSTOMER" } }],
+        configuration: {
+          schemaVersion: "2.0.0",
+          meta: { name: payload.title, kind: "instance", readonly: false, revision: 1, sourceTemplateId: payload.template_id },
+          scope: { siteId: payload.site_id, siteName: payload.site_name, rootAssetId: payload.root_asset_id, regionLabel: payload.region },
+          widgets: [],
+        },
+      }),
+    });
+    return {
+      id: unwrapTbId(tbSaved.id),
+      title: tbSaved.title || payload.title,
+      auto_bind_report: { boundDeviceCount: 0, roleSummary: {} },
+    };
+  },
 
-  deleteDashboard: (dashboardId: string, auth: AuthHeadersConfig) =>
-    apiJson<{ deleted: boolean; id: string }>(`/api/dashboard/${encodeURIComponent(dashboardId)}`, auth, {
-      method: "DELETE",
-    }),
+  deleteDashboard: async (dashboardId: string, auth: AuthHeadersConfig) => {
+    const topoDel = await safeApiJson<{ deleted?: boolean; ok?: boolean }>(
+      `/api/energy/topologies/${encodeURIComponent(dashboardId)}`,
+      auth,
+      { method: "DELETE" },
+    );
+    if (!topoDel) {
+      await apiJson<unknown>(`/api/dashboard/${encodeURIComponent(dashboardId)}`, auth, { method: "DELETE" });
+    }
+    return { deleted: true, id: dashboardId };
+  },
 
-  setCustomerDefaultDashboard: (customerId: string, dashboardId: string, auth: AuthHeadersConfig) =>
-    apiJson<{ customer_id: string; default_dashboard_id: string; dashboard_title: string }>(
-      `/api/customer/${encodeURIComponent(customerId)}/default-dashboard`,
+  setCustomerDefaultDashboard: async (customerId: string, dashboardId: string, auth: AuthHeadersConfig) => {
+    const res = await safeApiJson<{ topologyId?: string }>(
+      `/api/energy/customers/${encodeURIComponent(customerId)}/default-scene`,
       auth,
       {
         method: "PUT",
-        body: JSON.stringify({ dashboard_id: dashboardId }),
+        body: JSON.stringify({ topologyId: dashboardId }),
       },
-    ),
-
-  listDashboards: (auth: AuthHeadersConfig) => apiJson<DashboardSummary[]>("/api/dashboards", auth),
+    );
+    if (!res) {
+      await apiJson<unknown>(
+        `/api/plugins/telemetry/CUSTOMER/${encodeURIComponent(customerId)}/attributes/SERVER_SCOPE`,
+        auth,
+        {
+          method: "POST",
+          body: JSON.stringify({ defaultSceneTopologyId: dashboardId }),
+        },
+      );
+    }
+    return { customer_id: customerId, default_dashboard_id: dashboardId, dashboard_title: dashboardId };
+  },
 
   getDashboard: (dashboardId: string, auth: AuthHeadersConfig) =>
     apiJson<DashboardDetail>(`/api/dashboard/${encodeURIComponent(dashboardId)}`, auth),

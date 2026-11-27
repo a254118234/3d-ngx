@@ -32,22 +32,38 @@ function customerId(row: ThingsBoardCustomer): string | undefined {
   return undefined;
 }
 
-/** 使用平台已有客户列表接口，不在 3D-NGX 另造客户库。 */
+/** 使用平台已有客户列表接口，不在 3D-NGX 另造客户库。若网关仅暴露 /api/tenant/customers 分页则自动兜底。 */
 export async function listPlatformCustomers(client: GuardClient): Promise<PlatformCustomer[]> {
   const rows: PlatformCustomer[] = [];
   const pageSize = 100;
+  let baseEndpoint = "/api/customers";
   for (let page = 0; page < 50; page += 1) {
-    const result = await client.requestJson<ThingsBoardPage<ThingsBoardCustomer>>(
-      "GET",
-      `/api/customers?pageSize=${pageSize}&page=${page}`,
-    );
-    const data = result?.data ?? [];
+    let result: ThingsBoardPage<ThingsBoardCustomer> | ThingsBoardCustomer[] | undefined;
+    try {
+      result = await client.requestJson<ThingsBoardPage<ThingsBoardCustomer> | ThingsBoardCustomer[]>(
+        "GET",
+        `${baseEndpoint}?pageSize=${pageSize}&page=${page}`,
+      );
+    } catch (error) {
+      const status = (error as { status?: number } | null)?.status;
+      if (page === 0 && baseEndpoint === "/api/customers" && status === 404) {
+        baseEndpoint = "/api/tenant/customers";
+        result = await client.requestJson<ThingsBoardPage<ThingsBoardCustomer> | ThingsBoardCustomer[]>(
+          "GET",
+          `${baseEndpoint}?pageSize=${pageSize}&page=${page}`,
+        );
+      } else {
+        throw error;
+      }
+    }
+    const data = Array.isArray(result) ? result : (result?.data ?? []);
     for (const row of data) {
       const id = customerId(row);
       if (!id) continue;
       rows.push({ id, name: row.title || row.name || id });
     }
-    if (!result?.hasNext || data.length === 0) break;
+    const hasNext = Array.isArray(result) ? false : Boolean(result?.hasNext);
+    if (!hasNext || data.length === 0) break;
   }
   return rows;
 }
