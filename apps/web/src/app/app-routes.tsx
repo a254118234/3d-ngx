@@ -9,6 +9,7 @@ import { SelectCustomerPage } from "../pages/entry/SelectCustomerPage";
 import { CustomerScenesPage } from "../pages/entry/CustomerScenesPage";
 import { TemplatesPage } from "../pages/templates/TemplatesPage";
 import { DefaultRuntimePage } from "../pages/entry/DefaultRuntimePage";
+import { ClosedLoopStudioPage } from "../modules/ClosedLoopStudioPage";
 import { AppErrorPage } from "./AppErrorPage";
 
 function childPath(absolute: string): string {
@@ -16,6 +17,11 @@ function childPath(absolute: string): string {
 }
 
 export const appRouteObjects: RouteObject[] = [
+  {
+    path: "/closed-loop",
+    errorElement: <AppErrorPage />,
+    element: <ClosedLoopStudioPage />,
+  },
   {
     path: routes.login,
     errorElement: <AppErrorPage />,
