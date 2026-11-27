@@ -185,20 +185,26 @@ export function TenantConsolePanel({
   const [wizSceneId, setWizSceneId] = useState("");
 
   const refreshAll = useCallback(async () => {
-    const [custs, dashes, scenes, cfg] = await Promise.all([
+    const [custRes, dashRes, sceneRes, cfgRes] = await Promise.allSettled([
       studioApi.listTenantCustomers(auth),
       studioApi.listDashboards(auth),
       studioApi.listSceneCatalog(auth),
       studioApi.getTenantSettings(auth),
     ]);
-    setCustomers(custs);
-    setDashboards(dashes);
-    setSceneCatalog(scenes);
-    setSettings(cfg);
+    if (custRes.status === "fulfilled") setCustomers(custRes.value);
+    if (dashRes.status === "fulfilled") setDashboards(dashRes.value);
+    if (sceneRes.status === "fulfilled") setSceneCatalog(sceneRes.value);
+    if (cfgRes.status === "fulfilled") setSettings(cfgRes.value);
+    if (custRes.status === "rejected" && dashRes.status === "rejected") {
+      const reason = custRes.reason instanceof Error ? custRes.reason.message : String(custRes.reason);
+      setNotice(`加载失败：${reason}`);
+    } else {
+      setNotice("");
+    }
   }, [auth]);
 
   useEffect(() => {
-    void refreshAll().catch((err) => setNotice(`加载失败：${err instanceof Error ? err.message : String(err)}`));
+    void refreshAll();
   }, [refreshAll]);
 
   const templates = dashboards.filter((d) => d.kind === "template" || d.readonly);

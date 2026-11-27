@@ -4,10 +4,13 @@ import { useNavigate } from "react-router-dom";
 import type { UploadFile } from "antd/es/upload/interface";
 import {
   STYLE_PACK_FALLBACK,
+  getConnectedGuardClient,
   getGuardStatus,
   getProviderKind,
   getSceneTemplateApi,
   getTopologyApi,
+  isSceneStorageUnmounted,
+  listBuiltinScreenTemplates,
   type SceneTemplateCard,
   type TopologyStylePack,
 } from "@idt/data-adapter";
@@ -78,6 +81,55 @@ export function TemplatesPage() {
       setRows(await getSceneTemplateApi().list());
       setError(null);
     } catch (err) {
+      if (isSceneStorageUnmounted(err)) {
+        try {
+          setRows(await getSceneTemplateApi().options());
+          setError(null);
+          return;
+        } catch (optErr) {
+          if (isSceneStorageUnmounted(optErr)) {
+            const client = getConnectedGuardClient();
+            const fallbackCards: SceneTemplateCard[] = [];
+            if (client) {
+              const tbPage = await client
+                .requestJson<{ data?: Array<{ id?: { id?: string } | string; title?: string; name?: string; kind?: string; readonly?: boolean }> }>(
+                  "GET",
+                  "/api/tenant/dashboards?pageSize=100&page=0",
+                )
+                .catch(() => null);
+              for (const d of tbPage?.data ?? []) {
+                const did = typeof d.id === "string" ? d.id : d.id?.id;
+                const title = d.title || d.name || did || "";
+                if (!did) continue;
+                if (d.kind === "template" || d.readonly || title.startsWith("[模板]")) {
+                  fallbackCards.push({
+                    id: did,
+                    name: title.replace(/^\[模板\]\s*/, ""),
+                    templateVersion: "1.0.0",
+                    stylePack: "hvac-hud-v1@1.0.0",
+                    hasModel: true,
+                  });
+                }
+              }
+            }
+            if (fallbackCards.length === 0) {
+              for (const builtin of listBuiltinScreenTemplates()) {
+                fallbackCards.push({
+                  id: builtin.id,
+                  name: builtin.name,
+                  description: builtin.description,
+                  templateVersion: String(builtin.version || "1.0.0"),
+                  stylePack: "hvac-hud-v1@1.0.0",
+                  hasModel: false,
+                });
+              }
+            }
+            setRows(fallbackCards);
+            setError(null);
+            return;
+          }
+        }
+      }
       setRows([]);
       setError(err instanceof Error && err.message ? err.message : "读取模板库失败");
     } finally {
