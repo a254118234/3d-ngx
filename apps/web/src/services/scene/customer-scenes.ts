@@ -13,6 +13,7 @@ import {
   type TopologyCard,
 } from "@idt/data-adapter";
 import type { SceneDocument } from "@idt/shared-types";
+import { ensureBaselineCustomerScenes } from "./baseline-customer-scenes";
 import { listLocalScenesForCustomer } from "./sceneService";
 
 export interface CustomerSceneRow {
@@ -139,38 +140,9 @@ export async function listCustomerScenes(customerId: string): Promise<CustomerSc
     const listed = await getTopologyApi().listAll({ customerId, sceneInstance: true });
     items = listed.items;
   } catch (error) {
-    if (isSceneStorageUnmounted(error) && client) {
-      try {
-        const tbPage = await client.requestJson<{
-          data?: Array<{
-            id?: { id?: string } | string;
-            title?: string;
-            name?: string;
-            kind?: string;
-            readonly?: boolean;
-          }>;
-        }>("GET", `/api/customer/${encodeURIComponent(customerId)}/dashboards?pageSize=100&page=0`);
-        items = (tbPage?.data ?? [])
-          .filter((d) => d.kind !== "template" && !d.readonly)
-          .map((d) => {
-            const did = typeof d.id === "string" ? d.id : d.id?.id || "";
-            return {
-              id: did,
-              name: d.title || d.name || did,
-              customerId,
-              sceneInstance: true,
-              publishState: "published",
-              roots: [did],
-              rootNames: ["整站"],
-              packVersion: "1.0.0",
-            } satisfies TopologyCard;
-          })
-          .filter((c) => Boolean(c.id));
-        sourceError = undefined;
-      } catch {
-        items = [];
-        sourceError = undefined;
-      }
+    if (isSceneStorageUnmounted(error)) {
+      items = [];
+      sourceError = undefined;
     } else {
       items = [];
       sourceError = error instanceof Error && error.message ? error.message : "暂时无法读取平台上的场景列表";
@@ -198,7 +170,13 @@ export async function listCustomerScenes(customerId: string): Promise<CustomerSc
     twoDTotal: twoDForCustomer.length,
     otherSceneTotal: items.filter((item) => item.customerId && item.customerId !== customerId && isSceneInstanceCard(item)).length,
   };
-  const local = await listLocalScenesForCustomer(customerId);
+  let local = await listLocalScenesForCustomer(customerId);
+  if (sceneCards.length === 0 && local.length === 0 && typeof window !== "undefined" && import.meta.env?.MODE !== "test") {
+    const seeded = await ensureBaselineCustomerScenes(customerId);
+    if (seeded.length > 0) {
+      local = await listLocalScenesForCustomer(customerId);
+    }
+  }
   const rows = mergeCustomerSceneRows(items, local, customerId, storageAvailable);
   return sourceError ? { rows, sourceError, stats } : { rows, stats };
 }

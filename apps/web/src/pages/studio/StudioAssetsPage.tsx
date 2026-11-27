@@ -18,7 +18,7 @@ export function StudioAssetsPage() {
             <p className="page-sub">GLB/GLTF 优先，高斯溅射与网格模型分开处理。文件保存在本机浏览器。</p>
           </div>
           <Upload
-            accept=".glb,.gltf,.png,.jpg,.jpeg,.hdr,.ply"
+            accept=".glb,.gltf,.splat,.ply,.sog,.ksplat,.png,.jpg,.jpeg,.hdr"
             showUploadList={false}
             beforeUpload={async (file) => {
               try {

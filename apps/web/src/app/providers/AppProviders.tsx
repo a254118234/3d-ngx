@@ -28,6 +28,8 @@ export function AppProviders({ children }: PropsWithChildren) {
         /* 恢复失败保持未登录，由登录页承接，不在整页拉警报 */
       }
       try {
+        const { ensureBaselineModelAssets } = await import("../../services/asset/assetService");
+        await ensureBaselineModelAssets();
         await listDevices();
         await useDeviceStore.getState().refresh();
       } catch {
