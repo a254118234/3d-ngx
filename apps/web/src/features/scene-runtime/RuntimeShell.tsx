@@ -1,13 +1,26 @@
-
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { parseHmiGlb } from "@idt/engine-adapter";
-import { decideObjectClick, getConnectedGuardClient, getGuardStatus, getProviderKind, resolveSceneJumps, type SceneJumpLink, type SceneJumpTarget } from "@idt/data-adapter";
+import {
+  decideObjectClick,
+  getConnectedGuardClient,
+  getGuardStatus,
+  getProviderKind,
+  resolveSceneJumps,
+  type SceneJumpLink,
+  type SceneJumpTarget,
+} from "@idt/data-adapter";
 import { EngineViewport } from "../../engine/react/EngineViewport";
 import { WidgetOverlay, hasSummaryCard } from "../scene-widgets/WidgetOverlay";
 import { screenHasAnyTelemetry } from "../scene-widgets/widget-values";
-import { EngineManager } from "../../engine/core/EngineManager";
+import { EngineManager, type HvacZonePreset, type PipeLookMode } from "../../engine/core/EngineManager";
 import { getAsset, readAssetBuffer, resolveAssetUrl } from "../../services/asset/assetService";
+import {
+  SX5H_CAMPUS_INSTANCE_ID,
+  SX5H_CHILLER_INSTANCE_ID,
+  buildRationalizedSceneWidgets,
+} from "../../services/scene/baseline-customer-scenes";
+import { autoBindHmiSchemaToDevices } from "../../services/scene/hmi-schema-binder";
 import { emptyGsplatHmiScene, isGsplatPathOrName } from "../../utils/gsplat-converter";
 import { useAppStore } from "../../stores/app.store";
 import { useDeviceStore } from "../../stores/device.store";
@@ -26,6 +39,19 @@ import { useAuthSession } from "../../auth/AuthSession";
 import { HudSkinProvider } from "../../theme/HudSkin";
 import { sceneSurfaceChrome } from "./runtime-surface";
 import { RuntimeChrome } from "./RuntimeChrome";
+import {
+  fetchRemoteTransitionConfig,
+  readCachedTransitionConfig,
+} from "../../services/transition/transition-registry";
+import {
+  SciFiSceneTransition,
+  consumePendingSciFiWarp,
+  ensureInitialEnterWarp,
+  writePendingSciFiWarp,
+  type SciFiTransitionDirection,
+  type SciFiTransitionPhase,
+} from "./SciFiSceneTransition";
+import { UnitManualDrawer } from "./UnitManualDrawer";
 import { useWeatherPlace } from "./useWeatherPlace";
 import { ViewportFrame } from "./ViewportFrame";
 import {
@@ -60,32 +86,108 @@ export function RuntimeShell() {
   const [choices, setChoices] = useState<SceneJumpTarget[] | null>(null);
   const [focusWidgetId, setFocusWidgetId] = useState<string | null>(null);
   const [jumpLinks, setJumpLinks] = useState<SceneJumpLink[]>([]);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [pipeLook, setPipeLook] = useState<PipeLookMode>("solid");
+  const [flowEnabled, setFlowEnabled] = useState(true);
+  const [activeZone, setActiveZone] = useState<HvacZonePreset>("overview");
+  const [isolatedNode, setIsolatedNode] = useState<string | null>(null);
+  const [warpOverlay, setWarpOverlay] = useState<{
+    phase: SciFiTransitionPhase;
+    targetName: string;
+    direction: SciFiTransitionDirection;
+    animationId?: string;
+    startedAt?: number;
+    durationMs?: number;
+  } | null>(null);
+  const warpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const customerId = document?.platform?.customerId || sessionCustomerId;
-  /*
-   * ★ 场景 id 以 **URL 为准**，不是 document（2026-11-23 实测修正）。
-   *
-   * <h3>为什么</h3>
-   *
-   * <p>场景文档优先从 IndexedDB 读（本地缓存）。旧缓存里的
-   * `platform.topologyId` 可能是 null —— 因为早期版本没写这个字段。
-   *
-   * <p>后果是连锁的：`topologyId` 为 null →
-   * 「同组场景导航」不工作、「风格套装规则」查不到（回落到默认值）。
-   * 表现为「套装配了但没生效」，而代码链路全是对的。
-   *
-   * <p>URL 的 `:sceneId` 才是"我现在打开的是哪个场景"的权威来源 ——
-   * 它是用户点进来的那个链接，不可能和缓存不一致。
-   */
   const routeParams = useParams<{ sceneId?: string }>();
   const topologyId = routeParams.sceneId ?? document?.platform?.topologyId;
-  const sceneName = visibleSceneLabel(document?.platform?.topologyName || document?.scene.name, document?.platform?.rootNames, document?.platform?.topologyId);
+  const sceneName = visibleSceneLabel(
+    document?.platform?.topologyName || document?.scene.name,
+    document?.platform?.rootNames,
+    document?.platform?.topologyId,
+  );
 
-  useEffect(() => { if (ready) void refresh(); }, [ready, refresh]);
+  const isCampusScene = Boolean(
+    topologyId === SX5H_CAMPUS_INSTANCE_ID ||
+      (/院区|医院/i.test(sceneName) && !/机柜|机组/i.test(sceneName)),
+  );
+  const isChillerScene = Boolean(
+    topologyId === SX5H_CHILLER_INSTANCE_ID ||
+      (/机柜|机组|热泵/i.test(sceneName) && !/院区总览/i.test(sceneName)),
+  );
+
+  const sceneNameRef = useRef(sceneName);
+  sceneNameRef.current = sceneName;
+  const handleWarpComplete = useCallback(() => setWarpOverlay(null), []);
+
+  useEffect(() => {
+    void fetchRemoteTransitionConfig();
+    return () => {
+      if (warpTimerRef.current) clearTimeout(warpTimerRef.current);
+    };
+  }, []);
+
+  /* 切换场景时重置管道三态、水流开关与单体隔离状态 */
+  useEffect(() => {
+    setPipeLook("solid");
+    setFlowEnabled(true);
+    setActiveZone("overview");
+    setIsolatedNode(null);
+    EngineManager.instance.setIsolatedNode(null);
+    EngineManager.instance.setPipeLook("solid");
+    EngineManager.instance.setFlowMasterEnabled(true);
+  }, [topologyId]);
+
+  /* 进入场景或切换场景时，完整续播 3 秒（或系统设置指定时长）的科技感智能装配过渡动画 */
+  useEffect(() => {
+    if (!topologyId) return;
+    const defaultLabel =
+      sceneNameRef.current ||
+      (topologyId === SX5H_CHILLER_INSTANCE_ID
+        ? "山西省第五人民医院 · 风冷热泵冷热机柜组"
+        : "山西省第五人民医院 · 院区冷热源总览");
+    const incoming =
+      consumePendingSciFiWarp(topologyId) ?? ensureInitialEnterWarp(topologyId, defaultLabel);
+    if (!incoming) return;
+    consumePendingSciFiWarp(topologyId);
+    const totalMs = Math.max(1500, incoming.durationMs || 3000);
+    const remainMs = Math.max(360, totalMs - (Date.now() - incoming.startedAt));
+    setWarpOverlay({
+      phase: "reveal",
+      targetName: incoming.targetName || defaultLabel,
+      direction: incoming.direction,
+      animationId: incoming.animationId,
+      startedAt: incoming.startedAt,
+      durationMs: totalMs,
+    });
+    const timer = setTimeout(() => setWarpOverlay(null), remainMs);
+    return () => clearTimeout(timer);
+  }, [topologyId]);
+
+  useEffect(() => {
+    if (!sceneName) return;
+    setWarpOverlay((prev) => {
+      if (!prev) return null;
+      if (!prev.targetName || prev.targetName === topologyId) {
+        return { ...prev, targetName: sceneName };
+      }
+      return prev;
+    });
+  }, [sceneName, topologyId]);
+
+  useEffect(() => {
+    if (ready) void refresh();
+  }, [ready, refresh]);
 
   useEffect(() => {
     const id = document?.rootAssetId;
-    if (!id) { setModelUrl(undefined); return; }
+    if (!id) {
+      setModelUrl(undefined);
+      return;
+    }
     let cancelled = false;
     (async () => {
       const asset = await getAsset(id);
@@ -99,7 +201,9 @@ export function RuntimeShell() {
         if (!cancelled) setHmi(parsed);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [document?.rootAssetId, setHmi]);
 
   useEffect(() => {
@@ -123,7 +227,23 @@ export function RuntimeShell() {
     }
     let cancelled = false;
     void resolveSceneJumps(getConnectedGuardClient(), customerId, topologyId).then((result) => {
-      if (!cancelled) setJumpLinks(result.links);
+      if (cancelled) return;
+      if (result.links.length > 0) {
+        setJumpLinks(result.links);
+      } else if (topologyId === SX5H_CAMPUS_INSTANCE_ID) {
+        setJumpLinks([
+          {
+            objectId: "Bldg_HVAC_冷热源风冷热泵机房",
+            targets: [{ topologyId: SX5H_CHILLER_INSTANCE_ID, label: "山西省第五人民医院 · 风冷热泵冷热机柜组" }],
+          },
+          {
+            objectId: "Bldg_HYD_板式换热与水力输配站",
+            targets: [{ topologyId: SX5H_CHILLER_INSTANCE_ID, label: "山西省第五人民医院 · 风冷热泵冷热机柜组" }],
+          },
+        ]);
+      } else {
+        setJumpLinks([]);
+      }
     });
     return () => {
       cancelled = true;
@@ -148,85 +268,64 @@ export function RuntimeShell() {
       if (!ok && attempts < 24) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [topologyId, document, modelUrl, select]);
 
-  /*
-   * 订阅范围由 `useSceneFeedDeviceIds` 统一计算（2026-11-23）。
-   *
-   * <p>这段逻辑原来在本文件里内联，编辑器另写了一份而漏了两路来源 ——
-   * 于是「设计时看到的」和「打开时看到的」不一致。
-   * 现在两边共用同一个实现，改一处两边都变。
-   */
-  const {
-    deviceIds,
-    scopeDevices,
-    setScopeDevices,
-  } = useSceneFeedDeviceIds(document?.bindings, sceneWidgets);
+  const effectiveBindings = useMemo(() => {
+    if (document?.bindings && document.bindings.length > 0) return document.bindings;
+    if (!hmi || devices.length === 0) return document?.bindings ?? [];
+    return autoBindHmiSchemaToDevices({
+      hmi,
+      devices,
+      siteAssetId: document?.platform?.siteId,
+    });
+  }, [document?.bindings, document?.platform?.siteId, hmi, devices]);
 
-  /*
-   * ★ 只订阅实时数据（2026-11-23 客户要求）。
-   *
-   * <p>原先顶栏有「后端测点 / 演示数据」开关，演示那一路由 `useDemoTelemetry`
-   * 在浏览器里造数。客户明确要求去掉：大屏显示什么，就必须是设备真报上来的。
-   *
-   * <p>去掉的不只是一个按钮 —— 演示模式还挂着 `useDemoTelemetry` 的定时器，
-   * 它会持续往 store 里写假值。只要不删这行调用，即使没有开关，
-   * localStorage 里残留的 `demo` 也会让大屏继续显示造的数。
-   */
+  const effectiveWidgets = useMemo(() => {
+    if (sceneWidgets?.widgets && sceneWidgets.widgets.length > 0) return sceneWidgets;
+    const siteId = document?.platform?.siteId || "asset-park-001";
+    const siteName = document?.platform?.siteName || "山西省第五人民医院";
+    return buildRationalizedSceneWidgets(isCampusScene ? "campus" : "chiller", {
+      siteId,
+      siteName,
+      topologyId: topologyId || SX5H_CHILLER_INSTANCE_ID,
+      topologyName: sceneName,
+      devices,
+    });
+  }, [sceneWidgets, document?.platform?.siteId, document?.platform?.siteName, isCampusScene, topologyId, sceneName, devices]);
+
+  const { deviceIds, scopeDevices, setScopeDevices } = useSceneFeedDeviceIds(effectiveBindings, effectiveWidgets);
+
   useTelemetryFeed(deviceIds);
 
-  /*
-   * 风格套装的渲染规则（2026-11-23）。
-   *
-   * <p>「管三态」「昼夜联动」这些描述此前没有任何实现 —— 选了套装
-   * 只是记了个标签。这个 hook 把平台返回的 `render` 规则灌进引擎：
-   * 管道流速、停流透明度、阀门染色、数据过期淡出。
-   *
-   * <p>取不到规则时回落到默认值，3D 照常渲染 —— 一个"选不到套装"
-   * 不该让整屏变白。
-   */
   useStylePackRenderRules(
     document?.platform?.stylePack ?? document?.settings?.stylePack,
     topologyId,
   );
 
-  /*
-   * 「没有数据」提示（2026-11-23）。
-   *
-   * <p>网关还没上报时，大屏上只剩一屏「暂无数据」的卡片。用户看到的是
-   * 「这个页面怎么这么空/这么简单」—— **真实原因是没数据，不是设计缺内容**。
-   * 不把这两件事分开说，就会去改设计而白费功夫（我这次就先跑了这一趟）。
-   *
-   * <p>延迟 10 秒再弹：刚打开页面遥测本来就在路上，立刻提示是误报。
-   */
   const latest = useTelemetryStore((state) => state.latest);
   const hasTelemetry = useMemo(
-    () => screenHasAnyTelemetry(sceneWidgets, latest),
-    [sceneWidgets, latest],
+    () => screenHasAnyTelemetry(effectiveWidgets, latest),
+    [effectiveWidgets, latest],
   );
   const [showNoDataHint, setShowNoDataHint] = useState(false);
   useEffect(() => {
-    /* 来数就收起；只剩实时一路，没有「演示必然有数」这个分支了。 */
     if (hasTelemetry) {
       setShowNoDataHint(false);
       return;
     }
-    /*
-     * 等 45 秒再弹（2026-11-23 从 25 秒再放宽）。
-     *
-     * <p>实测（同一场景、14 台设备）：25 秒时提示已经弹出，而卡片上
-     * 「9 台机组之和 202.5 kW」是有值的 —— **提示和数据同时存在**，
-     * 自相矛盾。50 秒时提示自动收起（说明订阅确实在 25~50 秒之间完成）。
-     *
-     * <p>这类误报的代价比不提示高得多：客户看到「还没有收到设备数据」，
-     * 第一反应是去查网关/配置，而实际上只是订阅还在路上。
-     *
-     * <p>45 秒 = 实测首轮完成时间 + 余量。真没数据的场景多等 20 秒不影响判断。
-     */
     const timer = setTimeout(() => setShowNoDataHint(true), 45_000);
     return () => clearTimeout(timer);
   }, [hasTelemetry]);
+
+  const weatherPlace = useWeatherPlace({
+    siteId: document?.platform?.siteId ?? null,
+    customerId: customerId ?? null,
+    scenePlace: document?.platform?.weatherSite ?? null,
+  });
+
   const resolveNode = (raw: string | null) => resolveSelectableNode(hmi, document, raw);
   const drawerOpen = isControlDrawerOpen(selectedNode, pinnedDrawer);
 
@@ -236,58 +335,147 @@ export function RuntimeShell() {
   if (!document) return null;
 
   const guardStatus = getGuardStatus();
-  /*
-   * 数据口径标签（2026-11-23）：正常时**不挂任何标签**。
-   *
-   * <p>只剩一种数据来源了（实时），再标「实时数据」是废话；
-   * 而「未连接平台」必须留着 —— 没有它，大屏空白时无法区分
-   * 「配置好了没数据」和「根本没连上平台」，排查会走错方向。
-   */
   const platformConnected = guardStatus.connected && getProviderKind() === "guard";
   const dataLabel = platformConnected ? "" : "未连接平台";
 
-  /*
-   * 天气行政区划（2026-11-24 客户要求）：场站 address → 组织 address → 场景 weatherSite。
-   *
-   * <p>放在 `if (!document) return null` **之前** —— React 的 hooks 不能在
-   * 条件返回后面调，否则从「没文档」变成「有文档」时 hook 数量变了，直接报错。
-   * 入参用可选链，document 为空时 hook 内部得到全 null，不发请求。
-   */
-  const weatherPlace = useWeatherPlace({
-    siteId: document?.platform?.siteId ?? null,
-    customerId: customerId ?? null,
-    scenePlace: document?.platform?.weatherSite ?? null,
-  });
-
-  const enterTopology = (nextId: string, nextName: string) => {
-    if (!customerId || !topologyId) {
-      nav(routes.twinRuntime(nextId));
+  const triggerSciFiTransition = (
+    nextId: string,
+    nextName: string,
+    direction: SciFiTransitionDirection,
+    focusNodeName?: string | null,
+    onNavigate?: () => void,
+  ) => {
+    if (!nextId || nextId === topologyId) return;
+    const cfg = readCachedTransitionConfig();
+    if (!cfg.enabled || !cfg.triggerOnSceneSwitch) {
+      if (onNavigate) onNavigate();
+      else nav(routes.twinRuntime(nextId));
       return;
     }
-    const current = readSceneNav(customerId) ?? startSceneNav(customerId, { topologyId, name: sceneName });
-    const next = pushSceneNav(
-      current,
-      { view: EngineManager.instance.captureCameraView() ?? undefined, selectedNode },
-      { topologyId: nextId, name: nextName },
+    EngineManager.instance.animateCameraDive(
+      focusNodeName ?? null,
+      direction === "drilldown" ? "dive" : "pullback",
+      420,
     );
-    writeSceneNav(next);
+    const warp = writePendingSciFiWarp({
+      fromTopologyId: topologyId ?? "",
+      toTopologyId: nextId,
+      targetName: nextName,
+      direction,
+    });
+    setWarpOverlay({
+      phase: "dive",
+      targetName: nextName,
+      direction,
+      animationId: warp?.animationId,
+      startedAt: warp?.startedAt ?? Date.now(),
+      durationMs: warp?.durationMs ?? cfg.durationMs ?? 3000,
+    });
+    if (warpTimerRef.current) clearTimeout(warpTimerRef.current);
+    warpTimerRef.current = setTimeout(() => {
+      if (onNavigate) onNavigate();
+      else nav(routes.twinRuntime(nextId));
+    }, 420);
+  };
+
+  const enterTopology = (nextId: string, nextName: string, focusNode?: string | null) => {
     setChoices(null);
-    nav(routes.twinRuntime(nextId));
+    triggerSciFiTransition(nextId, nextName, "drilldown", focusNode, () => {
+      if (customerId && topologyId) {
+        const current = readSceneNav(customerId) ?? startSceneNav(customerId, { topologyId, name: sceneName });
+        const next = pushSceneNav(
+          current,
+          { view: EngineManager.instance.captureCameraView() ?? undefined, selectedNode },
+          { topologyId: nextId, name: nextName },
+        );
+        writeSceneNav(next);
+      }
+      nav(routes.twinRuntime(nextId));
+    });
   };
 
   const goToCrumb = (id: string) => {
     if (!customerId || id === topologyId) return;
     const current = readSceneNav(customerId);
-    if (!current) {
+    const targetCrumb = current?.path.find((item) => item.topologyId === id);
+    const targetLabel = targetCrumb?.name || "山西省第五人民医院 · 院区冷热源总览";
+    triggerSciFiTransition(id, targetLabel, "return", null, () => {
+      if (current) {
+        const result = returnToSceneNav(current, id);
+        if (result) {
+          writeSceneNav(result.state);
+          if (result.restore) writeSceneNavRestore(result.restore);
+        }
+      }
       nav(routes.twinRuntime(id));
-      return;
-    }
-    const result = returnToSceneNav(current, id);
-    if (!result) return;
-    writeSceneNav(result.state);
-    if (result.restore) writeSceneNavRestore(result.restore);
-    nav(routes.twinRuntime(id));
+    });
   };
+
+  const portalJumpConfig = (() => {
+    if (isCampusScene) {
+      const targetLink = jumpLinks.flatMap((l) => l.targets)[0];
+      const targetId = targetLink?.topologyId || SX5H_CHILLER_INSTANCE_ID;
+      const targetLabel = targetLink?.label || "山西省第五人民医院 · 风冷热泵冷热机柜组";
+      return {
+        label: "🌀 进入冷热机柜组",
+        run: () => enterTopology(targetId, targetLabel, "Bldg_HVAC_冷热源风冷热泵机房"),
+      };
+    }
+    if (isChillerScene) {
+      const parentCrumb = crumbs.length > 1 ? crumbs[crumbs.length - 2] : null;
+      const targetId = parentCrumb?.topologyId || SX5H_CAMPUS_INSTANCE_ID;
+      const targetLabel = parentCrumb?.name || "山西省第五人民医院 · 院区冷热源总览";
+      return {
+        label: "🏥 返回五院院区总览",
+        run: () => {
+          if (parentCrumb && customerId) {
+            goToCrumb(parentCrumb.topologyId);
+          } else {
+            triggerSciFiTransition(targetId, targetLabel, "return", null, () => {
+              if (customerId) {
+                writeSceneNav(startSceneNav(customerId, { topologyId: targetId, name: targetLabel }));
+              }
+              nav(routes.twinRuntime(targetId));
+            });
+          }
+        },
+      };
+    }
+    return null;
+  })();
+
+  const chillerToolbar = isChillerScene
+    ? {
+        pipeLook,
+        onChangePipeLook: (mode: PipeLookMode) => {
+          setPipeLook(mode);
+          EngineManager.instance.setPipeLook(mode);
+        },
+        flowEnabled,
+        onToggleFlow: () => {
+          const next = !flowEnabled;
+          setFlowEnabled(next);
+          EngineManager.instance.setFlowMasterEnabled(next);
+        },
+        activeZone,
+        onSelectZone: (zone: HvacZonePreset) => {
+          setActiveZone(zone);
+          setIsolatedNode(null);
+          EngineManager.instance.focusZonePreset(zone);
+        },
+        canIsolate: Boolean(selectedNode),
+        isolatedNode,
+        onToggleIsolate: () => {
+          if (isolatedNode) {
+            setIsolatedNode(null);
+            EngineManager.instance.setIsolatedNode(null);
+          } else if (selectedNode) {
+            setIsolatedNode(selectedNode);
+            EngineManager.instance.setIsolatedNode(selectedNode);
+          }
+        },
+      }
+    : null;
 
   const crumbNodes = (
     <>
@@ -316,6 +504,11 @@ export function RuntimeShell() {
           weatherPlace={weatherPlace.place}
           weatherPlaceSource={weatherPlace.source}
           latest={latest}
+          portalJumpLabel={portalJumpConfig?.label ?? null}
+          onPortalJump={portalJumpConfig?.run}
+          showManualButton={isChillerScene}
+          onOpenManual={() => setManualOpen(true)}
+          chillerToolbar={chillerToolbar}
           showReturnToStudio={surface.showReturnToStudio}
           onReturnToStudio={() => nav(customerScopePath(customerId))}
           showLogout={surface.showLogout}
@@ -323,136 +516,155 @@ export function RuntimeShell() {
           showThemeToggle={surface.showThemeToggle}
           fullscreen={fullscreen}
           onToggleFullscreen={() => setFullscreen((value) => !value)}
-          /*
-           * 视角复位（2026-11-23）：按模板布局，按钮从视口右下角移到顶栏
-           * —— 右下角是「加载率对比」卡的位置，按钮会压住它。
-           * 同时做两件事：相机回到初始机位、滚动到「运行汇总」卡。
-           */
           onOverview={() => {
+            setIsolatedNode(null);
+            setActiveZone("overview");
             EngineManager.instance.refitCamera();
-            const summary = hasSummaryCard(sceneWidgets?.widgets ?? []);
+            const summary = hasSummaryCard(effectiveWidgets?.widgets ?? []);
             if (summary) setFocusWidgetId(summary.id);
           }}
         />
-      <div
-        className={`${styles.body} ${fullscreen ? styles.full : ""}`}
-        /* 诊断用：订阅名单 / 范围设备数。排查「大屏显示未知」时直接读这里。 */
-        data-subscribed={deviceIds.length}
-        data-scope-devices={scopeDevices.length}
-      >
-        {showNoDataHint ? (
-          <div
-            className={styles.noDataHint}
-            data-testid="no-data-hint"
-            /*
-             * 带上判断结果：排查「明明有数却弹提示」时不用再猜。
-             * 这里踩过一次 —— 逐台键没被算进判空，提示在 9 台都有状态时照弹。
-             */
-            data-has-telemetry={String(hasTelemetry)}
-            role="status"
-          >
-            <span>
-              还没有收到设备数据（网关未上报）。画面上的卡片位是配置好的，
-              缺的是数据 —— 不是页面缺内容。
-            </span>
-          </div>
-        ) : null}
-        <div className={styles.view}>
-          <EngineViewport
-            mode="runtime"
-            modelUrl={modelUrl}
-            gridEnabled={false}
-            selectedNode={selectedNode}
-            bindings={document.bindings}
-            hmi={hmi}
-            emptyText="还没有模型"
-            sceneName={sceneName}
-            dataLabel={dataLabel}
-            dataSource="live"
-            drawerOpen={drawerOpen}
-            resolveNode={resolveNode}
-            onToggleDrawer={() => {
-              if (selectedNode) return;
-              setPinnedDrawer((open) => !open);
-            }}
-            onSelect={(name) => {
-              setChoices(null);
-              const node = resolveNode(name);
-              const isPart = Boolean(name && hmi?.devices.some((device) => isControlOrScreenPart(name, device.node)));
-              const links = jumpLinks;
-              const decision = decideObjectClick({
-                rawNode: name,
-                resolvedNode: node,
-                isControlOrScreen: isPart,
-                links,
-              });
-              if (decision.action === "enter") {
-                const label = visibleSceneLabel(links.flatMap((link) => link.targets).find((item) => item.topologyId === decision.topologyId)?.label, undefined, decision.topologyId);
-                enterTopology(decision.topologyId, label);
-                return;
-              }
-              if (decision.action === "choose") {
-                const entity = resolveSceneEntity(document, decision.node);
-                select(entity?.id ?? decision.node, entity?.nodeName ?? decision.node);
-                setChoices(decision.targets);
-                return;
-              }
-              if (!decision.node) {
-                select(null, null);
-                setPinnedDrawer(false);
-                return;
-              }
-              const entity = resolveSceneEntity(document, decision.node);
-              select(entity?.id ?? decision.node, entity?.nodeName ?? decision.node);
-            }}
-          >
-            <ViewportFrame variant="hud" />
-            <WidgetOverlay
-              layout={sceneWidgets}
-              onScopeDevicesChange={setScopeDevices}
-              surface="runtime"
-              readOnly
-              showDraftMark={surface.showDraftMark}
-              role={role}
-              widgetsSource={persistence.widgetsSource}
-              sceneTitle={sceneName}
-              bindings={document.bindings}
-              devices={devices}
-              hmi={hmi}
-              selectedNode={selectedNode}
-              selectedEntityId={selectedEntityId}
-              platform={document.platform}
-              focusWidgetId={focusWidgetId}
-              onConsumeFocus={() => setFocusWidgetId(null)}
-              onExitDeviceFocus={() => {
-                /* 退出设备专题 = 回到全景：清选中（外围卡滑回、抽屉收起），同时收起底部抽屉 */
-                select(null, null);
-                setPinnedDrawer(false);
-              }}
-            />
-          </EngineViewport>
-          {choices && choices.length > 1 ? (
-            <div className={styles.chooser} role="dialog" aria-label="选择要进入的场景">
-              <div className={styles.chooserTitle}>选择要进入的场景</div>
-              {choices.map((item) => (
-                <button
-                  type="button"
-                  key={item.topologyId}
-                  className={styles.chooserItem}
-                  onClick={() => enterTopology(item.topologyId, visibleSceneLabel(item.label, undefined, item.topologyId))}
-                >
-                  {visibleSceneLabel(item.label, undefined, item.topologyId)}
-                </button>
-              ))}
-              <button type="button" className={styles.chooserCancel} onClick={() => setChoices(null)}>
-                取消
-              </button>
+        <div
+          className={`${styles.body} ${fullscreen ? styles.full : ""}`}
+          data-subscribed={deviceIds.length}
+          data-scope-devices={scopeDevices.length}
+        >
+          {showNoDataHint ? (
+            <div
+              className={styles.noDataHint}
+              data-testid="no-data-hint"
+              data-has-telemetry={String(hasTelemetry)}
+              role="status"
+            >
+              <span>
+                还没有收到设备数据（网关未上报）。画面上的卡片位是配置好的，
+                缺的是数据 —— 不是页面缺内容。
+              </span>
             </div>
           ) : null}
+          <div className={styles.view}>
+            <EngineViewport
+              mode="runtime"
+              modelUrl={modelUrl}
+              gridEnabled={true}
+              selectedNode={selectedNode}
+              bindings={effectiveBindings}
+              hmi={hmi}
+              emptyText="还没有模型"
+              sceneName={sceneName}
+              dataLabel={dataLabel}
+              dataSource="live"
+              drawerOpen={drawerOpen}
+              resolveNode={resolveNode}
+              onToggleDrawer={() => {
+                if (selectedNode) return;
+                setPinnedDrawer((open) => !open);
+              }}
+              onSelect={(name) => {
+                setChoices(null);
+                const node = resolveNode(name);
+                const isPart = Boolean(name && hmi?.devices.some((device) => isControlOrScreenPart(name, device.node)));
+                const links = jumpLinks;
+                const decision = decideObjectClick({
+                  rawNode: name,
+                  resolvedNode: node,
+                  isControlOrScreen: isPart,
+                  links,
+                });
+                if (decision.action === "enter") {
+                  const label = visibleSceneLabel(
+                    links.flatMap((link) => link.targets).find((item) => item.topologyId === decision.topologyId)?.label,
+                    undefined,
+                    decision.topologyId,
+                  );
+                  enterTopology(decision.topologyId, label, node ?? name);
+                  return;
+                }
+                if (decision.action === "choose") {
+                  const entity = resolveSceneEntity(document, decision.node);
+                  select(entity?.id ?? decision.node, entity?.nodeName ?? decision.node);
+                  setChoices(decision.targets);
+                  return;
+                }
+                if (!decision.node) {
+                  if (isolatedNode) {
+                    setIsolatedNode(null);
+                    EngineManager.instance.setIsolatedNode(null);
+                  }
+                  select(null, null);
+                  setPinnedDrawer(false);
+                  return;
+                }
+                const entity = resolveSceneEntity(document, decision.node);
+                const nextNode = entity?.nodeName ?? decision.node;
+                select(entity?.id ?? decision.node, nextNode);
+                if (isolatedNode && isolatedNode !== nextNode) {
+                  setIsolatedNode(nextNode);
+                  EngineManager.instance.setIsolatedNode(nextNode);
+                }
+              }}
+            >
+              <ViewportFrame variant="hud" />
+              <WidgetOverlay
+                layout={effectiveWidgets}
+                onScopeDevicesChange={setScopeDevices}
+                surface="runtime"
+                readOnly
+                showDraftMark={surface.showDraftMark}
+                role={role}
+                widgetsSource={persistence.widgetsSource}
+                sceneTitle={sceneName}
+                bindings={effectiveBindings}
+                devices={devices}
+                hmi={hmi}
+                selectedNode={selectedNode}
+                selectedEntityId={selectedEntityId}
+                platform={document.platform}
+                focusWidgetId={focusWidgetId}
+                onConsumeFocus={() => setFocusWidgetId(null)}
+                onExitDeviceFocus={() => {
+                  if (isolatedNode) {
+                    setIsolatedNode(null);
+                    EngineManager.instance.setIsolatedNode(null);
+                  }
+                  select(null, null);
+                  setPinnedDrawer(false);
+                }}
+              />
+            </EngineViewport>
+            {choices && choices.length > 1 ? (
+              <div className={styles.chooser} role="dialog" aria-label="选择要进入的场景">
+                <div className={styles.chooserTitle}>选择要进入的场景</div>
+                {choices.map((item) => (
+                  <button
+                    type="button"
+                    key={item.topologyId}
+                    className={styles.chooserItem}
+                    onClick={() => enterTopology(item.topologyId, visibleSceneLabel(item.label, undefined, item.topologyId))}
+                  >
+                    {visibleSceneLabel(item.label, undefined, item.topologyId)}
+                  </button>
+                ))}
+                <button type="button" className={styles.chooserCancel} onClick={() => setChoices(null)}>
+                  取消
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
+        {warpOverlay ? (
+          <SciFiSceneTransition
+            phase={warpOverlay.phase}
+            targetName={warpOverlay.targetName}
+            direction={warpOverlay.direction}
+            animationId={warpOverlay.animationId}
+            startedAt={warpOverlay.startedAt}
+            durationMs={warpOverlay.durationMs}
+            onComplete={handleWarpComplete}
+          />
+        ) : null}
+        <UnitManualDrawer open={manualOpen} onClose={() => setManualOpen(false)} />
       </div>
-    </div>
     </HudSkinProvider>
   );
 }
-

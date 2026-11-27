@@ -1,0 +1,38 @@
+{
+  "templateId": "tpl-chiller-unit",
+  "stylePack": "hvac-hud-v1@1.0.0",
+  "defaultBaseType": "steel-rail",
+  "viewType": "space",
+  "glbModel": "/models/tianjiao.glb",
+  "lightingStandard": {
+    "hemisphere": [
+      "#ffffff",
+      "#8a96a0",
+      0.55
+    ],
+    "directional": [
+      "#ffffff",
+      1.3,
+      [
+        -6,
+        12,
+        8
+      ]
+    ],
+    "exposure": 1.05,
+    "darkBg": "#0B1728",
+    "lightBg": "#EEF2F7",
+    "groundSlab": false,
+    "baseGridOnly": true
+  },
+  "pipeLookModes": [
+    "solid",
+    "glass",
+    "cut"
+  ],
+  "pipeMediumColors": {
+    "supplyRed": "#C8312C",
+    "returnBlue": "#3E7CA6",
+    "xvActuatorYellow": "#E3B23C"
+  }
+}

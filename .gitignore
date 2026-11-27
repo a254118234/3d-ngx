@@ -1,7 +1,9 @@
 .DS_Store
+**/.DS_Store
 node_modules/
 dist/
 apps/web/dist/
-# 大体积园区网格与全域泼溅本地文件按开发指南本地放置，保留紧凑热泵机房高斯泼溅基准模型
-apps/web/public/models/tianjiao.glb
-apps/web/public/models/park_overview.splat
+# 排除本地远端服务器 SSH 密钥套件与已废弃的高斯泼溅大文件
+150-server-skill/
+apps/web/public/models/*.splat
+apps/web/public/models/*.ply

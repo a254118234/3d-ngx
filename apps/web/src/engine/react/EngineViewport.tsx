@@ -107,7 +107,7 @@ export function EngineViewport(props: EngineViewportProps) {
     return () => window.removeEventListener("unhandledrejection", onRejection);
   }, [runDiagnosis]);
   const clearColor = viewportClearColor(theme, {
-    cssVariable: hud ? ngxHudTokens.viewport : readViewportCssClearColor(),
+    cssVariable: hud ? DEFAULT_ENGINE_CONFIG.hudClearColor : readViewportCssClearColor(),
   });
   if (support === "unavailable") {
     return (
@@ -134,25 +134,16 @@ export function EngineViewport(props: EngineViewportProps) {
       {modelUrl && props.dataLabel ? (
         <div className={`${styles.badge} idt-demo-tag`}>{props.dataLabel}</div>
       ) : null}
-      {/**
-       * `powerPreference` 不传（用 @playcanvas/react 的默认 `default`，2026-11-24）。
-       *
-       * <p>原来写死 `"high-performance"`。这是个**请求**不是保证：
-       * 在没有独显、或 GPU 被浏览器列入黑名单、或远程桌面/虚拟机的环境里，
-       * Chrome 可能因为达不到「高性能」而不给上下文 —— 结果就是
-       * `Failed to create a graphics device`。传 `default` 时 PlayCanvas
-       * 会把该属性从 context 参数里删掉（`graphics-device.js` 里 `!== "default"`
-       * 的分支），完全交给浏览器决定，成功率最高。
-       *
-       * <p>代价：双显卡机器上可能用集显。对一个大屏 3D 场景来说，
-       * 「能跑」比「跑在用独显」重要得多。
-       */}
       <Application fillMode="NONE" resolutionMode="AUTO" graphicsDeviceOptions={{ antialias: true }}>
         {/*
-         * clearColor 交给 SceneLights 设到 scene 上。
-         * 不要写在 <Camera/> 上 —— 它不生效也不报错，见 SceneLights 的说明。
+         * clearColor 交给 SceneLights 设到 scene 上；HUD 运行态传入 hudMode 禁用实心地面板并开启自适应 base-grid。
          */}
-        <SceneLights gridEnabled={gridEnabled} clearColor={clearColor} groundColor={hud ? "#111b26" : undefined} />
+        <SceneLights
+          gridEnabled={gridEnabled}
+          clearColor={clearColor}
+          groundColor={hud ? DEFAULT_ENGINE_CONFIG.hudClearColor : undefined}
+          hudMode={hud}
+        />
         <Entity name="camera" position={DEFAULT_ENGINE_CONFIG.cameraPosition}>
           <Camera fov={DEFAULT_ENGINE_CONFIG.fov} />
           <OrbitControls distanceMin={1} distanceMax={4000} pitchAngleMax={90} pitchAngleMin={-5} frameOnStart={false} />

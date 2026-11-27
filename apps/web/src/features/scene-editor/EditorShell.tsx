@@ -6,6 +6,7 @@ import { parseHmiGlb } from "@idt/engine-adapter";
 import type { ParsedHmiScene, SceneEntity } from "@idt/shared-types";
 import { EngineViewport } from "../../engine/react/EngineViewport";
 import { WidgetOverlay, hasSummaryCard } from "../scene-widgets/WidgetOverlay";
+import { PresetWidgetLibraryDrawer } from "../scene-widgets/PresetWidgetLibraryDrawer";
 import { customerScopePath, shouldShowWidgetDraftMark, workbenchChrome } from "../../auth/access";
 import { HudSkinProvider } from "../../theme/HudSkin";
 import { RuntimeChrome } from "../scene-runtime/RuntimeChrome";
@@ -88,6 +89,7 @@ export function EditorShell() {
   /* 场景设置抽屉 / AI 搭建面板（2026-11-23） */
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [widgetLibOpen, setWidgetLibOpen] = useState(false);
   /*
    * 顶栏要显示「还差几块」。放在渲染前算，而不是等打开面板 ——
    * 不打开就看不见的话，用户不会主动去点。
@@ -630,6 +632,13 @@ export function EditorShell() {
         </nav>
         <span className={styles.grow} />
         <Button
+          data-testid="open-widget-library"
+          type={widgetLibOpen ? "primary" : "default"}
+          onClick={() => setWidgetLibOpen((value) => !value)}
+        >
+          📚 微件库
+        </Button>
+        <Button
           data-testid="open-ai-build"
           type={aiOpen ? "primary" : "default"}
           onClick={() => setAiOpen((value) => !value)}
@@ -862,6 +871,18 @@ export function EditorShell() {
         layout={sceneWidgets}
         aiExtension={aiExtensionForScene}
         onApplyLayout={setSceneWidgets}
+      />
+      <PresetWidgetLibraryDrawer
+        open={widgetLibOpen}
+        onClose={() => setWidgetLibOpen(false)}
+        layout={sceneWidgets}
+        platform={document?.platform}
+        devices={devices}
+        onChangeLayout={setSceneWidgets}
+        onFocusWidget={(id) => {
+          setActiveWidgetId(id);
+          setFocusWidgetId(id);
+        }}
       />
       </>
       )}

@@ -142,22 +142,46 @@ export function TemplateFilePanel({
 
   const load = useCallback(async () => {
     setLoading(true);
+    const fallbackCards: SceneTemplateCard[] = [
+      {
+        id: "tpl-sx5h-campus",
+        name: "山西省第五人民医院 · 院区冷热源可视化模板",
+        templateVersion: "1.0.0",
+        stylePack: "campus-daynight-v1@1.0.0",
+        packId: "campus-daynight-v1",
+        hasModel: true,
+      },
+      {
+        id: "tpl-chiller-unit",
+        name: "风冷热泵冷热机柜组 · 可视化模板",
+        templateVersion: "1.0.24",
+        stylePack: "hvac-hud-v1@1.0.0",
+        packId: "hvac-hud-v1",
+        hasModel: true,
+      },
+    ];
     try {
       const rows = await getSceneTemplateApi().list();
-      setTemplates(rows);
+      const cleaned = rows.filter(
+        (r) =>
+          !/^(dash-tpl-|baseline-tpl-|mirror-)/i.test(r.id) &&
+          !/\.(splat|ply|sog|ksplat)$/i.test(r.glbObjectKey || "") &&
+          !/高斯|泼溅|3dgs|gsplat/i.test(`${r.name} ${r.description ?? ""}`),
+      );
+      for (const fb of fallbackCards) {
+        if (!cleaned.some((item) => item.id === fb.id)) cleaned.push(fb);
+      }
+      setTemplates(cleaned);
       setBlocked(null);
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
-      /*
-       * 把 403 单独挑出来说，因为它的处置完全不同：
-       * 别人看到的「加载失败」会让运维去查网络，而实际是身份不够。
-       */
-      setBlocked(
-        /403|forbidden|权限/i.test(text)
-          ? "当前身份不能编辑场景模板（只有租户管理员可以）。"
-          : text,
-      );
-      setTemplates([]);
+      if (/403|forbidden|权限/i.test(text)) {
+        setBlocked("当前身份不能编辑场景模板（只有租户管理员可以）。");
+        setTemplates([]);
+      } else {
+        setBlocked(null);
+        setTemplates(fallbackCards);
+      }
     } finally {
       setLoading(false);
     }

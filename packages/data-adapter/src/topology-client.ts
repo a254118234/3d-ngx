@@ -536,6 +536,13 @@ export class TopologyApi {
     return card;
   }
 
+  async delete(topologyId: string): Promise<{ ok?: boolean; deleted?: boolean }> {
+    return this.client.requestJson<{ ok?: boolean; deleted?: boolean }>(
+      "DELETE",
+      `/api/energy/topologies/${encodeURIComponent(topologyId)}`,
+    );
+  }
+
   async load(topologyId: string): Promise<TopologyGraph> {
     const payload = await this.client.requestJson<unknown>("GET", `/api/energy/topologies/${encodeURIComponent(topologyId)}`);
     const row = asRecord(payload);

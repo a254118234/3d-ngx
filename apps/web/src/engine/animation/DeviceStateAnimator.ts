@@ -1,9 +1,7 @@
-
 import type { ActionMapping, DeviceBinding, DeviceStatus, ParsedHmiScene, TelemetryRecord } from "@idt/shared-types";
-import { evalStatus } from "../../utils/status";
-import { STATUS_COLOR } from "../../utils/status";
-import { bindingRunningState, isTruthyState, readLatest } from "../../utils/device-plates";
-import { EngineManager } from "../core/EngineManager";
+import { evalStatus, STATUS_COLOR } from "../../utils/status";
+import { bindingRunningState, isTruthyState, readLatest, SYS_RUN_STATE_KEY } from "../../utils/device-plates";
+import { EngineManager, type HvacLed6State } from "../core/EngineManager";
 
 export function isFanOrLedAction(actionId: string, label = ""): boolean {
   const text = `${actionId} ${label}`.toLowerCase();
@@ -21,21 +19,39 @@ function independentlyBound(mapping: ActionMapping | undefined): boolean {
 }
 
 /**
- * 3D 模型染色策略（2026-11-24 客户要求）。
- *
- * <p>客户原话：「我希望 3D 中的设备告警和故障才有对应的颜色，
- * 其他的状态在 3D 里面不要颜色」。
- *
- * <p>原来 `evalStatus` 的四种状态全部上色（正常=绿、离线=灰），
- * 整排机组都带色，真正需要被看到的故障反而淹没在色块里。
- * 现在只给 `alarm`（故障/告警）与 `warning`（预警）染色：
- * 正常与离线一律传 null，`tintStatus` 会把材质写回模型原色。
- *
- * <p>注意：阀门开闭色（`setValveTint`）与停流变暗（`setPipeFlowing`）
- * 是另一套语义（工艺状态，不是设备健康度），不在这里改动。
+ * 3D 模型机身染色策略：仅告警（alarm）与预警（warning）染色，正常与停机保留近黑工业机身原色。
  */
 export function statusTint(status: DeviceStatus): string | null {
   return status === "alarm" || status === "warning" ? STATUS_COLOR[status] : null;
+}
+
+/**
+ * 推导设备运行指示灯六态（对齐 hvac-3d-showcase SKILL §5.2 & scada3d-seed.json）：
+ * - fault (#E05D61 闪烁): sys_run_state === 8 或 sys_fault_level >= 2
+ * - alarm (#F28C28 闪烁): sys_fault_level === 1 或 alarm_active === true
+ * - standby (#6ACAA3 常亮): sys_run_state in {4, 7}（待机 / 防冻备用）
+ * - running (#3CCF6A 常亮): sys_run_state in {2, 5, 6} 或 running === true
+ * - idle (#8A96A3 熄灭): sys_run_state in {1, 3} 或 running === false
+ */
+export function resolveLed6State(binding: DeviceBinding, latest: Map<string, TelemetryRecord>): HvacLed6State {
+  const did = binding.deviceId;
+  if (!did) return "idle";
+
+  const faultLvRow = readLatest(latest, did, ["sys_fault_level", "system_fault"]);
+  const faultLv = faultLvRow ? Number(faultLvRow.value) : 0;
+  const sysRow = readLatest(latest, did, [SYS_RUN_STATE_KEY, "unit_status"]);
+  const sysCode = sysRow ? Number(sysRow.value) : NaN;
+  const alarmRow = readLatest(latest, did, ["alarm_active"]);
+  const alarmActive = alarmRow ? isTruthyState(alarmRow.value) : false;
+
+  if (sysCode === 8 || faultLv >= 2) return "fault";
+  if (faultLv === 1 || alarmActive) return "alarm";
+  if (sysCode === 4 || sysCode === 7) return "standby";
+  if (sysCode === 2 || sysCode === 5 || sysCode === 6) return "running";
+  if (sysCode === 1 || sysCode === 3) return "idle";
+
+  const running = bindingRunningState(binding, latest);
+  return running ? "running" : "idle";
 }
 
 export function applyBindingsToScene(
@@ -54,16 +70,26 @@ export function applyBindingsToScene(
     const status = evalStatus(binding, latest);
     engine.tintStatus(entity, statusTint(status));
 
+    const led6State = resolveLed6State(binding, latest);
+    // 风扇只跟真实运转走（standby 待机平滑 pause 不旋转，Pitfall #28 绝不受管道水流开关影响）
+    const fanShouldSpin = led6State === "running" || (led6State === "alarm" && isRunning(binding, latest));
+
     for (const action of binding.actionMappings) {
       if (!isVisualDriveAction(action.actionId, action.label)) continue;
       const shouldPlay = resolveAction(binding, action, latest);
-      if (action.clip) engine.playNamedAnimation(action.clip, shouldPlay, entity);
       if (action.actionId.includes("spin") || action.label.includes("风扇")) {
-        engine.setSpin(entity, shouldPlay);
+        engine.setSpin(entity, fanShouldSpin);
+        if (action.clip) engine.playNamedAnimation(action.clip, fanShouldSpin, entity);
+        continue;
       }
       if (action.actionId.includes("blink") || action.label.includes("指示灯")) {
-        engine.setIndicator(entity, shouldPlay);
+        engine.setIndicator6State(entity, led6State);
+        if (action.clip) {
+          engine.playNamedAnimation(action.clip, led6State === "fault" || led6State === "alarm", entity);
+        }
+        continue;
       }
+      if (action.clip) engine.playNamedAnimation(action.clip, shouldPlay, entity);
       if (action.actionId.includes("swing:gauge") || action.label.includes("摆针") || action.label.includes("指针")) {
         engine.setSwing(entity, shouldPlay, "gauge");
       }
@@ -74,17 +100,18 @@ export function applyBindingsToScene(
 
     const signalDevice = hmi?.devices.find((d) => d.node === entity);
     if (signalDevice) {
-      const running = isRunning(binding, latest);
       for (const action of signalDevice.actions) {
         const mapped = binding.actionMappings.find((item) => item.actionId === action.id);
         if (independentlyBound(mapped)) continue;
         if (action.id.includes("spin") || action.label.includes("风扇")) {
-          engine.setSpin(entity, running);
-          if (action.clip) engine.playNamedAnimation(action.clip, running, entity);
+          engine.setSpin(entity, fanShouldSpin);
+          if (action.clip) engine.playNamedAnimation(action.clip, fanShouldSpin, entity);
         }
         if (action.id.includes("blink") || action.label.includes("指示灯")) {
-          engine.setIndicator(entity, running);
-          if (action.clip) engine.playNamedAnimation(action.clip, running, entity);
+          engine.setIndicator6State(entity, led6State);
+          if (action.clip) {
+            engine.playNamedAnimation(action.clip, led6State === "fault" || led6State === "alarm", entity);
+          }
         }
       }
     }
@@ -103,19 +130,10 @@ export function applyBindingsToScene(
     }
     if (valve.clips?.open) engine.playNamedAnimation(valve.clips.open, valveOpen.get(valve.node) === true, valve.node);
     if (valve.clips?.close) engine.playNamedAnimation(valve.clips.close, valveOpen.get(valve.node) === false, valve.node);
-    /*
-     * 阀门状态染色（2026-11-23，对应风格套装的「管三态」）。
-     *
-     * <p>只播 open/close 片段是不够的：`closedColor` 让关掉的阀门
-     * 在扫视时一眼可见。原来这段逻辑不存在 —— 套装描述里的「管三态」
-     * 是一句空话，阀门关了和开着只有几帧动画差别。
-     *
-     * <p>规则里 `tintClosed: false` 时这个方法内部会退化成「清除染色」，
-     * 所以这里无条件调用即可。
-     */
     engine.setValveTint(valve.node, valveOpen.get(valve.node) === true);
   }
 
+  const masterFlow = engine.getFlowMasterEnabled();
   for (const pipe of hmi.pipes) {
     const binding = byNode.get(pipe.node);
     const mapped = binding?.actionMappings.find((item) => item.actionId === "flow");
@@ -126,17 +144,8 @@ export function applyBindingsToScene(
       const closers = (pipe.valves ?? []).filter((id) => hmi.valves.find((item) => item.node === id)?.stopsFlow);
       on = closers.every((id) => valveOpen.get(id) !== false);
     }
-    if (pipe.flowClip) engine.playNamedAnimation(pipe.flowClip, on, pipe.node);
-    /*
-     * 停流管道变暗（2026-11-23，对应套装的 `pipe.idleOpacity`）。
-     *
-     * <p>只把动画停掉，管子看起来和流动时一模一样（只是纹理不走了），
-     * 远看不出来哪条支路被切断。降低不透明度让"死管"退到背景。
-     *
-     * <p>这是每帧都会跑的（`applyBindingsToScene` 由 update 事件驱动），
-     * 所以 `setPipeFlowing` 内部必须做幂等判断，否则每帧都在写材质。
-     */
-    engine.setPipeFlowing(pipe.node, on);
+    if (pipe.flowClip) engine.playNamedAnimation(pipe.flowClip, on && masterFlow, pipe.node);
+    engine.setPipeFlowing(pipe.node, on && masterFlow);
   }
 
   for (const instrument of hmi.instruments) {

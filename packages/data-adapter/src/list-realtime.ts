@@ -89,18 +89,36 @@ export async function listRealtimeDevicesFrom(
 
   let allowed: Set<string> | null = null;
   if (siteId) {
-    const { ids, truncated } = await listSiteDeviceIds(client, siteId, query?.nameFilter);
-    if (truncated) {
-      console.warn("按场站扫描设备达到平台上限，结果可能不全", siteId);
+    try {
+      const { ids, truncated } = await listSiteDeviceIds(client, siteId, query?.nameFilter);
+      if (truncated) {
+        console.warn("按场站扫描设备达到平台上限，结果可能不全", siteId);
+      }
+      allowed = new Set(ids);
+    } catch (error) {
+      if (!isSiteDevicesUnavailable(error)) throw error;
+      allowed = null;
     }
-    allowed = new Set(ids);
   }
   if (topologyId) {
-    const nodes = await new TopologyApi(client).listDeviceNodes(topologyId);
-    const topo = new Set(nodes.map((node) => node.entityId || node.id));
-    allowed = allowed ? new Set([...allowed].filter((id) => topo.has(id))) : topo;
+    try {
+      const nodes = await new TopologyApi(client).listDeviceNodes(topologyId);
+      const topo = new Set(nodes.map((node) => node.entityId || node.id));
+      allowed = allowed ? new Set([...allowed].filter((id) => topo.has(id))) : topo;
+    } catch (error) {
+      if (!(error instanceof GuardHttpError && (error.status === 404 || error.status === 400))) {
+        throw error;
+      }
+    }
   }
-  return realtime.filter((device) => allowed!.has(device.id));
+  if (!allowed) {
+    if (query?.nameFilter) {
+      const kw = query.nameFilter.trim().toLowerCase();
+      return realtime.filter((d) => `${d.label ?? ""} ${d.name}`.toLowerCase().includes(kw));
+    }
+    return realtime;
+  }
+  return realtime.filter((device) => allowed.has(device.id));
 }
 
 export function isSiteDevicesUnavailable(error: unknown): boolean {

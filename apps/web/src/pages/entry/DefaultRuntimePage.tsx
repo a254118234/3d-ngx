@@ -6,6 +6,9 @@ import { useAuthSession } from "../../auth/AuthSession";
 import { brandPath, customerScopePath } from "../../auth/access";
 import { resolveTenantCustomerId, usableCustomerId } from "../../auth/customer-scope";
 import { routes } from "../../constants/routes";
+import { clearVisitedSceneMark, writePendingSciFiWarp } from "../../features/scene-runtime/SciFiSceneTransition";
+import { SX5H_CHILLER_INSTANCE_ID } from "../../services/scene/baseline-customer-scenes";
+import { listCustomerScenes } from "../../services/scene/customer-scenes";
 import { listLocalScenesForCustomer, resolveTopologyIdFromLegacyScene } from "../../services/scene/sceneService";
 import { EmptyDefaultScene } from "./EmptyDefaultScene";
 import { EntryChrome, entryStyles } from "./EntryChrome";
@@ -30,14 +33,35 @@ export function DefaultRuntimePage() {
         return;
       }
       try {
+        const sceneList = await listCustomerScenes(scopeId);
         const docs = await listLocalScenesForCustomer(scopeId);
         const pointer = await resolveDefaultScene(
           getConnectedGuardClient(),
           scopeId,
           (sceneId) => resolveTopologyIdFromLegacyScene(docs, sceneId),
         );
+        const validIds = new Set(sceneList.rows.map((r) => r.topologyId));
+        const resolvedTopoId =
+          pointer.topologyId && validIds.has(pointer.topologyId)
+            ? pointer.topologyId
+            : sceneList.rows[0]?.topologyId || pointer.topologyId || undefined;
         if (!cancelled) {
-          setTopologyId(pointer.topologyId || undefined);
+          if (resolvedTopoId) {
+            const matchedRow = sceneList.rows.find((r) => r.topologyId === resolvedTopoId);
+            const label =
+              matchedRow?.name ||
+              (resolvedTopoId === SX5H_CHILLER_INSTANCE_ID
+                ? "山西省第五人民医院 · 风冷热泵冷热机柜组"
+                : "山西省第五人民医院 · 院区冷热源总览");
+            clearVisitedSceneMark(resolvedTopoId);
+            writePendingSciFiWarp({
+              fromTopologyId: "",
+              toTopologyId: resolvedTopoId,
+              targetName: label,
+              direction: "drilldown",
+            });
+          }
+          setTopologyId(resolvedTopoId);
           setReady(true);
         }
       } catch (err) {

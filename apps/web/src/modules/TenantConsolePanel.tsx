@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   studioApi,
   type AuthHeadersConfig,
@@ -8,6 +8,7 @@ import {
   type TenantCustomerCard,
   type TenantSettings,
 } from "../core/vfsClient";
+import { SceneTransitionSettingsPanel } from "../features/settings/SceneTransitionSettingsPanel";
 
 interface StudioLoginGateProps {
   onAuthenticated: (session: LoginSession) => void;
@@ -71,7 +72,7 @@ export function StudioLoginGate({ onAuthenticated }: StudioLoginGateProps) {
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="用户名（zh / kh / kh2）"
+            placeholder="用户名（zh / kh）"
             style={{ padding: "10px 12px", background: "#020617", border: "1px solid #334155", borderRadius: 8, color: "#f8fafc" }}
           />
           <input
@@ -106,9 +107,8 @@ export function StudioLoginGate({ onAuthenticated }: StudioLoginGateProps) {
 
         <div style={{ borderTop: "1px solid #1e293b", paddingTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
           {[
-            { u: "zh", p: "123456", title: "租户管理员（三大菜单控制台 · AI 双轨构建）", sub: "管理多客户大屏 · 实例脱敏升格反哺模板库", color: "#4ade80" },
-            { u: "kh", p: "123456", title: "客户 1：智慧医院后勤客户（2 台热泵 · 430kW）", sub: "纯净全屏直达默认大屏 · 按设备能力动态控台", color: "#38bdf8" },
-            { u: "kh2", p: "123456", title: "客户 2：科技园物业客户（3 台热泵 · 700kW）", sub: "验证同一模板与微件跨客户零改码自适应", color: "#fbbf24" },
+            { u: "zh", p: "123456", title: "租户管理员（双 GLB 模板库 · 22 款微件库 · AI 双轨构建）", sub: "管理山西省第五人民医院院区总览与风冷热泵冷热机柜组", color: "#4ade80" },
+            { u: "kh", p: "123456", title: "客户账号：山西省第五人民医院（院区冷热源 + 冷热机柜组）", sub: "纯 GLB 科技感转场 · HMI Schema 状态动作绑定", color: "#38bdf8" },
           ].map((acct) => (
             <button
               key={acct.u}
@@ -179,7 +179,7 @@ export function TenantConsolePanel({
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizTitle, setWizTitle] = useState("");
   const [wizCustomerId, setWizCustomerId] = useState("customer-001");
-  const [wizTemplateId, setWizTemplateId] = useState("dash-tpl-energy-001");
+  const [wizTemplateId, setWizTemplateId] = useState("tpl-sx5h-campus");
   const [wizSiteId, setWizSiteId] = useState("");
   const [wizRegionId, setWizRegionId] = useState("");
   const [wizSceneId, setWizSceneId] = useState("");
@@ -215,12 +215,12 @@ export function TenantConsolePanel({
     const cust = customers.find((c) => c.id === cid) ?? customers[0];
     const firstSite = cust?.sites[0];
     const firstReg = firstSite?.regions[0];
-    const tplId = prefillTemplateId ?? templates[0]?.id ?? "dash-tpl-energy-001";
+    const tplId = prefillTemplateId ?? templates[0]?.id ?? "tpl-sx5h-campus";
     setWizCustomerId(cid);
     setWizTemplateId(tplId);
     setWizSiteId(firstSite?.id ?? "");
     setWizRegionId(firstReg?.id ?? firstSite?.id ?? "");
-    setWizSceneId(firstReg?.defaultSceneId ?? sceneCatalog[0]?.id ?? "scene-park-001");
+    setWizSceneId(firstReg?.defaultSceneId ?? sceneCatalog[0]?.id ?? "scene-sx5h-campus");
     setWizTitle("");
     setWizardOpen(true);
   };
@@ -245,7 +245,7 @@ export function TenantConsolePanel({
         site_name: wizSite?.name ?? "默认场站",
         root_asset_id: chosenReg?.id ?? wizSite?.id ?? "",
         region: chosenReg?.regionLabel ?? "全区总览",
-        active_scene_id: wizSceneId || sceneCatalog[0]?.id || "scene-park-001",
+        active_scene_id: wizSceneId || sceneCatalog[0]?.id || "scene-sx5h-campus",
       },
       auth,
     );
@@ -501,10 +501,17 @@ export function TenantConsolePanel({
             <div style={{ marginBottom: 20 }}>
               <h2 style={{ fontSize: 20, margin: 0 }}>系统基础设置</h2>
               <p style={{ fontSize: 12, color: "#94a3b8", marginTop: 4 }}>
-                统一配置 AI 双轨构建大模型接口（未填 Key 时自动回退内置引擎；场站电价等业务属性由平台服务端属性动态注入）。
+                统一配置进入/切换三维场景的 3 秒科技感 AIoT 智能装配过场动画（内置环境检测、工厂节能、空调系统 3 套主题，支持全屏预览与无限新增）以及 AI 双轨大模型接口。
               </p>
             </div>
+            <div style={{ marginBottom: 22 }}>
+              <SceneTransitionSettingsPanel
+                darkMode
+                extraAuthHeaders={auth.token ? { "X-Authorization": `Bearer ${auth.token}` } : undefined}
+              />
+            </div>
             <div style={{ maxWidth: 540, background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12, padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ fontWeight: 700, color: "#c084fc" }}>AI 双轨构建大模型配置</div>
               <div>
                 <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>API Base URL</div>
                 <input
@@ -536,7 +543,7 @@ export function TenantConsolePanel({
                 onClick={() => void handleSaveSettings()}
                 style={{ alignSelf: "flex-start", background: "#16a34a", color: "#fff", border: "none", borderRadius: 6, padding: "8px 20px", fontWeight: 600, cursor: "pointer" }}
               >
-                保存系统设置
+                保存大模型设置
               </button>
             </div>
           </section>
