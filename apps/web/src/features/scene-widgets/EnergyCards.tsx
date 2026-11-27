@@ -660,7 +660,7 @@ export function EnergyTrendBody({
  *
  * ```
  * 正泰三相电表  61.31万 kW·h
- * 雅达三相电表   1.21万 kW·h
+ * 电能质量三相电表   1.21万 kW·h
  * 热力表        12.59 GJ
  * 蒸汽表         2.99 t
  * ```
