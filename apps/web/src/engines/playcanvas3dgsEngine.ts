@@ -2,7 +2,7 @@ import * as pc from "playcanvas";
 import type { CameraPose, Scene3DItem, SpatialProxy } from "../core/schema";
 
 /**
- * LRU scene resource manager to prevent WebGL / 3DGS VRAM exhaustion across multi-scene switches.
+ * LRU scene resource manager to prevent WebGL / 3DGS / GLB VRAM exhaustion across multi-scene switches.
  */
 export class LruSceneCache {
   private order: string[] = [];
@@ -35,10 +35,10 @@ interface ProxyVisualEntry {
 }
 
 /**
- * PlayCanvas + 3DGS 3-Layer Hybrid Engine:
- * 1. 3DGS Base Layer (loads .splat/.ply when available, with clean spatial grid ground fallback)
- * 2. Spatial Proxy Layer (lightweight ray-pickable volumes bound to IoT entity_id)
- * 3. Dynamic Business Overlay Layer (alarm highlight + camera smooth fly-to)
+ * PlayCanvas 3-Layer Hybrid Engine:
+ * 1. Base Model Layer (loads real `.glb` Container via PlayCanvas AssetRegistry or spatial ground frame)
+ * 2. Spatial Proxy Layer (ray-pickable volumes bound to semantic roles & IoT entityId)
+ * 3. Dynamic Business Overlay + Orbit/Fly-to Camera Controller
  */
 export class PlayCanvas3DGSEngine {
   private app: pc.Application;
@@ -46,11 +46,14 @@ export class PlayCanvas3DGSEngine {
   private sceneRoot: pc.Entity;
   private proxies: ProxyVisualEntry[] = [];
   private lru: LruSceneCache;
-  private targetCamPos = new pc.Vec3(0, 32, 56);
-  private targetLookAt = new pc.Vec3(0, 2, 0);
-  private currentLookAt = new pc.Vec3(0, 2, 0);
+  private targetCamPos = new pc.Vec3(0, 28, 48);
+  private targetLookAt = new pc.Vec3(0, 1.5, 0);
+  private currentLookAt = new pc.Vec3(0, 1.5, 0);
   private onPickProxy?: (proxy: SpatialProxy) => void;
   private resizeObserver: ResizeObserver;
+  private dragging = false;
+  private dragMoved = false;
+  private lastMouse = { x: 0, y: 0 };
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -67,41 +70,52 @@ export class PlayCanvas3DGSEngine {
     this.app.setCanvasResolution(pc.RESOLUTION_AUTO);
     this.app.start();
 
-    // Camera
     this.cameraEntity = new pc.Entity("main-camera");
     this.cameraEntity.addComponent("camera", {
-      clearColor: new pc.Color(0.05, 0.08, 0.14, 1),
+      clearColor: new pc.Color(0.03, 0.06, 0.12, 1),
       fov: 45,
       nearClip: 0.2,
-      farClip: 500,
+      farClip: 600,
     });
-    this.cameraEntity.setPosition(0, 32, 56);
-    this.cameraEntity.lookAt(0, 2, 0);
+    this.cameraEntity.setPosition(0, 28, 48);
+    this.cameraEntity.lookAt(0, 1.5, 0);
     this.app.root.addChild(this.cameraEntity);
 
-    // Directional light
     const light = new pc.Entity("sun-light");
     light.addComponent("light", {
       type: "directional",
       color: new pc.Color(1, 0.98, 0.92),
-      intensity: 1.4,
+      intensity: 1.45,
     });
     light.setEulerAngles(45, 35, 0);
     this.app.root.addChild(light);
 
+    const fillLight = new pc.Entity("fill-light");
+    fillLight.addComponent("light", {
+      type: "directional",
+      color: new pc.Color(0.55, 0.78, 1.0),
+      intensity: 0.55,
+    });
+    fillLight.setEulerAngles(-35, -140, 0);
+    this.app.root.addChild(fillLight);
+
     this.sceneRoot = new pc.Entity("scene-root");
     this.app.root.addChild(this.sceneRoot);
 
-    // Smooth camera Fly-to interpolation
     this.app.on("update", (dt: number) => {
-      const alpha = Math.min(1, dt * 4.5);
+      const alpha = Math.min(1, dt * 5.0);
       const pos = this.cameraEntity.getPosition().clone().lerp(this.cameraEntity.getPosition(), this.targetCamPos, alpha);
       this.cameraEntity.setPosition(pos);
       this.currentLookAt.lerp(this.currentLookAt, this.targetLookAt, alpha);
       this.cameraEntity.lookAt(this.currentLookAt);
     });
 
+    this.canvas.addEventListener("mousedown", this.handleMouseDown);
+    window.addEventListener("mousemove", this.handleMouseMove);
+    window.addEventListener("mouseup", this.handleMouseUp);
+    this.canvas.addEventListener("wheel", this.handleWheel, { passive: false });
     this.canvas.addEventListener("click", this.handleCanvasClick);
+
     this.resizeObserver = new ResizeObserver(() => {
       if (this.canvas.clientWidth > 0 && this.canvas.clientHeight > 0) {
         this.app.resizeCanvas(this.canvas.clientWidth, this.canvas.clientHeight);
@@ -113,24 +127,37 @@ export class PlayCanvas3DGSEngine {
   loadScene(scene: Scene3DItem): string[] {
     const { activeList } = this.lru.touch(scene.id);
 
-    // Clear previous scene entities
     while (this.sceneRoot.children.length > 0) {
-      this.sceneRoot.children[0].destroy();
+      const firstChild = this.sceneRoot.children[0];
+      if (!firstChild) break;
+      firstChild.destroy();
     }
     this.proxies = [];
 
-    // Layer 1: Base ground pad representing 3DGS real-scene coordinate frame
+    // Layer 1a: Ground grid base pad
     const ground = new pc.Entity("base-ground");
     ground.addComponent("render", { type: "box" });
-    ground.setLocalScale(60, 0.3, 44);
+    ground.setLocalScale(56, 0.25, 42);
     ground.setPosition(0, -0.15, 0);
     const groundMat = new pc.StandardMaterial();
-    groundMat.diffuse = new pc.Color(0.09, 0.14, 0.22);
+    groundMat.diffuse = new pc.Color(0.07, 0.12, 0.20);
     groundMat.update();
     if (ground.render) {
       ground.render.meshInstances.forEach((mi) => (mi.material = groundMat));
     }
     this.sceneRoot.addChild(ground);
+
+    // Layer 1b: Load real binary glTF (.glb) via PlayCanvas native container loader when configured
+    const modelUrl = scene.modelUrl || scene.splatUrl;
+    if ((scene.modelType === "glb" || modelUrl.toLowerCase().endsWith(".glb")) && modelUrl) {
+      this.app.assets.loadFromUrl(modelUrl, "container", (err, asset) => {
+        if (err || !asset || !asset.resource) return;
+        const container = asset.resource as pc.ContainerResource;
+        const glbEntity = container.instantiateRenderEntity();
+        glbEntity.setLocalScale(1.0, 1.0, 1.0);
+        this.sceneRoot.addChild(glbEntity);
+      });
+    }
 
     // Layer 2: Spatial Proxy volumes bound to IoT entity_id
     for (const proxy of scene.spatialProxies) {
@@ -142,7 +169,7 @@ export class PlayCanvas3DGSEngine {
 
       const mat = new pc.StandardMaterial();
       mat.diffuse = proxy.entityType === "DEVICE" ? new pc.Color(0.15, 0.72, 0.95) : new pc.Color(0.18, 0.78, 0.52);
-      mat.opacity = 0.78;
+      mat.opacity = 0.76;
       mat.blendType = pc.BLEND_NORMAL;
       mat.update();
       if (box.render) {
@@ -183,7 +210,45 @@ export class PlayCanvas3DGSEngine {
     }
   }
 
+  private handleMouseDown = (ev: MouseEvent): void => {
+    this.dragging = true;
+    this.dragMoved = false;
+    this.lastMouse = { x: ev.clientX, y: ev.clientY };
+  };
+
+  private handleMouseMove = (ev: MouseEvent): void => {
+    if (!this.dragging) return;
+    const dx = ev.clientX - this.lastMouse.x;
+    const dy = ev.clientY - this.lastMouse.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) this.dragMoved = true;
+    this.lastMouse = { x: ev.clientX, y: ev.clientY };
+
+    const offset = this.targetCamPos.clone().sub(this.targetLookAt);
+    const radius = Math.max(4, offset.length());
+    let yaw = Math.atan2(offset.x, offset.z) - dx * 0.008;
+    let pitch = Math.asin(Math.max(-0.95, Math.min(0.95, offset.y / radius))) + dy * 0.006;
+    pitch = Math.max(0.08, Math.min(1.35, pitch));
+    this.targetCamPos.set(
+      this.targetLookAt.x + radius * Math.cos(pitch) * Math.sin(yaw),
+      this.targetLookAt.y + radius * Math.sin(pitch),
+      this.targetLookAt.z + radius * Math.cos(pitch) * Math.cos(yaw),
+    );
+  };
+
+  private handleMouseUp = (): void => {
+    this.dragging = false;
+  };
+
+  private handleWheel = (ev: WheelEvent): void => {
+    ev.preventDefault();
+    const offset = this.targetCamPos.clone().sub(this.targetLookAt);
+    const nextLen = Math.max(5, Math.min(120, offset.length() * (1 + ev.deltaY * 0.001)));
+    offset.normalize().mulScalar(nextLen);
+    this.targetCamPos.copy(this.targetLookAt).add(offset);
+  };
+
   private handleCanvasClick = (ev: MouseEvent): void => {
+    if (this.dragMoved) return;
     const cam = this.cameraEntity.camera;
     if (!cam) return;
     const rect = this.canvas.getBoundingClientRect();
@@ -218,6 +283,10 @@ export class PlayCanvas3DGSEngine {
   };
 
   destroy(): void {
+    this.canvas.removeEventListener("mousedown", this.handleMouseDown);
+    window.removeEventListener("mousemove", this.handleMouseMove);
+    window.removeEventListener("mouseup", this.handleMouseUp);
+    this.canvas.removeEventListener("wheel", this.handleWheel);
     this.canvas.removeEventListener("click", this.handleCanvasClick);
     this.resizeObserver.disconnect();
     this.app.destroy();
