@@ -12,7 +12,7 @@ export interface DualDataBusCallbacks {
  * ThingsBoard v2 `ENTITY_DATA` Dual-mode Data Bus:
  * - 'real': connects to ThingsBoard `/api/ws?token=...` using v2 `ENTITY_DATA` subscription commands
  *   (identical to `packages/data-adapter/src/ws-telemetry.ts`).
- * - 'demo': loads static snapshot from `/api/dashboard/{id}/snapshot`.
+ * - 'demo': loads static snapshot from `/api/energy/topologies/{id}/snapshot`.
  */
 export class DualDataBus {
   private ws: WebSocket | null = null;

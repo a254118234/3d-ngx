@@ -1,0 +1,86 @@
+{
+  "packageFormat": "idt-twin-template-package/v1",
+  "templateId": "tpl-chiller-unit",
+  "screenTemplateId": "tianjiao-heat-pump",
+  "templateName": "风冷热泵冷热机柜组 · 可视化模板",
+  "templateVersion": "1.0.24",
+  "skillName": "hvac-3d-showcase",
+  "generatedAt": "2026-11-27T21:37:09.834998+00:00",
+  "files": [
+    {
+      "name": "SKILL.md",
+      "bytes": 59660,
+      "sha256": "017e6356aba0a6049cd1d6e7b14824b5a8af04efa08194aa5ce168a34feeace2"
+    },
+    {
+      "name": "skills/SKILL.md",
+      "bytes": 59660,
+      "sha256": "017e6356aba0a6049cd1d6e7b14824b5a8af04efa08194aa5ce168a34feeace2"
+    },
+    {
+      "name": "README-母本.md",
+      "bytes": 11824,
+      "sha256": "9b50fee726bcf305ac8199675a043f2e4be876ec9dbb1566e589df2551cf6c5d"
+    },
+    {
+      "name": "references/layout-spec.md",
+      "bytes": 17415,
+      "sha256": "f9783fcd90802f2c173ee45716ee28a7e9e9d8d9a39c1b7b5f6943bb59f896fe"
+    },
+    {
+      "name": "references/pipeline-pitfalls.md",
+      "bytes": 14992,
+      "sha256": "1e198983fc0d6b66eb58d52ad8901cacbc4c05bab898ab8897590865439b3a97"
+    },
+    {
+      "name": "references/bootstrap-checklist.md",
+      "bytes": 11289,
+      "sha256": "bddaf255d3ec8a269052dbe764569ca58fe4d89b66f65250c11b931b57e81353"
+    },
+    {
+      "name": "models/冷热源机房.md",
+      "bytes": 4608,
+      "sha256": "b6133f6c9b53e16593899a1e6137c9ae3dfa864cfaec73cf296af6235a826e98"
+    },
+    {
+      "name": "models/天骄科技园.md",
+      "bytes": 5987,
+      "sha256": "c3d4f805649f6fc990d1053adb94f4b34e1473de81392c651f73205fc0b34d4b"
+    },
+    {
+      "name": "scada3d-seed.json",
+      "bytes": 21937,
+      "sha256": "648e110ef62ddc8105db4c3d8b1548a2ebd6fdaaf99304e66c2dc114f626a168"
+    },
+    {
+      "name": "template.json",
+      "bytes": 10098,
+      "sha256": "42dfff33cf30cb5096423c20dfea7207e5f94996c3e3b4007ebb2f24adbc761c"
+    },
+    {
+      "name": "binding-plan.json",
+      "bytes": 20111,
+      "sha256": "f6220e404a6f24a4ddd65ae4c98685a4918293886be1eabb2a3bd56720ba3048"
+    },
+    {
+      "name": "scene-form.json",
+      "bytes": 682,
+      "sha256": "9d9cdbab9314f7194996fa6521224dab87009f8c375e9bfebbba31247e632e6e"
+    },
+    {
+      "name": "object-binding.json",
+      "bytes": 1828,
+      "sha256": "2aca83a9ef870c6d66f2498b2516b83621aefec64ae4134b1f370ed45bb4d501"
+    },
+    {
+      "name": "gaps.json",
+      "bytes": 913,
+      "sha256": "2a5e28fa56b60bf922b8d542d76ae06199e2c009833ef6df162a7957415421c5"
+    },
+    {
+      "name": "unit-manual-2026-04.md",
+      "size": 2456,
+      "sha256": "a77617ee7279aaf167b589757531ef4e9ad8103b09c33ebb22257415350c0f3d"
+    }
+  ]
+}

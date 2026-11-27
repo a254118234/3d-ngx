@@ -4,10 +4,10 @@ import { createId } from "../../utils/id";
 
 const URL_CACHE = new Map<string, string>();
 
-export const BASELINE_GLB_ASSET_ID = "baseline-asset-glb-park";
 export const BASELINE_GLB_SX5H_ASSET_ID = "baseline-asset-glb-sx5h";
-export const BASELINE_GSPLAT_CHILLER_ASSET_ID = "baseline-asset-gsplat-chiller";
-export const BASELINE_GSPLAT_PARK_ASSET_ID = "baseline-asset-gsplat-park";
+export const BASELINE_GLB_ASSET_ID = "baseline-asset-glb-park";
+/** Backward-compatible alias pointing to the Chiller Cabinet Group GLB model. */
+export const BASELINE_GSPLAT_CHILLER_ASSET_ID = BASELINE_GLB_ASSET_ID;
 
 export const BASELINE_MODEL_SPECS: ReadonlyArray<{
   id: string;
@@ -19,37 +19,23 @@ export const BASELINE_MODEL_SPECS: ReadonlyArray<{
 }> = [
   {
     id: BASELINE_GLB_SX5H_ASSET_ID,
-    name: "山西省第五人民医院全院区三维建模 (GLB)",
+    name: "山西省第五人民医院 · 院区三维模型 (GLB)",
     type: "glb",
     url: "/models/shanxi_5th_hospital.glb",
     fileName: "shanxi_5th_hospital.glb",
-    fileSize: 93000,
+    fileSize: 461396,
   },
   {
     id: BASELINE_GLB_ASSET_ID,
-    name: "冷热源站三维网格基准模型 (GLB)",
+    name: "风冷热泵冷热机柜组 · 三维机理模型 (GLB · 含 HMI Schema)",
     type: "glb",
     url: "/models/tianjiao.glb",
     fileName: "tianjiao.glb",
     fileSize: 10113456,
   },
-  {
-    id: BASELINE_GSPLAT_CHILLER_ASSET_ID,
-    name: "风冷热泵机房高斯泼溅基准模型 (3DGS PLY)",
-    type: "gsplat",
-    url: "/models/chiller_module.ply",
-    fileName: "chiller_module.ply",
-    fileSize: 2897241,
-  },
-  {
-    id: BASELINE_GSPLAT_PARK_ASSET_ID,
-    name: "综合能源站全域高斯泼溅基准模型 (3DGS SPLAT)",
-    type: "gsplat",
-    url: "/models/park_overview.splat",
-    fileName: "park_overview.splat",
-    fileSize: 11046944,
-  },
 ];
+
+const KEPT_BASELINE_IDS = new Set(BASELINE_MODEL_SPECS.map((s) => s.id));
 
 function inferType(file: File): ModelAssetType {
   const name = file.name.toLowerCase();
@@ -66,16 +52,30 @@ function inferType(file: File): ModelAssetType {
 }
 
 /**
- * Idempotently register out-of-the-box GLB & 3DGS Gaussian Splatting baseline models
- * into the local Model Asset Library (`db.assets`).
+ * Idempotently sync the 2 focused baseline GLB models (`shanxi_5th_hospital.glb` + `tianjiao.glb`)
+ * into `db.assets` and prune obsolete legacy baseline models.
  */
 export async function ensureBaselineModelAssets(): Promise<void> {
   if (typeof window === "undefined" || import.meta.env?.MODE === "test") return;
   try {
-    const now = "2026-11-27T00:00:00.000Z";
+    const all = await db.assets.toArray();
+    for (const row of all) {
+      const isBaseline = row.id.startsWith("baseline-asset-") || row.metadata?.baseline === true;
+      const fileName = typeof row.metadata?.fileName === "string" ? row.metadata.fileName : "";
+      const isLegacySplatOrObsolete =
+        row.type === "gsplat" ||
+        /\.(splat|ply|sog|ksplat)$/i.test(row.url || "") ||
+        /\.(splat|ply|sog|ksplat)$/i.test(fileName) ||
+        /tianjiao_park\.glb/i.test(row.url || "");
+      if ((isBaseline && !KEPT_BASELINE_IDS.has(row.id)) || isLegacySplatOrObsolete) {
+        await db.assets.delete(row.id);
+      }
+    }
+
+    const now = "2026-11-27T12:00:00.000Z";
     for (const spec of BASELINE_MODEL_SPECS) {
       const existing = await db.assets.get(spec.id);
-      if (!existing) {
+      if (!existing || existing.name !== spec.name || existing.url !== spec.url) {
         await db.assets.put({
           id: spec.id,
           name: spec.name,
@@ -83,7 +83,7 @@ export async function ensureBaselineModelAssets(): Promise<void> {
           url: spec.url,
           fileSize: spec.fileSize,
           status: "ready",
-          createdAt: now,
+          createdAt: existing?.createdAt ?? now,
           updatedAt: now,
           metadata: {
             baseline: true,
@@ -125,7 +125,7 @@ export async function listAssets(): Promise<StoredAsset[]> {
 
 export async function getAsset(id: string): Promise<StoredAsset | undefined> {
   let found = await db.assets.get(id);
-  if (!found && BASELINE_MODEL_SPECS.some((s) => s.id === id)) {
+  if (!found && KEPT_BASELINE_IDS.has(id)) {
     await ensureBaselineModelAssets();
     found = await db.assets.get(id);
   }

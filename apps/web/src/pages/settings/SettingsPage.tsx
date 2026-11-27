@@ -1,4 +1,3 @@
-
 import { Button, Card, Form, Input, Space, Typography, message } from "antd";
 import { useEffect, useState } from "react";
 import {
@@ -10,6 +9,7 @@ import {
   restoreGuardConnection,
 } from "@idt/data-adapter";
 import { useNavigate } from "react-router-dom";
+import { SceneTransitionSettingsPanel } from "../../features/settings/SceneTransitionSettingsPanel";
 import { useDeviceStore } from "../../stores/device.store";
 import { useAuthSession } from "../../auth/AuthSession";
 import { brandPath, customerScopePath, workbenchChrome } from "../../auth/access";
@@ -109,10 +109,10 @@ export function SettingsPage() {
   }
 
   return (
-    <EntryChrome crumbs={<b>设置</b>} brandTo={brandTo}>
+    <EntryChrome crumbs={<b>系统设置</b>} brandTo={brandTo}>
       <div className={entryStyles.main}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 16, marginBottom: 8 }}>
-          <h1 style={{ margin: 0 }}>设置</h1>
+          <h1 style={{ margin: 0 }}>系统设置</h1>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className={entryStyles.ghost} onClick={() => nav(routes.selectCustomer)}>
               返回选客户
@@ -124,8 +124,13 @@ export function SettingsPage() {
             ) : null}
           </div>
         </div>
-        <p className={entryStyles.sub}>连接本机平台后，编辑时右侧绑定会从后端设备和测点动态读取，不会写死键名。</p>
-        <Card style={{ marginTop: 16 }} title="后端连接">
+        <p className={entryStyles.sub}>
+          统一管理平台后端连接与进入/切换三维场景的 3 秒科技感 AIoT 智能装配过场动画（内置环境检测、工厂节能、空调系统 3 套主题，支持实时预览与无限扩展新增）。
+        </p>
+
+        <SceneTransitionSettingsPanel />
+
+        <Card style={{ marginTop: 18 }} title="后端连接">
           <Form form={form} layout="vertical" style={{ maxWidth: 440 }} initialValues={{ apiBase: "/api" }}>
             <Form.Item
               label="接口地址"

@@ -1,31 +1,26 @@
-
 import { Entity } from "@playcanvas/react";
 import { Environment, Light, Render } from "@playcanvas/react/components";
 import { useApp } from "@playcanvas/react/hooks";
 import { Color, StandardMaterial, TONEMAP_ACES2, Vec3 } from "playcanvas";
 import { useEffect } from "react";
 import { DEFAULT_ENGINE_CONFIG } from "../core/EngineConfig";
+import { EngineManager } from "../core/EngineManager";
 
-export function SceneLights({ gridEnabled = true, clearColor, groundColor }: { gridEnabled?: boolean; clearColor?: string; groundColor?: string }) {
+export function SceneLights({
+  gridEnabled = true,
+  clearColor,
+  groundColor,
+  hudMode = false,
+}: {
+  gridEnabled?: boolean;
+  clearColor?: string;
+  groundColor?: string;
+  hudMode?: boolean;
+}) {
   const app = useApp();
 
   /*
-   * 清屏色必须设在 scene 上，不能设在 camera 上（2026-11-23 实测）。
-   *
-   * <p>`<Camera clearColor={...}/>` **完全不生效**，原因在 @playcanvas/react
-   * 的 `getPseudoPublicProps`：
-   *
-   * ```js
-   * if (hasSetter && !hasGetter) return;   // 只有 setter 没有 getter → 跳过
-   * ```
-   *
-   * <p>PlayCanvas 的 `CameraComponent.clearColor` 恰好只有 setter、没有 getter，
-   * 于是它不进 schema；`applyProps` 里 `if (key in schema)` 不命中，
-   * 静默不应用 —— **连警告都没有**。
-   *
-   * <p>后果：清屏色一直是 Scene 默认的 `(0.75,0.75,0.75)` 灰白，
-   * 深色大屏里 3D 区域看着是白底，卡片 42% 白叠上去就成了整片白。
-   * 我们一度误判成 headless swiftshader 的渲染偏差 —— 其实真实浏览器一样白。
+   * 清屏色必须设在 scene 上，不能设在 camera 上（CameraComponent.clearColor 只有 setter 没有 getter）。
    */
   useEffect(() => {
     if (!clearColor) return;
@@ -33,6 +28,11 @@ export function SceneLights({ gridEnabled = true, clearColor, groundColor }: { g
     scene.clearColor = new Color().fromString(clearColor);
   }, [app, clearColor]);
 
+  /*
+   * ★ 对齐 hvac-3d-showcase SKILL §零 & §4.1 三条硬红线之一：
+   * 全程只用纯中性白光（主方向光 #FFFFFF 强度 1.3 + 半球中性补光 #FFFFFF / #8A96A0），
+   * ACES 色调映射 exposure = 1.05，绝不使用暖黄或冷蓝染色灯光避免金属外壳偏色。
+   */
   useEffect(() => {
     const scene = app.scene as unknown as {
       ambientLight: Color;
@@ -46,23 +46,28 @@ export function SceneLights({ gridEnabled = true, clearColor, groundColor }: { g
     if (typeof scene.skyboxIntensity === "number") scene.skyboxIntensity = 0.35;
   }, [app]);
 
+  /*
+   * ★ 对齐 hvac-3d-showcase SKILL §零 & §4.2 硬红线之三：
+   * HUD 运行态大屏严禁铺设不透明地面板（ground slab），仅保留单层自适应基准网格（base-grid）；
+   * Studio 编辑态保留地面材质以便拖入模型定位。
+   */
   useEffect(() => {
     const entity = app.root.findByName("ground") as unknown as {
-      render?: { meshInstances?: Array<{ material?: StandardMaterial; receiveShadow?: boolean; castShadow?: boolean }>; receiveShadows?: boolean; castShadows?: boolean };
+      enabled?: boolean;
+      render?: {
+        meshInstances?: Array<{ material?: StandardMaterial; receiveShadow?: boolean; castShadow?: boolean }>;
+        receiveShadows?: boolean;
+        castShadows?: boolean;
+      };
     } | null;
-    if (!entity?.render) return;
+    if (!entity) return;
+    if (hudMode) {
+      entity.enabled = false;
+      return;
+    }
+    entity.enabled = true;
+    if (!entity.render) return;
     const mat = new StandardMaterial();
-    /*
-     * 地面颜色必须跟主题走（2026-11-23 实测）。
-     *
-     * <p>原来固定用 `DEFAULT_ENGINE_CONFIG.clearColor`（#eef2f6 浅纸面）——
-     * 这块 200×200 的地面从相机俯视角看几乎铺满视野，于是深色大屏里
-     * 3D 区域整片发白，看起来像「清屏色没生效」。
-     *
-     * <p>实测排错路径：先确认 `scene.clearColor` 确实是 #071018（探针读到
-     * 0.027/0.063/0.094），截图却仍是纯白 —— 才定位到是地面盖住了。
-     * 清屏色和地面是两回事，改一个不影响另一个。
-     */
     mat.diffuse = new Color().fromString(groundColor || DEFAULT_ENGINE_CONFIG.clearColor);
     mat.useSkybox = false;
     mat.update();
@@ -78,54 +83,70 @@ export function SceneLights({ gridEnabled = true, clearColor, groundColor }: { g
       mi.receiveShadow = true;
       mi.castShadow = false;
     }
-  }, [app, groundColor]);
+  }, [app, groundColor, hudMode]);
 
+  /*
+   * ★ 自适应单层基准网格（base-grid，SKILL §4.2）：
+   * 紧贴模型包围盒底面 `box.min.y - 0.002`，跨度 `max(dx, dz) * 1.6`，分段 `clamp(round(size), 8, 60)`；
+   * 深色主题主线 #3B5A80 / 次线 #22344D，浅色主题主线 #7F93AD / 次线 #B3C0D1。
+   */
   useEffect(() => {
     if (!gridEnabled) return;
-    const size = DEFAULT_ENGINE_CONFIG.gridSize;
-    const step = DEFAULT_ENGINE_CONFIG.gridStep;
-    // 对照图是很浅的图纸网格，不要用粗红蓝轴
-    /*
-     * 网格是「图纸」语义：浅色主题用浅灰线，深色主题必须反相，
-     * 否则 0.82 的浅线画在 #071018 上像通电的霓虹格。
-     */
-    const dark = Boolean(groundColor);
-    const minor = dark ? new Color(0.13, 0.18, 0.24) : new Color(0.82, 0.85, 0.89);
-    const major = dark ? new Color(0.19, 0.26, 0.34) : new Color(0.74, 0.78, 0.84);
+    const dark = hudMode || Boolean(groundColor);
+    const major = dark ? new Color(0x3b / 255, 0x5a / 255, 0x80 / 255) : new Color(0x7f / 255, 0x93 / 255, 0xad / 255);
+    const minor = dark ? new Color(0x22 / 255, 0x34 / 255, 0x4d / 255) : new Color(0xb3 / 255, 0xc0 / 255, 0xd1 / 255);
+
     const onPrerender = () => {
-      for (let i = -size; i <= size; i += step) {
-        const color = i % 5 === 0 ? major : minor;
-        app.drawLine(new Vec3(-size, 0, i), new Vec3(size, 0, i), color, true);
-        app.drawLine(new Vec3(i, 0, -size), new Vec3(i, 0, size), color, true);
+      const bounds = EngineManager.instance.getModelBounds();
+      let cx = 0;
+      let cz = 0;
+      let y = -0.002;
+      let span = DEFAULT_ENGINE_CONFIG.gridSize * 2;
+      if (bounds) {
+        cx = (bounds.min[0] + bounds.max[0]) / 2;
+        cz = (bounds.min[2] + bounds.max[2]) / 2;
+        y = bounds.min[1] - 0.002;
+        const dx = Math.max(bounds.max[0] - bounds.min[0], 4);
+        const dz = Math.max(bounds.max[2] - bounds.min[2], 4);
+        span = Math.max(dx, dz) * 1.6;
+      }
+      const divs = Math.min(60, Math.max(8, Math.round(span)));
+      const step = span / divs;
+      const half = span / 2;
+      for (let idx = 0; idx <= divs; idx += 1) {
+        const offset = -half + idx * step;
+        const color = idx % 5 === 0 ? major : minor;
+        app.drawLine(new Vec3(cx - half, y, cz + offset), new Vec3(cx + half, y, cz + offset), color, true);
+        app.drawLine(new Vec3(cx + offset, y, cz - half), new Vec3(cx + offset, y, cz + half), color, true);
       }
     };
     app.on("prerender", onPrerender);
     return () => {
       app.off("prerender", onPrerender);
     };
-  }, [app, gridEnabled, groundColor]);
+  }, [app, gridEnabled, groundColor, hudMode]);
 
   return (
     <>
       <Environment showSkybox={false} />
-      <Entity name="sun" rotation={[50, -40, 0]}>
+      <Entity name="sun" rotation={[52, -38, 0]}>
         <Light
           type="directional"
-          intensity={1.28}
-          color="#fff3e8"
-          castShadows
-          shadowIntensity={0.38}
+          intensity={1.3}
+          color="#ffffff"
+          castShadows={!hudMode}
+          shadowIntensity={0.28}
           shadowDistance={90}
           shadowResolution={2048}
           shadowBias={0.04}
           normalOffsetBias={0.06}
         />
       </Entity>
-      <Entity name="fill" position={[8, 14, 6]}>
-        <Light type="omni" intensity={0.28} range={140} color="#f4f7fb" />
+      <Entity name="fill" position={[8, 16, 8]}>
+        <Light type="omni" intensity={0.42} range={160} color="#ffffff" />
       </Entity>
-      <Entity name="rim" position={[-12, 8, -10]}>
-        <Light type="omni" intensity={0.18} range={120} color="#d7e3f4" />
+      <Entity name="rim" position={[-12, 10, -10]}>
+        <Light type="omni" intensity={0.22} range={140} color="#8a96a0" />
       </Entity>
       <Entity name="ground" position={[0, -0.02, 0]} scale={[200, 1, 200]}>
         <Render type="plane" />

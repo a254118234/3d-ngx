@@ -19,6 +19,7 @@ import { buildDeviceBinding, signalsForEntity, suggestPoint } from "../../utils/
 import { explainRunningState } from "../../utils/device-plates";
 import { uniqueEntitiesFromParsed } from "../../utils/hmi-entities";
 import { SceneJumpSection } from "./SceneJumpSection";
+import { autoBindHmiSchemaToDevices } from "../../services/scene/hmi-schema-binder";
 import styles from "./BindingPanel.module.css";
 
 type SourceOp = "none" | "timeseries" | "attribute" | "alarm";
@@ -227,6 +228,30 @@ export function BindingPanel({
   const ensureBinding = (): DeviceBinding | undefined => binding;
 
   const pointOptions = points.map((p) => ({ value: p.key, label: p.unit ? `${p.key}（${p.unit}）` : p.key }));
+  const attrPoints = (binding?.points ?? []).filter((p) => p.source === "attribute");
+
+  const runFullSchemaAutoBind = () => {
+    if (!hmi || bindableDevices.length === 0) {
+      message.warning("请先确保模型含 HMI Schema 且已加载平台实时设备");
+      return;
+    }
+    const generated = autoBindHmiSchemaToDevices({
+      hmi,
+      devices: bindableDevices,
+      siteAssetId: document.platform?.siteId,
+    });
+    if (generated.length === 0) {
+      message.info("未匹配到可自动绑定的 HMI 设备节点");
+      return;
+    }
+    const byEntity = new Map(generated.map((b) => [b.sceneEntityId, b]));
+    const nextEntities = document.entities.map((e) => {
+      const hit = byEntity.get(e.nodeName || e.id) ?? byEntity.get(e.id);
+      return hit?.deviceId ? { ...e, binding: { deviceId: hit.deviceId } } : e;
+    });
+    setDocument({ ...document, bindings: generated, entities: nextEntities }, "按 GLB Schema 自动绑定全场状态与动作");
+    message.success(`已按 GLB Schema 自动绑定 ${generated.length} 个设备/阀门/仪表节点（含状态、动作与服务端属性）`);
+  };
 
   return (
     <div
@@ -237,6 +262,21 @@ export function BindingPanel({
       data-bound-device-name={formatPlatformDeviceName({ ...boundRealtime, deviceName: binding?.deviceName }) ?? ""}
     >
       {embedded ? null : <div className={styles.title}>{displayName}</div>}
+
+      {hmi && hmi.devices.length > 0 ? (
+        <div className={styles.section}>
+          <Button
+            size="small"
+            type="primary"
+            ghost
+            block
+            data-testid="auto-bind-hmi-schema"
+            onClick={runFullSchemaAutoBind}
+          >
+            ⚡ 按 GLB Schema 一键绑定全场状态·动作·属性
+          </Button>
+        </div>
+      ) : null}
 
       <div className={styles.section}>
         <div className={styles.sectionLabel}>目标设备</div>
@@ -380,6 +420,21 @@ export function BindingPanel({
           </div>
         );
       })() : null}
+
+      {attrPoints.length > 0 ? (
+        <div className={styles.section} data-testid="bound-server-attributes">
+          <div className={styles.sectionLabel}>服务端属性绑定 (SERVER_SCOPE)</div>
+          {attrPoints.map((pt) => (
+            <div className={styles.row} key={`${pt.slot}:${pt.key}`}>
+              <div className={styles.rowName}>{pt.slot.split(".").pop() || pt.slot}</div>
+              <div className={styles.rowSummary}>
+                属性“{pt.key}”{pt.unit ? `（${pt.unit}）` : ""}
+                <span className={styles.auto}>SERVER_SCOPE</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {showStartStop ? (
         <div className={styles.section}>
@@ -645,7 +700,16 @@ function DataEditor({
               <Select showSearch allowClear value={telemetryKey || undefined} options={pointOptions} onChange={(value) => setTelemetryKey(value ?? "")} />
             </div>
           ) : null}
-          {op === "attribute" ? <div className={styles.muted}>暂未支持</div> : null}
+          {op === "attribute" ? (
+            <div className={styles.formRow}>
+              <span className={styles.formLabel}>服务端属性键 (SERVER_SCOPE)</span>
+              <Input
+                value={telemetryKey}
+                onChange={(e) => setTelemetryKey(e.target.value)}
+                placeholder="如 rated_cooling_kw / glycol_pct"
+              />
+            </div>
+          ) : null}
           {op === "timeseries" ? (
             <div className={styles.formRow}>
               <span className={styles.formLabel}>操作结果转换器</span>

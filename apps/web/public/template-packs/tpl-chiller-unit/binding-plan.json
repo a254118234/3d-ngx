@@ -1,0 +1,523 @@
+{
+  "templateId": "tpl-chiller-unit",
+  "screenTemplateId": "tianjiao-heat-pump",
+  "templateVersion": 24,
+  "skillRef": "SKILL.md (hvac-3d-showcase)",
+  "items": [
+    {
+      "regionId": "system-power",
+      "regionTitle": "冷热机群总功率与供回水均温",
+      "regionType": "metric-card",
+      "key": "filter",
+      "name": "取数范围",
+      "valueType": "scope",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "site",
+        "scene-topology"
+      ],
+      "preferredSource": "scene-topology",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "按当前冷热机组场景拓扑自动圈定设备范围",
+        "fill": "填 topologyId（如 inst-sx5h-chiller）",
+        "howToGet": "GET /api/energy/topologies?sceneInstance=true",
+        "warn": "列表仅纳入冷机与循环水泵/PLC，严禁将弯头、三通、支吊架混入设备列表。"
+      }
+    },
+    {
+      "regionId": "system-power",
+      "regionTitle": "冷热机群总功率与供回水均温",
+      "regionType": "metric-card",
+      "key": "main",
+      "name": "9台模块机总功率",
+      "valueType": "number",
+      "aggregate": "sum",
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "system-power",
+      "regionTitle": "冷热机群总功率与供回水均温",
+      "regionType": "metric-card",
+      "key": "left",
+      "name": "供水均温 (30008)",
+      "valueType": "number",
+      "aggregate": "avg",
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "system-power",
+      "regionTitle": "冷热机群总功率与供回水均温",
+      "regionType": "metric-card",
+      "key": "right",
+      "name": "回水均温 (30007)",
+      "valueType": "number",
+      "aggregate": "avg",
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "hydronic-envelope",
+      "regionTitle": "板换水力温差 ΔT 与压降包络",
+      "regionType": "metric-card",
+      "key": "main",
+      "name": "主模块换热温差 ΔT",
+      "valueType": "number",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "hydronic-envelope",
+      "regionTitle": "板换水力温差 ΔT 与压降包络",
+      "regionType": "metric-card",
+      "key": "left",
+      "name": "板换水压降",
+      "valueType": "number",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "hydronic-envelope",
+      "regionTitle": "板换水力温差 ΔT 与压降包络",
+      "regionType": "metric-card",
+      "key": "right",
+      "name": "防冻安全裕度 (≥10K)",
+      "valueType": "number",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "unit-list",
+      "regionTitle": "设备列表 (1#~9# 冷机 + 循环泵)",
+      "regionType": "device-list",
+      "key": "scope",
+      "name": "范围",
+      "valueType": "scope",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "site",
+        "scene-topology"
+      ],
+      "preferredSource": "scene-topology",
+      "required": true,
+      "blocksCard": true,
+      "showsEmptyWhenMissing": false,
+      "guide": {
+        "what": "按当前冷热机组场景拓扑自动圈定设备范围",
+        "fill": "填 topologyId（如 inst-sx5h-chiller）",
+        "howToGet": "GET /api/energy/topologies?sceneInstance=true",
+        "warn": "列表仅纳入冷机与循环水泵/PLC，严禁将弯头、三通、支吊架混入设备列表。"
+      }
+    },
+    {
+      "regionId": "unit-list",
+      "regionTitle": "设备列表 (1#~9# 冷机 + 循环泵)",
+      "regionType": "device-list",
+      "key": "value",
+      "name": "出水温度",
+      "valueType": "number",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "unit-list",
+      "regionTitle": "设备列表 (1#~9# 冷机 + 循环泵)",
+      "regionType": "device-list",
+      "key": "opening",
+      "name": "负载率",
+      "valueType": "number",
+      "aggregate": null,
+      "render": "bar",
+      "displayType": null,
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "unit-list",
+      "regionTitle": "设备列表 (1#~9# 冷机 + 循环泵)",
+      "regionType": "device-list",
+      "key": "state",
+      "name": "运行状态",
+      "valueType": "number",
+      "aggregate": null,
+      "render": null,
+      "displayType": "boolean",
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "plant-capacity",
+      "regionTitle": "装机容量与防冻水力参数",
+      "regionType": "metric-card",
+      "key": "main",
+      "name": "总装机制冷量",
+      "valueType": "number",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "asset-attribute",
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "plant-capacity",
+      "regionTitle": "装机容量与防冻水力参数",
+      "regionType": "metric-card",
+      "key": "left",
+      "name": "循环水泵频率",
+      "valueType": "number",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "plant-capacity",
+      "regionTitle": "装机容量与防冻水力参数",
+      "regionType": "metric-card",
+      "key": "right",
+      "name": "乙二醇防冻配比",
+      "valueType": "number",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "asset-attribute",
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "compressor-diag",
+      "regionTitle": "R410A 涡旋冷媒与变频 IPM",
+      "regionType": "metric-card",
+      "key": "main",
+      "name": "排气温度 (≤96℃)",
+      "valueType": "number",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "compressor-diag",
+      "regionTitle": "R410A 涡旋冷媒与变频 IPM",
+      "regionType": "metric-card",
+      "key": "left",
+      "name": "冷凝高压 (≤4200kPa)",
+      "valueType": "number",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "compressor-diag",
+      "regionTitle": "R410A 涡旋冷媒与变频 IPM",
+      "regionType": "metric-card",
+      "key": "right",
+      "name": "变频 IPM 温升 (≤98℃)",
+      "valueType": "number",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "water-temp-trend",
+      "regionTitle": "板换供回水温度实时曲线",
+      "regionType": "trend-chart",
+      "key": "filter",
+      "name": "取数范围",
+      "valueType": "scope",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "site",
+        "scene-topology"
+      ],
+      "preferredSource": "scene-topology",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "按当前冷热机组场景拓扑自动圈定设备范围",
+        "fill": "填 topologyId（如 inst-sx5h-chiller）",
+        "howToGet": "GET /api/energy/topologies?sceneInstance=true",
+        "warn": "列表仅纳入冷机与循环水泵/PLC，严禁将弯头、三通、支吊架混入设备列表。"
+      }
+    },
+    {
+      "regionId": "water-temp-trend",
+      "regionTitle": "板换供回水温度实时曲线",
+      "regionType": "trend-chart",
+      "key": "series-0",
+      "name": "供水均温 (30008)",
+      "valueType": "number-series",
+      "aggregate": "avg",
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    },
+    {
+      "regionId": "load-compare",
+      "regionTitle": "1#~9# 模块机加载容量均衡对比",
+      "regionType": "bar-compare",
+      "key": "scope",
+      "name": "范围",
+      "valueType": "scope",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "site",
+        "scene-topology"
+      ],
+      "preferredSource": "scene-topology",
+      "required": true,
+      "blocksCard": true,
+      "showsEmptyWhenMissing": false,
+      "guide": {
+        "what": "按当前冷热机组场景拓扑自动圈定设备范围",
+        "fill": "填 topologyId（如 inst-sx5h-chiller）",
+        "howToGet": "GET /api/energy/topologies?sceneInstance=true",
+        "warn": "列表仅纳入冷机与循环水泵/PLC，严禁将弯头、三通、支吊架混入设备列表。"
+      }
+    },
+    {
+      "regionId": "load-compare",
+      "regionTitle": "1#~9# 模块机加载容量均衡对比",
+      "regionType": "bar-compare",
+      "key": "load",
+      "name": "加载容量",
+      "valueType": "number",
+      "aggregate": null,
+      "render": null,
+      "displayType": null,
+      "allowedSources": [
+        "device-point"
+      ],
+      "preferredSource": "device-point",
+      "required": false,
+      "blocksCard": false,
+      "showsEmptyWhenMissing": true,
+      "guide": {
+        "what": "某台实时设备的遥测测点键",
+        "fill": "填 deviceId（平台实时设备 UUID）+ telemetryKey（30RBRQ065-750VHS 标准测点键）",
+        "howToGet": "GET /api/tenant/devices?pageSize=500 → 取实时设备 id；测点键对齐 core-dictionaries",
+        "warn": "仅允许绑定实时设备，虚拟设备自动过滤；sys_run_state(30001) 为 0~9 枚举（5=运行,4=待机,1=停机,8=故障）。"
+      }
+    }
+  ],
+  "summary": {
+    "total": 21,
+    "blocksCard": 2,
+    "showsEmptyWhenMissing": 19
+  }
+}

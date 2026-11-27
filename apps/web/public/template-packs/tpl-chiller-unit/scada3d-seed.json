@@ -1,0 +1,1046 @@
+{
+  "bindingSchema": "gt-scada3d-bind/1",
+  "modelKey": "tianjiao",
+  "name": "天骄科技园",
+  "bindingGeneratedAt": "2026-10-27T01:21:18Z",
+  "model": {
+    "file": "model.glb",
+    "format": "glb",
+    "units": "m",
+    "source": "天骄科技园（HMI 模型）",
+    "stats": {
+      "nodes": 1895,
+      "meshes": 910,
+      "materials": 255,
+      "animations": 63
+    }
+  },
+  "listPolicy": {
+    "include": [
+      "chiller",
+      "chilled-water-pump"
+    ],
+    "exclude": [
+      "building",
+      "pipe",
+      "pipe-fitting",
+      "valve",
+      "support"
+    ],
+    "detailRequiredParams": [
+      "额定制冷量",
+      "输入功率"
+    ],
+    "listCount": 11
+  },
+  "devices": [
+    {
+      "id": "module-1",
+      "name": "模块式风冷冷水机组",
+      "shortName": "冷机 1#",
+      "model": "130kW · 模块式冷机",
+      "category": "chiller",
+      "nodeName": "1130模块机",
+      "status": "running",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42,
+      "params": [
+        {
+          "k": "额定制冷量",
+          "v": "130",
+          "unit": "kW"
+        },
+        {
+          "k": "输入功率",
+          "v": "42",
+          "unit": "kW"
+        },
+        {
+          "k": "风量",
+          "v": "2 × 20000",
+          "unit": "m³/h"
+        },
+        {
+          "k": "水侧流量",
+          "v": "22",
+          "unit": "m³/h"
+        },
+        {
+          "k": "风机数量",
+          "v": "2",
+          "unit": "台"
+        },
+        {
+          "k": "风机形式",
+          "v": "双轴流",
+          "unit": ""
+        },
+        {
+          "k": "冷媒",
+          "v": "R410A",
+          "unit": ""
+        }
+      ],
+      "metrics": [
+        {
+          "k": "负载率",
+          "v": 71,
+          "unit": "%",
+          "max": 100
+        }
+      ],
+      "visibleInList": true
+    },
+    {
+      "id": "module-2",
+      "name": "模块式风冷冷水机组",
+      "shortName": "冷机 2#",
+      "model": "130kW · 模块式冷机",
+      "category": "chiller",
+      "nodeName": "2130模块机",
+      "status": "running",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42,
+      "params": [
+        {
+          "k": "额定制冷量",
+          "v": "130",
+          "unit": "kW"
+        },
+        {
+          "k": "输入功率",
+          "v": "42",
+          "unit": "kW"
+        },
+        {
+          "k": "风量",
+          "v": "2 × 20000",
+          "unit": "m³/h"
+        },
+        {
+          "k": "水侧流量",
+          "v": "22",
+          "unit": "m³/h"
+        },
+        {
+          "k": "风机数量",
+          "v": "2",
+          "unit": "台"
+        },
+        {
+          "k": "风机形式",
+          "v": "双轴流",
+          "unit": ""
+        },
+        {
+          "k": "冷媒",
+          "v": "R410A",
+          "unit": ""
+        }
+      ],
+      "metrics": [
+        {
+          "k": "负载率",
+          "v": 64,
+          "unit": "%",
+          "max": 100
+        }
+      ],
+      "visibleInList": true
+    },
+    {
+      "id": "module-3",
+      "name": "模块式风冷冷水机组",
+      "shortName": "冷机 3#",
+      "model": "130kW · 模块式冷机",
+      "category": "chiller",
+      "nodeName": "3130模块机",
+      "status": "running",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42,
+      "params": [
+        {
+          "k": "额定制冷量",
+          "v": "130",
+          "unit": "kW"
+        },
+        {
+          "k": "输入功率",
+          "v": "42",
+          "unit": "kW"
+        },
+        {
+          "k": "风量",
+          "v": "2 × 20000",
+          "unit": "m³/h"
+        },
+        {
+          "k": "水侧流量",
+          "v": "22",
+          "unit": "m³/h"
+        },
+        {
+          "k": "风机数量",
+          "v": "2",
+          "unit": "台"
+        },
+        {
+          "k": "风机形式",
+          "v": "双轴流",
+          "unit": ""
+        },
+        {
+          "k": "冷媒",
+          "v": "R410A",
+          "unit": ""
+        }
+      ],
+      "metrics": [
+        {
+          "k": "负载率",
+          "v": 78,
+          "unit": "%",
+          "max": 100
+        }
+      ],
+      "visibleInList": true
+    },
+    {
+      "id": "module-4",
+      "name": "模块式风冷冷水机组",
+      "shortName": "冷机 4#",
+      "model": "130kW · 模块式冷机",
+      "category": "chiller",
+      "nodeName": "4130模块机",
+      "status": "running",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42,
+      "params": [
+        {
+          "k": "额定制冷量",
+          "v": "130",
+          "unit": "kW"
+        },
+        {
+          "k": "输入功率",
+          "v": "42",
+          "unit": "kW"
+        },
+        {
+          "k": "风量",
+          "v": "2 × 20000",
+          "unit": "m³/h"
+        },
+        {
+          "k": "水侧流量",
+          "v": "22",
+          "unit": "m³/h"
+        },
+        {
+          "k": "风机数量",
+          "v": "2",
+          "unit": "台"
+        },
+        {
+          "k": "风机形式",
+          "v": "双轴流",
+          "unit": ""
+        },
+        {
+          "k": "冷媒",
+          "v": "R410A",
+          "unit": ""
+        }
+      ],
+      "metrics": [
+        {
+          "k": "负载率",
+          "v": 55,
+          "unit": "%",
+          "max": 100
+        }
+      ],
+      "visibleInList": true
+    },
+    {
+      "id": "module-5",
+      "name": "模块式风冷冷水机组",
+      "shortName": "冷机 5#",
+      "model": "130kW · 模块式冷机",
+      "category": "chiller",
+      "nodeName": "5130模块机",
+      "status": "running",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42,
+      "params": [
+        {
+          "k": "额定制冷量",
+          "v": "130",
+          "unit": "kW"
+        },
+        {
+          "k": "输入功率",
+          "v": "42",
+          "unit": "kW"
+        },
+        {
+          "k": "风量",
+          "v": "2 × 20000",
+          "unit": "m³/h"
+        },
+        {
+          "k": "水侧流量",
+          "v": "22",
+          "unit": "m³/h"
+        },
+        {
+          "k": "风机数量",
+          "v": "2",
+          "unit": "台"
+        },
+        {
+          "k": "风机形式",
+          "v": "双轴流",
+          "unit": ""
+        },
+        {
+          "k": "冷媒",
+          "v": "R410A",
+          "unit": ""
+        }
+      ],
+      "metrics": [
+        {
+          "k": "负载率",
+          "v": 62,
+          "unit": "%",
+          "max": 100
+        }
+      ],
+      "visibleInList": true
+    },
+    {
+      "id": "module-6",
+      "name": "模块式风冷冷水机组",
+      "shortName": "冷机 6#",
+      "model": "130kW · 模块式冷机",
+      "category": "chiller",
+      "nodeName": "6130模块机",
+      "status": "running",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42,
+      "params": [
+        {
+          "k": "额定制冷量",
+          "v": "130",
+          "unit": "kW"
+        },
+        {
+          "k": "输入功率",
+          "v": "42",
+          "unit": "kW"
+        },
+        {
+          "k": "风量",
+          "v": "2 × 20000",
+          "unit": "m³/h"
+        },
+        {
+          "k": "水侧流量",
+          "v": "22",
+          "unit": "m³/h"
+        },
+        {
+          "k": "风机数量",
+          "v": "2",
+          "unit": "台"
+        },
+        {
+          "k": "风机形式",
+          "v": "双轴流",
+          "unit": ""
+        },
+        {
+          "k": "冷媒",
+          "v": "R410A",
+          "unit": ""
+        }
+      ],
+      "metrics": [
+        {
+          "k": "负载率",
+          "v": 68,
+          "unit": "%",
+          "max": 100
+        }
+      ],
+      "visibleInList": true
+    },
+    {
+      "id": "module-7",
+      "name": "模块式风冷冷水机组",
+      "shortName": "冷机 7#",
+      "model": "130kW · 模块式冷机",
+      "category": "chiller",
+      "nodeName": "7130模块机",
+      "status": "running",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42,
+      "params": [
+        {
+          "k": "额定制冷量",
+          "v": "130",
+          "unit": "kW"
+        },
+        {
+          "k": "输入功率",
+          "v": "42",
+          "unit": "kW"
+        },
+        {
+          "k": "风量",
+          "v": "2 × 20000",
+          "unit": "m³/h"
+        },
+        {
+          "k": "水侧流量",
+          "v": "22",
+          "unit": "m³/h"
+        },
+        {
+          "k": "风机数量",
+          "v": "2",
+          "unit": "台"
+        },
+        {
+          "k": "风机形式",
+          "v": "双轴流",
+          "unit": ""
+        },
+        {
+          "k": "冷媒",
+          "v": "R410A",
+          "unit": ""
+        }
+      ],
+      "metrics": [
+        {
+          "k": "负载率",
+          "v": 59,
+          "unit": "%",
+          "max": 100
+        }
+      ],
+      "visibleInList": true
+    },
+    {
+      "id": "module-8",
+      "name": "模块式风冷冷水机组",
+      "shortName": "冷机 8#",
+      "model": "130kW · 模块式冷机",
+      "category": "chiller",
+      "nodeName": "8130模块机",
+      "status": "standby",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42,
+      "params": [
+        {
+          "k": "额定制冷量",
+          "v": "130",
+          "unit": "kW"
+        },
+        {
+          "k": "输入功率",
+          "v": "42",
+          "unit": "kW"
+        },
+        {
+          "k": "风量",
+          "v": "2 × 20000",
+          "unit": "m³/h"
+        },
+        {
+          "k": "水侧流量",
+          "v": "22",
+          "unit": "m³/h"
+        },
+        {
+          "k": "风机数量",
+          "v": "2",
+          "unit": "台"
+        },
+        {
+          "k": "风机形式",
+          "v": "双轴流",
+          "unit": ""
+        },
+        {
+          "k": "冷媒",
+          "v": "R410A",
+          "unit": ""
+        }
+      ],
+      "metrics": [
+        {
+          "k": "负载率",
+          "v": 0,
+          "unit": "%",
+          "max": 100
+        }
+      ],
+      "visibleInList": true
+    },
+    {
+      "id": "module-9",
+      "name": "模块式风冷冷水机组",
+      "shortName": "冷机 9#",
+      "model": "130kW · 模块式冷机",
+      "category": "chiller",
+      "nodeName": "9130模块机",
+      "status": "idle",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42,
+      "params": [
+        {
+          "k": "额定制冷量",
+          "v": "130",
+          "unit": "kW"
+        },
+        {
+          "k": "输入功率",
+          "v": "42",
+          "unit": "kW"
+        },
+        {
+          "k": "风量",
+          "v": "2 × 20000",
+          "unit": "m³/h"
+        },
+        {
+          "k": "水侧流量",
+          "v": "22",
+          "unit": "m³/h"
+        },
+        {
+          "k": "风机数量",
+          "v": "2",
+          "unit": "台"
+        },
+        {
+          "k": "风机形式",
+          "v": "双轴流",
+          "unit": ""
+        },
+        {
+          "k": "冷媒",
+          "v": "R410A",
+          "unit": ""
+        }
+      ],
+      "metrics": [
+        {
+          "k": "负载率",
+          "v": 0,
+          "unit": "%",
+          "max": 100
+        }
+      ],
+      "visibleInList": true
+    },
+    {
+      "id": "pump-1",
+      "name": "冷冻水循环泵",
+      "shortName": "冷冻泵 1#",
+      "model": "立式管道离心泵",
+      "category": "pump",
+      "nodeName": "立式管道离心泵",
+      "status": "running",
+      "ratedCoolingKW": null,
+      "inputPowerKW": 22,
+      "params": [
+        {
+          "k": "额定流量",
+          "v": "200",
+          "unit": "m³/h"
+        },
+        {
+          "k": "额定扬程",
+          "v": "32",
+          "unit": "m"
+        },
+        {
+          "k": "输入功率",
+          "v": "22",
+          "unit": "kW"
+        },
+        {
+          "k": "转速",
+          "v": "1450",
+          "unit": "r/min"
+        },
+        {
+          "k": "形式",
+          "v": "立式管道离心泵",
+          "unit": ""
+        }
+      ],
+      "metrics": [
+        {
+          "k": "运行频率",
+          "v": 42,
+          "unit": "Hz",
+          "max": 50
+        },
+        {
+          "k": "出口压力",
+          "v": 0.32,
+          "unit": "MPa",
+          "max": 0.5
+        }
+      ],
+      "visibleInList": true
+    },
+    {
+      "id": "pump-2",
+      "name": "冷冻水循环泵",
+      "shortName": "冷冻泵 2#",
+      "model": "立式管道离心泵",
+      "category": "pump",
+      "nodeName": "立式管道离心泵_2",
+      "status": "standby",
+      "ratedCoolingKW": null,
+      "inputPowerKW": 22,
+      "params": [
+        {
+          "k": "额定流量",
+          "v": "200",
+          "unit": "m³/h"
+        },
+        {
+          "k": "额定扬程",
+          "v": "32",
+          "unit": "m"
+        },
+        {
+          "k": "输入功率",
+          "v": "22",
+          "unit": "kW"
+        },
+        {
+          "k": "转速",
+          "v": "1450",
+          "unit": "r/min"
+        },
+        {
+          "k": "形式",
+          "v": "立式管道离心泵",
+          "unit": ""
+        }
+      ],
+      "metrics": [
+        {
+          "k": "运行频率",
+          "v": 0,
+          "unit": "Hz",
+          "max": 50
+        },
+        {
+          "k": "出口压力",
+          "v": 0.0,
+          "unit": "MPa",
+          "max": 0.5
+        }
+      ],
+      "visibleInList": true
+    }
+  ],
+  "bindings": [
+    {
+      "deviceId": "module-1",
+      "nodeName": "1130模块机",
+      "match": "exact",
+      "source": "glb-node"
+    },
+    {
+      "deviceId": "module-2",
+      "nodeName": "2130模块机",
+      "match": "exact",
+      "source": "glb-node"
+    },
+    {
+      "deviceId": "module-3",
+      "nodeName": "3130模块机",
+      "match": "exact",
+      "source": "glb-node"
+    },
+    {
+      "deviceId": "module-4",
+      "nodeName": "4130模块机",
+      "match": "exact",
+      "source": "glb-node"
+    },
+    {
+      "deviceId": "module-5",
+      "nodeName": "5130模块机",
+      "match": "exact",
+      "source": "glb-node"
+    },
+    {
+      "deviceId": "module-6",
+      "nodeName": "6130模块机",
+      "match": "exact",
+      "source": "glb-node"
+    },
+    {
+      "deviceId": "module-7",
+      "nodeName": "7130模块机",
+      "match": "exact",
+      "source": "glb-node"
+    },
+    {
+      "deviceId": "module-8",
+      "nodeName": "8130模块机",
+      "match": "exact",
+      "source": "glb-node"
+    },
+    {
+      "deviceId": "module-9",
+      "nodeName": "9130模块机",
+      "match": "exact",
+      "source": "glb-node"
+    },
+    {
+      "deviceId": "pump-1",
+      "nodeName": "立式管道离心泵",
+      "match": "exact",
+      "source": "glb-node"
+    },
+    {
+      "deviceId": "pump-2",
+      "nodeName": "立式管道离心泵_2",
+      "match": "exact",
+      "source": "glb-node"
+    }
+  ],
+  "stateRules": [
+    {
+      "status": "running",
+      "semantic": "on",
+      "animation": "play",
+      "led": "#3CCF6A",
+      "emissive": 0.9,
+      "blink": false
+    },
+    {
+      "status": "standby",
+      "semantic": "standby",
+      "animation": "pause",
+      "led": "#6ACAA3",
+      "emissive": 0.35,
+      "blink": false
+    },
+    {
+      "status": "idle",
+      "semantic": "off",
+      "animation": "pause",
+      "led": "#8A96A3",
+      "emissive": 0.0,
+      "blink": false
+    },
+    {
+      "status": "fault",
+      "semantic": "fault",
+      "animation": "pause",
+      "led": "#E05D61",
+      "emissive": 1.0,
+      "blink": true
+    },
+    {
+      "status": "alarm",
+      "semantic": "alarm",
+      "animation": "pause",
+      "led": "#F28C28",
+      "emissive": 1.0,
+      "blink": true
+    },
+    {
+      "status": "maint",
+      "semantic": "maint",
+      "animation": "pause",
+      "led": "#DCB084",
+      "emissive": 0.6,
+      "blink": false
+    }
+  ],
+  "platformDevices": [
+    {
+      "deviceId": "module-1",
+      "name": "冷机 1#",
+      "category": "chiller",
+      "nodeName": "1130模块机",
+      "status": "running",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42
+    },
+    {
+      "deviceId": "module-2",
+      "name": "冷机 2#",
+      "category": "chiller",
+      "nodeName": "2130模块机",
+      "status": "running",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42
+    },
+    {
+      "deviceId": "module-3",
+      "name": "冷机 3#",
+      "category": "chiller",
+      "nodeName": "3130模块机",
+      "status": "running",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42
+    },
+    {
+      "deviceId": "module-4",
+      "name": "冷机 4#",
+      "category": "chiller",
+      "nodeName": "4130模块机",
+      "status": "running",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42
+    },
+    {
+      "deviceId": "module-5",
+      "name": "冷机 5#",
+      "category": "chiller",
+      "nodeName": "5130模块机",
+      "status": "running",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42
+    },
+    {
+      "deviceId": "module-6",
+      "name": "冷机 6#",
+      "category": "chiller",
+      "nodeName": "6130模块机",
+      "status": "running",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42
+    },
+    {
+      "deviceId": "module-7",
+      "name": "冷机 7#",
+      "category": "chiller",
+      "nodeName": "7130模块机",
+      "status": "running",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42
+    },
+    {
+      "deviceId": "module-8",
+      "name": "冷机 8#",
+      "category": "chiller",
+      "nodeName": "8130模块机",
+      "status": "standby",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42
+    },
+    {
+      "deviceId": "module-9",
+      "name": "冷机 9#",
+      "category": "chiller",
+      "nodeName": "9130模块机",
+      "status": "idle",
+      "ratedCoolingKW": 130,
+      "inputPowerKW": 42
+    },
+    {
+      "deviceId": "pump-1",
+      "name": "冷冻泵 1#",
+      "category": "pump",
+      "nodeName": "立式管道离心泵",
+      "status": "running",
+      "ratedCoolingKW": null,
+      "inputPowerKW": 22
+    },
+    {
+      "deviceId": "pump-2",
+      "name": "冷冻泵 2#",
+      "category": "pump",
+      "nodeName": "立式管道离心泵_2",
+      "status": "standby",
+      "ratedCoolingKW": null,
+      "inputPowerKW": 22
+    }
+  ],
+  "deviceCaps": [
+    {
+      "deviceId": "module-1",
+      "suffixes": [
+        "spin_fan",
+        "spin_fan_2",
+        "blink_led",
+        "status-led",
+        "status-led_2"
+      ],
+      "animations": [
+        "1130模块机_spin_fan",
+        "1130模块机_blink_led"
+      ]
+    },
+    {
+      "deviceId": "module-2",
+      "suffixes": [
+        "spin_fan",
+        "spin_fan_2",
+        "blink_led",
+        "status-led",
+        "status-led_2"
+      ],
+      "animations": [
+        "2130模块机_spin_fan",
+        "2130模块机_blink_led"
+      ]
+    },
+    {
+      "deviceId": "module-3",
+      "suffixes": [
+        "spin_fan",
+        "spin_fan_2",
+        "blink_led",
+        "status-led",
+        "status-led_2"
+      ],
+      "animations": [
+        "3130模块机_spin_fan",
+        "3130模块机_blink_led"
+      ]
+    },
+    {
+      "deviceId": "module-4",
+      "suffixes": [
+        "spin_fan",
+        "spin_fan_2",
+        "blink_led",
+        "status-led",
+        "status-led_2"
+      ],
+      "animations": [
+        "4130模块机_spin_fan",
+        "4130模块机_blink_led"
+      ]
+    },
+    {
+      "deviceId": "module-5",
+      "suffixes": [
+        "spin_fan",
+        "spin_fan_2",
+        "blink_led",
+        "status-led",
+        "status-led_2"
+      ],
+      "animations": [
+        "5130模块机_spin_fan",
+        "5130模块机_blink_led"
+      ]
+    },
+    {
+      "deviceId": "module-6",
+      "suffixes": [
+        "spin_fan",
+        "spin_fan_2",
+        "blink_led",
+        "status-led",
+        "status-led_2"
+      ],
+      "animations": [
+        "6130模块机_spin_fan",
+        "6130模块机_blink_led"
+      ]
+    },
+    {
+      "deviceId": "module-7",
+      "suffixes": [
+        "spin_fan",
+        "spin_fan_2",
+        "blink_led",
+        "status-led",
+        "status-led_2"
+      ],
+      "animations": [
+        "7130模块机_spin_fan",
+        "7130模块机_blink_led"
+      ]
+    },
+    {
+      "deviceId": "module-8",
+      "suffixes": [
+        "spin_fan",
+        "spin_fan_2",
+        "blink_led",
+        "status-led",
+        "status-led_2"
+      ],
+      "animations": [
+        "8130模块机_spin_fan",
+        "8130模块机_blink_led"
+      ]
+    },
+    {
+      "deviceId": "module-9",
+      "suffixes": [
+        "spin_fan",
+        "spin_fan_2",
+        "blink_led",
+        "status-led",
+        "status-led_2"
+      ],
+      "animations": [
+        "9130模块机_spin_fan",
+        "9130模块机_blink_led"
+      ]
+    },
+    {
+      "deviceId": "pump-1",
+      "suffixes": [
+        "swing_gauge",
+        "swing_gauge_2"
+      ],
+      "animations": [
+        "立式管道离心泵_swing_gauge"
+      ]
+    },
+    {
+      "deviceId": "pump-2",
+      "suffixes": [
+        "swing_gauge",
+        "swing_gauge_2"
+      ],
+      "animations": [
+        "立式管道离心泵_2_swing_gauge"
+      ]
+    }
+  ],
+  "excluded": {
+    "fromDeviceList": [
+      "building",
+      "pipe",
+      "pipe-fitting",
+      "valve",
+      "support"
+    ],
+    "buildingNodeCount": 1,
+    "pipeNodeCount": 39,
+    "pipeFittingNodeCount": 18,
+    "supportNodeCount": 103,
+    "selection": "disabled",
+    "statistics": "excluded",
+    "note": "楼体、管件、阀门与支吊架仅作为场景环境显示，不进入设备清单、不可选中、不参与统计；设备清单只保留冷机与冷冻泵。"
+  },
+  "ui": {
+    "title": "天骄科技园",
+    "subtitle": "天骄科技园 · 数字孪生",
+    "modelUrl": "./model.glb",
+    "defaultView": "overview"
+  }
+}

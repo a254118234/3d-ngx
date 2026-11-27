@@ -5,7 +5,14 @@ import { useAuthSession } from "../../auth/AuthSession";
 import { customerScopePath } from "../../auth/access";
 import { usableCustomerId, writeLastCustomerId } from "../../auth/customer-scope";
 import { RuntimeShell } from "../../features/scene-runtime/RuntimeShell";
+import {
+  SciFiSceneTransition,
+  ensureInitialEnterWarp,
+  peekPendingSciFiWarp,
+} from "../../features/scene-runtime/SciFiSceneTransition";
 import { routes } from "../../constants/routes";
+import { visibleSceneLabel } from "../../services/scene/scene-label";
+import { fetchRemoteTransitionConfig } from "../../services/transition/transition-registry";
 import { SceneOpenFailed } from "../entry/SceneOpenFailed";
 import { useCustomerName } from "../entry/useCustomerName";
 import { useSceneStore } from "../../stores/scene.store";
@@ -21,7 +28,11 @@ export function TwinRuntimePage() {
   const error = useSceneStore((s) => s.error);
 
   useEffect(() => {
-    if (sceneId) void load(sceneId, { role, customerId: usableCustomerId(customerId) });
+    void fetchRemoteTransitionConfig();
+    if (sceneId) {
+      ensureInitialEnterWarp(sceneId, visibleSceneLabel(undefined, undefined, sceneId));
+      void load(sceneId, { role, customerId: usableCustomerId(customerId) });
+    }
     return () => {
       reset();
       useSelectionStore.getState().clear();
@@ -36,7 +47,30 @@ export function TwinRuntimePage() {
   }, [scopeId]);
 
   if (loading) {
-    return <div className="page" style={{ alignItems: "center", justifyContent: "center", color: "var(--ngx-color-muted)", background: "var(--ngx-color-bg)" }}><Spin /></div>;
+    const warp = peekPendingSciFiWarp(sceneId);
+    if (warp) {
+      return (
+        <div className="page" style={{ background: "#030915" }}>
+          <SciFiSceneTransition
+            phase="hold"
+            targetName={warp.targetName}
+            direction={warp.direction}
+            animationId={warp.animationId}
+            startedAt={warp.startedAt}
+            durationMs={warp.durationMs}
+            skippable={false}
+          />
+        </div>
+      );
+    }
+    return (
+      <div
+        className="page"
+        style={{ alignItems: "center", justifyContent: "center", color: "var(--ngx-color-muted)", background: "var(--ngx-color-bg)" }}
+      >
+        <Spin />
+      </div>
+    );
   }
 
   if (error || !document) {

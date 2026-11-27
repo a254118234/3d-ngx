@@ -14,6 +14,16 @@ import {
   type WidgetLibraryItem,
 } from "../core/vfsClient";
 import { DualDataBus } from "../engines/dualDataBus";
+import {
+  SciFiSceneTransition,
+  writePendingSciFiWarp,
+  type SciFiWarpState,
+} from "../features/scene-runtime/SciFiSceneTransition";
+import { UnitManualDrawer } from "../features/scene-runtime/UnitManualDrawer";
+import {
+  fetchRemoteTransitionConfig,
+  readCachedTransitionConfig,
+} from "../services/transition/transition-registry";
 import { useStudioBusStore } from "../stores/useStudioBusStore";
 import { CapabilityControlDrawer } from "../widgets/CapabilityControlDrawer";
 import { PlayCanvasViewport } from "../widgets/PlayCanvasViewport";
@@ -52,6 +62,7 @@ export function ClosedLoopStudioPage() {
   const [consoleOpen, setConsoleOpen] = useState<boolean>(() => session?.role === "TENANT_ADMIN");
   const [studioDrawerOpen, setStudioDrawerOpen] = useState<boolean>(false);
   const [drawerDeviceId, setDrawerDeviceId] = useState<string | null>(null);
+  const [manualOpen, setManualOpen] = useState<boolean>(false);
 
   const [dashboards, setDashboards] = useState<DashboardSummary[]>([]);
   const [runtimeCtx, setRuntimeCtx] = useState<DashboardRuntimeContext | null>(null);
@@ -67,8 +78,16 @@ export function ClosedLoopStudioPage() {
   const [aiPrompt, setAiPrompt] = useState("写一个峰谷电价与实时电费折算微件，自动读取场站电价属性与语义角色功率");
   const [buildProposal, setBuildProposal] = useState<DualTrackBuildResult | null>(null);
   const [statusMsg, setStatusMsg] = useState<string>("");
+  const [studioWarp, setStudioWarp] = useState<SciFiWarpState | null>(null);
 
   const busRef = useRef<DualDataBus | null>(null);
+  const handleWarpComplete = useCallback(() => setStudioWarp(null), []);
+
+  useEffect(() => {
+    void fetchRemoteTransitionConfig(
+      session?.token ? { "X-Authorization": `Bearer ${session.token}` } : undefined,
+    );
+  }, [session?.token]);
 
   // Sync restored session token & role into studio bus store
   useEffect(() => {
@@ -144,6 +163,31 @@ export function ClosedLoopStudioPage() {
     [auth, setDashboard],
   );
 
+  const navigateWithTransition = useCallback(
+    (nextId: string, label?: string) => {
+      if (!nextId || nextId === (config?.meta.id ?? dashboardId)) return;
+      setDrawerDeviceId(null);
+      setTrendHistory([]);
+      const cfg = readCachedTransitionConfig();
+      const targetLabel =
+        label ||
+        dashboards.find((d) => d.id === nextId)?.title ||
+        (nextId.includes("chiller") ? "山西省第五人民医院 · 风冷热泵冷热机柜组" : "山西省第五人民医院 · 院区冷热源总览");
+      if (cfg.enabled && cfg.triggerOnSceneSwitch) {
+        setStudioWarp(
+          writePendingSciFiWarp({
+            fromTopologyId: config?.meta.id ?? dashboardId,
+            toTopologyId: nextId,
+            targetName: targetLabel,
+            direction: nextId.includes("chiller") ? "drilldown" : "return",
+          }),
+        );
+      }
+      void loadAll(nextId);
+    },
+    [config?.meta.id, dashboardId, dashboards, loadAll],
+  );
+
   useEffect(() => {
     if (!session || consoleOpen) return;
     void loadAll(dashboardId).catch((err) => setStatusMsg(String(err)));
@@ -172,6 +216,17 @@ export function ClosedLoopStudioPage() {
       setConsoleOpen(false);
       setStudioDrawerOpen(false);
       if (nextSession.default_dashboard_id) {
+        const cfg = readCachedTransitionConfig();
+        if (cfg.enabled && cfg.triggerOnInitialEnter) {
+          setStudioWarp(
+            writePendingSciFiWarp({
+              fromTopologyId: "",
+              toTopologyId: nextSession.default_dashboard_id,
+              targetName: "山西省第五人民医院 · 院区冷热源总览",
+              direction: "drilldown",
+            }),
+          );
+        }
         void loadAll(nextSession.default_dashboard_id);
       }
     }
@@ -200,6 +255,17 @@ export function ClosedLoopStudioPage() {
           setConsoleOpen(false);
           setStudioDrawerOpen(openAi);
           setTrendHistory([]);
+          const cfg = readCachedTransitionConfig();
+          if (cfg.enabled && cfg.triggerOnInitialEnter) {
+            setStudioWarp(
+              writePendingSciFiWarp({
+                fromTopologyId: "",
+                toTopologyId: id,
+                targetName: id.includes("chiller") ? "风冷热泵冷热机柜组" : "山西省第五人民医院 · 院区冷热源总览",
+                direction: "drilldown",
+              }),
+            );
+          }
           void loadAll(id);
         }}
         onLogout={handleLogout}
@@ -213,6 +279,14 @@ export function ClosedLoopStudioPage() {
       : config;
 
   const isTenant = session.role === "TENANT_ADMIN";
+  const curId = activeConfig?.meta.id ?? dashboardId;
+  const isCampusDash = curId.includes("campus");
+  const peerDash = dashboards.find(
+    (d) => d.kind === "instance" && (isCampusDash ? d.id.includes("chiller") : d.id.includes("campus")),
+  );
+  const portalTargetId = peerDash?.id ?? (isCampusDash ? "inst-sx5h-chiller" : "inst-sx5h-campus");
+  const portalLabel = isCampusDash ? "🌀 进入冷热机柜组" : "🏥 返回五院院区总览";
+
   const leftWidgets = (activeConfig?.widgets ?? []).filter((w) => (w.slot ?? (w.layout.x >= 12 ? "right" : "left")) === "left");
   const rightWidgets = (activeConfig?.widgets ?? []).filter((w) => (w.slot ?? (w.layout.x >= 12 ? "right" : "left")) === "right");
 
@@ -308,14 +382,49 @@ export function ClosedLoopStudioPage() {
           {runtimeCtx?.scope.siteName ? `${runtimeCtx.scope.siteName} · ${runtimeCtx.scope.regionLabel ?? "全区"}` : "模板契约视图"}
         </span>
 
+        {!config?.meta.readonly && (
+          <button
+            type="button"
+            onClick={() =>
+              navigateWithTransition(
+                portalTargetId,
+                isCampusDash ? "山西省第五人民医院 · 风冷热泵冷热机柜组" : "山西省第五人民医院 · 院区冷热源总览",
+              )
+            }
+            style={{
+              background: "linear-gradient(90deg, #0284c7, #0d9488)",
+              color: "#fff",
+              border: "1px solid #38bdf8",
+              borderRadius: 6,
+              padding: "5px 12px",
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            {portalLabel}
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setManualOpen(true)}
+          style={{
+            background: "#1e293b",
+            color: "#bae6fd",
+            border: "1px solid rgba(56,189,248,0.45)",
+            borderRadius: 6,
+            padding: "5px 10px",
+            cursor: "pointer",
+          }}
+        >
+          📘 机组手册
+        </button>
+
         {isTenant && (
           <>
             <select
               value={config?.meta.id ?? dashboardId}
-              onChange={(e) => {
-                setTrendHistory([]);
-                void loadAll(e.target.value);
-              }}
+              onChange={(e) => navigateWithTransition(e.target.value)}
               style={{ background: "#1e293b", color: "#f8fafc", border: "1px solid #334155", borderRadius: 6, padding: "4px 8px" }}
             >
               {dashboards.map((d) => (
@@ -384,7 +493,13 @@ export function ClosedLoopStudioPage() {
       {/* Full-Bleed PlayCanvas 3D Viewport + Translucent Left/Right Declarative Glass Columns */}
       <div style={{ position: "relative", flex: 1, overflow: "hidden" }}>
         <div style={{ position: "absolute", inset: 0 }}>
-          {activeConfig && <PlayCanvasViewport scene3d={activeConfig.scene3d} />}
+          {activeConfig && (
+            <PlayCanvasViewport
+              scene3d={activeConfig.scene3d}
+              runtimeCtx={runtimeCtx}
+              onNavigateDashboard={navigateWithTransition}
+            />
+          )}
         </div>
 
         {/* Left Glass Column */}
@@ -532,9 +647,9 @@ export function ClosedLoopStudioPage() {
                   type="button"
                   onClick={() =>
                     void studioApi
-                      .simulateFaultAlarm(f.code, undefined, auth)
+                      .simulateFaultAlarm(f.code, auth)
                       .then((res) => {
-                        setStatusMsg(`⚠ 已模拟触发手册故障 [${res.code}] · ${res.originatorName}`);
+                        setStatusMsg(`⚠ 已模拟触发手册故障 [${res.code}] · ${res.message}`);
                         return refreshAlarms();
                       })
                       .catch((err) => setStatusMsg(String(err)))
@@ -626,22 +741,37 @@ export function ClosedLoopStudioPage() {
             </div>
 
             <div style={{ borderTop: "1px solid #1e293b", paddingTop: 8 }}>
-              <div style={{ fontSize: 11, fontWeight: 600, color: "#cbd5e1", marginBottom: 5 }}>📚 租户微件组件库（跨客户安装）</div>
-              {widgetLibrary.map((lib) => (
-                <div key={lib.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "5px 8px", background: "#020617", border: "1px solid #1e293b", borderRadius: 6, marginBottom: 4, fontSize: 11 }}>
-                  <span style={{ color: "#c084fc" }}>{lib.title}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      config &&
-                      void studioApi.installLibraryWidget(config.meta.id, lib.plugin_id, auth).then(() => loadAll(config.meta.id))
-                    }
-                    style={{ background: "#16a34a", color: "#fff", border: "none", borderRadius: 4, padding: "2px 8px", fontSize: 10, cursor: "pointer" }}
-                  >
-                    ＋ 安装
-                  </button>
-                </div>
-              ))}
+              <div style={{ fontSize: 11, fontWeight: 600, color: "#cbd5e1", marginBottom: 5 }}>📚 租户微件组件库（共 {widgetLibrary.length} 款 L1 标准卡 + L2 沙箱微件）</div>
+              <div style={{ maxHeight: 240, overflowY: "auto", paddingRight: 2 }}>
+                {widgetLibrary.map((lib) => {
+                  const isL1 = lib.kind === "l1_declarative" || lib.plugin_id.startsWith("l1:");
+                  return (
+                    <div key={lib.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, padding: "6px 8px", background: "#020617", border: "1px solid #1e293b", borderRadius: 6, marginBottom: 4, fontSize: 11 }}>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 2 }}>
+                          <span style={{ fontSize: 9, padding: "1px 5px", borderRadius: 3, background: isL1 ? "rgba(56,189,248,0.18)" : "rgba(168,85,247,0.2)", color: isL1 ? "#7dd3fc" : "#d8b4fe" }}>
+                            {isL1 ? "L1" : "L2"}
+                          </span>
+                          {lib.category ? <span style={{ fontSize: 9, color: "#94a3b8" }}>{lib.category}</span> : null}
+                        </div>
+                        <div style={{ color: "#e2e8f0", fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={lib.description}>
+                          {lib.title}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          config &&
+                          void studioApi.installLibraryWidget(config.meta.id, lib.plugin_id, auth).then(() => loadAll(config.meta.id))
+                        }
+                        style={{ background: "#16a34a", color: "#fff", border: "none", borderRadius: 4, padding: "3px 8px", fontSize: 10, cursor: "pointer", flexShrink: 0 }}
+                      >
+                        ＋ 安装
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
             <div style={{ borderTop: "1px solid #1e293b", paddingTop: 8 }}>
@@ -679,6 +809,18 @@ export function ClosedLoopStudioPage() {
             </div>
           </div>
         )}
+        {studioWarp ? (
+          <SciFiSceneTransition
+            phase="reveal"
+            targetName={studioWarp.targetName}
+            direction={studioWarp.direction}
+            animationId={studioWarp.animationId}
+            startedAt={studioWarp.startedAt}
+            durationMs={studioWarp.durationMs}
+            onComplete={handleWarpComplete}
+          />
+        ) : null}
+        <UnitManualDrawer open={manualOpen} onClose={() => setManualOpen(false)} />
       </div>
     </div>
   );

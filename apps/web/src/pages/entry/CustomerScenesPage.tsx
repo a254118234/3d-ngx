@@ -1,7 +1,7 @@
-
+import { Modal, message } from "antd";
 import {
-  LOCAL_DRAFT_NOTICE,
   getSceneTemplateApi,
+  getTopologyApi,
   type SceneTemplateCard,
   SCENE_ROOT_ISSUE_LABELS,
   getConnectedGuardClient,
@@ -9,11 +9,14 @@ import {
   resolveDefaultScene,
   saveDefaultScene,
 } from "@idt/data-adapter";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { isUsableCustomerId, writeLastCustomerId } from "../../auth/customer-scope";
 import { routes } from "../../constants/routes";
 import { CreateSceneWizard } from "../../features/scene-editor/CreateSceneWizard";
+import { clearVisitedSceneMark, writePendingSciFiWarp } from "../../features/scene-runtime/SciFiSceneTransition";
+import { SX5H_CAMPUS_INSTANCE_ID, SX5H_CHILLER_INSTANCE_ID } from "../../services/scene/baseline-customer-scenes";
+import { fetchRemoteTransitionConfig, readCachedTransitionConfig } from "../../services/transition/transition-registry";
 import {
   defaultSceneBanner,
   emptySceneListMessage,
@@ -23,6 +26,7 @@ import {
 } from "../../services/scene/customer-scenes";
 import { listLocalScenesForCustomer, openSceneKey, resolveTopologyIdFromLegacyScene } from "../../services/scene/sceneService";
 import { visibleSceneLabel } from "../../services/scene/scene-label";
+import { db } from "../../services/storage/db";
 import { CustomerTrail } from "./CustomerTrail";
 import { EntryChrome, entryStyles as styles } from "./EntryChrome";
 import { LoadingTimeout, useLoadTimeout } from "./LoadingTimeout";
@@ -35,13 +39,8 @@ export function CustomerScenesPage() {
   const [rows, setRows] = useState<CustomerSceneRow[]>([]);
   const [listResult, setListResult] = useState<CustomerSceneListResult | null>(null);
   const [defaultId, setDefaultId] = useState<string | undefined>();
-  const [defaultSource, setDefaultSource] = useState<"platform" | "local-draft">("local-draft");
   const [error, setError] = useState<string | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
-  /*
-   * 从模板库「用它建场景」跳进来时带 templateId：
-   * 自动打开新建向导并预填（模型、套装、名称），选客户/场站/资产根仍由用户走。
-   */
   const [searchParams, setSearchParams] = useSearchParams();
   const templateIdParam = searchParams.get("templateId");
   const [sourceTemplate, setSourceTemplate] = useState<SceneTemplateCard | null>(null);
@@ -53,8 +52,10 @@ export function CustomerScenesPage() {
   const refresh = async () => {
     if (!isUsableCustomerId(customerId)) return;
     setLoading(true);
+    let nextRows: CustomerSceneRow[] = [];
     try {
       const list = await listCustomerScenes(customerId);
+      nextRows = list.rows;
       setRows(list.rows);
       setListResult(list);
       setError(null);
@@ -69,8 +70,14 @@ export function CustomerScenesPage() {
       customerId,
       (sceneId) => resolveTopologyIdFromLegacyScene(docs, sceneId),
     );
-    setDefaultId(pointer.topologyId || undefined);
-    setDefaultSource(pointer.source);
+    let resolvedDefault = pointer.topologyId || undefined;
+    if (nextRows.length > 0 && (!resolvedDefault || !nextRows.some((r) => r.topologyId === resolvedDefault))) {
+      const preferred =
+        nextRows.find((r) => r.topologyId === SX5H_CAMPUS_INSTANCE_ID)?.topologyId ?? nextRows[0]!.topologyId;
+      resolvedDefault = preferred;
+      await saveDefaultScene(getConnectedGuardClient(), customerId, preferred).catch(() => undefined);
+    }
+    setDefaultId(resolvedDefault);
     setLoading(false);
   };
 
@@ -94,6 +101,7 @@ export function CustomerScenesPage() {
   }, [templateIdParam, customerId]);
 
   useEffect(() => {
+    void fetchRemoteTransitionConfig();
     if (!isUsableCustomerId(customerId)) return;
     void refresh();
     const client = getConnectedGuardClient();
@@ -117,29 +125,39 @@ export function CustomerScenesPage() {
     try {
       const pointer = await saveDefaultScene(getConnectedGuardClient(), customerId, topologyId);
       setDefaultId(pointer.topologyId || topologyId);
-      setDefaultSource(pointer.source);
       setError(null);
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : "无法指定默认场景");
     }
   };
 
-  const visibleRows = useMemo(() => {
-    if (!defaultId || rows.some((row) => row.topologyId === defaultId)) return rows;
-    const ghost: CustomerSceneRow = {
-      topologyId: defaultId,
-      name: visibleSceneLabel(undefined, undefined, defaultId),
-      hasLocalDraft: defaultSource === "local-draft",
-      fromPlatform: defaultSource === "platform",
-      mark: {
-        kind: defaultSource === "local-draft" ? "local-draft" : "draft",
-        label: defaultSource === "local-draft" ? LOCAL_DRAFT_NOTICE : "草稿",
+  const removeScene = (row: CustomerSceneRow) => {
+    const label = visibleSceneLabel(row.name, row.rootNames, row.topologyId);
+    Modal.confirm({
+      title: `删除场景「${label}」？`,
+      content: "删除后将同步清理平台三维拓扑实例与浏览器本地缓存。",
+      okText: "删除",
+      okButtonProps: { danger: true },
+      cancelText: "取消",
+      onOk: async () => {
+        try {
+          if (getConnectedGuardClient()) {
+            await getTopologyApi().delete(row.topologyId).catch(() => undefined);
+          }
+          const allLocal = await db.scenes.toArray();
+          for (const doc of allLocal) {
+            if (doc.platform?.topologyId === row.topologyId || doc.scene.id === row.topologyId) {
+              await db.scenes.delete(doc.scene.id);
+            }
+          }
+          message.success(`已删除场景「${label}」`);
+          await refresh();
+        } catch (err) {
+          message.error(err instanceof Error && err.message ? err.message : "删除场景失败");
+        }
       },
-      // 这张卡是补出来的，平台没有它的卡片数据 —— roots 未知，按未绑定显示。
-      rootIssue: "no-root",
-    };
-    return [...rows, ghost];
-  }, [rows, defaultId, defaultSource]);
+    });
+  };
 
   if (!usable) {
     return <Navigate to={routes.selectCustomer} replace />;
@@ -152,7 +170,7 @@ export function CustomerScenesPage() {
   const emptyText = unknownCustomer
     ? "名单里没有这个客户，或还没有挂靠到你可见的客户。"
     : emptySceneListMessage(listResult ?? { rows, stats: { customerTotal: 0, sceneTotal: 0, twoDTotal: 0, otherSceneTotal: 0 } });
-  const defaultRow = visibleRows.find((row) => row.topologyId === defaultId);
+  const defaultRow = rows.find((row) => row.topologyId === defaultId);
   const defaultNote = defaultSceneBanner({
     defaultId,
     defaultName: defaultId ? visibleSceneLabel(defaultRow?.name, defaultRow?.rootNames, defaultId) : undefined,
@@ -168,7 +186,7 @@ export function CustomerScenesPage() {
           <div>
             <h1>场景管理</h1>
             <p className={styles.sub}>
-              为该客户指定默认场景，并进入设计或预览。客户打开后只会进入默认场景，看不到本页。这里只列出三维场景，普通设备图不会出现。
+              纯净保留「第五人民医院 · 院区冷热源总览」与「风冷热泵冷热机柜组」两套 GLB 三维孪生大屏，支持科技感转场下钻与删除管理。
             </p>
             <div className={styles.draft}>{defaultNote}</div>
           </div>
@@ -179,14 +197,23 @@ export function CustomerScenesPage() {
         {error ? <div className={styles.error}>{error}</div> : null}
         {listResult?.sourceError && !error ? <div className={styles.error}>{listResult.sourceError}</div> : null}
         <div className={styles.grid}>
-          {visibleRows.map((row) => {
+          {rows.map((row) => {
             const isDefault = row.topologyId === defaultId;
             const localDraft = row.mark.kind === "local-draft";
+            const label = visibleSceneLabel(row.name, row.rootNames, row.topologyId);
+            const isChiller =
+              row.topologyId === SX5H_CHILLER_INSTANCE_ID ||
+              (/机柜|机组|热泵/i.test(label) && !/院区总览/i.test(label));
             return (
               <article key={row.topologyId} className={styles.tile}>
-                <div className={styles.thumb}>暂无预览</div>
+                <div className={styles.thumb}>
+                  {isChiller
+                    ? "GLB 三维机理场景 · 9模块冷热机柜组 (hmi-scene/1)"
+                    : "GLB 全院区建筑与供回水管网三维场景"}
+                </div>
                 <div className={styles.titleRow}>
-                  <h2 className={styles.tileTitle}>{visibleSceneLabel(row.name, row.rootNames, row.topologyId)}</h2>
+                  <h2 className={styles.tileTitle}>{label}</h2>
+                  <span className={styles.tag}>{isChiller ? "HMI-GLB" : "GLB"}</span>
                   {isDefault ? <span className={styles.tag}>默认</span> : null}
                   {localDraft ? <span className={styles.tag}>{row.mark.label}</span> : null}
                   {row.rootIssue !== "none" ? (
@@ -201,10 +228,42 @@ export function CustomerScenesPage() {
                   <span>模板 {row.packVersion || "—"}</span>
                 </div>
                 <div className={styles.tileActions}>
-                  <button type="button" className={styles.link} onClick={() => nav(routes.twinRuntime(row.topologyId))}>
+                  <button
+                    type="button"
+                    className={styles.link}
+                    onClick={() => {
+                      const cfg = readCachedTransitionConfig();
+                      if (cfg.enabled && cfg.triggerOnInitialEnter) {
+                        clearVisitedSceneMark(row.topologyId);
+                        writePendingSciFiWarp({
+                          fromTopologyId: "",
+                          toTopologyId: row.topologyId,
+                          targetName: label,
+                          direction: "drilldown",
+                        });
+                      }
+                      nav(routes.twinRuntime(row.topologyId));
+                    }}
+                  >
                     打开
                   </button>
-                  <button type="button" className={styles.link} onClick={() => nav(routes.studioEditor(row.topologyId))}>
+                  <button
+                    type="button"
+                    className={styles.link}
+                    onClick={() => {
+                      const cfg = readCachedTransitionConfig();
+                      if (cfg.enabled && cfg.triggerOnInitialEnter) {
+                        clearVisitedSceneMark(row.topologyId);
+                        writePendingSciFiWarp({
+                          fromTopologyId: "",
+                          toTopologyId: row.topologyId,
+                          targetName: `${label} · 三维设计态`,
+                          direction: "drilldown",
+                        });
+                      }
+                      nav(routes.studioEditor(row.topologyId));
+                    }}
+                  >
                     进入设计
                   </button>
                   {!isDefault ? (
@@ -212,11 +271,19 @@ export function CustomerScenesPage() {
                       设为默认
                     </button>
                   ) : null}
+                  <button
+                    type="button"
+                    className={styles.link}
+                    data-testid={`delete-scene-${row.topologyId}`}
+                    onClick={() => removeScene(row)}
+                  >
+                    删除
+                  </button>
                 </div>
               </article>
             );
           })}
-          {visibleRows.length === 0 && !loading ? <div className={styles.emptyPane}>{emptyText}</div> : null}
+          {rows.length === 0 && !loading ? <div className={styles.emptyPane}>{emptyText}</div> : null}
         </div>
         <CreateSceneWizard
           open={wizardOpen}
@@ -225,7 +292,6 @@ export function CustomerScenesPage() {
           onCancel={() => {
             setWizardOpen(false);
             setSourceTemplate(null);
-            /* 取消时把 templateId 从地址栏去掉，避免刷新又弹一次。 */
             if (templateIdParam) {
               const next = new URLSearchParams(searchParams);
               next.delete("templateId");
@@ -235,7 +301,6 @@ export function CustomerScenesPage() {
           onCreated={(doc) => {
             setWizardOpen(false);
             setSourceTemplate(null);
-            /* 建完清掉 templateId：刷新页面不该再弹一次向导。 */
             if (templateIdParam) {
               const next = new URLSearchParams(searchParams);
               next.delete("templateId");

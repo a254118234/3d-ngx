@@ -11,6 +11,7 @@ import {
   type SceneWidgetsDocument,
 } from "@idt/data-adapter";
 import { getScene, getSceneByTopologyId, inspectTopologyScene, saveScene } from "../services/scene/sceneService";
+import { SX5H_CAMPUS_INSTANCE_ID, SX5H_CHILLER_INSTANCE_ID, ensureBaselineCustomerScenes } from "../services/scene/baseline-customer-scenes";
 import { hydrateRootModelFromPlatform } from "../services/scene/hydrate-platform-model";
 import { publishSceneToPlatform } from "../services/scene/publish-scene-to-platform";
 import { resolveOpenScene, SCENE_OPEN_ERRORS, type SceneOpenAccess } from "../services/scene/open-scene";
@@ -100,8 +101,19 @@ export const useSceneStore = create<SceneState>((set, get) => ({
         let cause: "not-found" | "not-owned" | "not-scene" | "unavailable" | undefined;
         if (!local) {
           const inspected = await inspectTopologyScene(id, viewerCustomerId);
-          if (inspected.status === "ok") stub = inspected.document;
-          else cause = inspected.status;
+          if (inspected.status === "ok") {
+            stub = inspected.document;
+          } else if (
+            typeof window !== "undefined" &&
+            import.meta.env?.MODE !== "test" &&
+            (id === SX5H_CAMPUS_INSTANCE_ID || id === SX5H_CHILLER_INSTANCE_ID)
+          ) {
+            await ensureBaselineCustomerScenes(access?.customerId || "customer-001");
+            local = (await getSceneByTopologyId(id, viewerCustomerId)) ?? null;
+            if (!local) cause = inspected.status;
+          } else {
+            cause = inspected.status;
+          }
         }
         const result = resolveOpenScene({ access: access ?? { role: "anonymous" }, local, stub, cause });
         if (!result.ok) {
@@ -117,11 +129,17 @@ export const useSceneStore = create<SceneState>((set, get) => ({
         const sceneId = document.scene.id;
         const client = getConnectedGuardClient();
         if (topologyId) {
-          const bindings = await resolveSceneBindings(client, topologyId, document.bindings);
-          if (bindings.source === "platform") {
+          const bindings = await resolveSceneBindings(client, topologyId, document.bindings).catch(() => ({
+            source: "local-draft" as const,
+            document: { schemaVersion: "1.0.0" as const, bindings: document.bindings },
+          }));
+          if (bindings.source === "platform" && bindings.document.bindings.length > 0) {
             document = { ...document, bindings: bindings.document.bindings };
           }
-          const widgets = await resolveSceneWidgets(client, topologyId, undefined, undefined, sceneId);
+          const widgets = await resolveSceneWidgets(client, topologyId, undefined, undefined, sceneId).catch(() => ({
+            source: "empty" as const,
+            document: { schemaVersion: "1.0.0" as const, widgets: [] },
+          }));
           sceneWidgets = widgets.document;
           /*
            * 数据源从**平台布局**回填（2026-11-23）。

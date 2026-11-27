@@ -1,9 +1,11 @@
-
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
 import { brandPath, workbenchChrome } from "../../auth/access";
+import { readLastCustomerId } from "../../auth/customer-scope";
 import { routes } from "../../constants/routes";
+import { PresetWidgetLibraryDrawer } from "../../features/scene-widgets/PresetWidgetLibraryDrawer";
+import { SX5H_CAMPUS_INSTANCE_ID } from "../../services/scene/baseline-customer-scenes";
 import { ThemeToggle } from "../../theme/ThemeToggle";
 import styles from "./EntryChrome.module.css";
 
@@ -12,10 +14,12 @@ export function EntryChrome(props: {
   children: ReactNode;
   brandTo?: string;
 }) {
-  const { logout, role } = useAuthSession();
+  const { logout, role, customerId } = useAuthSession();
   const chrome = workbenchChrome(role);
   const nav = useNavigate();
   const brandTo = props.brandTo ?? brandPath(role);
+  const [widgetLibOpen, setWidgetLibOpen] = useState(false);
+
   return (
     <div className={styles.stage}>
       <div className={styles.top}>
@@ -24,11 +28,16 @@ export function EntryChrome(props: {
         </Link>
         <div className={styles.crumb}>{props.crumbs}</div>
         <div className={styles.spacer} />
-        {/*
-          模板库（2026-11-23）：租户级入口，放在所有租户页面共用顶栏上。
-          不塞进客户范围菜单 —— 模板属于租户、不属于某个客户，
-          客户进到自己的场景时也不该看到它（客户本来就走不到 EntryChrome 的租户分支）。
-        */}
+        {chrome.showPlatformSettings ? (
+          <button
+            type="button"
+            className={styles.ghost}
+            data-testid="open-tenant-widget-library"
+            onClick={() => setWidgetLibOpen(true)}
+          >
+            📚 微件库
+          </button>
+        ) : null}
         {chrome.showPlatformSettings ? (
           <Link className={styles.ghost} to={routes.templates} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
             模板库
@@ -49,6 +58,20 @@ export function EntryChrome(props: {
         </button>
       </div>
       {props.children}
+      <PresetWidgetLibraryDrawer
+        open={widgetLibOpen}
+        onClose={() => setWidgetLibOpen(false)}
+        browseOnly
+        onJumpToDesign={() => {
+          setWidgetLibOpen(false);
+          const cid = customerId || readLastCustomerId();
+          if (cid) {
+            nav(routes.studioEditor(SX5H_CAMPUS_INSTANCE_ID));
+          } else {
+            nav(routes.selectCustomer);
+          }
+        }}
+      />
     </div>
   );
 }

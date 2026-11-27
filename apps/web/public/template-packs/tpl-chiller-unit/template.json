@@ -1,0 +1,370 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "tianjiao-heat-pump",
+  "name": "风冷热泵冷热机柜组标准版",
+  "version": 24,
+  "description": "对齐 hvac-3d-showcase 技能套件与 30RBRQ065-750VHS 手册的冷热机柜组标准画面模板：左翼群控总功率与供回水均温、板换水力温差 ΔT/压降包络、1#~9# 模块机与循环泵运行队列；右翼装机参数与防冻配比、涡旋压缩机冷媒与变频 IPM 诊断、手册 §18 告警跑马灯；底部进出水温度趋势与 1#~9# 模块机加载容量均衡对比。",
+  "regions": [
+    {
+      "id": "title",
+      "type": "title",
+      "zone": "title",
+      "x": 22.0,
+      "y": 1.2,
+      "w": 56.0,
+      "h": 6.4,
+      "defaultTitle": "{sceneName}",
+      "defaultSubtitle": "冷热源系统数字孪生 · 30RBRQ065-750VHS",
+      "interfaces": []
+    },
+    {
+      "id": "system-power",
+      "type": "metric-card",
+      "zone": "left",
+      "x": 2.0,
+      "y": 10.0,
+      "w": 20.2,
+      "h": 20.0,
+      "defaultTitle": "冷热机群总功率与供回水均温",
+      "defaultSubtitle": "PLANT POWER & WATER TEMP",
+      "filterText": "模块机",
+      "interfaces": [
+        {
+          "key": "filter",
+          "name": "取数范围",
+          "valueType": "scope",
+          "allowedSources": [
+            "site",
+            "scene-topology"
+          ]
+        },
+        {
+          "key": "main",
+          "name": "9台模块机总功率",
+          "valueType": "number",
+          "aggregate": "sum",
+          "allowedSources": [
+            "device-point"
+          ]
+        },
+        {
+          "key": "left",
+          "name": "供水均温 (30008)",
+          "valueType": "number",
+          "aggregate": "avg",
+          "allowedSources": [
+            "device-point"
+          ]
+        },
+        {
+          "key": "right",
+          "name": "回水均温 (30007)",
+          "valueType": "number",
+          "aggregate": "avg",
+          "allowedSources": [
+            "device-point"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hydronic-envelope",
+      "type": "metric-card",
+      "zone": "left",
+      "x": 2.0,
+      "y": 31.2,
+      "w": 20.2,
+      "h": 19.8,
+      "defaultTitle": "板换水力温差 ΔT 与压降包络",
+      "defaultSubtitle": "ΔT 2.8~8℃ · ΔP 40~85kPa",
+      "interfaces": [
+        {
+          "key": "main",
+          "name": "主模块换热温差 ΔT",
+          "valueType": "number",
+          "allowedSources": [
+            "device-point"
+          ]
+        },
+        {
+          "key": "left",
+          "name": "板换水压降",
+          "valueType": "number",
+          "allowedSources": [
+            "device-point"
+          ]
+        },
+        {
+          "key": "right",
+          "name": "防冻安全裕度 (≥10K)",
+          "valueType": "number",
+          "allowedSources": [
+            "device-point"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unit-list",
+      "type": "device-list",
+      "zone": "left",
+      "x": 2.0,
+      "y": 52.2,
+      "w": 20.2,
+      "h": 44.3,
+      "defaultTitle": "设备列表 (1#~9# 冷机 + 循环泵)",
+      "defaultSubtitle": "EQUIPMENT LIST",
+      "filterText": "模块机",
+      "interfaces": [
+        {
+          "key": "scope",
+          "name": "范围",
+          "valueType": "scope",
+          "allowedSources": [
+            "site",
+            "scene-topology"
+          ]
+        },
+        {
+          "key": "value",
+          "name": "出水温度",
+          "valueType": "number",
+          "allowedSources": [
+            "device-point"
+          ]
+        },
+        {
+          "key": "opening",
+          "name": "负载率",
+          "valueType": "number",
+          "render": "bar",
+          "allowedSources": [
+            "device-point"
+          ]
+        },
+        {
+          "key": "state",
+          "name": "运行状态",
+          "valueType": "number",
+          "displayType": "boolean",
+          "allowedSources": [
+            "device-point"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plant-capacity",
+      "type": "metric-card",
+      "zone": "right",
+      "x": 77.8,
+      "y": 10.0,
+      "w": 20.2,
+      "h": 19.5,
+      "defaultTitle": "装机容量与防冻水力参数",
+      "defaultSubtitle": "9×130kW · 2×200m³/h",
+      "interfaces": [
+        {
+          "key": "main",
+          "name": "总装机制冷量",
+          "valueType": "number",
+          "allowedSources": [
+            "asset-attribute",
+            "device-point"
+          ]
+        },
+        {
+          "key": "left",
+          "name": "循环水泵频率",
+          "valueType": "number",
+          "allowedSources": [
+            "device-point"
+          ]
+        },
+        {
+          "key": "right",
+          "name": "乙二醇防冻配比",
+          "valueType": "number",
+          "allowedSources": [
+            "asset-attribute",
+            "device-point"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "compressor-diag",
+      "type": "metric-card",
+      "zone": "right",
+      "x": 77.8,
+      "y": 30.8,
+      "w": 20.2,
+      "h": 20.0,
+      "defaultTitle": "R410A 涡旋冷媒与变频 IPM",
+      "defaultSubtitle": "SCROLL & VFD DIAGNOSIS",
+      "interfaces": [
+        {
+          "key": "main",
+          "name": "排气温度 (≤96℃)",
+          "valueType": "number",
+          "allowedSources": [
+            "device-point"
+          ]
+        },
+        {
+          "key": "left",
+          "name": "冷凝高压 (≤4200kPa)",
+          "valueType": "number",
+          "allowedSources": [
+            "device-point"
+          ]
+        },
+        {
+          "key": "right",
+          "name": "变频 IPM 温升 (≤98℃)",
+          "valueType": "number",
+          "allowedSources": [
+            "device-point"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alarm-ticker",
+      "type": "alarm-ticker",
+      "zone": "right",
+      "x": 77.8,
+      "y": 52.0,
+      "w": 20.2,
+      "h": 44.5,
+      "defaultTitle": "手册 §18 故障代码与实时告警",
+      "defaultSubtitle": "ACTIVE ALARMS & FAULT CODES",
+      "interfaces": []
+    },
+    {
+      "id": "water-temp-trend",
+      "type": "trend-chart",
+      "zone": "bottom",
+      "x": 23.6,
+      "y": 78.5,
+      "w": 25.6,
+      "h": 18.0,
+      "defaultTitle": "板换供回水温度实时曲线",
+      "defaultSubtitle": "30007 / 30008 WATER TEMP",
+      "filterText": "模块机",
+      "interfaces": [
+        {
+          "key": "filter",
+          "name": "取数范围",
+          "valueType": "scope",
+          "allowedSources": [
+            "site",
+            "scene-topology"
+          ]
+        },
+        {
+          "key": "series-0",
+          "name": "供水均温 (30008)",
+          "valueType": "number-series",
+          "aggregate": "avg",
+          "allowedSources": [
+            "device-point"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "load-compare",
+      "type": "bar-compare",
+      "zone": "bottom",
+      "x": 50.6,
+      "y": 78.5,
+      "w": 25.8,
+      "h": 18.0,
+      "defaultTitle": "1#~9# 模块机加载容量均衡对比",
+      "defaultSubtitle": "UNIT CAPACITY BALANCE (30010)",
+      "filterText": "模块机",
+      "interfaces": [
+        {
+          "key": "scope",
+          "name": "范围",
+          "valueType": "scope",
+          "allowedSources": [
+            "site",
+            "scene-topology"
+          ]
+        },
+        {
+          "key": "load",
+          "name": "加载容量",
+          "valueType": "number",
+          "allowedSources": [
+            "device-point"
+          ]
+        }
+      ]
+    }
+  ],
+  "objectBinding": {
+    "matchBy": "objectName",
+    "description": "严格遵循 hvac-3d-showcase 技能套件与 hmi-scene/1 契约：9 台 130kW 双轴流风冷模块机节点为 1~9（兼容 1130模块机~9130模块机），双风扇节点 X_spin_fan + X_spin_fan_2，状态灯 X_status-led / X_blink_led；2 台冷冻水循环泵节点为「立式管道离心泵」「立式管道离心泵_2」（带 swing_gauge）；2 台群控柜为「PLC控制柜」「PLC控制柜_2」；支路电动阀 XV-101~XV-109 保持黄执行器原色并联动下游管道停流；楼体、弯头、三通与支吊架不进设备列表。",
+    "fields": [
+      {
+        "key": "targetDevice",
+        "name": "目标实时设备",
+        "valueType": "realtime-device",
+        "required": true,
+        "note": "仅允许绑定平台实时设备，虚拟设备按 fail-closed 过滤"
+      },
+      {
+        "key": "nameplatePoints",
+        "name": "头顶铭牌四要素",
+        "valueType": "telemetry-mapping-list",
+        "optional": true,
+        "note": "模块机固定展示：出水温度(water_out_temp)、电功率(power_total)、加载率(load_rate)、运行六态(sys_run_state)"
+      },
+      {
+        "key": "behaviors",
+        "name": "三维动作联动",
+        "valueType": "action-mapping-list",
+        "optional": true,
+        "note": "运行播 spin_fan(双风扇同转)+绿灯 #3CCF6A；停机/待机 pause(不跳帧)+灰/青绿灯；故障/报警停转+红 #E05D61 / 橙 #F28C28 脉冲闪烁"
+      },
+      {
+        "key": "controlCommands",
+        "name": "远程启停与复位命令",
+        "valueType": "command-list",
+        "optional": true,
+        "note": "Modbus 40051 setSystemPower 启停、40057 resetAlarm 故障复位"
+      },
+      {
+        "key": "status",
+        "name": "六态状态映射",
+        "valueType": "status-mapping",
+        "optional": true
+      }
+    ]
+  },
+  "aiExtension": {
+    "editableTargets": [
+      "widget.props",
+      "widget.layout",
+      "widget.style",
+      "widget.binding",
+      "scene.interaction",
+      "scene.layer"
+    ],
+    "protectedTargets": [
+      "templateId",
+      "mountPoints.scene",
+      "runtime.eventContract"
+    ],
+    "operations": [
+      "add-widget",
+      "update-widget",
+      "remove-widget",
+      "bind-telemetry"
+    ],
+    "requiresDiffReview": true
+  }
+}

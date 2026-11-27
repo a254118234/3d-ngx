@@ -175,11 +175,15 @@ export interface WidgetLibraryItem {
   id: string;
   plugin_id: string;
   fqn?: string;
+  kind?: "l1_declarative" | "l2_widget";
+  category?: string;
   title: string;
   slot: "left" | "right";
   description: string;
   manifest: {
     bundleAlias?: string;
+    kind?: string;
+    category?: string;
     requiredRoles?: string[];
     usesSiteAttrs?: string[];
   };
@@ -293,18 +297,16 @@ async function apiJson<T>(url: string, auth: AuthHeadersConfig, init?: RequestIn
 }
 
 const DEFAULT_SCENE_CATALOG: SceneCatalogItem[] = [
-  { id: "scene-glb-park-001", name: "园区综合能源站 GLB 孪生场景", modelType: "glb", splatUrl: "", modelUrl: "/assets/models/tianjiao_park.glb" },
-  { id: "scene-park-001", name: "全园冷热源拓扑总览场景", modelType: "splat", splatUrl: "/assets/splats/park_overview.splat", modelUrl: "" },
-  { id: "scene-hospital-001", name: "院区风冷热泵机房场景", modelType: "splat", splatUrl: "/assets/splats/hospital_campus.splat", modelUrl: "" },
-  { id: "scene-chiller-001", name: "热泵水力与防冻环路场景", modelType: "splat", splatUrl: "/assets/splats/chiller_plant.splat", modelUrl: "" },
+  { id: "scene-sx5h-campus", name: "山西省第五人民医院 · 院区冷热源 GLB 场景", modelType: "glb", splatUrl: "", modelUrl: "/models/shanxi_5th_hospital.glb" },
+  { id: "scene-chiller-unit", name: "风冷热泵冷热机柜组 · GLB 机理场景（含 HMI Schema）", modelType: "glb", splatUrl: "", modelUrl: "/models/tianjiao.glb" },
 ];
 
 const FALLBACK_HEAT_PUMP_TEMPLATES: DashboardSummary[] = [
   {
-    id: "dash-tpl-energy-001",
+    id: "tpl-sx5h-campus",
     tenant_id: "tenant-001",
     customer_id: null,
-    title: "风冷热泵冷热站群控标准模板",
+    title: "山西省第五人民医院 · 院区冷热源可视化模板",
     kind: "template",
     readonly: true,
     source_template_id: null,
@@ -312,21 +314,10 @@ const FALLBACK_HEAT_PUMP_TEMPLATES: DashboardSummary[] = [
     updated_time: 1732700000000,
   },
   {
-    id: "dash-tpl-hydronic-001",
+    id: "tpl-chiller-unit",
     tenant_id: "tenant-001",
     customer_id: null,
-    title: "风冷热泵水力温差与冬季乙二醇防冻模板",
-    kind: "template",
-    readonly: true,
-    source_template_id: null,
-    revision: 1,
-    updated_time: 1732700000000,
-  },
-  {
-    id: "dash-tpl-compressor-diag-001",
-    tenant_id: "tenant-001",
-    customer_id: null,
-    title: "风冷热泵涡旋压缩机与变频驱动诊断模板",
+    title: "风冷热泵冷热机柜组 · 可视化模板",
     kind: "template",
     readonly: true,
     source_template_id: null,
@@ -426,8 +417,7 @@ export const studioApi = {
     return apiJson<{ total: number; items: FaultCodeEntry[] }>(`/api/energy/fault-codes${qs ? `?${qs}` : ""}`, auth);
   },
 
-  listWidgetsBundles: (auth: AuthHeadersConfig) =>
-    apiJson<Array<{ alias: string; title: string }>>("/api/widgetsBundles", auth),
+  listWidgetsBundles: async (_auth: AuthHeadersConfig) => [] as Array<{ alias: string; title: string }>,
 
   listDashboards: async (auth: AuthHeadersConfig): Promise<DashboardSummary[]> => {
     const isTenant = auth.role === "TENANT_ADMIN";
@@ -498,32 +488,7 @@ export const studioApi = {
       });
     }
 
-    // Fallback to ThingsBoard native `/api/tenant/dashboards` or `/api/customer/{id}/dashboards`
-    if (out.length === 0) {
-      const tbUrl = isTenant
-        ? "/api/tenant/dashboards?pageSize=100&page=0"
-        : `/api/customer/${encodeURIComponent(auth.customerId || "customer-001")}/dashboards?pageSize=100&page=0`;
-      const tbPage = await safeApiJson<{ data?: Array<Record<string, unknown>> }>(tbUrl, auth);
-      for (const d of tbPage?.data ?? []) {
-        const id = unwrapTbId(d.id);
-        if (!id) continue;
-        const assigned = Array.isArray(d.assignedCustomers) ? (d.assignedCustomers[0] as Record<string, unknown> | undefined) : undefined;
-        const assignedCid = assigned ? unwrapTbId(assigned.customerId) : "";
-        const title = String(d.title || d.name || id);
-        const isTpl = d.kind === "template" || Boolean(d.readonly) || title.startsWith("[模板]");
-        pushRow({
-          id,
-          tenant_id: auth.tenantId,
-          customer_id: assignedCid || (isTenant ? null : auth.customerId ?? null),
-          title,
-          kind: isTpl ? "template" : "instance",
-          readonly: isTpl,
-          source_template_id: (d.sourceTemplateId as string | null) ?? null,
-          revision: Number(d.revision || 1),
-          updated_time: Number(d.createdTime || Date.now()),
-        });
-      }
-    }
+    // Strictly use guard-energy 3D scene-templates & topologies (never TB 2D dashboards)
 
     // Ensure Tenant Template Library always has baseline heat-pump templates even on a fresh bare ThingsBoard instance
     if (isTenant && !out.some((d) => d.kind === "template")) {
@@ -573,14 +538,14 @@ export const studioApi = {
             const sname = String(s.label || s.name || sid);
             const stype = String(s.type || "综合能源园区");
             const regions: SiteRegionItem[] = [
-              { id: sid, name: `${sname} · 全区总览`, regionLabel: "全区总览", isFullSite: true, deviceCount: devs.length, defaultSceneId: "scene-glb-park-001" },
+              { id: sid, name: `${sname} · 全区总览`, regionLabel: "全区总览", isFullSite: true, deviceCount: devs.length, defaultSceneId: "scene-sx5h-campus" },
               ...subAssets.map((sub) => {
                 const rid = unwrapTbId(sub.id);
                 const rname = String(sub.label || sub.name || rid);
-                return { id: rid, name: rname, regionLabel: rname, isFullSite: false, deviceCount: devs.length, defaultSceneId: "scene-glb-park-001" };
+                return { id: rid, name: rname, regionLabel: rname, isFullSite: false, deviceCount: devs.length, defaultSceneId: "scene-chiller-unit" };
               }),
             ];
-            return { id: sid, name: sname, type: stype, deviceCount: devs.length, defaultSceneId: "scene-glb-park-001", regions };
+            return { id: sid, name: sname, type: stype, deviceCount: devs.length, defaultSceneId: "scene-sx5h-campus", regions };
           });
 
           const cDashes = dashes.filter((d) => d.kind === "instance" && d.customer_id === c.id);
@@ -673,7 +638,7 @@ export const studioApi = {
         auto_bind_report: topoCreated.auto_bind_report ?? { boundDeviceCount: 0, roleSummary: {} },
       };
     }
-    const tbSaved = await apiJson<{ id: unknown; title?: string }>("/api/dashboard", auth, {
+    const tbSaved = await apiJson<{ id: unknown; title?: string }>("/api/energy/topologies", auth, {
       method: "POST",
       body: JSON.stringify({
         title: payload.title,
@@ -701,7 +666,7 @@ export const studioApi = {
       { method: "DELETE" },
     );
     if (!topoDel) {
-      await apiJson<unknown>(`/api/dashboard/${encodeURIComponent(dashboardId)}`, auth, { method: "DELETE" });
+      await apiJson<unknown>(`/api/energy/topologies/${encodeURIComponent(dashboardId)}`, auth, { method: "DELETE" });
     }
     return { deleted: true, id: dashboardId };
   },
@@ -729,20 +694,20 @@ export const studioApi = {
   },
 
   getDashboard: (dashboardId: string, auth: AuthHeadersConfig) =>
-    apiJson<DashboardDetail>(`/api/dashboard/${encodeURIComponent(dashboardId)}`, auth),
+    apiJson<DashboardDetail>(`/api/energy/topologies/${encodeURIComponent(dashboardId)}/config`, auth),
 
   getRuntimeContext: (dashboardId: string, auth: AuthHeadersConfig) =>
-    apiJson<DashboardRuntimeContext>(`/api/dashboard/${encodeURIComponent(dashboardId)}/runtime-context`, auth),
+    apiJson<DashboardRuntimeContext>(`/api/energy/topologies/${encodeURIComponent(dashboardId)}/runtime-context`, auth),
 
   cloneDashboard: (templateId: string, title: string, customerId: string, auth: AuthHeadersConfig) =>
-    apiJson<DashboardDetail>(`/api/dashboard/${encodeURIComponent(templateId)}/clone`, auth, {
+    apiJson<DashboardDetail>(`/api/energy/scene-templates/${encodeURIComponent(templateId)}/clone`, auth, {
       method: "POST",
       body: JSON.stringify({ title, customer_id: customerId }),
     }),
 
   promoteToTemplate: (dashboardId: string, title: string, description: string, auth: AuthHeadersConfig) =>
     apiJson<{ template_id: string; title: string; copied_widget_count: number; copied_l2_plugin_count: number }>(
-      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/promote-template`,
+      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/promote-template`,
       auth,
       {
         method: "POST",
@@ -757,7 +722,7 @@ export const studioApi = {
     auth: AuthHeadersConfig,
   ) =>
     apiJson<DualTrackBuildResult>(
-      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/build`,
+      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/build`,
       auth,
       {
         method: "POST",
@@ -767,13 +732,13 @@ export const studioApi = {
 
   listCodeOverrides: (dashboardId: string, auth: AuthHeadersConfig) =>
     apiJson<SandboxWidgetOverride[]>(
-      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/code/overrides`,
+      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/code/overrides`,
       auth,
     ),
 
   listCodeRevisions: (dashboardId: string, auth: AuthHeadersConfig) =>
     apiJson<CodeRevisionItem[]>(
-      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/code/revisions`,
+      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/code/revisions`,
       auth,
     ),
 
@@ -783,7 +748,7 @@ export const studioApi = {
     auth: AuthHeadersConfig,
   ) =>
     apiJson<{ id: string; revision: number; title: string }>(
-      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/code/apply`,
+      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/code/apply`,
       auth,
       {
         method: "POST",
@@ -793,7 +758,7 @@ export const studioApi = {
 
   rollbackCodeOverride: (dashboardId: string, filePath: string, targetRevision: number, auth: AuthHeadersConfig) =>
     apiJson<{ revision: number; rolled_back_to: number }>(
-      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/code/rollback`,
+      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/code/rollback`,
       auth,
       {
         method: "POST",
@@ -803,7 +768,7 @@ export const studioApi = {
 
   deleteCodeOverride: (dashboardId: string, filePath: string, auth: AuthHeadersConfig) =>
     apiJson<{ deleted: boolean }>(
-      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/code/overrides?file_path=${encodeURIComponent(filePath)}`,
+      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/code/overrides?file_path=${encodeURIComponent(filePath)}`,
       auth,
       { method: "DELETE" },
     ),
@@ -819,7 +784,7 @@ export const studioApi = {
 
   installLibraryWidget: (dashboardId: string, pluginId: string, auth: AuthHeadersConfig) =>
     apiJson<{ id: string; title: string; revision: number }>(
-      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/widget-library/install`,
+      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/widget-library/install`,
       auth,
       {
         method: "POST",
@@ -855,13 +820,13 @@ export const studioApi = {
 
   getSnapshot: (dashboardId: string, auth: AuthHeadersConfig) =>
     apiJson<{ id: string; payload: { entities: Record<string, { name: string; latest: Record<string, Array<{ ts: number; value: unknown }>> }> } }>(
-      `/api/dashboard/${encodeURIComponent(dashboardId)}/snapshot`,
+      `/api/energy/topologies/${encodeURIComponent(dashboardId)}/snapshot`,
       auth,
     ),
 
   switchDataMode: (dashboardId: string, dataMode: DataMode, auth: AuthHeadersConfig) =>
     apiJson<{ dashboard_id: string; dataMode: DataMode; revision: number }>(
-      `/api/dashboard/${encodeURIComponent(dashboardId)}/data-mode?dataMode=${dataMode}`,
+      `/api/energy/topologies/${encodeURIComponent(dashboardId)}/data-mode?dataMode=${dataMode}`,
       auth,
       { method: "POST" },
     ),
@@ -881,16 +846,16 @@ export const studioApi = {
     ),
 
   getVfsTree: (dashboardId: string, auth: AuthHeadersConfig) =>
-    apiJson<VfsTreeNode>(`/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/vfs/tree`, auth),
+    apiJson<VfsTreeNode>(`/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/vfs/tree`, auth),
 
   readVfsFile: (dashboardId: string, path: string, auth: AuthHeadersConfig) =>
     apiJson<{ vfs_path: string; readonly: boolean; revision: number; content: unknown }>(
-      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/vfs/file?path=${encodeURIComponent(path)}`,
+      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/vfs/file?path=${encodeURIComponent(path)}`,
       auth,
     ),
 
   proposeAiPatch: (dashboardId: string, prompt: string, auth: AuthHeadersConfig, vfsFocusPath?: string) =>
-    apiJson<AiProposalResult>(`/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/propose`, auth, {
+    apiJson<AiProposalResult>(`/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/propose`, auth, {
       method: "POST",
       body: JSON.stringify({ prompt, vfs_focus_path: vfsFocusPath }),
     }),
@@ -903,7 +868,7 @@ export const studioApi = {
     auth: AuthHeadersConfig,
   ) =>
     apiJson<{ dashboard_id: string; revision: number; revision_id: string; configuration: DashboardConfig }>(
-      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/patch/apply`,
+      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/patch/apply`,
       auth,
       {
         method: "POST",
@@ -917,11 +882,11 @@ export const studioApi = {
     ),
 
   listRevisions: (dashboardId: string, auth: AuthHeadersConfig) =>
-    apiJson<RevisionItem[]>(`/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/revisions`, auth),
+    apiJson<RevisionItem[]>(`/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/revisions`, auth),
 
   rollbackRevision: (dashboardId: string, targetRevision: number, reason: string, auth: AuthHeadersConfig) =>
     apiJson<{ dashboard_id: string; revision: number; configuration: DashboardConfig }>(
-      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/rollback`,
+      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/rollback`,
       auth,
       {
         method: "POST",
@@ -931,7 +896,7 @@ export const studioApi = {
 
   publishMirror: (dashboardId: string, auth: AuthHeadersConfig, siteAliasPrefix = "示范能源园区") =>
     apiJson<{ mirror_dashboard_id: string; mirror_title: string; snapshot_id: string }>(
-      `/api/ai-studio/dashboards/${encodeURIComponent(dashboardId)}/publish-mirror`,
+      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/publish-mirror`,
       auth,
       {
         method: "POST",

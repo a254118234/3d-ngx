@@ -13,7 +13,7 @@ import {
   type TopologyCard,
 } from "@idt/data-adapter";
 import type { SceneDocument } from "@idt/shared-types";
-import { ensureBaselineCustomerScenes } from "./baseline-customer-scenes";
+import { ensureBaselineCustomerScenes, pruneLegacyLocalScenes } from "./baseline-customer-scenes";
 import { listLocalScenesForCustomer } from "./sceneService";
 
 export interface CustomerSceneRow {
@@ -26,11 +26,19 @@ export interface CustomerSceneRow {
   fromPlatform: boolean;
   publishState?: string;
   mark: SceneRowMark;
-  /**
-   * 场景根状态。存量数据里大量场景 roots 为空或多个（历史 viewType 圈范围用法），
-   * 它们不满足「一资产一场景」，界面上必须标出来 —— 否则用户以为配置是好的。
-   */
   rootIssue: SceneRootIssue;
+}
+
+const OBSOLETE_INSTANCE_RE = /^(scene-inst-|dash-inst-|dash-tpl-|baseline-tpl-|mirror-)/i;
+const GSPLAT_FILE_RE = /\.(splat|ply|sog|ksplat)$/i;
+
+function isObsoleteOrGsplatCard(card: Pick<TopologyCard, "id" | "name" | "glb">): boolean {
+  return (
+    OBSOLETE_INSTANCE_RE.test(card.id) ||
+    GSPLAT_FILE_RE.test(card.glb?.fileName ?? "") ||
+    GSPLAT_FILE_RE.test(card.glb?.url ?? "") ||
+    /高斯|泼溅|3dgs|gsplat/i.test(card.name || "")
+  );
 }
 
 export function mergeCustomerSceneRows(
@@ -39,7 +47,7 @@ export function mergeCustomerSceneRows(
   customerId: string,
   storageAvailable: boolean,
 ): CustomerSceneRow[] {
-  const mine = filterCustomerSceneInstanceCards(cards, customerId);
+  const mine = filterCustomerSceneInstanceCards(cards, customerId).filter((c) => !isObsoleteOrGsplatCard(c));
   const byId = new Map<string, CustomerSceneRow>();
   for (const card of mine) {
     byId.set(card.id, makeRow({
@@ -58,7 +66,15 @@ export function mergeCustomerSceneRows(
   for (const doc of local) {
     if (doc.platform?.customerId && doc.platform.customerId !== customerId) continue;
     const id = doc.platform?.topologyId;
-    if (!id) continue;
+    if (
+      !id ||
+      OBSOLETE_INSTANCE_RE.test(id) ||
+      GSPLAT_FILE_RE.test(doc.platform?.glb?.fileName ?? "") ||
+      GSPLAT_FILE_RE.test(doc.platform?.glb?.url ?? "") ||
+      /高斯|泼溅|3dgs|gsplat/i.test(doc.scene.name || "")
+    ) {
+      continue;
+    }
     const prev = byId.get(id);
     byId.set(id, makeRow({
       topologyId: id,
@@ -131,6 +147,7 @@ export function emptySceneListMessage(result: Pick<CustomerSceneListResult, "row
 }
 
 export async function listCustomerScenes(customerId: string): Promise<CustomerSceneListResult> {
+  await pruneLegacyLocalScenes();
   let items: TopologyCard[] = [];
   let sourceError: string | undefined;
   let storageAvailable = false;
@@ -161,7 +178,7 @@ export async function listCustomerScenes(customerId: string): Promise<CustomerSc
   } catch {
     storageAvailable = false;
   }
-  const forCustomer = filterTopologiesForCustomer(items, customerId);
+  const forCustomer = filterTopologiesForCustomer(items, customerId).filter((c) => !isObsoleteOrGsplatCard(c));
   const sceneCards = forCustomer.filter(isSceneInstanceCard);
   const twoDForCustomer = filterTopologiesForCustomer(twoDItems, customerId).filter((item) => !isSceneInstanceCard(item));
   const stats: CustomerSceneListStats = {
