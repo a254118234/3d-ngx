@@ -1,8 +1,12 @@
-# AGENTS.md · 3d-ngx 项目给 AI 的入口
+# AGENTS.md · 3d-ngx 静态资产仓库说明（注意：活跃主平台已迁移至 `../3d-api`）
+
+> **★ 跨模型重要导航提示（DeepSeek / WorkBuddy / Codewhale 必读）**
+> - 当前实际运行的唯一三维数字孪生主平台为 **`http://127.0.0.1:8090/`**，代码位于兄弟仓库 **`/Volumes/Data/workspace/3d-api`**（请优先阅读 [`../AGENTS.md`](../AGENTS.md) 与 [`../3d-api/AGENTS.md`](../3d-api/AGENTS.md)）。
+> - 本目录（`3d-ngx`）现作为共享静态模型（`apps/web/public/models/*.glb`）与母本参考包（`apps/web/public/template-packs/*`）提供给 `3d-api` 挂载读取，不再默认启动 `:5173`，且 **`apps/web/vite.config.ts` 处于冻结保护状态，禁止修改**。
 
 ## ★ 第一件事：读产品铁律
 
-**动手之前先读 [`docs/PRODUCT-CHARTER.md`](./docs/PRODUCT-CHARTER.md)。**
+**动手之前先读 [`../3d-api/docs/ARCHITECTURE-AND-BOUNDARIES.md`](../3d-api/docs/ARCHITECTURE-AND-BOUNDARIES.md) 与 [`docs/PRODUCT-CHARTER.md`](./docs/PRODUCT-CHARTER.md)。**
 
 那是本项目的最高优先级指令。客户原话立下的铁律：
 
