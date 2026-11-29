@@ -9,8 +9,8 @@
   "glbFileName": "tianjiao.glb",
   "pureGlb": true,
   "zeroSpatialPins": true,
-  "updatedTime": 1795931877652,
-  "syncedAt": "2026-11-29T08:54:30.978350+00:00",
+  "updatedTime": 1795942755997,
+  "syncedAt": "2026-11-29T08:59:16.023013+00:00",
   "files": [
     {
       "name": "GOVERNANCE-权限与开发边界.md",
@@ -96,6 +96,11 @@
       "name": "scene-form.json",
       "bytes": 682,
       "sha256": "9d9cdbab9314f7194996fa6521224dab87009f8c375e9bfebbba31247e632e6e"
+    },
+    {
+      "name": "skills/SKILL.md",
+      "bytes": 59660,
+      "sha256": "017e6356aba0a6049cd1d6e7b14824b5a8af04efa08194aa5ce168a34feeace2"
     },
     {
       "name": "style-pack.json",
