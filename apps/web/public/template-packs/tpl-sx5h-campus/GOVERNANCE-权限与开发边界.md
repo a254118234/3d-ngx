@@ -2,7 +2,8 @@
 
 ## 1. 唯一运行主平台与跨模型交接总则
 - **唯一活跃主平台**：`http://127.0.0.1:8090/`（仓库目录 `/Volumes/Data/workspace/3d-api`，承载完整 FastAPI 后端与 `app/static/index.html` WebGL2 数字孪生工作台）。
-- **静态资产共享库**：`/Volumes/Data/workspace/3d-ngx` 仅提供共享 `.glb` 模型与 `template-packs/` 静态文件，不再作为 `:5173` 前端主入口启动，且 `3d-ngx/apps/web/vite.config.ts` 保持冻结不可修改。
+- **静态资产共享库**：`/Volumes/Data/workspace/3d-ngx` 提供共享 `.glb` 模型与 `template-packs/` 模板包本地开发目录，不再作为 `:5173` 前端主入口启动，且 `3d-ngx/apps/web/vite.config.ts` 保持冻结不可修改。
+- **三路无损双向同步**：支持开发人员在数据库与本地 `template-packs/` / `data/instance-packs/` 目录之间执行基于 `manifest.json` SHA-256 基线的三路无损双向同步（`./.venv/bin/python scripts/sync_templates.py`），双端并发修改自动归档备份、零数据丢失。
 - **无缝交接入口**：外部开发工具（DeepSeek、WorkBuddy、Codewhale、Cursor 等）介入时，直接读取工作区根 `AGENTS.md`、`3d-api/AGENTS.md`、`3d-api/docs/ARCHITECTURE-AND-BOUNDARIES.md`、`3d-api/docs/TEMPLATE-INSTANTIATION-PLAYBOOK.md` 及本模板包 `PROMPT-模板提示词.md` / `GOVERNANCE-权限与开发边界.md`。
 
 ## 2. 四类角色权限矩阵（RBAC 与 AI 边界）
@@ -19,10 +20,10 @@
    - 准则：**常规交付新客户、新医院或新机房项目时零修改 L0 代码**；仅当升级全平台通用渲染/交互能力时才按受控流程变更，并通过 `python scripts/verify_boundaries.py` 验收。
 2. **L1 模板母本层（版本化契约区）**：
    - 范围：`tpl-sx5h-campus`、`tpl-chiller-unit` 及其 `PROMPT-模板提示词.md`、`SKILL.md`、`object-binding.json`、`scene-jumps.json`、`style-pack.json`。
-   - 准则：数据库中母本 `readonly=1` 不可被实例补丁直接篡改；母本演进通过模板文件编辑接口或从验证通过的客户实例调用 `POST /api/ai-studio/topologies/{id}/promote-template` 升版沉淀。
+   - 准则：数据库中母本 `readonly=1` 不可被实例补丁直接篡改；母本演进通过模板文件编辑、三路无损磁盘同步（自动递增 `revision` 并记录快照）或从验证通过的客户实例调用 `POST /api/ai-studio/topologies/{id}/promote-template` 升版沉淀。
 3. **L2 客户实例层（日常交付工作区）**：
    - 范围：`inst-*` 客户三维大屏实例、`dashboard_revision`（L1 布局补丁栈）与 `dashboard_code_override`（L2 沙箱微件栈）。
-   - 准则：所有客户个性化看板调整、卡片增删、机理诊断微件均在 L2 实例层完成，100% 绑定语义角色（`inlet_meter`、`heat_pump_units`、`circulating_pumps`）与标准点位字典，随时支持一键回滚。
+   - 准则：所有客户个性化看板调整、卡片增删、机理诊断微件均在 L2 实例层完成，100% 绑定语义角色（`inlet_meter`、`heat_pump_units`、`circulation_pumps`）与标准点位字典，随时支持一键回滚。
 
 ## 4. 模板实例化标准 6 步流水线（无需改动内核）
 1. **准备或上传纯 GLB 模型**：确认模型为原点归零的标准 `.glb`（严禁 `.splat/.ply`），在新建大屏弹窗直接上传至 `/api/energy/scene-catalog/upload` 或选用平台既有模型。

@@ -10,17 +10,17 @@
   "pureGlb": true,
   "zeroSpatialPins": true,
   "updatedTime": 1795931877652,
-  "syncedAt": "2026-11-29T08:54:30.995495+00:00",
+  "syncedAt": "2026-11-29T12:52:31.765483+00:00",
   "files": [
     {
       "name": "GOVERNANCE-权限与开发边界.md",
-      "bytes": 5132,
-      "sha256": "5ba982696850bef2fdb0b77f6829736f309d64e1a37135b74f6aa6835d7d40d0"
+      "bytes": 5521,
+      "sha256": "67d75af6ddf355491a5e0d31ae487aa86cc2d5160953c360124c5be2000dde0e"
     },
     {
       "name": "PROMPT-模板提示词.md",
       "bytes": 3529,
-      "sha256": "4a603c1eb59aaf6e1e0f3210dc8cae40c2670c13a36095ba3abbdec4f241ae08"
+      "sha256": "c778b6cff2b753ee4c38e1e6146a409733bf9b77387e2dd8e830fb088e4591ee"
     },
     {
       "name": "README-母本.md",
@@ -30,12 +30,12 @@
     {
       "name": "SKILL.md",
       "bytes": 7133,
-      "sha256": "1118c7b8f69dd03e7e65594f7289672c15520cfdbfe27f6323497f84e84c3784"
+      "sha256": "61f743b31ab3c1233764f1f914f4c46e80575e47abfbb9d7e7f89b6ee16142e0"
     },
     {
       "name": "binding-plan.json",
-      "bytes": 788,
-      "sha256": "91553d1a0ba106ee23bb6aadd5e8b7d764cbc8c55cdce91e37af8fb3dc3adb1e"
+      "bytes": 784,
+      "sha256": "bb8ae63f74b4a697e32a983c5e9296a3233d3c0170ec54308ef7e5ee1526c481"
     },
     {
       "name": "dictionaries/core-dictionaries.json",
@@ -104,8 +104,8 @@
     },
     {
       "name": "template.json",
-      "bytes": 6779,
-      "sha256": "822facbcc4d05c40b0a8f5803d749f4916b5bb044e7bd4962f50e53d69791abb"
+      "bytes": 6829,
+      "sha256": "64d1249904042bb9859488519a7add89f164da8c104ea80bf7a29f5fc7ca0f44"
     },
     {
       "name": "widgets-catalog.json",

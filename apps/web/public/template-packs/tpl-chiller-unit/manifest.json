@@ -2,25 +2,25 @@
   "packageFormat": "idt-twin-template-package/v3",
   "templateId": "tpl-chiller-unit",
   "templateName": "风冷热泵冷热机柜组 · 可视化模板",
-  "templateVersion": "1.0.24",
-  "templateRevision": 1,
+  "templateVersion": "1.0.25",
+  "templateRevision": 2,
   "assetPolicy": "pure-glb",
   "stylePack": "hvac-hud-v1@1.0.0",
   "glbFileName": "tianjiao.glb",
   "pureGlb": true,
   "zeroSpatialPins": true,
-  "updatedTime": 1795942755997,
-  "syncedAt": "2026-11-29T08:59:16.023013+00:00",
+  "updatedTime": 1795956752006,
+  "syncedAt": "2026-11-29T12:52:32.034140+00:00",
   "files": [
     {
       "name": "GOVERNANCE-权限与开发边界.md",
-      "bytes": 5132,
-      "sha256": "5ba982696850bef2fdb0b77f6829736f309d64e1a37135b74f6aa6835d7d40d0"
+      "bytes": 5521,
+      "sha256": "67d75af6ddf355491a5e0d31ae487aa86cc2d5160953c360124c5be2000dde0e"
     },
     {
       "name": "PROMPT-模板提示词.md",
       "bytes": 3207,
-      "sha256": "01bc7a0fc64e298f839c0b78438d97e3a74a0a390749e602d19da46d166281e4"
+      "sha256": "f3373d8dc88072da410bb2911959eebf07d8ae80b8d95f84c5353ecbbaf37fd5"
     },
     {
       "name": "README-母本.md",
@@ -109,8 +109,8 @@
     },
     {
       "name": "template.json",
-      "bytes": 7202,
-      "sha256": "a92339f12f6423dd102376e18f544e02b6467685e94a73d4e914dd3d25c0db83"
+      "bytes": 7252,
+      "sha256": "10705a0a92d48c3b0b98f48c82e8e5a896b642d1711b8f8af870bd42dcee69cc"
     },
     {
       "name": "unit-manual-2026-04.md",
