@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0.0",
+  "templateId": "tpl-sx5h-campus",
+  "gaps": [
+    {
+      "kind": "site-scope",
+      "description": "实例层需选定具体客户场站与三层资产分组节点（area/space/item）"
+    },
+    {
+      "kind": "object-or-hitvolume",
+      "description": "新模型可通过 Studio 三维构件绑定器或 3DGS 透明空间碰撞盒标定器微调映射"
+    },
+    {
+      "kind": "site-tariff-envelope",
+      "description": "电价峰平谷时段与换热压降包络从场站 SERVER_SCOPE 属性动态读取"
+    }
+  ]
+}

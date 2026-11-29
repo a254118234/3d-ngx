@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "3.0.0",
+  "jumps": [
+    {
+      "triggerNode": "Bldg_HVAC_冷热源风冷热泵机房",
+      "buttonLabel": "进入冷热机柜组",
+      "targetTemplateId": "tpl-chiller-unit",
+      "transition": {
+        "engine": "webgl2-city-fog-laser-and-smart-assembly",
+        "defaultPreset": "city-cyan-rift",
+        "durationMs": 3000,
+        "zeroAudio": true
+      }
+    }
+  ]
+}

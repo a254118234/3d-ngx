@@ -1,21 +1,26 @@
 {
-  "packageFormat": "idt-twin-template-package/v1",
+  "packageFormat": "idt-twin-template-package/v3",
   "templateId": "tpl-chiller-unit",
-  "screenTemplateId": "tianjiao-heat-pump",
   "templateName": "风冷热泵冷热机柜组 · 可视化模板",
   "templateVersion": "1.0.24",
-  "skillName": "hvac-3d-showcase",
-  "generatedAt": "2026-11-27T21:37:09.834998+00:00",
+  "templateRevision": 1,
+  "assetPolicy": "pure-glb",
+  "stylePack": "hvac-hud-v1@1.0.0",
+  "glbFileName": "tianjiao.glb",
+  "pureGlb": true,
+  "zeroSpatialPins": true,
+  "updatedTime": 1795931877652,
+  "syncedAt": "2026-11-29T08:54:30.978350+00:00",
   "files": [
     {
-      "name": "SKILL.md",
-      "bytes": 59660,
-      "sha256": "017e6356aba0a6049cd1d6e7b14824b5a8af04efa08194aa5ce168a34feeace2"
+      "name": "GOVERNANCE-权限与开发边界.md",
+      "bytes": 5132,
+      "sha256": "5ba982696850bef2fdb0b77f6829736f309d64e1a37135b74f6aa6835d7d40d0"
     },
     {
-      "name": "skills/SKILL.md",
-      "bytes": 59660,
-      "sha256": "017e6356aba0a6049cd1d6e7b14824b5a8af04efa08194aa5ce168a34feeace2"
+      "name": "PROMPT-模板提示词.md",
+      "bytes": 3207,
+      "sha256": "01bc7a0fc64e298f839c0b78438d97e3a74a0a390749e602d19da46d166281e4"
     },
     {
       "name": "README-母本.md",
@@ -23,19 +28,29 @@
       "sha256": "9b50fee726bcf305ac8199675a043f2e4be876ec9dbb1566e589df2551cf6c5d"
     },
     {
-      "name": "references/layout-spec.md",
-      "bytes": 17415,
-      "sha256": "f9783fcd90802f2c173ee45716ee28a7e9e9d8d9a39c1b7b5f6943bb59f896fe"
+      "name": "SKILL.md",
+      "bytes": 64217,
+      "sha256": "a56a8aac8631ac2f74880f6522c4e2b8526b9403dd22b5b69fb2267618c6aa7d"
     },
     {
-      "name": "references/pipeline-pitfalls.md",
-      "bytes": 14992,
-      "sha256": "1e198983fc0d6b66eb58d52ad8901cacbc4c05bab898ab8897590865439b3a97"
+      "name": "binding-plan.json",
+      "bytes": 20111,
+      "sha256": "f6220e404a6f24a4ddd65ae4c98685a4918293886be1eabb2a3bd56720ba3048"
     },
     {
-      "name": "references/bootstrap-checklist.md",
-      "bytes": 11289,
-      "sha256": "bddaf255d3ec8a269052dbe764569ca58fe4d89b66f65250c11b931b57e81353"
+      "name": "dictionaries/core-dictionaries.json",
+      "bytes": 35751,
+      "sha256": "8e27c9ec9a59aa6a6ff9fd59d7e7f3b2c0997e62e3938f695eb484c376ae01ec"
+    },
+    {
+      "name": "dictionaries/fault-codes.json",
+      "bytes": 24129,
+      "sha256": "ccab1d6e77c8d1fe0cd25b37606fb8345abbd4776ee590de2f51ef7670908ba0"
+    },
+    {
+      "name": "gaps.json",
+      "bytes": 913,
+      "sha256": "2a5e28fa56b60bf922b8d542d76ae06199e2c009833ef6df162a7957415421c5"
     },
     {
       "name": "models/冷热源机房.md",
@@ -48,19 +63,34 @@
       "sha256": "c3d4f805649f6fc990d1053adb94f4b34e1473de81392c651f73205fc0b34d4b"
     },
     {
+      "name": "object-binding.json",
+      "bytes": 1828,
+      "sha256": "2aca83a9ef870c6d66f2498b2516b83621aefec64ae4134b1f370ed45bb4d501"
+    },
+    {
+      "name": "references/bootstrap-checklist.md",
+      "bytes": 11289,
+      "sha256": "bddaf255d3ec8a269052dbe764569ca58fe4d89b66f65250c11b931b57e81353"
+    },
+    {
+      "name": "references/layout-spec.md",
+      "bytes": 17415,
+      "sha256": "f9783fcd90802f2c173ee45716ee28a7e9e9d8d9a39c1b7b5f6943bb59f896fe"
+    },
+    {
+      "name": "references/pipeline-pitfalls.md",
+      "bytes": 14992,
+      "sha256": "1e198983fc0d6b66eb58d52ad8901cacbc4c05bab898ab8897590865439b3a97"
+    },
+    {
+      "name": "requirements.md",
+      "bytes": 1280,
+      "sha256": "da8f1a53bc927e1124730546d324fbf61cc331a63610252bf3ccd4c12bd7637f"
+    },
+    {
       "name": "scada3d-seed.json",
       "bytes": 21937,
       "sha256": "648e110ef62ddc8105db4c3d8b1548a2ebd6fdaaf99304e66c2dc114f626a168"
-    },
-    {
-      "name": "template.json",
-      "bytes": 10098,
-      "sha256": "42dfff33cf30cb5096423c20dfea7207e5f94996c3e3b4007ebb2f24adbc761c"
-    },
-    {
-      "name": "binding-plan.json",
-      "bytes": 20111,
-      "sha256": "f6220e404a6f24a4ddd65ae4c98685a4918293886be1eabb2a3bd56720ba3048"
     },
     {
       "name": "scene-form.json",
@@ -68,19 +98,24 @@
       "sha256": "9d9cdbab9314f7194996fa6521224dab87009f8c375e9bfebbba31247e632e6e"
     },
     {
-      "name": "object-binding.json",
-      "bytes": 1828,
-      "sha256": "2aca83a9ef870c6d66f2498b2516b83621aefec64ae4134b1f370ed45bb4d501"
+      "name": "style-pack.json",
+      "bytes": 1613,
+      "sha256": "560e975283b33dad024e85e3f44a89e2f956ea4830a849d6c1be1a37335b2d91"
     },
     {
-      "name": "gaps.json",
-      "bytes": 913,
-      "sha256": "2a5e28fa56b60bf922b8d542d76ae06199e2c009833ef6df162a7957415421c5"
+      "name": "template.json",
+      "bytes": 7202,
+      "sha256": "a92339f12f6423dd102376e18f544e02b6467685e94a73d4e914dd3d25c0db83"
     },
     {
       "name": "unit-manual-2026-04.md",
-      "size": 2456,
+      "bytes": 2456,
       "sha256": "a77617ee7279aaf167b589757531ef4e9ad8103b09c33ebb22257415350c0f3d"
+    },
+    {
+      "name": "widgets-catalog.json",
+      "bytes": 8029,
+      "sha256": "f4a37dedf5850535bda0c6aa1c84b8c5fdea4d1f35bc0be562cb1a8739aa8b71"
     }
   ]
 }

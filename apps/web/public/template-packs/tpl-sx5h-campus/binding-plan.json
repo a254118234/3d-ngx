@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0.0",
+  "strategy": "semantic-role-auto-bind",
+  "zeroHardcodedDeviceIds": true,
+  "roleMappings": [
+    {
+      "role": "inlet_meter",
+      "deviceType": "POWER_QUALITY_ANALYZER",
+      "requiredKeys": [
+        "power_total",
+        "voltage_unbalance_pct",
+        "thd_current_pct"
+      ]
+    },
+    {
+      "role": "heat_pump_units",
+      "deviceType": "HVAC_HEAT_PUMP",
+      "cardinality": "1..N",
+      "requiredKeys": [
+        "water_in_temp",
+        "water_out_temp",
+        "water_delta_t_c",
+        "load_rate",
+        "cop"
+      ]
+    },
+    {
+      "role": "circulating_pumps",
+      "deviceType": "HVAC_PUMP",
+      "cardinality": "1..N",
+      "requiredKeys": [
+        "freq_hz",
+        "power_kw",
+        "running"
+      ]
+    }
+  ]
+}

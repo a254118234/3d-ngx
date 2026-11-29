@@ -1,0 +1,281 @@
+{
+  "schemaVersion": "2.0.0",
+  "meta": {
+    "id": "tpl-sx5h-campus",
+    "name": "山西省第五人民医院 · 院区冷热源可视化模板",
+    "kind": "template",
+    "readonly": true,
+    "revision": 1,
+    "sourceTemplateId": null,
+    "description": "全院区建筑群与室外空调供回水管网三维可视化模板（shanxi_5th_hospital.glb），支持楼宇冷热供需监测与一键科技感转场进入冷热机柜组。",
+    "tags": []
+  },
+  "interfaces": [
+    {
+      "role": "heat_pump_units",
+      "name": "风冷热泵主机群",
+      "deviceTypes": [
+        "HVAC_HEAT_PUMP"
+      ],
+      "multi": true,
+      "required": false,
+      "blocksCard": false,
+      "description": "支持任意台数风冷热泵模块自动汇总冷热量、电功率、进出水温差、冷媒压力与综合 COP"
+    },
+    {
+      "role": "circulation_pumps",
+      "name": "循环水泵组",
+      "deviceTypes": [
+        "HVAC_PUMP"
+      ],
+      "multi": true,
+      "required": false,
+      "blocksCard": false,
+      "description": "提供冷冻/热水循环泵运行功率、频率与电机绕组温度"
+    },
+    {
+      "role": "plc_controllers",
+      "name": "群控PLC控制柜",
+      "deviceTypes": [
+        "PLC_CONTROLLER"
+      ],
+      "multi": true,
+      "required": false,
+      "blocksCard": false,
+      "description": "提供冷热站群控主站与水力联锁 PLC 在线从站数与通讯运行状态"
+    },
+    {
+      "role": "terminal_fans",
+      "name": "末端新风/排风机组",
+      "deviceTypes": [
+        "HVAC_FAN"
+      ],
+      "multi": true,
+      "required": false,
+      "blocksCard": false,
+      "description": "提供末端空调箱风阀开度与运行功率"
+    },
+    {
+      "role": "inlet_meter",
+      "name": "冷热站总进线电表",
+      "deviceTypes": [
+        "SMART_METER",
+        "SMART_METER"
+      ],
+      "multi": false,
+      "required": false,
+      "blocksCard": false,
+      "description": "提供冷热站总有功功率、累计电量与三相供电对称度（手册要求不平衡度 < 2%）"
+    },
+    {
+      "role": "env_sensor",
+      "name": "室外环境气象站",
+      "deviceTypes": [
+        "ENV_SENSOR"
+      ],
+      "multi": false,
+      "required": false,
+      "blocksCard": false,
+      "description": "提供室外环境干球温度（包络与防冻判据）及太阳辐照度"
+    }
+  ],
+  "runtime": {
+    "layout": {
+      "mode": "grid",
+      "cols": 24,
+      "rowHeight": 32,
+      "width": 1920,
+      "height": 1080
+    },
+    "dataMode": "real",
+    "activeSceneId": "scene-sx5h-campus"
+  },
+  "scene3d": {
+    "activeSceneId": "scene-sx5h-campus",
+    "lruMaxScenes": 2,
+    "scenes": [
+      {
+        "id": "scene-sx5h-campus",
+        "assetId": "template-root",
+        "name": "山西省第五人民医院 · 院区冷热源总览",
+        "modelType": "glb",
+        "splatUrl": "",
+        "modelUrl": "/models/shanxi_5th_hospital.glb",
+        "camera": {
+          "position": [
+            0.0,
+            28.0,
+            52.0
+          ],
+          "target": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "fov": 45.0
+        },
+        "spatialProxies": [],
+        "overlays": [
+          {
+            "id": "ov-tpl-pwr",
+            "entityId": "",
+            "role": "inlet_meter",
+            "telemetryKey": "active_power_kw",
+            "label": "冷热站总功率",
+            "unit": "kW",
+            "anchor": [
+              -2.0,
+              3.5,
+              0.0
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "widgets": [
+    {
+      "id": "w-hydronic-env",
+      "type": "hvac-hydronic-envelope-card",
+      "title": "水侧换热温差 ΔT 与板换压降包络",
+      "slot": "left",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 8,
+        "zIndex": 2
+      },
+      "dataSourceIds": [],
+      "roleBindings": [
+        "heat_pump_units"
+      ],
+      "props": {
+        "deltaTMin": 2.8,
+        "deltaTMax": 8.0,
+        "dpRange": [
+          40.0,
+          85.0
+        ]
+      }
+    },
+    {
+      "id": "w-antifreeze-guard",
+      "type": "hvac-antifreeze-guard-card",
+      "title": "板换冬季防冻裕度与乙二醇校核",
+      "slot": "left",
+      "layout": {
+        "x": 0,
+        "y": 8,
+        "w": 6,
+        "h": 7,
+        "zIndex": 2
+      },
+      "dataSourceIds": [],
+      "roleBindings": [
+        "heat_pump_units",
+        "env_sensor"
+      ],
+      "props": {
+        "minMarginK": 5.0
+      }
+    },
+    {
+      "id": "w-pump-power-kpi",
+      "type": "kpi-card",
+      "title": "一次循环水泵群总功率",
+      "slot": "left",
+      "layout": {
+        "x": 0,
+        "y": 15,
+        "w": 6,
+        "h": 5,
+        "zIndex": 2
+      },
+      "dataSourceIds": [],
+      "roleBindings": [
+        "circulation_pumps"
+      ],
+      "props": {
+        "slot": "left",
+        "role": "circulation_pumps",
+        "metricKey": "pv_power_kw",
+        "aggregation": "sum",
+        "unit": "kW",
+        "precision": 1,
+        "accentColor": "#38bdf8"
+      }
+    },
+    {
+      "id": "w-hvac-overview",
+      "type": "hvac-cluster-overview",
+      "title": "风冷热泵群控水温与能效",
+      "slot": "right",
+      "layout": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 6,
+        "zIndex": 2
+      },
+      "dataSourceIds": [],
+      "roleBindings": [
+        "heat_pump_units"
+      ],
+      "props": {
+        "showModeBadge": true
+      }
+    },
+    {
+      "id": "w-alarm-ticker",
+      "type": "alarm-ticker-card",
+      "title": "水力流量与防冻保护告警",
+      "slot": "right",
+      "layout": {
+        "x": 18,
+        "y": 6,
+        "w": 6,
+        "h": 7,
+        "zIndex": 2
+      },
+      "dataSourceIds": [],
+      "roleBindings": [
+        "heat_pump_units",
+        "circulation_pumps"
+      ],
+      "props": {
+        "maxItems": 8
+      }
+    },
+    {
+      "id": "w-controlled-devices",
+      "type": "controlled-devices-card",
+      "title": "水系统与热泵远程联锁控台",
+      "slot": "right",
+      "layout": {
+        "x": 18,
+        "y": 13,
+        "w": 6,
+        "h": 7,
+        "zIndex": 2
+      },
+      "dataSourceIds": [],
+      "roleBindings": [
+        "heat_pump_units",
+        "circulation_pumps"
+      ],
+      "props": {
+        "onlyControllable": true
+      }
+    }
+  ],
+  "ngxTemplateMeta": {
+    "templateVersion": "1.0.0",
+    "stylePack": "campus-daynight-v1@1.0.0",
+    "packId": "campus-daynight-v1",
+    "packVersion": "1.0.0",
+    "hasModel": true,
+    "glbObjectKey": "scene-template/tenant-001/tpl-sx5h-campus/shanxi_5th_hospital.glb",
+    "glbFileName": "shanxi_5th_hospital.glb"
+  }
+}
