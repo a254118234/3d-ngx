@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "1.0.0",
+  "templateId": "tpl-sx5h-campus",
+  "siteArchetype": "综合能源医院院区",
+  "assets": [
+    {
+      "role": "site_root",
+      "type": "综合能源园区",
+      "label": "医院院区总览"
+    },
+    {
+      "role": "chiller_station",
+      "type": "冷热源机房",
+      "label": "室外模块化风冷热泵机站",
+      "drillDownTemplateId": "tpl-chiller-unit"
+    },
+    {
+      "role": "power_room",
+      "type": "高压配电室",
+      "label": "后勤配电中心"
+    },
+    {
+      "role": "hvac_Zone_buildings",
+      "type": "空调末端楼宇",
+      "buildings": [
+        "门诊医技综合楼",
+        "住院部主楼",
+        "感染性疾病楼",
+        "后勤保障楼"
+      ]
+    }
+  ],
+  "semanticInterfaces": [
+    {
+      "role": "heat_pump_units",
+      "name": "风冷热泵主机群",
+      "deviceTypes": [
+        "HVAC_HEAT_PUMP"
+      ],
+      "multi": true,
+      "required": false,
+      "blocksCard": false,
+      "description": "支持任意台数风冷热泵模块自动汇总冷热量、电功率、进出水温差、冷媒压力与综合 COP"
+    },
+    {
+      "role": "circulation_pumps",
+      "name": "循环水泵组",
+      "deviceTypes": [
+        "HVAC_PUMP"
+      ],
+      "multi": true,
+      "required": false,
+      "blocksCard": false,
+      "description": "提供冷冻/热水循环泵运行功率、频率与电机绕组温度"
+    },
+    {
+      "role": "plc_controllers",
+      "name": "群控PLC控制柜",
+      "deviceTypes": [
+        "PLC_CONTROLLER"
+      ],
+      "multi": true,
+      "required": false,
+      "blocksCard": false,
+      "description": "提供冷热站群控主站与水力联锁 PLC 在线从站数与通讯运行状态"
+    },
+    {
+      "role": "terminal_fans",
+      "name": "末端新风/排风机组",
+      "deviceTypes": [
+        "HVAC_FAN"
+      ],
+      "multi": true,
+      "required": false,
+      "blocksCard": false,
+      "description": "提供末端空调箱风阀开度与运行功率"
+    },
+    {
+      "role": "inlet_meter",
+      "name": "冷热站总进线电表",
+      "deviceTypes": [
+        "SMART_METER",
+        "SMART_METER"
+      ],
+      "multi": false,
+      "required": false,
+      "blocksCard": false,
+      "description": "提供冷热站总有功功率、累计电量与三相供电对称度（手册要求不平衡度 < 2%）"
+    },
+    {
+      "role": "env_sensor",
+      "name": "室外环境气象站",
+      "deviceTypes": [
+        "ENV_SENSOR"
+      ],
+      "multi": false,
+      "required": false,
+      "blocksCard": false,
+      "description": "提供室外环境干球温度（包络与防冻判据）及太阳辐照度"
+    }
+  ]
+}

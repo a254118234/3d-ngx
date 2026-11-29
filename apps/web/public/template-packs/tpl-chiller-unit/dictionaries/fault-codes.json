@@ -1,0 +1,594 @@
+{
+  "total": 39,
+  "deviceId": null,
+  "code": null,
+  "items": [
+    {
+      "codes": [
+        "CM000",
+        "CM001",
+        "CM002"
+      ],
+      "code": "CM000",
+      "category": "通讯故障",
+      "severity": "MAJOR",
+      "desc": "主从模块或水力模块 RS485 总线通讯中断",
+      "analysis": "从机与主机 A3/GND/B3 三芯屏蔽双绞线断路、星形分叉接线反射或拨码地址 S5 重复",
+      "solution": "核查手拉手菊花链拓扑（总长 ≤ 600m），屏蔽层单端接控制柜 PE，确认从机地址 1~15 连续无重码",
+      "docRef": "风冷热泵手册 §7.5.3 / §18 CM000",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "CM181",
+        "CM182",
+        "CM183",
+        "CM184"
+      ],
+      "code": "CM181",
+      "category": "通讯故障",
+      "severity": "MAJOR",
+      "desc": "压缩机变频驱动器内部 Modbus 通讯故障",
+      "analysis": "主控板连续 30s 未收到变频驱动板应答帧，或动力电缆与弱电通讯线同槽敷设受电磁干扰",
+      "solution": "检查驱动板通讯接插件及供电指示灯，分离强弱电走线；恢复有效帧 60s 后自动回到待机",
+      "docRef": "风冷热泵手册 §18 故障表7 CM181",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "CF021",
+        "CF026",
+        "CF061"
+      ],
+      "code": "CF021",
+      "category": "配置故障",
+      "severity": "MAJOR",
+      "desc": "机组机型拨码或主从机数量配置不匹配",
+      "analysis": "主板拨码开关设定、系统模块总数（40003）与实际在线模块不一致",
+      "solution": "断电核对主板机型配置与 Modbus 40003（模块数量 1~16）/ 40004（水泵配置 0~3）参数",
+      "docRef": "风冷热泵手册 §17 40003~40004 / §18 CF021",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "TH701"
+      ],
+      "code": "TH701",
+      "category": "温度传感器",
+      "severity": "MINOR",
+      "desc": "系统总进水（回水）温度传感器故障",
+      "analysis": "NTC 感温包开路/短路、端子虚接或感温盲管积水导致阻值越界",
+      "solution": "使用万用表对比温度-阻值对照表，紧固 AI 端子或更换同规格进水温度传感器",
+      "docRef": "风冷热泵手册 §18 TH701",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "TH702",
+        "TH703"
+      ],
+      "code": "TH702",
+      "category": "温度传感器",
+      "severity": "MAJOR",
+      "desc": "板式换热器出水温度传感器失效",
+      "analysis": "出水感温探头损坏、引线破损搭铁或导热硅脂干涸导致采样失真",
+      "solution": "立即停机更换出水温度传感器并涂抹导热硅脂，防止防冻保护失灵",
+      "docRef": "风冷热泵手册 §18 TH702",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "TH707"
+      ],
+      "code": "TH707",
+      "category": "温度传感器",
+      "severity": "MINOR",
+      "desc": "室外环境干球温度传感器故障",
+      "analysis": "环温探头受雨水侵蚀短路或接插件脱落，影响除霜与防冻判据",
+      "solution": "检查机组背部环温探头防护罩与接线，必要时更换环温传感器",
+      "docRef": "风冷热泵手册 §18 TH707",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "PR731",
+        "PR732",
+        "PR733",
+        "PR734"
+      ],
+      "code": "PR731",
+      "category": "压力传感器",
+      "severity": "CRITICAL",
+      "desc": "冷媒回路高/低压压力传感器采样故障",
+      "analysis": "压力变送器 0.5~4.5V 信号线断路、5V 供电异常或针阀未顶开",
+      "solution": "核查压力传感器三芯航空插头与主板供电，挂接机械歧管压力表比对实测压力",
+      "docRef": "风冷热泵手册 §18 PR731~PR734",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "SW751"
+      ],
+      "code": "SW751",
+      "category": "电气开关保护",
+      "severity": "CRITICAL",
+      "desc": "主电源缺相 / 反相 / 电压不平衡超限保护",
+      "analysis": "三相五线制相序错误（相序保护器黄灯熄灭）、输入缺相或三相电压不平衡度 > 2.0%",
+      "solution": "核查进线断路器三相电压（342~418V）及电压不平衡率（须 < 2.0%），反相时调换任意两相进线",
+      "docRef": "风冷热泵手册 §7.2~§7.3 / §18 SW751",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "SW753"
+      ],
+      "code": "SW753",
+      "category": "水力与流量保护",
+      "severity": "CRITICAL",
+      "desc": "板换水侧靶式/压差流量开关断开保护",
+      "analysis": "循环水泵未先于主机启动、20 目 Y 型过滤器堵塞、系统气堵或靶流开关前后直管段不足 5×DN",
+      "solution": "排空拆洗进水口 ≤1.0mm 网眼 Y 型过滤器，打开高点自动排气阀排气，核查水泵联锁信号",
+      "docRef": "风冷热泵手册 §2.2.3 / §6.3 / §18 SW753",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "SW754",
+        "SW755"
+      ],
+      "code": "SW754",
+      "category": "高压与冷媒保护",
+      "severity": "CRITICAL",
+      "desc": "冷媒回路机械式高压保护开关动作（> 4200 kPa）",
+      "analysis": "翅片冷凝盘管柳絮积尘脏堵、轴流风机失速、制热水流量不足或 R410A 过量充注",
+      "solution": "按 25~30° 扩散角低压逆气流冲洗翅片，检查风机运行与水路阀门；压力回落后等 60s 执行 40057 复位",
+      "docRef": "风冷热泵手册 §11.8 / §13.5 / §18 SW754",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "SW758",
+        "SW759"
+      ],
+      "code": "SW758",
+      "category": "水力与流量保护",
+      "severity": "MAJOR",
+      "desc": "循环水泵电机热过载保护动作",
+      "analysis": "管网阀门全开导致超流量大轴功率过载、水泵叶轮卡阻或电机轴承磨损",
+      "solution": "调节水泵出口平衡蝶阀使运行电流回到铭牌额定值以内，复位热继电器",
+      "docRef": "风冷热泵手册 §18 SW758~SW759",
+      "modbusResetReg": "40054",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "SW760",
+        "SW761",
+        "SW762",
+        "SW763"
+      ],
+      "code": "SW760",
+      "category": "冷媒与压缩机保护",
+      "severity": "CRITICAL",
+      "desc": "涡旋压缩机内置过载保护器断开",
+      "analysis": "压缩机电机绕组高温、吸气回液稀释冷冻油或长期超高压缩比运行",
+      "solution": "静置冷却待内置双金属片闭合，测量压缩机三相绕组阻值及对地绝缘电阻（> 20MΩ）",
+      "docRef": "风冷热泵手册 §18 SW760~SW763",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "SW764",
+        "SW765"
+      ],
+      "code": "SW764",
+      "category": "风机驱动保护",
+      "severity": "MAJOR",
+      "desc": "冷凝轴流风机过载保护断开",
+      "analysis": "风叶受异物或覆冰阻碍、电机电容衰减或绕组局部短路",
+      "solution": "断电上锁（LOTO）后清理风叶异物，检测风机三相电流与绕组阻值",
+      "docRef": "风冷热泵手册 §18 SW764~SW765",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "WT781"
+      ],
+      "code": "WT781",
+      "category": "水力与防冻保护",
+      "severity": "MAJOR",
+      "desc": "制冷工况板换出水温度过低保护（< 5.0°C）",
+      "analysis": "制冷运行水流量偏小（ΔT > 8.0°C）或末端负荷突降，出水逼近纯水结冰温度",
+      "solution": "增大一次水循环流量并清洗 Y 型过滤器；低温工艺工况须按 §8.6 充注乙二醇防冻液",
+      "docRef": "风冷热泵手册 §6.1 / §18 WT781",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "WT782"
+      ],
+      "code": "WT782",
+      "category": "水力与防冻保护",
+      "severity": "MAJOR",
+      "desc": "制热工况板换出水温度过高保护",
+      "analysis": "制热设定值偏高且水侧流量不足，导致板换出水温度突破上限（55~60°C）",
+      "solution": "调大水路阀门提升水流量，核查制热目标设定温度（40063）是否合理",
+      "docRef": "风冷热泵手册 §6.2 / §18 WT782",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "WT784"
+      ],
+      "code": "WT784",
+      "category": "水力与防冻保护",
+      "severity": "MINOR",
+      "desc": "进水与出水温度传感器接反或管道反接故障",
+      "analysis": "制冷运行时检测到出水高于进水，或制热运行时出水低于进水",
+      "solution": "对照机组进出水法兰标识（下进上出）核查水路流向与 TH701/TH702 端子插头",
+      "docRef": "风冷热泵手册 §8.1 / §18 WT784",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "WT785"
+      ],
+      "code": "WT785",
+      "category": "水力与防冻保护",
+      "severity": "MAJOR",
+      "desc": "板式换热器循环水流量过低告警（ΔT 过大）",
+      "analysis": "多模块并联异程管网水力失调、平衡阀开度过小或滤网堵塞引起进出水温差异常拉大",
+      "solution": "按设计水压降（40~85 kPa）逐台标定动态平衡阀，使各模块稳态进出水温差偏差 < 1.0°C",
+      "docRef": "风冷热泵手册 §8.2 / §9 / §18 WT785",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "WT787"
+      ],
+      "code": "WT787",
+      "category": "水力与防冻保护",
+      "severity": "CRITICAL",
+      "desc": "板式换热器防冻保护紧急触发",
+      "analysis": "冬季低环温停机期间水温跌近冰点，或切断了主电源导致板换伴热电加热器与强制水泵失效",
+      "solution": "冬季严禁拉闸断电！立即恢复水系统循环并按当地极寒温度低 10K 标准补足 20%~40% 乙二醇",
+      "docRef": "风冷热泵手册 §7.7 / §8.6 / §18 WT787",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "WP802"
+      ],
+      "code": "WP802",
+      "category": "水力与防冻保护",
+      "severity": "MAJOR",
+      "desc": "水系统启动压差未能在规定时间内建立",
+      "analysis": "系统管网存气气缚、定压补水罐缺水失压或水泵反转",
+      "solution": "检查膨胀水箱补水静压与水泵转向，打开机组顶部与管网高点排气阀彻底排气",
+      "docRef": "风冷热泵手册 §8.4 / §18 WP802",
+      "modbusResetReg": "40054",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "WP804"
+      ],
+      "code": "WP804",
+      "category": "水力与防冻保护",
+      "severity": "WARNING",
+      "desc": "水侧 Y 型过滤器脏堵压差偏高预警",
+      "analysis": "管道焊渣、铁锈或水垢积聚在进水口滤网，导致板换水侧压降突破 85 kPa 预警线",
+      "solution": "关闭进出水检修蝶阀，拆洗 20 目（≤1.0~1.2mm）不锈钢滤网并监测水质电导率与硬度",
+      "docRef": "风冷热泵手册 §8.5 水质管理 / §9.1 / §18 WP804",
+      "modbusResetReg": "40054",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "RT823",
+        "RT824",
+        "RT825",
+        "RT826"
+      ],
+      "code": "RT823",
+      "category": "冷媒与压缩机保护",
+      "severity": "CRITICAL",
+      "desc": "涡旋压缩机排气温度过高停机保护（> 96°C）",
+      "analysis": "电子膨胀阀（EXV）开度受限、吸气过热度偏高、系统微漏缺氟或风侧盘管换热不良",
+      "solution": "检查 EXV 步进驱动线圈与过热度控制参数，清理冷凝翅片并核查曲轴箱视油镜油位",
+      "docRef": "风冷热泵手册 §11.2 / §18 RT823~RT826",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "RT827",
+        "RT828",
+        "RT829",
+        "RT830"
+      ],
+      "code": "RT827",
+      "category": "冷媒与压缩机保护",
+      "severity": "MAJOR",
+      "desc": "压缩机排气过热度过低预警（液击风险）",
+      "analysis": "电子膨胀阀关死不严或感温包松脱，导致液态冷媒回流压缩机涡旋盘稀释润滑油",
+      "solution": "校验吸气温度/压力传感器精度，执行电子膨胀阀断电归零自检，确认曲轴箱油加热器正常",
+      "docRef": "风冷热泵手册 §11.5 / §18 RT827~RT830",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "RT831",
+        "RT832"
+      ],
+      "code": "RT831",
+      "category": "水力与防冻保护",
+      "severity": "CRITICAL",
+      "desc": "制冷工况蒸发饱和温度过低防冻保护",
+      "analysis": "板换水侧流量偏低、水垢热阻过大或冷媒充注不足导致蒸发温度跌破防冻阈值",
+      "solution": "优先核查板换进出水温差 ΔT 是否超 7°C 并清洗滤网，若水流量正常则检漏补注液态 R410A",
+      "docRef": "风冷热泵手册 §1.8 / §18 RT831~RT832",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "RT833",
+        "RT834"
+      ],
+      "code": "RT833",
+      "category": "高压与冷媒保护",
+      "severity": "MAJOR",
+      "desc": "冷凝饱和温度过高保护",
+      "analysis": "夏季极端高温、多台模块间距不足引起热岛回流或风侧换热器严重积灰",
+      "solution": "核查多模块安装维护间距（符合手册 §5 导流要求），低压水枪逆风向冲洗翅片",
+      "docRef": "风冷热泵手册 §5 安装间距 / §18 RT833",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "RP851"
+      ],
+      "code": "RP851",
+      "category": "运行包络限制",
+      "severity": "WARNING",
+      "desc": "室外环境温度超出机组允许运行包络",
+      "analysis": "制冷环温超 48°C（或无选件低于 5°C）、制热环温低于 -25°C 或高于 35°C",
+      "solution": "待环境温度回到工作包络线后自动恢复；严寒地区确认低温制热与防冻伴热配置",
+      "docRef": "风冷热泵手册 §6.1~§6.2 / §18 RP851",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "RP852",
+        "RP853"
+      ],
+      "code": "RP852",
+      "category": "高压与冷媒保护",
+      "severity": "CRITICAL",
+      "desc": "冷媒回路吸气压力过低保护",
+      "analysis": "冷媒泄漏、干燥过滤器冰堵/脏堵、电子膨胀阀未打开或冬季翅片严重结霜",
+      "solution": "对比过滤器前后温差排查脏堵，检测系统静态平衡压力确认是否泄漏，检查化霜探头",
+      "docRef": "风冷热泵手册 §18 RP852~RP853",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "RP856",
+        "RP857"
+      ],
+      "code": "RP856",
+      "category": "高压与冷媒保护",
+      "severity": "CRITICAL",
+      "desc": "冷媒回路排气压力过高报警",
+      "analysis": "冷凝器散热受阻、风机驱动降频（VW334）或冷媒回路混入不凝性空气",
+      "solution": "清洗翅片换热器，检查轴流风机转速与水侧流量，确认角阀完全开启",
+      "docRef": "风冷热泵手册 §18 RP856~RP857",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "RP858",
+        "RP859",
+        "RP860"
+      ],
+      "code": "RP858",
+      "category": "冷媒与压缩机保护",
+      "severity": "MAJOR",
+      "desc": "涡旋压缩机运行压缩比超限或建立失败",
+      "analysis": "高压过高伴随低压过低走出涡旋盘安全包络，或四通换向阀串气导致压差无法建立",
+      "solution": "检查四通换向阀先导电磁线圈及滑块换向压差，核查工况水温是否偏离运行包络",
+      "docRef": "风冷热泵手册 §18 RP858~RP863",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "AC883"
+      ],
+      "code": "AC883",
+      "category": "水力维护提醒",
+      "severity": "WARNING",
+      "desc": "水力系统累计运行保养提醒",
+      "analysis": "水泵与水力组件累计运行小时数达到周期性维保设定值",
+      "solution": "执行水路滤网清洗、膨胀罐预充氮气压力检查及水质检测后通过 40054 复位提醒",
+      "docRef": "风冷热泵手册 §13 预防性维护表 / §18 AC883",
+      "modbusResetReg": "40054",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "AC884",
+        "AC885"
+      ],
+      "code": "AC884",
+      "category": "冷媒与压缩机保护",
+      "severity": "MAJOR",
+      "desc": "电子膨胀阀（EXV）步进电机失步或开路故障",
+      "analysis": "EXV 五芯驱动排线接触不良、定子线圈烧断（正常约数十欧姆）或阀针杂质卡死",
+      "solution": "测量电子膨胀阀各相绕组阻值，紧固主板 EXV 插座并重新上电听取归零咔哒声",
+      "docRef": "风冷热泵手册 §11.5 / §18 AC884~AC885",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "AC886",
+        "AC887"
+      ],
+      "code": "AC886",
+      "category": "高压与冷媒保护",
+      "severity": "MAJOR",
+      "desc": "冷媒回路工质充注不足 / 慢泄漏诊断报警",
+      "analysis": "吸气压力偏低、排气过热度持续偏高且 EXV 已开至满步数仍无法维持过热度",
+      "solution": "使用电子卤素检漏仪检测钎焊口与充注阀芯，回收残余工质抽真空后按铭牌定量液态充注 R410A",
+      "docRef": "风冷热泵手册 §1.8 / §18 AC886~AC887",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "AC888",
+        "AC889"
+      ],
+      "code": "AC888",
+      "category": "冷媒与压缩机保护",
+      "severity": "MAJOR",
+      "desc": "四通换向阀换向不到位或串气故障",
+      "analysis": "先导电磁阀线圈断电失灵、系统高低压差不足或阀体滑块受焊渣卡滞",
+      "solution": "测量四通阀 220V 线圈电压与阻值，监测换向瞬间四根铜管温差判断是否存在高低压串气",
+      "docRef": "风冷热泵手册 §11.4 / §18 AC888~AC889",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "AC893",
+        "AC894"
+      ],
+      "code": "AC893",
+      "category": "冷媒与压缩机保护",
+      "severity": "MAJOR",
+      "desc": "变频压缩机低频连续运行回油不良保护",
+      "analysis": "机组长期低频低速运行导致吸气流速不足，曲轴箱油位偏低",
+      "solution": "检查均油毛细管与回油电磁阀是否畅通，确认压缩机冷冻油清澈无乳化变黑",
+      "docRef": "风冷热泵手册 §18 AC893~AC894",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "AC895"
+      ],
+      "code": "AC895",
+      "category": "水力与流量保护",
+      "severity": "CRITICAL",
+      "desc": "内置水力模块循环水泵堵转或干转锁死",
+      "analysis": "水泵腔体未排气干转、长期停用机械密封粘连或叶轮吸入异物卡死",
+      "solution": "断电后盘动水泵轴尾槽解除粘连，拧开泵体排气丝堵注水排气后执行 40054 水力复位",
+      "docRef": "风冷热泵手册 §10.1 水泵首次排气 / §18 AC895",
+      "modbusResetReg": "40054",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "VF101",
+        "VF201"
+      ],
+      "code": "VF101",
+      "category": "变频驱动保护",
+      "severity": "MAJOR",
+      "desc": "压缩机变频器直流母线欠压 / 输入缺相保护（< 372V）",
+      "analysis": "供电电网跌落、进线接触器单相接触不良导致母线纹波 > 90V(10s) 或 VDC < 372V(14s)",
+      "solution": "测量满载时压缩机变频器输入端三相线电压（压降须 ≤ 5%），紧固主回路铜排端子",
+      "docRef": "风冷热泵手册 §7.4 / §18 故障表6 VF101",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "VF102",
+        "VF202"
+      ],
+      "code": "VF102",
+      "category": "变频驱动保护",
+      "severity": "MAJOR",
+      "desc": "压缩机变频器直流母线过压保护（> 785V / 860V）",
+      "analysis": "供电电压突升（> 418V）或压缩机急停减速再生能量使直流母线超 785V 持续 2s",
+      "solution": "核查配电变压器分接头电压及无功电容投切过电压，停机等待 60s 母线电压平复后复位",
+      "docRef": "风冷热泵手册 §18 故障表5 VF102",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "VF104",
+        "VF109",
+        "VF112"
+      ],
+      "code": "VF104",
+      "category": "变频驱动保护",
+      "severity": "CRITICAL",
+      "desc": "压缩机驱动 IPM 硬件过流 / 失步保护",
+      "analysis": "带液启动瞬间冲击转矩过大、U/V/W 输出相间绝缘劣化或永磁转子失步",
+      "solution": "确认开机前曲轴箱已连续通电预热 ≥ 12h 驱除液态冷媒，摇测压缩机动力电缆相间及对地绝缘",
+      "docRef": "风冷热泵手册 §10.2 12h预热要求 / §18 VF104~VF112",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "VF115",
+        "VF215"
+      ],
+      "code": "VF115",
+      "category": "变频驱动保护",
+      "severity": "CRITICAL",
+      "desc": "压缩机变频驱动 IPM 模块过温停机保护（> 98°C）",
+      "analysis": "电控箱防尘过滤棉积尘堵塞、驱动器冷却风扇停转或高温高负载下散热器热阻增大",
+      "solution": "拆洗或更换电控箱进出风防尘滤网（§7.1），检查驱动散热风机运转与导热硅脂状态",
+      "docRef": "风冷热泵手册 §7.1 电控箱散热 / §18 故障表4 VF115",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "VF301",
+        "VF302",
+        "VF304",
+        "VW334"
+      ],
+      "code": "VF302",
+      "category": "风机驱动保护",
+      "severity": "MAJOR",
+      "desc": "EC/变频冷凝风机堵转或模块过温限频（VW334）",
+      "analysis": "强逆风或覆冰导致风机启动堵转（连续 3 次锁 10min），或环温过高引发风机驱动器限频",
+      "solution": "清除风机护网树叶或覆冰，检查风机变频模块散热片并等待延时解锁后复位",
+      "docRef": "风冷热泵手册 §18 VF301~VW336",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    }
+  ]
+}

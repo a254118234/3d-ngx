@@ -1,0 +1,1314 @@
+{
+  "version": 17,
+  "standardKeys": [
+    {
+      "code": "sys_run_state",
+      "aliasKeys": [
+        "unit_status"
+      ],
+      "name": "系统运行状态",
+      "unit": "",
+      "precision": 0,
+      "dataType": "INTEGER",
+      "category": "hvac_state",
+      "modbusReg": "30001",
+      "enumMap": {
+        "0": "初始化",
+        "1": "停机",
+        "2": "启动中",
+        "3": "关机中",
+        "4": "待机",
+        "5": "运行",
+        "6": "水系统循环",
+        "7": "防冻运行",
+        "8": "故障停机",
+        "9": "手动测试"
+      },
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 0,
+            "max": 6,
+            "unit": ""
+          }
+        ],
+        "faultMeaning": "状态值=7 表示进入冬季板换强制防冻保护；状态值=8 表示触发保护锁死停机",
+        "actions": [
+          "检查控制器当前报警代码（30044~30063）定位具体回路故障",
+          "确认冬季停机期间严禁切断机组主电源与循环水泵联动电源"
+        ],
+        "faultCodes": [
+          "WT787",
+          "SW754",
+          "RT823",
+          "VF115"
+        ],
+        "docRef": "风冷热泵运行维护手册 §17 协议表 30001 / §7.7"
+      }
+    },
+    {
+      "code": "sys_switch",
+      "aliasKeys": [
+        "running"
+      ],
+      "name": "系统启停命令状态",
+      "unit": "",
+      "precision": 0,
+      "dataType": "INTEGER",
+      "category": "hvac_state",
+      "modbusReg": "30002 / 40051",
+      "diagnosis": null
+    },
+    {
+      "code": "sys_mode",
+      "aliasKeys": [
+        "system_mode"
+      ],
+      "name": "制冷/制热运行模式",
+      "unit": "",
+      "precision": 0,
+      "dataType": "INTEGER",
+      "category": "hvac_state",
+      "modbusReg": "30003 / 40052",
+      "enumMap": {
+        "0": "制冷",
+        "1": "制热"
+      },
+      "diagnosis": null
+    },
+    {
+      "code": "sys_fault_level",
+      "aliasKeys": [
+        "system_fault"
+      ],
+      "name": "系统故障等级",
+      "unit": "",
+      "precision": 0,
+      "dataType": "INTEGER",
+      "category": "alarm",
+      "modbusReg": "30004",
+      "enumMap": {
+        "0": "无故障",
+        "1": "轻微警告",
+        "2": "停机报警"
+      },
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 0,
+            "max": 0,
+            "unit": ""
+          }
+        ],
+        "faultMeaning": "等级=1 为降频或维护预警，等级=2 为安全保护动作停机",
+        "actions": [
+          "通过 /api/energy/fault-codes 查询对应报警码根因后执行 Modbus 40057/40054 复位"
+        ],
+        "faultCodes": [
+          "SW753",
+          "SW754",
+          "WT787",
+          "RT823",
+          "VF115"
+        ],
+        "docRef": "风冷热泵运行维护手册 §17 30004 / §18"
+      }
+    },
+    {
+      "code": "water_out_temp",
+      "aliasKeys": [
+        "outlet_water_temp_c"
+      ],
+      "name": "板换出水温度",
+      "unit": "°C",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "hydronic",
+      "modbusReg": "30008 / 30021+100a",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 5.0,
+            "max": 20.0,
+            "unit": "°C",
+            "when": "制冷工况运行中"
+          },
+          {
+            "min": 30.0,
+            "max": 60.0,
+            "unit": "°C",
+            "when": "制热工况运行中"
+          }
+        ],
+        "faultMeaning": "制冷出水 < 5.0°C 存在板换结冰胀裂风险；制热出水超上限易触发高压保护",
+        "actions": [
+          "制冷出水过低时调大支路平衡阀提升水流量（保证 ≥ 0.09 L/(s·kW)）并核查乙二醇浓度",
+          "检查出水温度传感器盲管导热硅脂与接线阻值是否漂移"
+        ],
+        "faultCodes": [
+          "WT781",
+          "WT782",
+          "WT787",
+          "TH702"
+        ],
+        "docRef": "风冷热泵运行维护手册 §6.1~§6.2 运行范围表 / §18 WT781"
+      }
+    },
+    {
+      "code": "outlet_water_temp_c",
+      "aliasKeys": [
+        "water_out_temp"
+      ],
+      "name": "换热器出水温度",
+      "unit": "°C",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "hydronic",
+      "modbusReg": "30008",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 5.0,
+            "max": 20.0,
+            "unit": "°C",
+            "when": "制冷工况运行中"
+          },
+          {
+            "min": 30.0,
+            "max": 60.0,
+            "unit": "°C",
+            "when": "制热工况运行中"
+          }
+        ],
+        "faultMeaning": "出水温度越出当前制冷/制热允许工作包络线",
+        "actions": [
+          "核查冷热模式设定温度（40062/40063）与一次泵循环水流量"
+        ],
+        "faultCodes": [
+          "WT781",
+          "WT782",
+          "TH702"
+        ],
+        "docRef": "风冷热泵运行维护手册 §6.1~§6.2"
+      }
+    },
+    {
+      "code": "water_in_temp",
+      "aliasKeys": [
+        "inlet_water_temp_c"
+      ],
+      "name": "系统回水(进水)温度",
+      "unit": "°C",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "hydronic",
+      "modbusReg": "30007 / 30020+100a",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 8.0,
+            "max": 30.0,
+            "unit": "°C",
+            "when": "制冷工况运行中"
+          },
+          {
+            "min": 15.0,
+            "max": 52.0,
+            "unit": "°C",
+            "when": "制热工况运行中"
+          }
+        ],
+        "faultMeaning": "开机进水温度超出允许区间或进出水温度探头反接（WT784）",
+        "actions": [
+          "检查系统水容量是否满足 ≥ 3.5 L/kW（工艺冷却 ≥ 6.5 L/kW）以抑制水温骤变",
+          "核对进出水感温包安装位置与回水旁通阀开度"
+        ],
+        "faultCodes": [
+          "TH701",
+          "WT784"
+        ],
+        "docRef": "风冷热泵运行维护手册 §6.1~§6.2 / §8.3 水容量要求"
+      }
+    },
+    {
+      "code": "inlet_water_temp_c",
+      "aliasKeys": [
+        "water_in_temp"
+      ],
+      "name": "换热器进水温度",
+      "unit": "°C",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "hydronic",
+      "modbusReg": "30007",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 8.0,
+            "max": 30.0,
+            "unit": "°C",
+            "when": "制冷工况运行中"
+          },
+          {
+            "min": 15.0,
+            "max": 52.0,
+            "unit": "°C",
+            "when": "制热工况运行中"
+          }
+        ],
+        "faultMeaning": "回水温度偏离设计负荷区间",
+        "actions": [
+          "核查末端盘管负荷及进出水感温包接线"
+        ],
+        "faultCodes": [
+          "TH701",
+          "WT784"
+        ],
+        "docRef": "风冷热泵运行维护手册 §6.1~§6.2"
+      }
+    },
+    {
+      "code": "water_delta_t_c",
+      "aliasKeys": [],
+      "name": "进出水换热温差 ΔT",
+      "unit": "°C",
+      "precision": 2,
+      "dataType": "DOUBLE",
+      "category": "hydronic",
+      "modbusReg": "derived(30007,30008)",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 2.8,
+            "max": 8.0,
+            "unit": "°C",
+            "when": "制冷工况运行中"
+          },
+          {
+            "min": 2.8,
+            "max": 8.0,
+            "unit": "°C",
+            "when": "制热工况运行中"
+          }
+        ],
+        "faultMeaning": "ΔT > 8.0°C 表明水流量严重不足易致板换结冰；ΔT < 2.8°C 表明超流量运行存在冲刷腐蚀风险（稳态推荐 3~7°C）",
+        "actions": [
+          "温差过大（>8°C）：拆洗进水口 20 目（≤1.0mm）Y 型过滤器，排查气堵与一次泵扬程",
+          "温差过小（<2.8°C）：关小定流量平衡阀，将最大水流量限制在 ≤ 0.09 L/(s·kW) 且板换压降 < 100 kPa"
+        ],
+        "faultCodes": [
+          "WT785",
+          "WT781",
+          "SW753",
+          "WP804"
+        ],
+        "docRef": "风冷热泵运行维护手册 §6.3 最小/最大水流量 / 调试表 p.102"
+      }
+    },
+    {
+      "code": "water_pressure_drop_kpa",
+      "aliasKeys": [],
+      "name": "板换水侧进出口压降",
+      "unit": "kPa",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "hydronic",
+      "modbusReg": "hydronic_dp",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 40.0,
+            "max": 85.0,
+            "unit": "kPa"
+          }
+        ],
+        "faultMeaning": "压降 > 85 kPa（上限 100 kPa）提示板换结垢或 Y 型过滤器堵塞；压降 < 30 kPa 提示流量不足或压差未建立",
+        "actions": [
+          "关闭机组进出水检修阀排空局部水路，拆洗 20 目不锈钢滤网并复测压差（bar×100=kPa）",
+          "当污垢系数超出 0.018 m²·°C/kW 时安排弱酸循环化学清洗板式换热器"
+        ],
+        "faultCodes": [
+          "WP804",
+          "WP802",
+          "SW753",
+          "WT785"
+        ],
+        "docRef": "风冷热泵运行维护手册 §4 名义工况 / §9 水侧压降曲线 / §18 WP804"
+      }
+    },
+    {
+      "code": "antifreeze_margin_c",
+      "aliasKeys": [],
+      "name": "板换防冻安全裕度",
+      "unit": "K",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "hydronic",
+      "modbusReg": "derived(water_out,glycol)",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 5.0,
+            "max": 60.0,
+            "unit": "K"
+          }
+        ],
+        "faultMeaning": "当前最低水温距防冻液冰点不足 5K，低温停机或除霜工况极易诱发板换冻裂",
+        "actions": [
+          "按手册 §8.6 浓度表补充乙二醇（10%->-4°C，20%->-9°C，30%->-15°C，40%->-23°C），冰点须低于当地极寒环温 10K",
+          "保持机组主电源与板换伴热电加热器常通电，确保水泵受机组联锁自动防冻循环"
+        ],
+        "faultCodes": [
+          "WT787",
+          "RT831",
+          "WT781"
+        ],
+        "docRef": "风冷热泵运行维护手册 §7.7 / §8.6 防冻保护表 p.67"
+      }
+    },
+    {
+      "code": "glycol_pct",
+      "aliasKeys": [],
+      "name": "乙二醇防冻液浓度",
+      "unit": "%",
+      "precision": 0,
+      "dataType": "DOUBLE",
+      "category": "hydronic",
+      "modbusReg": "attr:glycol_pct",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 0.0,
+            "max": 40.0,
+            "unit": "%"
+          }
+        ],
+        "faultMeaning": "浓度过高会增大水泵阻力并降低换热系数；冬季低于 0°C 地区未加防冻液存在冻裂风险",
+        "actions": [
+          "入冬前使用折射仪标定水系统乙二醇体积浓度并核查水阻修正系数（1.04~1.58）"
+        ],
+        "faultCodes": [
+          "WT787"
+        ],
+        "docRef": "风冷热泵运行维护手册 §8.6 乙二醇修正系数表"
+      }
+    },
+    {
+      "code": "sys_setpoint",
+      "aliasKeys": [
+        "cool_setpoint_c"
+      ],
+      "name": "出水目标设定温度",
+      "unit": "°C",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "hvac",
+      "modbusReg": "30006 / 40062(冷) / 40063(热)",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 5.0,
+            "max": 25.0,
+            "unit": "°C",
+            "when": "制冷工况运行中"
+          },
+          {
+            "min": 15.0,
+            "max": 55.0,
+            "unit": "°C",
+            "when": "制热工况运行中"
+          }
+        ],
+        "faultMeaning": "设定温度超出 Modbus 40062（50~250 即 5~25°C）或 40063（150~550 即 15~55°C）协议合法区间",
+        "actions": [
+          "按工艺/舒适性空调需求在协议合法范围内下发设定值（寄存器放大倍数 ×10）"
+        ],
+        "faultCodes": [],
+        "docRef": "风冷热泵运行维护手册 §17 保持寄存器 40062~40063"
+      }
+    },
+    {
+      "code": "power_total",
+      "aliasKeys": [
+        "system_power_kw",
+        "power_kw"
+      ],
+      "name": "机组实时输入功率",
+      "unit": "kW",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "hvac",
+      "modbusReg": "30005",
+      "diagnosis": null
+    },
+    {
+      "code": "system_power_kw",
+      "aliasKeys": [
+        "power_total",
+        "power_kw"
+      ],
+      "name": "主机输入电功率",
+      "unit": "kW",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "hvac",
+      "modbusReg": "30005",
+      "diagnosis": null
+    },
+    {
+      "code": "load_rate",
+      "aliasKeys": [
+        "load_capacity_pct"
+      ],
+      "name": "机组输出负荷百分比",
+      "unit": "%",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "hvac",
+      "modbusReg": "30010",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 15.0,
+            "max": 100.0,
+            "unit": "%"
+          }
+        ],
+        "faultMeaning": "单机长期低于 15% 极低负荷易频繁启停，建议群控减机；满载 100% 持续高温需关注排气压力",
+        "actions": [
+          "优化多模块群控加减机阈值，保持运行模块处于 45%~85% 高效负载甜区"
+        ],
+        "faultCodes": [
+          "RP856"
+        ],
+        "docRef": "风冷热泵运行维护手册 §17 30010 / §11 能量调节"
+      }
+    },
+    {
+      "code": "cooling_load_kw",
+      "aliasKeys": [],
+      "name": "实时制冷量",
+      "unit": "kW",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "hvac",
+      "modbusReg": "derived",
+      "diagnosis": null
+    },
+    {
+      "code": "heating_load_kw",
+      "aliasKeys": [],
+      "name": "实时制热量",
+      "unit": "kW",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "hvac",
+      "modbusReg": "derived",
+      "diagnosis": null
+    },
+    {
+      "code": "cop",
+      "aliasKeys": [],
+      "name": "实时能效比 COP",
+      "unit": "",
+      "precision": 2,
+      "dataType": "DOUBLE",
+      "category": "hvac",
+      "modbusReg": "derived",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 2.8,
+            "max": 5.8,
+            "unit": "",
+            "when": "制冷工况运行中"
+          },
+          {
+            "min": 2.5,
+            "max": 4.8,
+            "unit": "",
+            "when": "制热工况运行中"
+          }
+        ],
+        "faultMeaning": "COP 显著低于场站基准能效通常由翅片冷凝器脏堵、板换结垢或出水设定温度偏保守导致",
+        "actions": [
+          "检查风侧翅片换热器积尘情况并逆气流低压水洗（扩散角 25~30°）",
+          "在满足末端温湿度前提下适当上调制冷出水设定值（每提升 1°C 约节能 2.5%~3%）"
+        ],
+        "faultCodes": [
+          "SW754",
+          "RP856",
+          "WP804"
+        ],
+        "docRef": "风冷热泵运行维护手册 §4 / §13.5 换热器维护"
+      }
+    },
+    {
+      "code": "discharge_temp_c",
+      "aliasKeys": [],
+      "name": "涡旋压缩机排气温度",
+      "unit": "°C",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "refrigerant",
+      "modbusReg": "30026+100a",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 45.0,
+            "max": 96.0,
+            "unit": "°C"
+          }
+        ],
+        "faultMeaning": "排气温度 > 96°C 将触发压缩机过热保护停机；过低（排气过热度 < 5K）存在湿压缩液击风险",
+        "actions": [
+          "排查电子膨胀阀（EXV）步进开度是否偏小或卡滞、系统 R410A 充注量是否偏少",
+          "清理风侧翅片盘管阻挡物，确认曲轴箱冷冻油油位高于视油镜 1/2 线"
+        ],
+        "faultCodes": [
+          "RT823",
+          "RT827",
+          "AC884",
+          "AC886"
+        ],
+        "docRef": "风冷热泵运行维护手册 §11.2 / §18 RT823~RT830"
+      }
+    },
+    {
+      "code": "discharge_pressure_kpa",
+      "aliasKeys": [],
+      "name": "冷媒回路排气压力",
+      "unit": "kPa",
+      "precision": 0,
+      "dataType": "DOUBLE",
+      "category": "refrigerant",
+      "modbusReg": "30022+100a",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 1600.0,
+            "max": 4050.0,
+            "unit": "kPa"
+          }
+        ],
+        "faultMeaning": "排气压力逼近或超过 4200 kPa 高压开关动作阈值（SW754 / RP856），压缩比过高",
+        "actions": [
+          "逆气流清洗风侧翅片盘管，检查轴流风机是否堵转（VF302）或处于过温降频（VW334）",
+          "制热工况下核查水侧流量是否过低导致热量无法及时带走"
+        ],
+        "faultCodes": [
+          "SW754",
+          "RP856",
+          "RP858",
+          "VF302",
+          "VW334"
+        ],
+        "docRef": "风冷热泵运行维护手册 §11.8 高压开关 4200kPa / §18 SW754"
+      }
+    },
+    {
+      "code": "suction_pressure_kpa",
+      "aliasKeys": [],
+      "name": "冷媒回路吸气压力",
+      "unit": "kPa",
+      "precision": 0,
+      "dataType": "DOUBLE",
+      "category": "refrigerant",
+      "modbusReg": "30024+100a",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 650.0,
+            "max": 1350.0,
+            "unit": "kPa",
+            "when": "制冷工况运行中"
+          },
+          {
+            "min": 420.0,
+            "max": 1150.0,
+            "unit": "kPa",
+            "when": "制热工况运行中"
+          }
+        ],
+        "faultMeaning": "吸气压力过低（波动稳态应 < 100 kPa）易触发低压保护（RP852）及制冷蒸发防冻停机（RT831）",
+        "actions": [
+          "制冷吸气压力过低：检查板换水流量与电子膨胀阀动作，排查干燥过滤器或冷媒慢渗漏（AC886）",
+          "制热吸气压力过低：检查翅片蒸发器结霜厚度与四通换向阀除霜逻辑"
+        ],
+        "faultCodes": [
+          "RP852",
+          "RT831",
+          "AC884",
+          "AC886"
+        ],
+        "docRef": "风冷热泵运行维护手册 §18 RP852 / 调试记录表 p.102"
+      }
+    },
+    {
+      "code": "ipm_temp_c",
+      "aliasKeys": [],
+      "name": "压缩机变频驱动 IPM 温度",
+      "unit": "°C",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "drive",
+      "modbusReg": "drive_ipm_temp",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 20.0,
+            "max": 92.0,
+            "unit": "°C"
+          }
+        ],
+        "faultMeaning": "驱动模块 IPM 温度 > 98°C（IGBT > 120°C）持续 60s 将触发 VF115 硬件过温锁死保护",
+        "actions": [
+          "立即清理或更换电控箱防尘散热过滤网（手册 §7.1），检查驱动散热风扇转速",
+          "核查压缩机三相电流不平衡度是否 < 10%"
+        ],
+        "faultCodes": [
+          "VF115",
+          "VF104",
+          "VF109"
+        ],
+        "docRef": "风冷热泵运行维护手册 §7.1 / §18 故障表4 VF115"
+      }
+    },
+    {
+      "code": "dc_bus_voltage_v",
+      "aliasKeys": [],
+      "name": "变频器直流母线电压",
+      "unit": "V",
+      "precision": 0,
+      "dataType": "DOUBLE",
+      "category": "drive",
+      "modbusReg": "drive_vdc",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 385.0,
+            "max": 780.0,
+            "unit": "V"
+          }
+        ],
+        "faultMeaning": "母线 < 385V 触发限频降载、< 372V(14s) 报 VF101 欠压；> 785V(2s) 报 VF102 直流过压",
+        "actions": [
+          "核查机组进线电源电压是否处于 342~418V（380V±10%）且进线端子压降 ≤ 5%",
+          "停机 60s 待母线电容放电恢复正常区间后执行故障复位"
+        ],
+        "faultCodes": [
+          "VF101",
+          "VF102",
+          "SW751"
+        ],
+        "docRef": "风冷热泵运行维护手册 §7.2~§7.4 / §18 故障表5~6"
+      }
+    },
+    {
+      "code": "pump_freq",
+      "aliasKeys": [],
+      "name": "内置/联动水泵频率",
+      "unit": "Hz",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "pump",
+      "modbusReg": "30011",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 25.0,
+            "max": 50.0,
+            "unit": "Hz"
+          }
+        ],
+        "faultMeaning": "变频水泵运行频率低于下限无法克服管网静压建立最小流量",
+        "actions": [
+          "核查水泵变频器下限频率设定（建议 ≥ 30Hz）及水力模块报警状态（AC895/SW758）"
+        ],
+        "faultCodes": [
+          "SW758",
+          "AC895",
+          "WP802"
+        ],
+        "docRef": "风冷热泵运行维护手册 §17 30011 / §18 AC895"
+      }
+    },
+    {
+      "code": "ambient_temp",
+      "aliasKeys": [
+        "ambient_temp_c"
+      ],
+      "name": "室外环境干球温度",
+      "unit": "°C",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "env",
+      "modbusReg": "30009",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 5.0,
+            "max": 48.0,
+            "unit": "°C",
+            "when": "制冷工况运行中"
+          },
+          {
+            "min": -25.0,
+            "max": 35.0,
+            "unit": "°C",
+            "when": "制热工况运行中"
+          }
+        ],
+        "faultMeaning": "超出允许环境温度包络（RP851）；制冷环温 < 5°C 需启用低环温选件并添加防冻液",
+        "actions": [
+          "核查机组四周通风百叶是否存在热风回流短路，极端低温确认曲轴箱提前 12h 通电预热"
+        ],
+        "faultCodes": [
+          "RP851",
+          "TH707"
+        ],
+        "docRef": "风冷热泵运行维护手册 §6.1~§6.2 / §10.2 开机前预热"
+      }
+    },
+    {
+      "code": "ambient_temp_c",
+      "aliasKeys": [
+        "ambient_temp"
+      ],
+      "name": "室外环境干球温度",
+      "unit": "°C",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "env",
+      "modbusReg": "30009",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 5.0,
+            "max": 48.0,
+            "unit": "°C",
+            "when": "制冷工况运行中"
+          },
+          {
+            "min": -25.0,
+            "max": 35.0,
+            "unit": "°C",
+            "when": "制热工况运行中"
+          }
+        ],
+        "faultMeaning": "室外环温逼近风冷热泵运行包络边界",
+        "actions": [
+          "核查冷凝盘管进风温度与机房百叶气流组织"
+        ],
+        "faultCodes": [
+          "RP851"
+        ],
+        "docRef": "风冷热泵运行维护手册 §6.1~§6.2"
+      }
+    },
+    {
+      "code": "active_power_kw",
+      "aliasKeys": [
+        "load_power_kw"
+      ],
+      "name": "冷热站总进线有功功率",
+      "unit": "kW",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "power",
+      "modbusReg": "meter_p_total",
+      "diagnosis": null
+    },
+    {
+      "code": "active_energy_kwh",
+      "aliasKeys": [
+        "total_energy_kwh"
+      ],
+      "name": "冷热站累计耗电量",
+      "unit": "kWh",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "energy",
+      "modbusReg": "meter_ep_total",
+      "diagnosis": null
+    },
+    {
+      "code": "voltage_unbalance_pct",
+      "aliasKeys": [],
+      "name": "供电三相电压不平衡度",
+      "unit": "%",
+      "precision": 2,
+      "dataType": "DOUBLE",
+      "category": "power",
+      "modbusReg": "meter_u_unbal",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 0.0,
+            "max": 2.0,
+            "unit": "%"
+          }
+        ],
+        "faultMeaning": "热泵手册严禁在电源电压不平衡 > 2.0% 时运行机组，否则产生剧烈负序电流烧毁电机与驱动器",
+        "actions": [
+          "核查配电柜 L1/L2/L3 三相接触器触点压降与单相负荷分配，>2.0% 时立即停机检修"
+        ],
+        "faultCodes": [
+          "SW751",
+          "VF101"
+        ],
+        "docRef": "风冷热泵运行维护手册 §7.2~§7.3 电气参数不平衡率要求"
+      }
+    },
+    {
+      "code": "pv_power_kw",
+      "aliasKeys": [],
+      "name": "循环水泵运行功率",
+      "unit": "kW",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "pump",
+      "modbusReg": "pump_kw",
+      "diagnosis": null
+    },
+    {
+      "code": "inverter_temp_c",
+      "aliasKeys": [],
+      "name": "水泵电机绕组温度",
+      "unit": "°C",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "pump",
+      "modbusReg": "pump_temp",
+      "diagnosis": {
+        "normalRange": [
+          {
+            "min": 15.0,
+            "max": 85.0,
+            "unit": "°C"
+          }
+        ],
+        "faultMeaning": "水泵电机温升过高可能引发热继电器过载断开（SW758/SW759）",
+        "actions": [
+          "检查水泵轴承润滑、联轴器同轴度及电机冷却风罩"
+        ],
+        "faultCodes": [
+          "SW758"
+        ],
+        "docRef": "风冷热泵运行维护手册 §18 SW758~SW759"
+      }
+    },
+    {
+      "code": "ess_soc_pct",
+      "aliasKeys": [],
+      "name": "末端风阀开度/风量比",
+      "unit": "%",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "fan",
+      "modbusReg": "ahu_damper_pct",
+      "diagnosis": null
+    },
+    {
+      "code": "ess_power_kw",
+      "aliasKeys": [],
+      "name": "末端风机运行功率",
+      "unit": "kW",
+      "precision": 1,
+      "dataType": "DOUBLE",
+      "category": "fan",
+      "modbusReg": "ahu_kw",
+      "diagnosis": null
+    },
+    {
+      "code": "alarm_code",
+      "aliasKeys": [],
+      "name": "当前控制器报警代码",
+      "unit": "",
+      "precision": 0,
+      "dataType": "STRING",
+      "category": "alarm",
+      "modbusReg": "30044~30063+100a",
+      "diagnosis": null
+    }
+  ],
+  "telemetryDict": {
+    "running": {
+      "label": "启停运行状态",
+      "unit": "",
+      "precision": 0,
+      "category": "hvac_state"
+    },
+    "unit_status": {
+      "label": "系统运行状态码",
+      "unit": "",
+      "precision": 0,
+      "category": "hvac_state"
+    },
+    "system_mode": {
+      "label": "制冷/制热模式",
+      "unit": "",
+      "precision": 0,
+      "category": "hvac_state"
+    },
+    "system_fault": {
+      "label": "系统故障等级",
+      "unit": "",
+      "precision": 0,
+      "category": "alarm"
+    },
+    "load_power_kw": {
+      "label": "冷热站总负荷",
+      "unit": "kW",
+      "precision": 1,
+      "category": "power"
+    },
+    "reactive_power_kvar": {
+      "label": "进线无功功率",
+      "unit": "kvar",
+      "precision": 1,
+      "category": "power"
+    },
+    "apparent_power_kva": {
+      "label": "进线视在功率",
+      "unit": "kVA",
+      "precision": 1,
+      "category": "power"
+    },
+    "power_factor": {
+      "label": "功率因数",
+      "unit": "",
+      "precision": 3,
+      "category": "power"
+    },
+    "frequency_hz": {
+      "label": "供电频率",
+      "unit": "Hz",
+      "precision": 2,
+      "category": "power"
+    },
+    "ua_v": {
+      "label": "A相电压",
+      "unit": "V",
+      "precision": 1,
+      "category": "power"
+    },
+    "ub_v": {
+      "label": "B相电压",
+      "unit": "V",
+      "precision": 1,
+      "category": "power"
+    },
+    "uc_v": {
+      "label": "C相电压",
+      "unit": "V",
+      "precision": 1,
+      "category": "power"
+    },
+    "ia_a": {
+      "label": "A相电流",
+      "unit": "A",
+      "precision": 1,
+      "category": "power"
+    },
+    "ib_a": {
+      "label": "B相电流",
+      "unit": "A",
+      "precision": 1,
+      "category": "power"
+    },
+    "ic_a": {
+      "label": "C相电流",
+      "unit": "A",
+      "precision": 1,
+      "category": "power"
+    },
+    "realtime_demand_kw": {
+      "label": "实时用电需量",
+      "unit": "kW",
+      "precision": 1,
+      "category": "power"
+    },
+    "total_energy_kwh": {
+      "label": "累计总电能",
+      "unit": "kWh",
+      "precision": 1,
+      "category": "energy"
+    },
+    "load_capacity_pct": {
+      "label": "压缩机加载容量比",
+      "unit": "%",
+      "precision": 1,
+      "category": "hvac"
+    },
+    "power_kw": {
+      "label": "设备输入功率",
+      "unit": "kW",
+      "precision": 1,
+      "category": "hvac"
+    },
+    "cool_setpoint_c": {
+      "label": "出水目标设定值",
+      "unit": "°C",
+      "precision": 1,
+      "category": "hvac"
+    },
+    "compressor_state": {
+      "label": "压缩机运行状态",
+      "unit": "",
+      "precision": 0,
+      "category": "refrigerant"
+    },
+    "irradiance_wm2": {
+      "label": "太阳辐照度",
+      "unit": "W/m²",
+      "precision": 0,
+      "category": "env"
+    },
+    "sys_run_state": {
+      "label": "系统运行状态",
+      "unit": "",
+      "precision": 0,
+      "category": "hvac_state",
+      "modbusReg": "30001"
+    },
+    "sys_switch": {
+      "label": "系统启停命令状态",
+      "unit": "",
+      "precision": 0,
+      "category": "hvac_state",
+      "modbusReg": "30002 / 40051"
+    },
+    "sys_mode": {
+      "label": "制冷/制热运行模式",
+      "unit": "",
+      "precision": 0,
+      "category": "hvac_state",
+      "modbusReg": "30003 / 40052"
+    },
+    "sys_fault_level": {
+      "label": "系统故障等级",
+      "unit": "",
+      "precision": 0,
+      "category": "alarm",
+      "modbusReg": "30004"
+    },
+    "water_out_temp": {
+      "label": "板换出水温度",
+      "unit": "°C",
+      "precision": 1,
+      "category": "hydronic",
+      "modbusReg": "30008 / 30021+100a"
+    },
+    "outlet_water_temp_c": {
+      "label": "换热器出水温度",
+      "unit": "°C",
+      "precision": 1,
+      "category": "hydronic",
+      "modbusReg": "30008"
+    },
+    "water_in_temp": {
+      "label": "系统回水(进水)温度",
+      "unit": "°C",
+      "precision": 1,
+      "category": "hydronic",
+      "modbusReg": "30007 / 30020+100a"
+    },
+    "inlet_water_temp_c": {
+      "label": "换热器进水温度",
+      "unit": "°C",
+      "precision": 1,
+      "category": "hydronic",
+      "modbusReg": "30007"
+    },
+    "water_delta_t_c": {
+      "label": "进出水换热温差 ΔT",
+      "unit": "°C",
+      "precision": 2,
+      "category": "hydronic",
+      "modbusReg": "derived(30007,30008)"
+    },
+    "water_pressure_drop_kpa": {
+      "label": "板换水侧进出口压降",
+      "unit": "kPa",
+      "precision": 1,
+      "category": "hydronic",
+      "modbusReg": "hydronic_dp"
+    },
+    "antifreeze_margin_c": {
+      "label": "板换防冻安全裕度",
+      "unit": "K",
+      "precision": 1,
+      "category": "hydronic",
+      "modbusReg": "derived(water_out,glycol)"
+    },
+    "glycol_pct": {
+      "label": "乙二醇防冻液浓度",
+      "unit": "%",
+      "precision": 0,
+      "category": "hydronic",
+      "modbusReg": "attr:glycol_pct"
+    },
+    "sys_setpoint": {
+      "label": "出水目标设定温度",
+      "unit": "°C",
+      "precision": 1,
+      "category": "hvac",
+      "modbusReg": "30006 / 40062(冷) / 40063(热)"
+    },
+    "power_total": {
+      "label": "机组实时输入功率",
+      "unit": "kW",
+      "precision": 1,
+      "category": "hvac",
+      "modbusReg": "30005"
+    },
+    "system_power_kw": {
+      "label": "主机输入电功率",
+      "unit": "kW",
+      "precision": 1,
+      "category": "hvac",
+      "modbusReg": "30005"
+    },
+    "load_rate": {
+      "label": "机组输出负荷百分比",
+      "unit": "%",
+      "precision": 1,
+      "category": "hvac",
+      "modbusReg": "30010"
+    },
+    "cooling_load_kw": {
+      "label": "实时制冷量",
+      "unit": "kW",
+      "precision": 1,
+      "category": "hvac",
+      "modbusReg": "derived"
+    },
+    "heating_load_kw": {
+      "label": "实时制热量",
+      "unit": "kW",
+      "precision": 1,
+      "category": "hvac",
+      "modbusReg": "derived"
+    },
+    "cop": {
+      "label": "实时能效比 COP",
+      "unit": "",
+      "precision": 2,
+      "category": "hvac",
+      "modbusReg": "derived"
+    },
+    "discharge_temp_c": {
+      "label": "涡旋压缩机排气温度",
+      "unit": "°C",
+      "precision": 1,
+      "category": "refrigerant",
+      "modbusReg": "30026+100a"
+    },
+    "discharge_pressure_kpa": {
+      "label": "冷媒回路排气压力",
+      "unit": "kPa",
+      "precision": 0,
+      "category": "refrigerant",
+      "modbusReg": "30022+100a"
+    },
+    "suction_pressure_kpa": {
+      "label": "冷媒回路吸气压力",
+      "unit": "kPa",
+      "precision": 0,
+      "category": "refrigerant",
+      "modbusReg": "30024+100a"
+    },
+    "ipm_temp_c": {
+      "label": "压缩机变频驱动 IPM 温度",
+      "unit": "°C",
+      "precision": 1,
+      "category": "drive",
+      "modbusReg": "drive_ipm_temp"
+    },
+    "dc_bus_voltage_v": {
+      "label": "变频器直流母线电压",
+      "unit": "V",
+      "precision": 0,
+      "category": "drive",
+      "modbusReg": "drive_vdc"
+    },
+    "pump_freq": {
+      "label": "内置/联动水泵频率",
+      "unit": "Hz",
+      "precision": 1,
+      "category": "pump",
+      "modbusReg": "30011"
+    },
+    "ambient_temp": {
+      "label": "室外环境干球温度",
+      "unit": "°C",
+      "precision": 1,
+      "category": "env",
+      "modbusReg": "30009"
+    },
+    "ambient_temp_c": {
+      "label": "室外环境干球温度",
+      "unit": "°C",
+      "precision": 1,
+      "category": "env",
+      "modbusReg": "30009"
+    },
+    "active_power_kw": {
+      "label": "冷热站总进线有功功率",
+      "unit": "kW",
+      "precision": 1,
+      "category": "power",
+      "modbusReg": "meter_p_total"
+    },
+    "active_energy_kwh": {
+      "label": "冷热站累计耗电量",
+      "unit": "kWh",
+      "precision": 1,
+      "category": "energy",
+      "modbusReg": "meter_ep_total"
+    },
+    "voltage_unbalance_pct": {
+      "label": "供电三相电压不平衡度",
+      "unit": "%",
+      "precision": 2,
+      "category": "power",
+      "modbusReg": "meter_u_unbal"
+    },
+    "pv_power_kw": {
+      "label": "循环水泵运行功率",
+      "unit": "kW",
+      "precision": 1,
+      "category": "pump",
+      "modbusReg": "pump_kw"
+    },
+    "inverter_temp_c": {
+      "label": "水泵电机绕组温度",
+      "unit": "°C",
+      "precision": 1,
+      "category": "pump",
+      "modbusReg": "pump_temp"
+    },
+    "ess_soc_pct": {
+      "label": "末端风阀开度/风量比",
+      "unit": "%",
+      "precision": 1,
+      "category": "fan",
+      "modbusReg": "ahu_damper_pct"
+    },
+    "ess_power_kw": {
+      "label": "末端风机运行功率",
+      "unit": "kW",
+      "precision": 1,
+      "category": "fan",
+      "modbusReg": "ahu_kw"
+    },
+    "alarm_code": {
+      "label": "当前控制器报警代码",
+      "unit": "",
+      "precision": 0,
+      "category": "alarm",
+      "modbusReg": "30044~30063+100a"
+    }
+  }
+}

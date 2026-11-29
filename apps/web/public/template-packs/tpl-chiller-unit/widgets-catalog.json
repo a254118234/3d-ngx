@@ -1,0 +1,182 @@
+{
+  "schemaVersion": "1.0.0",
+  "totalWidgets": 22,
+  "items": [
+    {
+      "id": "wlib-preset-01",
+      "title": "进出水温差 ΔT 与板换压降包络诊断",
+      "track": null,
+      "category": "冷热源机理微件",
+      "slot": "left",
+      "description": "依据风冷热泵手册 §6.3 与 §9 校验进出水温差（2.8~8.0°C，稳态 3~7°C）及板换压降（40~85kPa），联动识别 WT781/WT785/WP804 风险"
+    },
+    {
+      "id": "wlib-preset-02",
+      "title": "板换冬季防冻裕度与乙二醇核查",
+      "track": null,
+      "category": "冷热源机理微件",
+      "slot": "left",
+      "description": "依据风冷热泵手册 §7.7 与 §8.6 冰点表实时计算板换最低水温距防冻液冰点安全裕度，防范 WT787/RT831 冻裂停机"
+    },
+    {
+      "id": "wlib-preset-03",
+      "title": "压缩机排气过热与变频 IPM 温升诊断",
+      "track": null,
+      "category": "冷热源机理微件",
+      "slot": "right",
+      "description": "依据风冷热泵手册 §11 与 §18 实时监控涡旋压缩机最高排气温度（≤96°C）、高压裕度（4200kPa）与变频 IPM 温升（≤98°C）"
+    },
+    {
+      "id": "wlib-preset-04",
+      "title": "风冷热泵手册故障码根因与复位指引",
+      "track": null,
+      "category": "冷热源机理微件",
+      "slot": "right",
+      "description": "直接消费平台型号级 faultCodes 字典（§18），自动解析主机实时报警码的故障机理、排查步骤与 Modbus 40057/40054 复位寄存器"
+    },
+    {
+      "id": "wlib-preset-05",
+      "title": "冷热站分时电价与单冷量电费核算",
+      "track": null,
+      "category": "冷热源机理微件",
+      "slot": "left",
+      "description": "结合场站 SERVER_SCOPE 分时电价属性（tariff）与冷热源群控实时冷热量/功率，核算每小时电费及单方冷热量电成本"
+    },
+    {
+      "id": "wlib-preset-06",
+      "title": "冷热源群控 COP 能效诊断与节电调优",
+      "track": null,
+      "category": "能效与电费",
+      "slot": "right",
+      "description": "动态聚合区域内任意台数风冷热泵主机实时 COP，对比场站 SERVER_SCOPE 基准 COP 核算实时节电功率并联动首台调优控台"
+    },
+    {
+      "id": "wlib-preset-07",
+      "title": "1#~9# 多模块出水均衡与偏流诊断",
+      "track": null,
+      "category": "水力与防冻",
+      "slot": "left",
+      "description": "依据手册 §8.2 并联异程管网水力平衡规范，实时校核运行中各模块出水温度极差（应 <1.0K）与单机加载均衡度"
+    },
+    {
+      "id": "wlib-preset-08",
+      "title": "立式离心泵频率与电动阀水流联锁",
+      "track": null,
+      "category": "水力与防冻",
+      "slot": "left",
+      "description": "监测一次循环立式管道离心泵运行频率（30~50Hz）、轴功率、绕组温升及主管/支路电动蝶阀联锁投运状态，防范 SW753 断流"
+    },
+    {
+      "id": "wlib-preset-09",
+      "title": "群控 PLC 主从站 Modbus 通讯健康卡",
+      "track": null,
+      "category": "群控与通讯",
+      "slot": "right",
+      "description": "依据手册 §7.5.3 与 §17 监控主从模块 RS485 菊花链（9600 8N1）在线从站台数、通讯帧状态与 CM000/CM181 掉站风险"
+    },
+    {
+      "id": "wlib-preset-10",
+      "title": "冷热站累计电耗与标煤碳排折算卡",
+      "track": null,
+      "category": "能效与电费",
+      "slot": "left",
+      "description": "结合总进线电表累计有功电能（kWh）与场站碳排因子（0.5703 kgCO₂/kWh、0.1229 kgce/kWh）实时核算冷热站折标煤与碳排放量"
+    },
+    {
+      "id": "wlib-preset-11",
+      "title": "水侧换热温差 ΔT 与板换压降包络卡",
+      "track": null,
+      "category": "水力与防冻",
+      "slot": "left",
+      "description": "L1 标准声明式卡片：实时展示进/出水均温、换热温差 ΔT（2.8~8.0°C）、板换最高压降（≤100kPa）与循环水泵均频"
+    },
+    {
+      "id": "wlib-preset-12",
+      "title": "板换冬季防冻裕度与乙二醇校核卡",
+      "track": null,
+      "category": "水力与防冻",
+      "slot": "left",
+      "description": "L1 标准声明式卡片：基于手册 §8.6 乙二醇浓度-冰点曲线，校核防冻温度裕度、室外环温与冬季曲轴箱 12h 预热要求"
+    },
+    {
+      "id": "wlib-preset-13",
+      "title": "冷媒吸排气压力与变频 IPM 诊断卡",
+      "track": null,
+      "category": "压缩机与变频",
+      "slot": "left",
+      "description": "L1 标准声明式卡片：集中监控 R410A 涡旋压缩机最高排气温度（≤96°C）、高低压侧压力（≤4200kPa）、IPM 温升与直流母线电压"
+    },
+    {
+      "id": "wlib-preset-14",
+      "title": "风冷热泵手册 §18 故障码诊断卡",
+      "track": null,
+      "category": "压缩机与变频",
+      "slot": "right",
+      "description": "L1 标准声明式卡片：自动联查 39 类手册 §18 报警代码（SW754/RT823/VF115/WT787/WP804 等）的故障机理、处置步骤与复位寄存器"
+    },
+    {
+      "id": "wlib-preset-15",
+      "title": "风冷热泵主机群控总览卡",
+      "track": null,
+      "category": "群控与通讯",
+      "slot": "right",
+      "description": "L1 标准声明式卡片：汇总在线运行台数、制冷/制热模式、群控总冷热量、平均 COP 与供回水均温"
+    },
+    {
+      "id": "wlib-preset-16",
+      "title": "装机负载率圆环与最高排气监测卡",
+      "track": null,
+      "category": "压缩机与变频",
+      "slot": "right",
+      "description": "L1 标准声明式卡片：SVG 环形仪表展示核定装机负载率百分比，并高亮追踪最高排气温度模块机与活跃告警状态"
+    },
+    {
+      "id": "wlib-preset-17",
+      "title": "冷热站总用电与供电对称概览卡",
+      "track": null,
+      "category": "能效与电费",
+      "slot": "left",
+      "description": "L1 标准声明式卡片：展示冷热站总有功功率、热泵群功率、供电频率/功率因数、累计电耗及手册 §7.2 要求的三相电压不平衡度（<2%）"
+    },
+    {
+      "id": "wlib-preset-18",
+      "title": "进线三相电压与电流对称度卡",
+      "track": null,
+      "category": "能效与电费",
+      "slot": "left",
+      "description": "L1 标准声明式卡片：实时监测 L1/L2/L3 三相相电压（380V±10%）与三相运行电流对称性，预防 SW751 缺相逆相保护"
+    },
+    {
+      "id": "wlib-preset-19",
+      "title": "总负荷 vs 热泵群控功率趋势图",
+      "track": null,
+      "category": "能效与电费",
+      "slot": "left",
+      "description": "L1 标准声明式卡片：双面积曲线实时对比冷热站总进线负荷与风冷热泵群控电功率动态走势"
+    },
+    {
+      "id": "wlib-preset-20",
+      "title": "冷热站分项用电横向分布条形卡",
+      "track": null,
+      "category": "能效与电费",
+      "slot": "left",
+      "description": "L1 标准声明式卡片：横向对比总进线、各台风冷热泵模块机、循环水泵组及其他辅助负荷的实时电功率占比"
+    },
+    {
+      "id": "wlib-preset-21",
+      "title": "区域实时设备告警与一键确认复位流",
+      "track": null,
+      "category": "告警与远控",
+      "slot": "right",
+      "description": "L1 标准声明式卡片：按严重等级（CRITICAL/MAJOR/WARNING/MINOR）滚动展示活跃设备告警，支持一键 ACK 确认与 Clear 复位"
+    },
+    {
+      "id": "wlib-preset-22",
+      "title": "受控设备按能力动态远程控台卡",
+      "track": null,
+      "category": "告警与远控",
+      "slot": "right",
+      "description": "L1 标准声明式卡片：自动汇聚当前区域具备远程启停、冷热切换、出水设定值调节与 40057 故障复位能力的受控设备列表"
+    }
+  ]
+}

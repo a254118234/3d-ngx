@@ -1,0 +1,116 @@
+{
+  "packageFormat": "idt-twin-template-package/v3",
+  "templateId": "tpl-sx5h-campus",
+  "templateName": "山西省第五人民医院 · 院区冷热源可视化模板",
+  "templateVersion": "1.0.0",
+  "templateRevision": 1,
+  "assetPolicy": "pure-glb",
+  "stylePack": "campus-daynight-v1@1.0.0",
+  "glbFileName": "shanxi_5th_hospital.glb",
+  "pureGlb": true,
+  "zeroSpatialPins": true,
+  "updatedTime": 1795931877652,
+  "syncedAt": "2026-11-29T08:54:30.995495+00:00",
+  "files": [
+    {
+      "name": "GOVERNANCE-权限与开发边界.md",
+      "bytes": 5132,
+      "sha256": "5ba982696850bef2fdb0b77f6829736f309d64e1a37135b74f6aa6835d7d40d0"
+    },
+    {
+      "name": "PROMPT-模板提示词.md",
+      "bytes": 3529,
+      "sha256": "4a603c1eb59aaf6e1e0f3210dc8cae40c2670c13a36095ba3abbdec4f241ae08"
+    },
+    {
+      "name": "README-母本.md",
+      "bytes": 1593,
+      "sha256": "e509bffd1f637b493b24f8d6e3955ee0289105e42c24d99d50ac7c56b80897e4"
+    },
+    {
+      "name": "SKILL.md",
+      "bytes": 7133,
+      "sha256": "1118c7b8f69dd03e7e65594f7289672c15520cfdbfe27f6323497f84e84c3784"
+    },
+    {
+      "name": "binding-plan.json",
+      "bytes": 788,
+      "sha256": "91553d1a0ba106ee23bb6aadd5e8b7d764cbc8c55cdce91e37af8fb3dc3adb1e"
+    },
+    {
+      "name": "dictionaries/core-dictionaries.json",
+      "bytes": 35751,
+      "sha256": "8e27c9ec9a59aa6a6ff9fd59d7e7f3b2c0997e62e3938f695eb484c376ae01ec"
+    },
+    {
+      "name": "dictionaries/fault-codes.json",
+      "bytes": 24129,
+      "sha256": "ccab1d6e77c8d1fe0cd25b37606fb8345abbd4776ee590de2f51ef7670908ba0"
+    },
+    {
+      "name": "gaps.json",
+      "bytes": 560,
+      "sha256": "f3accf536d057b04105c78a3d61dc808bbf8d658f855b2c24ce72f8294aab3db"
+    },
+    {
+      "name": "models/山西省第五人民医院院区.md",
+      "bytes": 1783,
+      "sha256": "b30e23a9b971be792d9f38e97776b72ae35debf6dd0db86407d208f7eacfb618"
+    },
+    {
+      "name": "object-binding.json",
+      "bytes": 1961,
+      "sha256": "3b72304cf310e0109f8b3826ea459988dc5cf995492bafcdf0ec6d37e444778d"
+    },
+    {
+      "name": "references/bootstrap-checklist.md",
+      "bytes": 973,
+      "sha256": "4a36f5f2b760ac199bd0654157d62069c6043241ed1f3fe5dfa49d7ee8acea0a"
+    },
+    {
+      "name": "references/layout-spec.md",
+      "bytes": 1118,
+      "sha256": "89580caf79520d3d7a5bac83c66aa9265d35ba4bc12aed443a990477a37d9688"
+    },
+    {
+      "name": "references/pipeline-pitfalls.md",
+      "bytes": 1080,
+      "sha256": "bee3f249e942220b9585cec0102b8b782614b85ade98f8e584c121b2b0797c4b"
+    },
+    {
+      "name": "requirements.md",
+      "bytes": 1231,
+      "sha256": "2cf7f8879cbc9f924f4424d13cef19df7dca972f1f5f5edfc927607369d67078"
+    },
+    {
+      "name": "scada3d-seed.json",
+      "bytes": 2717,
+      "sha256": "d4b899b0221fc87c7dda56d9b6cb27f8f864eb8b1f4ea98d8f0268b35eeefe70"
+    },
+    {
+      "name": "scene-form.json",
+      "bytes": 163,
+      "sha256": "2a8c3bd54bc6630448f742dbadc8a6d5f0d19c836c32b412d2cc7961d793ddbc"
+    },
+    {
+      "name": "scene-jumps.json",
+      "bytes": 403,
+      "sha256": "057561fc7a25cc3131549863a234ef127888fbc16ca44dd9b19d547a28d8b728"
+    },
+    {
+      "name": "style-pack.json",
+      "bytes": 1575,
+      "sha256": "e24c884cff4a4ecd8dc687db3e37ffccdcfea9dbc9fa0f0e9b2ad81e4317696e"
+    },
+    {
+      "name": "template.json",
+      "bytes": 6779,
+      "sha256": "822facbcc4d05c40b0a8f5803d749f4916b5bb044e7bd4962f50e53d69791abb"
+    },
+    {
+      "name": "widgets-catalog.json",
+      "bytes": 8029,
+      "sha256": "f4a37dedf5850535bda0c6aa1c84b8c5fdea4d1f35bc0be562cb1a8739aa8b71"
+    }
+  ]
+}

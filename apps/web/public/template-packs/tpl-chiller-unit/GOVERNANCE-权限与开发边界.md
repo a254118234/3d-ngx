@@ -15,7 +15,7 @@
 
 ## 3. L0 / L1 / L2 三层架构与修改边界
 1. **L0 平台内核层（受控保护区）**：
-   - 范围：`app/static/index.html`、`app/routers/*`、`app/services/*`、`app/db.py`。
+   - 范围：`app/static/index.html`（WebGL2 渲染管线、天穹与全息罗盘着色器、6 套无声过场、`subBoxes` 射线拾取）、`app/routers/*`、`app/services/*`、`app/db.py`。
    - 准则：**常规交付新客户、新医院或新机房项目时零修改 L0 代码**；仅当升级全平台通用渲染/交互能力时才按受控流程变更，并通过 `python scripts/verify_boundaries.py` 验收。
 2. **L1 模板母本层（版本化契约区）**：
    - 范围：`tpl-sx5h-campus`、`tpl-chiller-unit` 及其 `PROMPT-模板提示词.md`、`SKILL.md`、`object-binding.json`、`scene-jumps.json`、`style-pack.json`。

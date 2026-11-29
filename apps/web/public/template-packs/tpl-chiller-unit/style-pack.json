@@ -1,0 +1,69 @@
+{
+  "packId": "hvac-hud-v1",
+  "packVersion": "1.0.0",
+  "stylePack": "hvac-hud-v1@1.0.0",
+  "label": "风冷热泵机房 HUD 套装",
+  "description": "冷热源水力管三态流速、主机运行状态环、工况判据浮层与自适应钢结构底座",
+  "suitability": "风冷热泵机房 / 集中冷热站",
+  "defaultBaseType": "steel-rail",
+  "requireWeatherSite": false,
+  "render": {
+    "pipe": {
+      "flowSpeed": 1.0,
+      "idleOpacity": 0.42
+    },
+    "valve": {
+      "openColor": "#22c55e",
+      "closedColor": "#ef4444",
+      "tintClosed": true
+    },
+    "device": {
+      "statusRing": true,
+      "staleFadeMs": 180000
+    }
+  },
+  "spatialPinsEnabled": false,
+  "lighting": {
+    "keyLight": "#FFFFFF",
+    "keyIntensity": 1.3,
+    "skyAmbient": "#8A96A0",
+    "toneMapping": "ACES",
+    "exposure": 1.05,
+    "fovDeg": 35
+  },
+  "hudViewport": {
+    "skyDomeShader": true,
+    "holographicCompassStage": true,
+    "opaqueGroundSlab": false,
+    "canvasThemes": [
+      "blueprint",
+      "dawn",
+      "aurora",
+      "studio"
+    ],
+    "defaultCanvasTheme": "blueprint"
+  },
+  "fanDynamics": {
+    "axis": "local-center-horizontal-Y",
+    "faultColor": "#EF4444",
+    "stopOnFaultOrIdle": true
+  },
+  "pipeFlow": {
+    "mode": "axial-uv-u-chevron",
+    "independentToggle": true
+  },
+  "transition3d": {
+    "enabled": true,
+    "durationMs": 3000,
+    "zeroAudio": true,
+    "defaultMode": "city-cyan-rift",
+    "modes": [
+      "city-cyan-rift",
+      "city-crimson-arc",
+      "city-emerald-vortex",
+      "quantum-assembly",
+      "crystal-holo",
+      "thermal-flux"
+    ]
+  }
+}

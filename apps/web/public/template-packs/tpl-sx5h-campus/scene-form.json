@@ -1,0 +1,7 @@
+{
+  "schemaVersion": "1.0.0",
+  "defaultViewType": "area",
+  "stylePack": "campus-daynight-v1@1.0.0",
+  "requireSiteSelection": true,
+  "autoBindSubAssets": true
+}

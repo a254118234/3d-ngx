@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "3.0.0",
+  "glbFile": "shanxi_5th_hospital.glb",
+  "zeroSpatialPins": true,
+  "raycastMode": "per-submesh-8corner-subBoxes",
+  "meshBindings": [
+    {
+      "nodeName": "Bldg_NW_11F住院主楼",
+      "label": "11F住院主楼",
+      "hoverHighlight": "whole-building",
+      "clickAction": "open-campus-building-drawer"
+    },
+    {
+      "nodeName": "Bldg_NE_北翼综合楼",
+      "label": "北翼综合楼",
+      "hoverHighlight": "whole-building",
+      "clickAction": "open-campus-building-drawer"
+    },
+    {
+      "nodeName": "Bldg_Curve_4F弧形医技门诊楼",
+      "label": "4F弧形医技门诊楼",
+      "hoverHighlight": "whole-building",
+      "clickAction": "open-campus-building-drawer"
+    },
+    {
+      "nodeName": "Bldg_MidE_6号医技综合楼",
+      "label": "6号医技综合楼",
+      "hoverHighlight": "whole-building",
+      "clickAction": "open-campus-building-drawer"
+    },
+    {
+      "nodeName": "Bldg_MidW_综合业务楼",
+      "label": "综合业务楼",
+      "hoverHighlight": "whole-building",
+      "clickAction": "open-campus-building-drawer"
+    },
+    {
+      "nodeName": "Bldg_South_1号康复门诊主楼",
+      "label": "1号康复门诊主楼",
+      "hoverHighlight": "whole-building",
+      "clickAction": "open-campus-building-drawer"
+    },
+    {
+      "nodeName": "Bldg_HVAC_冷热源风冷热泵机房",
+      "label": "冷热源风冷热泵机房",
+      "hoverHighlight": "whole-building-cyan",
+      "clickAction": "drilldown-chiller-scene"
+    },
+    {
+      "nodeName": "Bldg_HYD_板式换热与水力输配站",
+      "label": "板式换热与水力输配站",
+      "hoverHighlight": "whole-building",
+      "clickAction": "open-circulation-pumps-drawer"
+    },
+    {
+      "nodeName": "Pipe_HVAC_室外空调供回水管网",
+      "medium": "supply_and_return",
+      "supplyColor": "#C8312C",
+      "returnColor": "#3E7CA6",
+      "axialFlowShader": true
+    }
+  ]
+}
