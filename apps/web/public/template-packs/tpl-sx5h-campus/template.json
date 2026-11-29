@@ -131,7 +131,8 @@
           }
         ]
       }
-    ]
+    ],
+    "spatialProxies": []
   },
   "widgets": [
     {
@@ -269,6 +270,7 @@
       }
     }
   ],
+  "objectBindings": [],
   "ngxTemplateMeta": {
     "templateVersion": "1.0.0",
     "stylePack": "campus-daynight-v1@1.0.0",
