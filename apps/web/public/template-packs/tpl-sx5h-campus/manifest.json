@@ -9,8 +9,8 @@
   "glbFileName": "shanxi_5th_hospital.glb",
   "pureGlb": true,
   "zeroSpatialPins": true,
-  "updatedTime": 1795931877652,
-  "syncedAt": "2026-11-29T12:52:31.765483+00:00",
+  "updatedTime": 1795956751941,
+  "syncedAt": "2026-11-30T01:56:54.545000+00:00",
   "files": [
     {
       "name": "GOVERNANCE-权限与开发边界.md",
@@ -19,8 +19,8 @@
     },
     {
       "name": "PROMPT-模板提示词.md",
-      "bytes": 3529,
-      "sha256": "c778b6cff2b753ee4c38e1e6146a409733bf9b77387e2dd8e830fb088e4591ee"
+      "bytes": 3843,
+      "sha256": "f467d60d3e536757144897f44eb991824357560618b47ae6862daee21a047104"
     },
     {
       "name": "README-母本.md",
@@ -29,8 +29,8 @@
     },
     {
       "name": "SKILL.md",
-      "bytes": 7133,
-      "sha256": "61f743b31ab3c1233764f1f914f4c46e80575e47abfbb9d7e7f89b6ee16142e0"
+      "bytes": 12224,
+      "sha256": "2a001da9e05616724f9d72d2cdbb206cb16268f433fc65d495cb2944dcad5b2e"
     },
     {
       "name": "binding-plan.json",
@@ -39,8 +39,8 @@
     },
     {
       "name": "dictionaries/core-dictionaries.json",
-      "bytes": 35751,
-      "sha256": "8e27c9ec9a59aa6a6ff9fd59d7e7f3b2c0997e62e3938f695eb484c376ae01ec"
+      "bytes": 37129,
+      "sha256": "7a31795fc6a309af07972bae75b9dda8c3eccd2511caa2fca4d32bc4d35ff32b"
     },
     {
       "name": "dictionaries/fault-codes.json",
@@ -99,8 +99,8 @@
     },
     {
       "name": "style-pack.json",
-      "bytes": 1575,
-      "sha256": "e24c884cff4a4ecd8dc687db3e37ffccdcfea9dbc9fa0f0e9b2ad81e4317696e"
+      "bytes": 1699,
+      "sha256": "42d784d48aa7c35d1ecd7e06bc27c169e27434e203a370a0af739d25f940ce6e"
     },
     {
       "name": "template.json",
