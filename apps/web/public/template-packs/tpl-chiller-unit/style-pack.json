@@ -35,13 +35,17 @@
     "skyDomeShader": true,
     "holographicCompassStage": true,
     "opaqueGroundSlab": false,
+    "peekGlassWithAsymmetricViewOffset": true,
+    "gtNoDemoTruthGate": true,
     "canvasThemes": [
       "blueprint",
       "dawn",
       "aurora",
-      "studio"
+      "studio",
+      "industrial-dark",
+      "industrial-light"
     ],
-    "defaultCanvasTheme": "blueprint"
+    "defaultCanvasTheme": "industrial-dark"
   },
   "fanDynamics": {
     "axis": "local-center-horizontal-Y",

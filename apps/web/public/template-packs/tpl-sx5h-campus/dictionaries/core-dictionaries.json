@@ -939,11 +939,71 @@
       "precision": 0,
       "category": "hvac_state"
     },
+    "runtime_status": {
+      "label": "六态运行状态",
+      "unit": "",
+      "precision": 0,
+      "category": "hvac_state"
+    },
     "unit_status": {
       "label": "系统运行状态码",
       "unit": "",
       "precision": 0,
       "category": "hvac_state"
+    },
+    "flow_m3h": {
+      "label": "实时水流量",
+      "unit": "m³/h",
+      "precision": 1,
+      "category": "hvac"
+    },
+    "pressure_mpa": {
+      "label": "水泵出口压力",
+      "unit": "MPa",
+      "precision": 2,
+      "category": "hvac"
+    },
+    "fan_freq_hz": {
+      "label": "冷却塔风机频率",
+      "unit": "Hz",
+      "precision": 1,
+      "category": "hvac"
+    },
+    "vessel_pressure_mpa": {
+      "label": "系统定压压力",
+      "unit": "MPa",
+      "precision": 2,
+      "category": "hvac"
+    },
+    "tank_level_pct": {
+      "label": "水箱/药箱液位",
+      "unit": "%",
+      "precision": 1,
+      "category": "hvac"
+    },
+    "water_hardness_mmol": {
+      "label": "软化水残余硬度",
+      "unit": "mmol/L",
+      "precision": 3,
+      "category": "hvac"
+    },
+    "dosing_rate_lh": {
+      "label": "自动加药速率",
+      "unit": "L/h",
+      "precision": 1,
+      "category": "hvac"
+    },
+    "header_temp_c": {
+      "label": "分集水母管水温",
+      "unit": "℃",
+      "precision": 1,
+      "category": "hvac"
+    },
+    "header_pressure_mpa": {
+      "label": "分集水母管压力",
+      "unit": "MPa",
+      "precision": 2,
+      "category": "hvac"
     },
     "system_mode": {
       "label": "制冷/制热模式",
