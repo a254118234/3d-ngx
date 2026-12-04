@@ -46,6 +46,28 @@ export interface ScenePlatformRef {
   publishState?: string;
 }
 
+/**
+ * 场景作者调好的默认相机视角（2026-12-04）。
+ *
+ * <p>来自 3d-api 大屏 `scene3d.scenes[].camera` 的迁移值：作者第一次摆好机位时
+ * 记下的 look-at（相机位置 + 注视点 + 可选 fov）。它表达的是「这个场景第一次
+ * 打开应该长什么样」，不是用户此刻的视角。
+ *
+ * <h3>什么时候用</h3>
+ *
+ * <p>只在没有用户导航记录时兜底：用户这次是自己从别处返回、并且存了上次视角时，
+ * 恢复用户视角优先；只有首次进入（没有 nav restore）才落回这里，再没有才走
+ * 模型包围盒自动取景。详见 RuntimeShell 的相机恢复逻辑。
+ */
+export interface SceneCameraView {
+  /** 相机世界坐标 [x, y, z] */
+  position: [number, number, number];
+  /** 注视点（OrbitCamera 的 pivot）[x, y, z] */
+  target: [number, number, number];
+  /** 垂直视场角（度）；场景运行时目前用引擎配置的 fov，保留字段供后续使用 */
+  fov?: number;
+}
+
 export interface SceneSettings {
   background: string;
   environment: string | null;
@@ -63,6 +85,11 @@ export interface SceneSettings {
   weatherSite?: string;
   /** 兼容旧字段，等同 weatherSite */
   weatherPlace?: string;
+  /**
+   * 场景作者调的默认视角。仅在首次打开、无用户导航记录时使用；
+   * 有用户上次视角时以用户视角优先。
+   */
+  cameraView?: SceneCameraView;
 }
 
 export interface SceneMeta {

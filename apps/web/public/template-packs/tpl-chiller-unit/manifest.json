@@ -2,15 +2,15 @@
   "packageFormat": "idt-twin-template-package/v3",
   "templateId": "tpl-chiller-unit",
   "templateName": "风冷热泵冷热机柜组 · 可视化模板",
-  "templateVersion": "1.0.25",
-  "templateRevision": 2,
+  "templateVersion": "1.0.24",
+  "templateRevision": 1,
   "assetPolicy": "pure-glb",
   "stylePack": "hvac-hud-v1@1.0.0",
   "glbFileName": "tianjiao.glb",
   "pureGlb": true,
   "zeroSpatialPins": true,
-  "updatedTime": 1795956752006,
-  "syncedAt": "2026-11-30T01:56:54.527864+00:00",
+  "updatedTime": 1796012495089,
+  "syncedAt": "2026-12-03T08:04:33.248932+00:00",
   "files": [
     {
       "name": "GOVERNANCE-权限与开发边界.md",
@@ -110,7 +110,7 @@
     {
       "name": "template.json",
       "bytes": 7252,
-      "sha256": "10705a0a92d48c3b0b98f48c82e8e5a896b642d1711b8f8af870bd42dcee69cc"
+      "sha256": "c83a6537e6f9ede5b1efeaca8ec5eccea7eea52b56e6a96e9b60b531c0a184e8"
     },
     {
       "name": "unit-manual-2026-04.md",

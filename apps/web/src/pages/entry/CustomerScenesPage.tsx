@@ -186,7 +186,7 @@ export function CustomerScenesPage() {
           <div>
             <h1>场景管理</h1>
             <p className={styles.sub}>
-              纯净保留「第五人民医院 · 院区冷热源总览」与「风冷热泵冷热机柜组」两套 GLB 三维孪生大屏，支持科技感转场下钻与删除管理。
+              管理该客户的三维孪生大屏：新建、打开、进入设计、设为默认与删除。支持科技感转场下钻。
             </p>
             <div className={styles.draft}>{defaultNote}</div>
           </div>

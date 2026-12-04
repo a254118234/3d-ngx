@@ -21,31 +21,44 @@
   --ngx-toolbar: 48px;
   --ngx-statusbar: 28px;
 
-  --ngx-color-bg: #edf1f7;
-  --ngx-color-surface: #ffffff;
-  --ngx-color-surface-raised: #ffffff;
-  --ngx-color-border: #dce3ed;
-  --ngx-color-text: #1f2329;
-  --ngx-color-muted: #5f6e84;
+  /*
+   * ★ :root 的兜底取**深色**（2026-12-03 客户要求：默认深色，不白屏切换）。
+   *
+   * :root 是「没有 data-theme 属性时」的兜底 —— 正常情况下 index.html 的
+   * 内联脚本一定会写上 data-theme，所以这段很少真正生效。但它决定了两件事的
+   * 安全性：
+   *   ① JS 被禁用 / 脚本报错时，页面仍是深色而不是浅色；
+   *   ② CSS 先于脚本解析完成的那一瞬间，也是深色。
+   * 以前这里是浅色，所以任何一次「属性还没写」的空窗都会闪白。
+   *
+   * ⚠️ [data-theme="light"] / [data-theme="dark"] 在文件后面、特异性相同，
+   * 靠源码顺序覆盖这里 —— 改这里的值不会影响显式选了亮色的用户。
+   */
+  --ngx-color-bg: #12161c;
+  --ngx-color-surface: #1b212b;
+  --ngx-color-surface-raised: #232a36;
+  --ngx-color-border: #2c3542;
+  --ngx-color-text: #e8edf4;
+  --ngx-color-muted: #8b97a8;
   --ngx-color-primary: #1657e8;
   --ngx-color-primary-hover: #2f6bff;
-  --ngx-color-primary-strong: #002c96;
-  --ngx-color-primary-soft: #e8eefc;
+  --ngx-color-primary-strong: #9db6ff;
+  --ngx-color-primary-soft: rgba(22, 87, 232, 0.20);
   --ngx-color-on-primary: #ffffff;
   --ngx-color-success: #19b37d;
   --ngx-color-warning: #e8930c;
   --ngx-color-danger: #e5484d;
-  --ngx-color-offline: #6B7178;
-  --ngx-color-viewport: #dce3ed;
-  --ngx-color-nameplate: rgba(31, 35, 41, 0.88);
-  --ngx-color-nameplate-text: #ffffff;
-  --ngx-glass-bg: rgba(255, 255, 255, 0.72);
-  --ngx-glass-border: rgba(220, 227, 237, 0.85);
-  --ngx-glass-border-alpha: 0.85;
-  --ngx-glass-rgb: 255, 255, 255;
-  --ngx-glass-border-rgb: 220, 227, 237;
-  --ngx-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  --ngx-focus-ring: 0 0 0 3px rgba(22, 87, 232, 0.18);
+  --ngx-color-offline: #8b9198;
+  --ngx-color-viewport: #0e1218;
+  --ngx-color-nameplate: rgba(12, 16, 22, 0.90);
+  --ngx-color-nameplate-text: #e8edf4;
+  --ngx-glass-bg: rgba(27, 33, 43, 0.72);
+  --ngx-glass-border: rgba(255, 255, 255, 0.08);
+  --ngx-glass-border-alpha: 0.08;
+  --ngx-glass-rgb: 27, 33, 43;
+  --ngx-glass-border-rgb: 255, 255, 255;
+  --ngx-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --ngx-focus-ring: 0 0 0 3px rgba(47, 107, 255, 0.35);
 
   /* 运行态 / 预览独立科技包。只定义 --ngx-hud-*，不要覆盖上面的 --ngx-*。 */
   --ngx-hud-bg: #070d16;

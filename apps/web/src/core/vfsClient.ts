@@ -1,4 +1,27 @@
 import type { DashboardConfig, DataMode, DiffEntry, JsonPatchOp, UserRole } from "./schema";
+import { decodeJwtPayload } from "@idt/data-adapter";
+
+/**
+ * 取真正可用的租户 id。
+ *
+ * <h3>为什么不能直接用 `auth.tenantId`</h3>
+ * `useStudioBusStore` 的默认值是**字面量** `"tenant-001"` —— 那是 mock 时代遗留的占位。
+ * 3d-api 时期它写自己的 SQLite，无所谓；换成 guard-server（真 ThingsBoard）后，
+ * 任何拼进 URL 的 tenantId 都必须是合法 UUID，否则直接 400：
+ * `Invalid UUID string: tenant-001`（实测）。
+ *
+ * <p>TB 的 JWT 里带着真实 `tenantId`，优先用它；`auth.tenantId` 仅在它看起来是
+ * 合法 UUID 时兜底（有些调用方会显式传入真值）。
+ */
+function resolveTenantId(auth: { tenantId?: string; token?: string | null }): string {
+  const fromJwt = decodeJwtPayload(auth.token ?? undefined)?.tenantId;
+  if (typeof fromJwt === "string" && fromJwt) return fromJwt;
+  const candidate = auth.tenantId ?? "";
+  /* 粗判 UUID（8-4-4-4-12）；不像就不拿它当 URL 参数用 */
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(candidate)
+    ? candidate
+    : "";
+}
 
 export interface AuthHeadersConfig {
   role: UserRole;
@@ -77,7 +100,36 @@ export interface TenantSettings {
   llm_base_url: string;
   llm_api_key: string;
   llm_model: string;
+  /*
+   * 以下两组字段继承自原 3d-api 的「系统设置」，存储位置不变 ——
+   * 都在 TB 的 `TENANT/SERVER_SCOPE` 属性里，所以 guard-server 不需要任何改动。
+   *
+   * ⚠️ 与 llm_* 一样，这些字段目前在 3d-ngx 里**只存不用**：
+   * 真正消费它们的 AI 生成与气象同步都在已废弃的 3d-api 中。
+   * 保留表单是为了不丢掉既有配置，也为将来接入留好落点。
+   */
+  llm_provider: string;
+  /** qweather / open_meteo / sensor_only */
+  weather_provider: string;
+  qweather_enabled: boolean;
+  qweather_api_host: string;
+  qweather_api_key: string;
 }
+
+/** TB TENANT SERVER_SCOPE 里这套配置的全部 key（读时一次拿全）。 */
+export const TENANT_SETTINGS_KEYS = [
+  "llm_provider",
+  "provider",
+  "llm_model",
+  "default_text_model",
+  "llm_base_url",
+  "llm_api_key",
+  "weather_provider",
+  "qweather_enabled",
+  "qweather_api_host",
+  "qweather_base_url",
+  "qweather_api_key",
+].join(",");
 
 export interface NormalRangeSpec {
   min?: number;
@@ -293,7 +345,19 @@ async function apiJson<T>(url: string, auth: AuthHeadersConfig, init?: RequestIn
     const text = await res.text();
     throw new Error(`HTTP ${res.status}: ${text}`);
   }
-  return (await res.json()) as T;
+  /*
+   * 必须容忍空响应体。
+   *
+   * ThingsBoard 的写接口（典型是 `POST /api/plugins/telemetry/.../attributes/SERVER_SCOPE`）
+   * 成功时回 **200 + 空 body**。原来无条件 `res.json()` 会在这种响应上抛
+   * `Unexpected end of JSON input` —— 明明存成功了，调用方却收到异常
+   * （实测：运营配置保存后界面报失败，其实数据已写入）。
+   *
+   * 空体退回 `undefined`：没有任何调用方依赖空体里的 JSON。
+   */
+  const text = await res.text();
+  if (!text.trim()) return undefined as T;
+  return JSON.parse(text) as T;
 }
 
 const DEFAULT_SCENE_CATALOG: SceneCatalogItem[] = [
@@ -573,27 +637,57 @@ export const studioApi = {
   },
 
   getTenantSettings: async (auth: AuthHeadersConfig): Promise<TenantSettings> => {
-    const tid = auth.tenantId || "tenant-001";
+    const tid = resolveTenantId(auth);
+    if (!tid) throw new Error("拿不到租户 id（登录态缺失或 token 无效），无法读取运营配置");
     const attrs = await safeApiJson<Array<{ key: string; value: unknown }>>(
-      `/api/plugins/telemetry/TENANT/${encodeURIComponent(tid)}/values/attributes/SERVER_SCOPE?keys=llm_base_url,llm_api_key,llm_model`,
+      `/api/plugins/telemetry/TENANT/${encodeURIComponent(tid)}/values/attributes/SERVER_SCOPE?keys=${TENANT_SETTINGS_KEYS}`,
       auth,
     );
     const kv = Object.fromEntries((attrs ?? []).map((a) => [a.key, String(a.value ?? "")]));
+    /*
+     * 兼容两套 key：原 3d-api 同时写过 `llm_provider`/`provider`、
+     * `llm_model`/`default_text_model`、`qweather_api_host`/`qweather_base_url`。
+     * 读的时候两个都看，避免因历史写入差异显示成默认值。
+     */
+    const pick = (...names: string[]) => {
+      for (const name of names) {
+        const value = kv[name]?.trim();
+        if (value) return value;
+      }
+      return "";
+    };
+    const enabledRaw = kv.qweather_enabled?.trim().toLowerCase();
     return {
-      llm_base_url: kv.llm_base_url || "https://api.deepseek.com/v1",
-      llm_api_key: kv.llm_api_key || "",
-      llm_model: kv.llm_model || "deepseek-chat",
+      llm_provider: pick("llm_provider", "provider") || "deepseek",
+      llm_base_url: pick("llm_base_url") || "https://api.deepseek.com/v1",
+      llm_api_key: pick("llm_api_key"),
+      llm_model: pick("llm_model", "default_text_model") || "deepseek-chat",
+      weather_provider: pick("weather_provider") || "qweather",
+      /* 未写过视为开启 —— 与原 3d-api 的默认一致（`!== undefined ? Boolean(...) : true`） */
+      qweather_enabled: enabledRaw === undefined || enabledRaw === "" ? true : enabledRaw === "true",
+      qweather_api_host: pick("qweather_api_host", "qweather_base_url") || "https://devapi.qweather.com",
+      qweather_api_key: pick("qweather_api_key"),
     };
   },
 
   updateTenantSettings: async (settings: TenantSettings, auth: AuthHeadersConfig): Promise<{ status: string; settings: TenantSettings }> => {
-    const tid = auth.tenantId || "tenant-001";
+    const tid = resolveTenantId(auth);
+    if (!tid) throw new Error("拿不到租户 id（登录态缺失或 token 无效），无法保存运营配置");
     await apiJson<unknown>(
       `/api/plugins/telemetry/TENANT/${encodeURIComponent(tid)}/attributes/SERVER_SCOPE`,
       auth,
       {
         method: "POST",
-        body: JSON.stringify(settings),
+        body: JSON.stringify({
+          ...settings,
+          /*
+           * 两套 key 都写：guard-server 不关心这些字段（它是 TB 内核，只存属性），
+           * 但保留双写才能让任何仍在读旧 key 的消费方不丢配置。
+           */
+          provider: settings.llm_provider,
+          default_text_model: settings.llm_model,
+          qweather_base_url: settings.qweather_api_host,
+        }),
       },
     );
     return { status: "ok", settings };

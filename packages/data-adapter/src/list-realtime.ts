@@ -13,10 +13,43 @@ export interface RealtimeDeviceQuery {
   siteId?: string;
   /** 拓扑 ID。与拓扑设备节点求交。 */
   topologyId?: string;
+  /**
+   * 分组（资产子树）ID 列表 —— 场站下的用能分项 / 区域 / 用能性质 / 空间位置。
+   *
+   * <p>与 `siteId` 的差别：`siteId` 是整座场站，`roots` 是场站里的某一棵子树。
+   * 两者可同时给（交集），此时 roots 进一步收窄。
+   *
+   * <p>取数走 TB 通用关系接口 `GET /api/relations/info/from/ASSET/{id}`，
+   * 因为它天然按资产树组织；后端 `site-devices` 没有分组参数。
+   */
+  roots?: string[];
   /** 仅场站列表支持，按名称/显示名包含过滤。 */
   nameFilter?: string;
   /** 租户在该客户场景里绑定时，走 GET /api/customer/{customerId}/devices。 */
   customerId?: string;
+}
+
+/** 关系查询返回里我们只关心「指向哪个实体」。 */
+interface RelationInfoRow {
+  type?: string;
+  to?: { entityType?: string; id?: string };
+}
+
+/**
+ * 一个分组（资产子树）下的设备 ID。
+ *
+ * <p>只取**直接**挂在分组上的 DEVICE。分组的嵌套由调用方决定怎么处理 ——
+ * 这里的任务是「这一个分组」，把递归语义混进来会让上层的交集逻辑变得不可推断。
+ */
+async function listGroupDeviceIds(client: GuardClient, groupId: string): Promise<string[]> {
+  const rows = await client.requestJson<RelationInfoRow[]>(
+    "GET",
+    `/api/relations/info/from/ASSET/${groupId}`,
+  );
+  return (rows ?? [])
+    .filter((row) => (row.to?.entityType ?? "") === "DEVICE")
+    .map((row) => row.to?.id ?? "")
+    .filter((id) => id.length > 0);
 }
 
 export function intersectRealtimeDevices(devices: Device[], nodes: TopologyDeviceNode[]): Device[] {
@@ -84,7 +117,9 @@ export async function listRealtimeDevicesFrom(
     : (await provider.getDevices()).filter(isRealtimePlatformDevice);
   const siteId = query?.siteId?.trim();
   const topologyId = query?.topologyId?.trim();
-  if (!siteId && !topologyId) return realtime;
+  /* 空串与纯空白都当「没给」；分组可能给多个（多选场景） */
+  const roots = (query?.roots ?? []).map((r) => r.trim()).filter((r) => r.length > 0);
+  if (!siteId && !topologyId && roots.length === 0) return realtime;
   if (!client) return realtime;
 
   let allowed: Set<string> | null = null;
@@ -109,6 +144,25 @@ export async function listRealtimeDevicesFrom(
       if (!(error instanceof GuardHttpError && (error.status === 404 || error.status === 400))) {
         throw error;
       }
+    }
+  }
+  /*
+   * 分组（资产子树）。多个分组取**并集**：用户勾两个分项时想看的是这两块的合集，
+   * 而不是它们的交集（交集通常为空，会让人以为「这分组没设备」）。
+   *
+   * 与 siteId 相交见下方 `allowed` 的收敛逻辑。
+   */
+  if (roots.length > 0) {
+    try {
+      const perRoot = await Promise.all(roots.map((root) => listGroupDeviceIds(client, root)));
+      const groupIds = new Set<string>();
+      for (const ids of perRoot) for (const id of ids) groupIds.add(id);
+      allowed = allowed ? new Set([...allowed].filter((id) => groupIds.has(id))) : groupIds;
+    } catch (error) {
+      if (!(error instanceof GuardHttpError && (error.status === 404 || error.status === 400))) {
+        throw error;
+      }
+      /* 关系接口不可用：保持 allowed 不变（退化成场站级），不静默返回空列表 */
     }
   }
   if (!allowed) {

@@ -5,12 +5,27 @@ import { importAssetFile } from "../asset/assetService";
 import { emptyGsplatHmiScene, isGsplatPathOrName } from "../../utils/gsplat-converter";
 import { uniqueEntitiesFromParsed } from "../../utils/hmi-entities";
 import { attachHmiSnapshot } from "./sceneService";
+import { assetUrl, isAbsoluteUrl } from "../../config/asset-base";
 
 export const SCENE_NO_MODEL_MESSAGE = "还没有模型";
 export const SCENE_MODEL_LOAD_FAILED_MESSAGE = "暂时无法加载三维模型，请稍后重试";
 
 function inferBuiltinPublicModelUrl(objectKey: string, rawName: string, explicitUrl?: string): string | null {
-  if (explicitUrl && explicitUrl.startsWith("/models/")) return explicitUrl;
+  /*
+   * 显式 URL 优先（2026-12-04 放宽）。
+   *
+   * <p>原来只认 `/models/` 开头的站点相对路径。但搬到 COS 之后，
+   * 平台存下的 `glb.url` 可能是 `https://bucket/models/x.glb` ——
+   * 那时这个判断会 false，流程转去按 objectKey 猜名字，
+   * 可能猜到另一个模型。
+   *
+   * <p>绝对地址与站点相对路径都是「显式给出的模型地址」，都该直接用。
+   * 仅 `/api/…`（需要鉴权的下载接口）不在此列 —— 它走上面 `downloadAsset`。
+   */
+  if (explicitUrl) {
+    const url = explicitUrl.trim();
+    if (url.startsWith("/models/") || isAbsoluteUrl(url)) return url;
+  }
   const hay = `${objectKey} ${rawName}`.toLowerCase();
   if (hay.includes("shanxi_5th_hospital") || hay.includes("sx5h-campus")) {
     return "/models/shanxi_5th_hospital.glb";
@@ -36,7 +51,7 @@ export async function hydrateRootModelFromPlatform(doc: SceneDocument): Promise<
 
     if (objectKey.startsWith("builtin-model:")) {
       const publicUrl = objectKey.slice("builtin-model:".length).trim();
-      const res = await fetch(publicUrl);
+      const res = await fetch(assetUrl(publicUrl));
       if (!res.ok) throw new Error(SCENE_MODEL_LOAD_FAILED_MESSAGE);
       buffer = await res.arrayBuffer();
       if (!rawName) rawName = publicUrl.split("/").pop() || "model.glb";
@@ -48,7 +63,7 @@ export async function hydrateRootModelFromPlatform(doc: SceneDocument): Promise<
       } catch (err) {
         const fallbackUrl = inferBuiltinPublicModelUrl(objectKey, rawName, doc.platform?.glb?.url);
         if (fallbackUrl) {
-          const res = await fetch(fallbackUrl);
+          const res = await fetch(assetUrl(fallbackUrl));
           if (res.ok) {
             buffer = await res.arrayBuffer();
             if (!rawName) rawName = fallbackUrl.split("/").pop() || "model.glb";

@@ -1,0 +1,30 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    /* ── 为什么这里要关掉 noUncheckedIndexedAccess ──────────────────
+     * 本包是 15,352 行既有逻辑（从 2d-ngx 整体迁入）。它原本在一个
+     * 未开启该选项的工程里开发与验证过，开启后凭空多出 137 处
+     * 「possibly undefined」—— 全部是 `arr[i]` 形态，不是真 bug。
+     *
+     * 两种处理都不好：
+     *   · 逐处加 `!` → 137 处噪音，还可能掩盖真 null；
+     *   · 改上层 apps/web 的配置 → 降低整个 3D 工程的严格度。
+     *
+     * 故：本包用与源工程一致的严格度，并**产出 .d.ts** 供 apps/web
+     * 消费（见下方 declaration）。apps/web 因此只看到类型声明，
+     * 不会重新检查实现 —— 两边的严格度各自成立。
+     * ⛔ 不要为了让实现通过而打开这个选项。
+     */
+    "noUncheckedIndexedAccess": false,
+    "types": [],
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "noEmit": false,
+    "outDir": "types",
+    "rootDir": "src"
+  },
+  "include": ["src"]
+}

@@ -43,7 +43,18 @@ export function isStopCommand(commandId: string, label = ""): boolean {
  * <p>反过来也不能靠标签里有没有「启」来猜：启停是一个词，既含启也含停，
  * 猜哪边都是错的。双向命令必须由参数决定方向，没参数就返回 null（不猜）。
  *
- * @param params 命令参数。带 `on: boolean` 时以它为准。
+ * <h3>`running` 与 `on` 两个参数名（2026-12-04 补）</h3>
+ *
+ * <p>本项目的热泵/水泵 `rpcMethods` 里，`setSystemPower` 的参数名是
+ * **`running`**（`{name:"running", type:"boolean"}`），不是 `on`。
+ * 3d-api 的大屏配置迁过来时照原协议写 `running`，而这里原来只认 `on` ——
+ * 演示模式下点按钮**界面毫无反应**，看着像按钮坏了。
+ *
+ * <p>两个都认：`on` 是通用约定，`running` 是本项目设备的实际字段名。
+ * 类型检查限定 boolean：网关可能把 `running` 用作**状态回读**的数值键，
+ * 那边是 0/1 而不是布尔，误当成命令参数会把「停机」写成「开机」。
+ *
+ * @param params 命令参数。带 `on: boolean` 或 `running: boolean` 时以它为准。
  */
 export function applyDemoCommand(
   deviceId: string,
@@ -51,10 +62,10 @@ export function applyDemoCommand(
   label = "",
   params?: Record<string, unknown>,
 ): boolean | null {
-  const on = params?.on;
-  if (typeof on === "boolean") {
-    setDemoRunning(deviceId, on);
-    return on;
+  const flag = params?.on ?? params?.running;
+  if (typeof flag === "boolean") {
+    setDemoRunning(deviceId, flag);
+    return flag;
   }
   if (isStartCommand(commandId, label)) {
     setDemoRunning(deviceId, true);

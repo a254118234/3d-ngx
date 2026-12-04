@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="156" height="68" viewBox="0 0 156 68">
+  <defs>
+    <linearGradient id="linear-gradient" x1="0.349" y1="0.088" x2="1.008" y2="0.923" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#fcfcfe"/>
+      <stop offset="1" stop-color="#e7eef8"/>
+    </linearGradient>
+    <filter id="矩形_10793" x="0" y="0" width="156" height="68" filterUnits="userSpaceOnUse">
+      <feOffset dy="3" input="SourceAlpha"/>
+      <feGaussianBlur stdDeviation="2" result="blur"/>
+      <feFlood flood-color="#11274e" flood-opacity="0.071"/>
+      <feComposite operator="in" in2="blur"/>
+      <feComposite in="SourceGraphic"/>
+    </filter>
+    <filter id="矩形_10793-2" x="0" y="0" width="156" height="68" filterUnits="userSpaceOnUse">
+      <feOffset dx="1" dy="2" input="SourceAlpha"/>
+      <feGaussianBlur stdDeviation="3" result="blur-2"/>
+      <feFlood flood-color="#154097" flood-opacity="0.039" result="color"/>
+      <feComposite operator="out" in="SourceGraphic" in2="blur-2"/>
+      <feComposite operator="in" in="color"/>
+      <feComposite operator="in" in2="SourceGraphic"/>
+    </filter>
+  </defs>
+  <g data-type="innerShadowGroup">
+    <g transform="matrix(1, 0, 0, 1, 0, 0)" filter="url(#矩形_10793)">
+      <rect id="矩形_10793-3" data-name="矩形 10793" width="144" height="56" rx="28" transform="translate(6 3)" fill="url(#linear-gradient)"/>
+    </g>
+    <g transform="matrix(1, 0, 0, 1, 0, 0)" filter="url(#矩形_10793-2)">
+      <rect id="矩形_10793-4" data-name="矩形 10793" width="144" height="56" rx="28" transform="translate(6 3)" fill="#fff"/>
+    </g>
+  </g>
+</svg>

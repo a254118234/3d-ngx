@@ -10,7 +10,7 @@ import {
   workbenchChrome,
   shouldShowWidgetDraftMark,
 } from "./access";
-import { PLATFORM_NULL_CUSTOMER_ID, LAST_CUSTOMER_STORAGE_KEY } from "./customer-scope";
+import { PLATFORM_NULL_CUSTOMER_ID, LAST_CUSTOMER_STORAGE_KEY, ZERO_UUID_CUSTOMER_ID, isUsableCustomerId, writeLastCustomerId } from "./customer-scope";
 
 describe("login split and route access", () => {
   it("sends tenants to the customer picker and customers to /runtime after login", () => {
@@ -44,6 +44,45 @@ describe("login split and route access", () => {
     expect(homePath("tenant", PLATFORM_NULL_CUSTOMER_ID, storage)).toBe(routes.customerScenes("cust-demo"));
     expect(customerScopePath(undefined, storage)).toBe(routes.customerScenes("cust-demo"));
     expect(customerScopePath(PLATFORM_NULL_CUSTOMER_ID, storage)).toBe(routes.customerScenes("cust-demo"));
+  });
+
+  /*
+   * 全零 UUID 也要当成空值（2026-12-03 修的真实 404）。
+   *
+   * 租户管理员 JWT 里的 customerId 就是 `00000000-…`。
+   * 以前 `isUsableCustomerId` 只认 `13814000-…`，于是它被当成真实客户，
+   * 路由生成了 `/customers/00000000-…/scenes`，进去后
+   * `GET/PUT /api/energy/customers/00000000-…/default-scene` 全部 404。
+   * 这条用例防的就是「只认一种空 UUID」的回归。
+   */
+  it("treats the zero UUID customer as empty, same as the platform null customer", () => {
+    const memory: Record<string, string> = {};
+    const storage = {
+      getItem: (key: string) => memory[key] ?? null,
+      setItem: (key: string, value: string) => { memory[key] = value; },
+      removeItem: (key: string) => { delete memory[key]; },
+      clear: () => { for (const key of Object.keys(memory)) delete memory[key]; },
+      key: (index: number) => Object.keys(memory)[index] ?? null,
+      get length() { return Object.keys(memory).length; },
+    } as Storage;
+
+    expect(isUsableCustomerId(ZERO_UUID_CUSTOMER_ID)).toBe(false);
+    expect(isUsableCustomerId(PLATFORM_NULL_CUSTOMER_ID)).toBe(false);
+    /* 大小写不敏感（UUID 可能被大写化） */
+    expect(isUsableCustomerId(ZERO_UUID_CUSTOMER_ID.toUpperCase())).toBe(false);
+
+    /* 没有任何已选客户时 → 去选客户，不能拼出假客户路由 */
+    expect(postLoginPath("TENANT_ADMIN", ZERO_UUID_CUSTOMER_ID, storage)).toBe(routes.selectCustomer);
+    expect(homePath("tenant", ZERO_UUID_CUSTOMER_ID, storage)).toBe(routes.selectCustomer);
+    expect(customerScopePath(ZERO_UUID_CUSTOMER_ID, storage)).toBe(routes.selectCustomer);
+
+    /* 选过真实客户后 → 回落到它 */
+    memory[LAST_CUSTOMER_STORAGE_KEY] = "cust-demo";
+    expect(customerScopePath(ZERO_UUID_CUSTOMER_ID, storage)).toBe(routes.customerScenes("cust-demo"));
+
+    /* 脏值也不能写进 storage */
+    writeLastCustomerId(ZERO_UUID_CUSTOMER_ID, storage);
+    expect(memory[LAST_CUSTOMER_STORAGE_KEY]).toBe("cust-demo");
   });
 
   it("sends unauthenticated visits of protected pages to /login", () => {

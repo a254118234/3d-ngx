@@ -1,0 +1,418 @@
+{
+  "app": "industrial-config-editor",
+  "version": 1,
+  "savedAt": "2026-10-02T06:00:40.860Z",
+  "devices": [
+    {
+      "id": "device-0",
+      "name": "储罐",
+      "src": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%22160%22%20viewBox%3D%220%200%20160%20160%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3Cfilter%20id%3D%22g%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%223%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.34)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%224%22%20filter%3D%22url(%23g)%22%3E%3Cellipse%20cx%3D%2280%22%20cy%3D%2234%22%20rx%3D%2250%22%20ry%3D%2218%22%2F%3E%3Cpath%20d%3D%22M30%2034v82c0%2010%2022%2018%2050%2018s50-8%2050-18V34%22%2F%3E%3Cellipse%20cx%3D%2280%22%20cy%3D%22116%22%20rx%3D%2250%22%20ry%3D%2218%22%2F%3E%3C%2Fg%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
+      "x": 140,
+      "y": 150,
+      "w": 150,
+      "h": 150,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.15,
+        "y": 0.06,
+        "w": 0.7,
+        "h": 0.82
+      }
+    },
+    {
+      "id": "device-1",
+      "name": "过滤器",
+      "src": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%22160%22%20viewBox%3D%220%200%20160%20160%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3Cfilter%20id%3D%22g%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%223%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.34)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%224%22%20filter%3D%22url(%23g)%22%3E%3Cpath%20d%3D%22M34%2038h92l-16%2084H50z%22%2F%3E%3Cpath%20d%3D%22M50%2066h60M45%2092h70%22%2F%3E%3Ccircle%20cx%3D%2280%22%20cy%3D%22122%22%20r%3D%2210%22%2F%3E%3C%2Fg%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
+      "x": 430,
+      "y": 125,
+      "w": 150,
+      "h": 150,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.18,
+        "y": 0.19,
+        "w": 0.64,
+        "h": 0.66
+      }
+    },
+    {
+      "id": "device-2",
+      "name": "换热器",
+      "src": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%22160%22%20viewBox%3D%220%200%20160%20160%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3Cfilter%20id%3D%22g%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%223%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.34)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%224%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2224%22%20y%3D%2248%22%20width%3D%22112%22%20height%3D%2266%22%20rx%3D%228%22%2F%3E%3Cpath%20d%3D%22M36%2064h88M36%2082h88M36%20100h88%22%2F%3E%3Cpath%20d%3D%22M24%2081H8M152%2081h-16%22%2F%3E%3C%2Fg%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
+      "x": 780,
+      "y": 180,
+      "w": 150,
+      "h": 150,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.02,
+        "y": 0.24,
+        "w": 0.96,
+        "h": 0.5
+      }
+    },
+    {
+      "id": "device-3",
+      "name": "泵站",
+      "src": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%22160%22%20viewBox%3D%220%200%20160%20160%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3Cfilter%20id%3D%22g%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%223%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.34)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%224%22%20filter%3D%22url(%23g)%22%3E%3Ccircle%20cx%3D%2276%22%20cy%3D%2278%22%20r%3D%2238%22%2F%3E%3Cpath%20d%3D%22M76%2040v76M42%2078h68%22%2F%3E%3Cpath%20d%3D%22M112%2072h32v30h-34%22%2F%3E%3C%2Fg%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
+      "x": 300,
+      "y": 470,
+      "w": 150,
+      "h": 150,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.19,
+        "y": 0.2,
+        "w": 0.74,
+        "h": 0.57
+      }
+    },
+    {
+      "id": "device-4",
+      "name": "反应釜",
+      "src": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%22160%22%20viewBox%3D%220%200%20160%20160%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3Cfilter%20id%3D%22g%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%223%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.34)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%224%22%20filter%3D%22url(%23g)%22%3E%3Cpath%20d%3D%22M48%2032h64v22l20%2016v54c0%2014-24%2026-52%2026s-52-12-52-26V70l20-16z%22%2F%3E%3Cpath%20d%3D%22M80%2058v72M48%2092h64%22%2F%3E%3Cpath%20d%3D%22M58%2030h44%22%2F%3E%3C%2Fg%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
+      "x": 660,
+      "y": 500,
+      "w": 150,
+      "h": 150,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.13,
+        "y": 0.14,
+        "w": 0.74,
+        "h": 0.84
+      }
+    },
+    {
+      "id": "device-5",
+      "name": "包装线",
+      "src": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%22160%22%20viewBox%3D%220%200%20160%20160%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3Cfilter%20id%3D%22g%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%223%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.34)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%224%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2218%22%20y%3D%2256%22%20width%3D%22124%22%20height%3D%2254%22%20rx%3D%2210%22%2F%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%22124%22%20r%3D%2214%22%2F%3E%3Ccircle%20cx%3D%22112%22%20cy%3D%22124%22%20r%3D%2214%22%2F%3E%3Cpath%20d%3D%22M36%2074h88M36%2092h88%22%2F%3E%3C%2Fg%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
+      "x": 1030,
+      "y": 455,
+      "w": 150,
+      "h": 150,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.07,
+        "y": 0.3,
+        "w": 0.86,
+        "h": 0.59
+      }
+    },
+    {
+      "name": "工艺标题",
+      "x": 70,
+      "y": 45,
+      "w": 590,
+      "h": 58,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "kind": "text",
+        "text": "循环工艺 · 综合监控",
+        "fontSize": 30,
+        "textColor": "#d8eaff",
+        "fill": "transparent",
+        "stroke": "transparent"
+      },
+      "id": "ui-demo-0",
+      "rotation": 0,
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22590%22%20height%3D%2258%22%20viewBox%3D%220%200%20590%2058%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22588%22%20height%3D%2256%22%20rx%3D%226%22%20fill%3D%22transparent%22%20fill-opacity%3D%221%22%20stroke%3D%22transparent%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%22295%22%20y%3D%2229%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2230%22%20font-weight%3D%22400%22%20letter-spacing%3D%220%22%20fill%3D%22%23d8eaff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%22295%22%20dy%3D%220%22%3E%E5%BE%AA%E7%8E%AF%E5%B7%A5%E8%89%BA%20%C2%B7%20%E7%BB%BC%E5%90%88%E7%9B%91%E6%8E%A7%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E"
+    },
+    {
+      "name": "压力数据卡片",
+      "x": 1030,
+      "y": 135,
+      "w": 265,
+      "h": 90,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "kind": "panel",
+        "text": "出口压力  0.42 MPa",
+        "fontSize": 21,
+        "fill": "#112a45",
+        "stroke": "#365f8c",
+        "strokeWidth": 1,
+        "radius": 8,
+        "textColor": "#9ec8ff"
+      },
+      "id": "ui-demo-1",
+      "rotation": 0,
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22265%22%20height%3D%2290%22%20viewBox%3D%220%200%20265%2090%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22263%22%20height%3D%2288%22%20rx%3D%228%22%20fill%3D%22%23112a45%22%20fill-opacity%3D%221%22%20stroke%3D%22%23365f8c%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%22132.5%22%20y%3D%2245%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2221%22%20font-weight%3D%22400%22%20letter-spacing%3D%220%22%20fill%3D%22%239ec8ff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%22132.5%22%20dy%3D%220%22%3E%E5%87%BA%E5%8F%A3%E5%8E%8B%E5%8A%9B%20%200.42%20MPa%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E"
+    },
+    {
+      "name": "流量数据卡片",
+      "x": 1030,
+      "y": 240,
+      "w": 265,
+      "h": 90,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "kind": "panel",
+        "text": "循环流量  128 m³/h",
+        "fontSize": 20,
+        "fill": "#112a45",
+        "stroke": "#365f8c",
+        "strokeWidth": 1,
+        "radius": 8,
+        "textColor": "#9ec8ff"
+      },
+      "id": "ui-demo-2",
+      "rotation": 0,
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22265%22%20height%3D%2290%22%20viewBox%3D%220%200%20265%2090%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22263%22%20height%3D%2288%22%20rx%3D%228%22%20fill%3D%22%23112a45%22%20fill-opacity%3D%221%22%20stroke%3D%22%23365f8c%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%22132.5%22%20y%3D%2245%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22400%22%20letter-spacing%3D%220%22%20fill%3D%22%239ec8ff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%22132.5%22%20dy%3D%220%22%3E%E5%BE%AA%E7%8E%AF%E6%B5%81%E9%87%8F%20%20128%20m%C2%B3%2Fh%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E"
+    },
+    {
+      "name": "设备详情按钮",
+      "x": 1080,
+      "y": 349,
+      "w": 165,
+      "h": 48,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "kind": "button",
+        "text": "设备详情",
+        "fontSize": 20,
+        "fill": "#245dc0",
+        "stroke": "#588cf0",
+        "strokeWidth": 1,
+        "radius": 6,
+        "textColor": "#ffffff"
+      },
+      "id": "ui-demo-3",
+      "rotation": 0,
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22165%22%20height%3D%2248%22%20viewBox%3D%220%200%20165%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22163%22%20height%3D%2246%22%20rx%3D%226%22%20fill%3D%22%23245dc0%22%20fill-opacity%3D%221%22%20stroke%3D%22%23588cf0%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%2282.5%22%20y%3D%2224%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22400%22%20letter-spacing%3D%220%22%20fill%3D%22%23ffffff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2282.5%22%20dy%3D%220%22%3E%E8%AE%BE%E5%A4%87%E8%AF%A6%E6%83%85%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E"
+    },
+    {
+      "name": "示例说明",
+      "x": 400,
+      "y": 718,
+      "w": 690,
+      "h": 40,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "kind": "text",
+        "text": "示例画面 · 数据仅作 UI 展示，可双击修改文字",
+        "fontSize": 17,
+        "textColor": "#7794b6",
+        "fill": "transparent",
+        "stroke": "transparent"
+      },
+      "id": "ui-demo-4",
+      "rotation": 0,
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22690%22%20height%3D%2240%22%20viewBox%3D%220%200%20690%2040%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22688%22%20height%3D%2238%22%20rx%3D%226%22%20fill%3D%22transparent%22%20fill-opacity%3D%221%22%20stroke%3D%22transparent%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%22345%22%20y%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2217%22%20font-weight%3D%22400%22%20letter-spacing%3D%220%22%20fill%3D%22%237794b6%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%22345%22%20dy%3D%220%22%3E%E7%A4%BA%E4%BE%8B%E7%94%BB%E9%9D%A2%20%C2%B7%20%E6%95%B0%E6%8D%AE%E4%BB%85%E4%BD%9C%20UI%20%E5%B1%95%E7%A4%BA%EF%BC%8C%E5%8F%AF%E5%8F%8C%E5%87%BB%E4%BF%AE%E6%94%B9%E6%96%87%E5%AD%97%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E"
+    }
+  ],
+  "pipes": [
+    {
+      "id": "pipe-0",
+      "from": "device-0",
+      "to": "device-1",
+      "points": [],
+      "kind": "liquid",
+      "style": "classic",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-1",
+      "from": "device-1",
+      "to": "device-2",
+      "points": [],
+      "kind": "gas",
+      "style": "classic",
+      "color": "#ffad1f",
+      "glow": "#ffd27a",
+      "innerColor": "#ffd27a",
+      "innerOpacity": 1,
+      "width": 7,
+      "opacity": 1,
+      "speed": 1.25,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.72,
+      "arrowSpacing": 32,
+      "flowLength": 12,
+      "flowDensity": 30,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-2",
+      "from": "device-3",
+      "to": "device-4",
+      "points": [],
+      "kind": "steam",
+      "style": "classic",
+      "color": "#ff584a",
+      "glow": "#ffaaa2",
+      "innerColor": "#ffaaa2",
+      "innerOpacity": 1,
+      "width": 8,
+      "opacity": 1,
+      "speed": 0.86,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.62,
+      "arrowSpacing": 32,
+      "flowLength": 16,
+      "flowDensity": 36,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-3",
+      "from": "device-4",
+      "to": "device-5",
+      "points": [],
+      "kind": "liquid",
+      "style": "classic",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    }
+  ],
+  "effects": [],
+  "texts": [],
+  "layerOrder": [
+    {
+      "kind": "pipe",
+      "id": "pipe-0"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-2"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-3"
+    },
+    {
+      "kind": "device",
+      "id": "device-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1"
+    },
+    {
+      "kind": "device",
+      "id": "device-2"
+    },
+    {
+      "kind": "device",
+      "id": "device-3"
+    },
+    {
+      "kind": "device",
+      "id": "device-4"
+    },
+    {
+      "kind": "device",
+      "id": "device-5"
+    },
+    {
+      "kind": "device",
+      "id": "ui-demo-0"
+    },
+    {
+      "kind": "device",
+      "id": "ui-demo-1"
+    },
+    {
+      "kind": "device",
+      "id": "ui-demo-2"
+    },
+    {
+      "kind": "device",
+      "id": "ui-demo-3"
+    },
+    {
+      "kind": "device",
+      "id": "ui-demo-4"
+    }
+  ],
+  "backgroundSrc": null,
+  "canvasSize": {
+    "width": 1400,
+    "height": 820
+  }
+}

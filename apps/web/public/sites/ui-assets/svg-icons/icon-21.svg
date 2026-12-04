@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="46" height="44" viewBox="0 0 46 44">
+  <defs>
+    <filter id="椭圆_400" x="2" y="0" width="44" height="44" filterUnits="userSpaceOnUse">
+      <feOffset dy="4" input="SourceAlpha"/>
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feFlood flood-opacity="0.239"/>
+      <feComposite operator="in" in2="blur"/>
+      <feComposite in="SourceGraphic"/>
+    </filter>
+  </defs>
+  <g id="组_6704" data-name="组 6704" transform="translate(-294 -72)">
+    <rect id="矩形_7204" data-name="矩形 7204" width="34" height="20" rx="10" transform="translate(294 80)" fill="#161616"/>
+    <g transform="matrix(1, 0, 0, 1, 294, 72)" filter="url(#椭圆_400)">
+      <circle id="椭圆_400-2" data-name="椭圆 400" cx="7" cy="7" r="7" transform="translate(17 11)" fill="#fff"/>
+    </g>
+  </g>
+</svg>

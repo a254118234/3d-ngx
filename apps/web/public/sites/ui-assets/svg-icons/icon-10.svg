@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="160" height="56" viewBox="0 0 160 56">
+  <defs>
+    <linearGradient id="linear-gradient" x1="0.904" y1="0.736" x2="0.231" y2="0.061" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#f33"/>
+      <stop offset="1" stop-color="#ff8214"/>
+    </linearGradient>
+  </defs>
+  <rect id="矩形_10801" data-name="矩形 10801" width="160" height="56" rx="28" fill="url(#linear-gradient)"/>
+</svg>

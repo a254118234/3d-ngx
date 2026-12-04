@@ -1,6 +1,65 @@
 import { getConnectedGuardClient } from "@idt/data-adapter";
+import { useStudioBusStore } from "@/stores/useStudioBusStore";
 
-export type TransitionDomain = "env" | "factory" | "hvac" | "custom";
+/**
+ * 从 JWT 里取 `tenantId`。
+ *
+ * <p>这是最可靠的来源：TB 的 token 里一定带真 UUID，
+ * 而 `useStudioBusStore.auth.tenantId` 的默认值是字面量 `"tenant-001"`（mock 时代遗留）。
+ *
+ * <p>⚠️ token 有两个来源，必须都看：
+ *   ① `getConnectedGuardClient().getState().token` —— 登录后的**真** token（主来源）；
+ *   ② `useStudioBusStore.auth.token` —— 业务层拷贝，常常为空
+ *      （实测：登录后 guard 有 token，但 bus store 里 `hasToken: false`）。
+ * 只读 ②会得到空串，然后一路回落到假 tenantId。
+ */
+function tenantIdFromJwt(): string {
+  const candidates = [
+    (() => {
+      try {
+        return getConnectedGuardClient()?.getState().token ?? "";
+      } catch {
+        return "";
+      }
+    })(),
+    useStudioBusStore.getState().auth?.token ?? "",
+  ];
+  for (const token of candidates) {
+    if (!token) continue;
+    try {
+      const part = token.split(".")[1];
+      if (!part) continue;
+      const padded = part.replace(/-/g, "+").replace(/_/g, "/");
+      const decoded = JSON.parse(atob(padded + "=".repeat((4 - (padded.length % 4)) % 4)));
+      const tid = decoded?.tenantId;
+      if (typeof tid === "string" && tid) return tid;
+    } catch {
+      // 换下一个候选
+    }
+  }
+  return "";
+}
+
+/*
+ * city-rift / city-arc / city-vortex 是 2026-12-04 从 3d-api 补过来的三套「城市破雾激光」过场，
+ * 它们与原来的三套装配动画**渲染技术不同**：
+ *   env / factory / hvac → WebGL（SmartAssemblyCanvas）
+ *   city-*               → Canvas 2D（CityFogCanvas）
+ * 所以用 `isCityDomain()` 在挂载处分流，两边互不干扰。
+ */
+export type TransitionDomain =
+  | "env"
+  | "factory"
+  | "hvac"
+  | "city-rift"
+  | "city-arc"
+  | "city-vortex"
+  | "custom";
+
+/** 是否为 Canvas2D 渲染的城市破雾系列（与 WebGL 装配系列分流）。 */
+export function isCityDomain(domain: TransitionDomain | string | undefined): boolean {
+  return domain === "city-rift" || domain === "city-arc" || domain === "city-vortex";
+}
 export type TransitionSelectionMode = "fixed" | "cycle" | "scene-map";
 export type TransitionCameraStyle = "cinematic-flythrough" | "orbital-sweep" | "hyper-dive";
 export type TransitionFxIntensity = "standard" | "ultra";
@@ -206,6 +265,146 @@ export const BUILTIN_TRANSITION_ANIMATIONS: ReadonlyArray<TransitionAnimationSpe
       "AI 全局 COP 寻优群控",
     ],
   },
+  /*
+   * ── 以下三套是「城市破雾激光」系列（2026-12-04 从 3d-api 移植）──
+   *
+   * ⚠️ 它们必须留在数组**末尾**：`normalizeAnimationSpec` 里有一句
+   * `BUILTIN_TRANSITION_ANIMATIONS[2]` 作为 custom 域的兜底预设，
+   * 插到前面会让兜底变成 city-vortex，自定义动画的默认配色就变绿了。
+   *
+   * actors 全 0 / aiNeuralHub=false / gantryCrane=false 是**故意的**：
+   * 这一系列没有装配演员，渲染走 `CityFogCanvas`。HUD 侧据此隐藏
+   * 「智能体协同装配矩阵」，改显示城市语义的子系统（见 SciFiSceneTransition）。
+   */
+  {
+    id: "city-cyan-rift",
+    builtin: true,
+    domain: "city-rift",
+    name: "城市破雾 · 苍穹裂隙曲率激光",
+    badge: "CYBER CITY FOG-RIFT · 游戏级曲率激光破雾",
+    subtitle:
+      "三维星城浓雾笼罩 · S 型不规则蜿蜒青电激光横扫天际 · 迷雾散尽点亮千楼万窗与流光干道",
+    description:
+      "面向城市级数字孪生与园区全景的场景进入过场：程序化生成的摩天楼群先被多层体积雾吞没，一道 S 型不规则蜿蜒的青电激光自天际推进，沿路径把浓雾逐层蒸发，楼宇窗格按级联顺序点亮，城市主干道的流光随之苏醒，最终呈现完整的城市数字孪生全景。",
+    palette: {
+      bg: "#030918",
+      primary: "#38bdf8",
+      secondary: "#0ea5e9",
+      accent: "#fbbf24",
+      glow: "#22d3ee",
+    },
+    actors: {
+      roboticArms: 0,
+      engineers: 0,
+      agvCarts: 0,
+      forklifts: 0,
+      conveyorLines: 0,
+      axialFans: 0,
+      drones: 0,
+      aiNeuralHub: false,
+      gantryCrane: false,
+    },
+    cameraStyle: "cinematic-flythrough",
+    fxIntensity: "ultra",
+    stages: [
+      "01 · 全域数字星城暗雾笼罩与天际线锁定",
+      "02 · S 型不规则曲率激光裂隙推进 · 体积迷雾蒸发散开",
+      "03 · 摩天楼群霓虹点亮 · 城市数字孪生全景并网",
+    ],
+    iotTags: [
+      "三维星城天际线",
+      "多层体积云雾散射",
+      "S型不规则曲率激光",
+      "楼宇窗格级联唤醒",
+      "游戏级俯冲运镜",
+    ],
+  },
+  {
+    id: "city-crimson-arc",
+    builtin: true,
+    domain: "city-arc",
+    name: "城市破雾 · 霓虹双生蛇形电弧",
+    badge: "NEON METROPOLIS ARC · 双股交织电弧散雾",
+    subtitle:
+      "赛博连廊都市暗夜迷雾 · 赤红与星紫双股不规则弯曲电弧激光撕裂浓雾 · 霓虹幕墙与高空天桥苏醒",
+    description:
+      "面向赛博都市与高层连廊园区的场景进入过场：高空天桥群先被紫黑浓雾封锁，赤红与星紫两股不规则蛇形电弧激光并肩掠过，沿途迸发分支离子束，体积雾在激光边缘被灼烧散逸，霓虹幕墙与空中交通动脉随后全量激活。",
+    palette: {
+      bg: "#090516",
+      primary: "#f43f5e",
+      secondary: "#a855f7",
+      accent: "#38bdf8",
+      glow: "#fb7185",
+    },
+    actors: {
+      roboticArms: 0,
+      engineers: 0,
+      agvCarts: 0,
+      forklifts: 0,
+      conveyorLines: 0,
+      axialFans: 0,
+      drones: 0,
+      aiNeuralHub: false,
+      gantryCrane: false,
+    },
+    cameraStyle: "orbital-sweep",
+    fxIntensity: "ultra",
+    stages: [
+      "01 · 暗夜赛博都市群与高空连廊迷雾封锁",
+      "02 · 双股交织蛇形电弧激光掠过 · 紫黑迷雾撕裂消散",
+      "03 · 霓虹幕墙与空中交通动脉全量激活",
+    ],
+    iotTags: [
+      "赛博高空天桥群",
+      "双股不规则蛇形激光",
+      "分支闪电离子束",
+      "体积雾边缘灼烧散逸",
+      "霓虹天际线觉醒",
+    ],
+  },
+  {
+    id: "city-emerald-vortex",
+    builtin: true,
+    domain: "city-vortex",
+    name: "城市破雾 · 翡翠星环脉冲散雾",
+    badge: "ECO-SPIRE PULSE RIFT · 地标曲率波纹破雾",
+    subtitle:
+      "中央生态能源塔与环城建筑群浓雾弥漫 · 不规则波瓣状翡翠曲率激光由中心向外吹散云雾",
+    description:
+      "面向零碳园区与环状布局园区的场景进入过场：中央生态能源尖塔在迷雾深处充能点火，一道不规则波瓣状的翡翠曲率激光以尖塔为圆心向四周席卷，层云被逐圈推开，环城干道的流光与零碳楼宇群随之外显，最终呈现环形微电网的全景。",
+    palette: {
+      bg: "#031114",
+      primary: "#10b981",
+      secondary: "#14b8a6",
+      accent: "#fde047",
+      glow: "#34d399",
+    },
+    actors: {
+      roboticArms: 0,
+      engineers: 0,
+      agvCarts: 0,
+      forklifts: 0,
+      conveyorLines: 0,
+      axialFans: 0,
+      drones: 0,
+      aiNeuralHub: false,
+      gantryCrane: false,
+    },
+    cameraStyle: "hyper-dive",
+    fxIntensity: "ultra",
+    stages: [
+      "01 · 中央生态能源尖塔于迷雾深处充能点火",
+      "02 · 不规则波瓣曲率激光环向外席卷 · 层云向四周退散",
+      "03 · 环城零碳楼宇群与绿能动脉全景澄明显现",
+    ],
+    iotTags: [
+      "中央螺旋能源尖塔",
+      "波瓣状曲率激光前锋",
+      "360°云雾吹散视效",
+      "环城干道流光苏醒",
+      "零碳微电网并网",
+    ],
+  },
 ];
 
 export const DEFAULT_SCENE_TRANSITION_CONFIG: SceneTransitionConfig = {
@@ -232,7 +431,13 @@ function clampInt(val: unknown, lo: number, hi: number, fallback: number): numbe
 
 export function normalizeAnimationSpec(raw: Partial<TransitionAnimationSpec>, fallbackId?: string): TransitionAnimationSpec {
   const domain: TransitionDomain =
-    raw.domain === "env" || raw.domain === "factory" || raw.domain === "hvac" || raw.domain === "custom"
+    raw.domain === "env" ||
+    raw.domain === "factory" ||
+    raw.domain === "hvac" ||
+    raw.domain === "city-rift" ||
+    raw.domain === "city-arc" ||
+    raw.domain === "city-vortex" ||
+    raw.domain === "custom"
       ? raw.domain
       : "custom";
   const basePreset =
@@ -308,6 +513,24 @@ export function normalizeSceneTransitionConfig(raw?: Partial<SceneTransitionConf
     : [];
 
   const allIds = new Set([...builtinIds, ...customAnimations.map((c) => c.id)]);
+  /*
+   * 未知的 activeAnimationId 不再静默吞掉，而是记一条警告。
+   *
+   * <p>背景（2026-12-04 实测）：从 3d-api 迁过来的租户配置里，
+   * `activeAnimationId` 是 `city-cyan-rift`（3d-api 的六套动画之一）。
+   * 3d-ngx 只实现了三套（env-monitoring / factory-energy / hvac-system），
+   * 原来这里会无提示地回落到默认 hvac-system —— 用户看到的现象就是
+   * 「动画不对」，但控制台一片干净，无从下手。
+   *
+   * <p>保留回落行为（否则渲染找不到动画会白屏），但打警告把原因说清楚。
+   */
+  if (raw.activeAnimationId && !allIds.has(raw.activeAnimationId)) {
+    // eslint-disable-next-line no-console
+    console.warn(
+      `[transition] 配置里的动画「${raw.activeAnimationId}」未在本端实现，已回落到「${DEFAULT_SCENE_TRANSITION_CONFIG.activeAnimationId}」。` +
+        ` 可用动画：${[...allIds].join(" / ")}`,
+    );
+  }
   const activeAnimationId =
     raw.activeAnimationId && allIds.has(raw.activeAnimationId)
       ? raw.activeAnimationId
@@ -366,6 +589,21 @@ export function writeCachedTransitionConfig(config: SceneTransitionConfig): Scen
 }
 
 async function resolveCurrentTenantId(extraHeaders?: Record<string, string>): Promise<string> {
+  /*
+   * ⭐ 先用 JWT：`/api/auth/user` 在某些时机（客户端尚未 connected、
+   * 或原生 fetch 没带鉴权头）会回 401，老代码于是回落到 "tenant-001"。
+   *
+   * 而 "tenant-001" 在 guard-server 上不存在（不是 UUID，接口直接 400），
+   * 读取 `sceneTransitionConfig` 必然失败 → 静默用内置默认配置。
+   * 这就是「加载动画不对」的根因：平台里明明存了 city-cyan-rift，页面却跑默认的 hvac-system。
+   *
+   * 现在优先 JWT（一定可用且是真的），其次 /api/auth/user，
+   * 最后才用 auth.tenantId 且要求它看起来是 UUID —— 宁可返回空串让上层报错，
+   * 也不要拿一个假 id 去发请求然后静默回退。
+   */
+  const fromJwt = tenantIdFromJwt();
+  if (fromJwt) return fromJwt;
+
   const client = getConnectedGuardClient();
   if (client) {
     try {
@@ -388,7 +626,8 @@ async function resolveCurrentTenantId(extraHeaders?: Record<string, string>): Pr
   } catch {
     // Ignore
   }
-  return "tenant-001";
+  const fromAuth = useStudioBusStore.getState().auth?.tenantId ?? "";
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fromAuth) ? fromAuth : "";
 }
 
 export async function fetchRemoteTransitionConfig(extraHeaders?: Record<string, string>): Promise<SceneTransitionConfig> {

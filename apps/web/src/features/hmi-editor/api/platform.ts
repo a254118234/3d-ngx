@@ -1,0 +1,277 @@
+/**
+ * 2D 工艺组态用到的平台数据访问。
+ *
+ * <h3>为什么不用 2d-ngx 原来自带的那套（Next route 代理 + session.ts）</h3>
+ * 合并进 3d-ngx 后只剩一个前端产物，没有 Next 的 route handler 了。
+ * 3d 的既有约定是**浏览器直连平台**，带 `X-Authorization: Bearer <jwt>`
+ * （见 `src/core/vfsClient.ts#buildHeaders`）。这里沿用同一套，
+ * 这样鉴权、代理、超时都只有一份实现。
+ *
+ * <h3>为什么不复用 vfsClient</h3>
+ * `vfsClient` 只封装了 3D 场景用到的那些端点。场站/设备/指标这三个
+ * 是 2D 作图才需要的，塞进 vfsClient 会让那个文件继续膨胀。
+ * 这里保持同样**形状**（入参 auth、抛 HTTP 错误），位置独立。
+ */
+
+import type { AuthHeadersConfig } from "@/core/vfsClient";
+
+/** 平台实体引用：所有 id 都是 {entityType, id}。 */
+export interface TbEntityId {
+  entityType: string;
+  id: string;
+}
+
+export interface TbSiteAsset {
+  id: TbEntityId;
+  name: string;
+  label?: string | null;
+  type: string;
+  energyIsSite?: boolean;
+  additionalInfo?: { demo?: boolean; isRoot?: boolean; parentId?: string | null } | null;
+}
+
+export interface TbVisibleSitesResponse {
+  /** true = 已按登录身份收窄（客户账号）。 */
+  restricted: boolean;
+  assets: TbSiteAsset[];
+}
+
+export interface TbSiteDevice {
+  id: string;
+  name: string;
+  label: string;
+  type: string;
+}
+
+export interface TbSiteDevicesResponse {
+  siteId: string;
+  data: TbSiteDevice[];
+  /** 真实总数。后端会扫完再分页，不要拿 data.length 当总数。 */
+  totalElements: number;
+  hasNext: boolean;
+  truncated: boolean;
+}
+
+export interface TbMetricKey {
+  key: string;
+  name: string;
+}
+
+export interface TbMetricParam {
+  code: number;
+  name: string;
+  unit: string;
+  agg: string;
+  children: TbMetricKey[];
+}
+
+export interface TbEnergyKind {
+  id: string;
+  name: string;
+  /** elec / water / gas / steam / heat / env */
+  code: string;
+  unit: string;
+  isEnergy: boolean;
+  params: TbMetricParam[];
+}
+
+/**
+ * 场站里的「分组」—— 一个分组是一棵资产子树（用能分项 / 用能区域 /
+ * 用能性质 / 空间位置四种视图之一）。
+ *
+ * 来源 `GET /api/energy/topologies/scope-options?siteId=&viewType=`。
+ * `id` 就是该分组容器的资产 id，可以直接拿去查它下面的设备。
+ */
+export interface TbScopeOption {
+  id: string;
+  name: string;
+  /**
+   * 从根到自己的名字路径，如「动力 / 一号车间 / 空压机」——后端已经给了，
+   * 之前类型里漏声明，zod 不参与（这里是纯 TS 接口，不会 strip），但代码拿不到，
+   * 等于白给。有了它才能判断「A 是不是 B 的子分组」。
+   */
+  path?: string;
+  /** 资产 type（分项/区域/用能性质/空间位置的类目类型）。 */
+  type?: string;
+  /**
+   * 层级深度：根分组为 0，子分组为 1，依次递增。
+   *
+   * <p>后端 `collectCategoryOptions` 是**真递归**（栈迭代、depth ≤ 16、seen 防环），
+   * 所以子分组本来就会出现在 options 里 —— 也就意味着「给子分组单独建大屏」
+   * 不需要任何额外接口，直接选它就行。这个字段只用于**把层级显示出来**。
+   */
+  level?: number;
+}
+
+export interface TbScopeOptionsResponse {
+  siteId: string;
+  siteName: string;
+  /** item / area / nature / space（物理结构视图 dimension=false） */
+  viewType: string;
+  viewLabel: string;
+  /** false = 该视图没有分组维度（物理结构），此时 options 为空 */
+  dimension: boolean;
+  scopeLabel?: string;
+  /** 不选分组时的文案，如「覆盖整个场站」 */
+  allLabel?: string;
+  options: TbScopeOption[];
+}
+
+/** 关系查询返回里我们只关心「指向哪个实体」。 */
+interface TbRelationInfo {
+  type?: string;
+  to?: { entityType?: string; id?: string };
+}
+
+export interface TbMetricParamsResponse {
+  /** ★ 品种列表在 `kinds`，不叫 `params`。 */
+  kinds: TbEnergyKind[];
+  siteId?: string;
+  siteKinds?: string[];
+}
+
+function headers(auth: AuthHeadersConfig): Record<string, string> {
+  const out: Record<string, string> = {
+    "Content-Type": "application/json",
+    "X-TB-Role": auth.role,
+    "X-TB-Tenant-Id": auth.tenantId,
+    "X-TB-Actor": auth.actor,
+  };
+  if (auth.token) out["X-Authorization"] = `Bearer ${auth.token}`;
+  if (auth.customerId) out["X-TB-Customer-Id"] = auth.customerId;
+  return out;
+}
+
+async function getJson<T>(url: string, auth: AuthHeadersConfig): Promise<T> {
+  const res = await fetch(url, { headers: headers(auth), cache: "no-store" });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`HTTP ${res.status}${text ? `: ${text.slice(0, 200)}` : ""}`);
+  }
+  return (await res.json()) as T;
+}
+
+/** 可见场站与组织。返回混着两者，用 `energyIsSite` 区分。 */
+export function fetchPlatformSites(auth: AuthHeadersConfig): Promise<TbVisibleSitesResponse> {
+  return getJson<TbVisibleSitesResponse>("/api/energy/visible-sites", auth);
+}
+
+/** 某场站下的设备（单页）。 */
+export function fetchPlatformDevices(
+  auth: AuthHeadersConfig,
+  siteId: string,
+  options: { nameFilter?: string; pageSize?: number; page?: number } = {},
+): Promise<TbSiteDevicesResponse> {
+  const search = new URLSearchParams({ siteId });
+  if (options.nameFilter?.trim()) search.set("nameFilter", options.nameFilter.trim());
+  search.set("pageSize", String(options.pageSize ?? 500));
+  search.set("page", String(options.page ?? 0));
+  return getJson<TbSiteDevicesResponse>(`/api/energy/site-devices?${search.toString()}`, auth);
+}
+
+/**
+ * 某场站下的**全部**设备（自动翻页）。
+ *
+ * <h3>为什么不能只调一次</h3>
+ * `/api/energy/site-devices` 是分页接口：`pageSize` 只是「这一页取多少」，
+ * 超出部分靠 `hasNext` 指示还有下一页（`totalElements` 是后端扫完后的真实总数）。
+ * 之前面板固定 `pageSize: 500` 且只取一页 —— 设备超过 500 台的场站会**静默只显示前 500 台**，
+ * 既没有报错也没有「还有更多」的提示，用户会以为这个场站就这么点设备。
+ *
+ * <p>写法与 3D 侧 `listSiteDeviceIds`（`packages/data-adapter/src/list-realtime.ts`）对齐：
+ * 小页 + 硬上限防死循环，避免后端 `hasNext` 恒为真时把浏览器拖死。
+ *
+ * <p>返回结构保持与 {@link fetchPlatformDevices} 一致，`data` 换成合并后的全量，
+ * `totalElements` 仍是后端给的真实总数（**不要用 `data.length` 顶替**），
+ * `truncated` 表示后端自身的扫描上限被触发（与分页无关，两者都要如实透出）。
+ */
+export async function fetchAllPlatformDevices(
+  auth: AuthHeadersConfig,
+  siteId: string,
+  options: { nameFilter?: string; pageSize?: number } = {},
+): Promise<TbSiteDevicesResponse> {
+  const pageSize = options.pageSize ?? 200;
+  /* 硬上限：50 × 200 = 10000 台。到顶仍 hasNext 就是异常数据，宁可截断也不无限循环。 */
+  const MAX_PAGES = 50;
+  const merged: TbSiteDevice[] = [];
+  let totalElements = 0;
+  let truncated = false;
+  let hasNext = false;
+
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const payload = await fetchPlatformDevices(auth, siteId, {
+      nameFilter: options.nameFilter,
+      pageSize,
+      page,
+    });
+    merged.push(...(payload.data ?? []));
+    /* 后端每页都会回同一个total；取最后一次即可，但空页时不覆盖（避免 undefined → 0）。 */
+    if (typeof payload.totalElements === "number") totalElements = payload.totalElements;
+    if (payload.truncated) truncated = true;
+    hasNext = payload.hasNext === true;
+    if (!hasNext) break;
+  }
+
+  return { siteId, data: merged, totalElements, hasNext, truncated };
+}
+
+/** 场站声明的能源品种及指标位号。 */
+export function fetchPlatformMetricParams(
+  auth: AuthHeadersConfig,
+  siteId: string,
+): Promise<TbMetricParamsResponse> {
+  const search = new URLSearchParams({ siteId, energyOnly: "true" });
+  return getJson<TbMetricParamsResponse>(`/api/energy/metric-params?${search.toString()}`, auth);
+}
+
+/**
+ * 场站下的分组清单。
+ *
+ * `viewType` 决定按哪个维度切：`item` 用能分项 / `area` 区域 /
+ * `nature` 用能性质 / `space` 空间位置。物理结构视图没有分组维度，
+ * 返回的 `dimension` 是 false 且 `options` 为空 —— 调用方据此隐藏分组下拉。
+ */
+export function fetchPlatformScopeOptions(
+  auth: AuthHeadersConfig,
+  siteId: string,
+  viewType = "item",
+): Promise<TbScopeOptionsResponse> {
+  const search = new URLSearchParams({ siteId, viewType });
+  return getJson<TbScopeOptionsResponse>(
+    `/api/energy/topologies/scope-options?${search.toString()}`,
+    auth,
+  );
+}
+
+/**
+ * 某个分组（资产子树）下的设备。
+ *
+ * <h3>为什么用通用关系接口而不是 site-devices</h3>
+ * 后端的 `/api/energy/site-devices` 只支持按**场站**过滤，没有分组参数。
+ * 而 TB 内核的关系查询天然就是按资产树组织的：
+ *
+ *   GET /api/relations/info/from/ASSET/{groupId}
+ *   → [{ type: "Contains", to: { entityType: "DEVICE", id } }, …]
+ *
+ * 用它取到设备 id，再在已拉到的场站设备清单里按 id 筛 ——
+ * **不需要改 Java**，也不必为分组单独加端点。
+ *
+ * @param groupId 分组的资产 id（来自 {@link fetchPlatformScopeOptions}）
+ * @param candidates 该场站下的设备清单（通常是 `fetchPlatformDevices` 的结果）
+ */
+export async function filterDevicesByGroup(
+  auth: AuthHeadersConfig,
+  groupId: string,
+  candidates: TbSiteDevice[],
+): Promise<TbSiteDevice[]> {
+  const relations = await getJson<TbRelationInfo[]>(
+    `/api/relations/info/from/ASSET/${groupId}`,
+    auth,
+  );
+  const ids = new Set(
+    relations
+      .filter((r) => (r.to?.entityType ?? "") === "DEVICE" && r.to?.id)
+      .map((r) => r.to!.id!),
+  );
+  return candidates.filter((device) => ids.has(device.id));
+}

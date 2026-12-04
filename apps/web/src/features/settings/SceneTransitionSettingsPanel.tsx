@@ -2,16 +2,19 @@ import { Button, Card, Drawer, Input, InputNumber, Modal, Select, Slider, Space,
 import { useEffect, useMemo, useState } from "react";
 import { SciFiSceneTransition } from "../scene-runtime/SciFiSceneTransition";
 import { SmartAssemblyCanvas } from "../scene-runtime/SmartAssemblyCanvas";
+import { CityFogCanvas } from "../scene-runtime/CityFogCanvas";
 import {
   SX5H_CAMPUS_INSTANCE_ID,
   SX5H_CHILLER_INSTANCE_ID,
 } from "../../services/scene/baseline-customer-scenes";
 import {
   TRANSITION_CONFIG_EVENT,
+  BUILTIN_TRANSITION_ANIMATIONS,
   cloneTransitionAsCustom,
   createBlankCustomTransition,
   fetchRemoteTransitionConfig,
   getAllTransitionAnimations,
+  isCityDomain,
   normalizeAnimationSpec,
   readCachedTransitionConfig,
   saveRemoteTransitionConfig,
@@ -143,7 +146,8 @@ export function SceneTransitionSettingsPanel(props: {
       const normalized = normalizeAnimationSpec({
         ...parsed,
         id:
-          parsed.id && !["env-monitoring", "factory-energy", "hvac-system"].includes(parsed.id)
+          parsed.id &&
+          !BUILTIN_TRANSITION_ANIMATIONS.some((b) => b.id === parsed.id)
             ? parsed.id
             : `custom-import-${Date.now().toString(36)}`,
         builtin: false,
@@ -355,7 +359,11 @@ export function SceneTransitionSettingsPanel(props: {
                 }}
               >
                 <div style={{ position: "relative", height: 196, width: "100%", overflow: "hidden" }}>
-                  <SmartAssemblyCanvas spec={anim} progress={0.68} loopPreview />
+                  {isCityDomain(anim.domain) ? (
+                    <CityFogCanvas spec={anim} progress={0.68} loopPreview />
+                  ) : (
+                    <SmartAssemblyCanvas spec={anim} progress={0.68} loopPreview />
+                  )}
                   <div
                     style={{
                       position: "absolute",
@@ -477,7 +485,7 @@ export function SceneTransitionSettingsPanel(props: {
       <Drawer
         title={isEditingExisting ? `编辑过场动画 · ${draftSpec.name}` : "✨ 新增电影级 3D 智能装配过场动画"}
         placement="right"
-        width={660}
+        size={660}   /* antd 6：width 已废弃，size 接受 number/string */
         open={editorOpen}
         onClose={() => setEditorOpen(false)}
         extra={
@@ -499,7 +507,11 @@ export function SceneTransitionSettingsPanel(props: {
               position: "relative",
             }}
           >
-            <SmartAssemblyCanvas spec={draftSpec} progress={0.72} loopPreview />
+            {isCityDomain(draftSpec.domain) ? (
+              <CityFogCanvas spec={draftSpec} progress={0.72} loopPreview />
+            ) : (
+              <SmartAssemblyCanvas spec={draftSpec} progress={0.72} loopPreview />
+            )}
             <div
               style={{
                 position: "absolute",
@@ -512,7 +524,9 @@ export function SceneTransitionSettingsPanel(props: {
                 fontSize: 11,
               }}
             >
-              WebGL2 60FPS 实时编排预览 · {draftSpec.name}
+              {isCityDomain(draftSpec.domain)
+                ? `城市破雾激光实时编排预览 · ${draftSpec.name}`
+                : `WebGL2 60FPS 实时编排预览 · ${draftSpec.name}`}
             </div>
           </div>
 
@@ -535,6 +549,9 @@ export function SceneTransitionSettingsPanel(props: {
                   { value: "env", label: "环境检测（激光雷达高塔 + 4 座洁净采样舱）" },
                   { value: "factory", label: "工厂节能（柔性智造单元 + 液冷储能电池舱）" },
                   { value: "hvac", label: "空调系统（蓝橙冷热干管 + 6 台涡旋热泵矩阵）" },
+                  { value: "city-rift", label: "城市破雾（S 型曲率激光裂隙）" },
+                  { value: "city-arc", label: "城市破雾（双股蛇形电弧）" },
+                  { value: "city-vortex", label: "城市破雾（中心波瓣扩散）" },
                   { value: "custom", label: "通用 AIoT 模块化孪生集群" },
                 ]}
               />

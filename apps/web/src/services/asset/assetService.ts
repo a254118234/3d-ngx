@@ -1,6 +1,7 @@
 import type { ModelAsset, ModelAssetType } from "@idt/shared-types";
 import { db, type StoredAsset } from "../storage/db";
 import { createId } from "../../utils/id";
+import { assetUrl } from "../../config/asset-base";
 
 const URL_CACHE = new Map<string, string>();
 
@@ -192,7 +193,15 @@ export async function readAssetBuffer(id: string): Promise<ArrayBuffer> {
   if (stored?.blob) return stored.blob.arrayBuffer();
   if (stored?.url) {
     const cleanUrl = stored.url.split("#")[0] ?? stored.url;
-    const res = await fetch(cleanUrl);
+    /*
+     * 基址只在这里拼（2026-12-04）。
+     *
+     * <p>`stored.url` 是存进 IndexedDB 的**站点相对路径**（可能是 /models/…，
+     * 也可能是平台给的 /api/energy/topology-assets?…）。
+     * 存储保持相对，fetch 时才基址 —— 这样搬去 COS 不用重写存量数据。
+     * `assetUrl` 只改写白名单前缀，`/api/…` 原样返回。
+     */
+    const res = await fetch(assetUrl(cleanUrl));
     if (!res.ok) throw new Error("下载模型失败");
     return res.arrayBuffer();
   }
@@ -201,7 +210,7 @@ export async function readAssetBuffer(id: string): Promise<ArrayBuffer> {
 
 export async function importPublicModel(url: string, name: string): Promise<StoredAsset> {
   const cleanUrl = url.split("#")[0] ?? url;
-  const res = await fetch(cleanUrl);
+  const res = await fetch(assetUrl(cleanUrl));
   if (!res.ok) throw new Error(`无法加载示例模型：${cleanUrl}`);
   const blob = await res.blob();
   const extMatch = /\.(glb|gltf|splat|ply|sog|ksplat)$/i.exec(cleanUrl);

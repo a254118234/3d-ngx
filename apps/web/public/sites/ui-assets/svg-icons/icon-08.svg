@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="184" height="88" viewBox="0 0 184 88">
+  <defs>
+    <linearGradient id="linear-gradient" x1="0.731" y1="0.978" x2="0.632" y2="0.079" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#fcfcfe"/>
+      <stop offset="1" stop-color="#e7eef8"/>
+    </linearGradient>
+    <filter id="矩形_10799" x="0" y="0" width="184" height="88" filterUnits="userSpaceOnUse">
+      <feOffset dy="4" input="SourceAlpha"/>
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feFlood flood-color="#154097" flood-opacity="0.051"/>
+      <feComposite operator="in" in2="blur"/>
+      <feComposite in="SourceGraphic"/>
+    </filter>
+  </defs>
+  <g transform="matrix(1, 0, 0, 1, 0, 0)" filter="url(#矩形_10799)">
+    <rect id="矩形_10799-2" data-name="矩形 10799" width="160" height="64" rx="4" transform="translate(12 8)" fill="url(#linear-gradient)"/>
+  </g>
+</svg>

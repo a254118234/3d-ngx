@@ -9,7 +9,10 @@
     "build": "pnpm --filter @idt/web build",
     "preview": "pnpm --filter @idt/web preview",
     "test": "pnpm --filter @idt/web test",
-    "typecheck": "pnpm --filter @idt/web typecheck"
+    "typecheck": "pnpm --filter @idt/hmi-core build:types && pnpm --filter @idt/web typecheck",
+    "build:types": "pnpm --filter @idt/hmi-core build:types",
+    "sync:static": "node scripts/sync-static-assets.mjs",
+    "sync:static:apply": "node scripts/sync-static-assets.mjs --apply"
   },
   "engines": {
     "node": ">=20"

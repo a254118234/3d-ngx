@@ -7,3 +7,13 @@ apps/web/dist/
 150-server-skill/
 apps/web/public/models/*.splat
 apps/web/public/models/*.ply
+
+# hmi-core 的类型声明产物（pnpm -F @idt/hmi-core build:types 生成）
+packages/hmi-core/types/
+
+# 本地环境变量（含平台地址，不入库）
+.env.local
+*.local
+
+# TypeScript 增量构建缓存（产物，不入库）
+*.tsbuildinfo

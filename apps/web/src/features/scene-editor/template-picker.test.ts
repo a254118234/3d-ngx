@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SceneTemplateCard } from "@idt/data-adapter";
+import { getBuiltinScreenTemplate, type SceneTemplateCard } from "@idt/data-adapter";
 import {
   BUILTIN_LAYOUT_PREFIX,
   builtinLayoutCards,
@@ -25,11 +25,19 @@ const card = (over: Partial<SceneTemplateCard> = {}): SceneTemplateCard => ({
 });
 
 describe("resolveLayoutForSceneTemplate", () => {
-  it("★ 热泵类模板 → 天骄冷热站布局（按名称匹配）", () => {
+  it("★ 热泵类模板 → 热泵机组布局（按名称匹配）", () => {
     const choice = resolveLayoutForSceneTemplate(card({ name: "热泵机组监控模板" }));
     expect(choice.layoutId).toBe("tianjiao-heat-pump");
     expect(choice.matchedBy).toBe("keyword");
-    expect(choice.note).toContain("天骄冷热站");
+    /*
+     * note 里写的是**模板当前的名字**（模板 2026-11-28 从「天骄冷热站」
+     * 改名为「风冷热泵冷热机柜组标准版」）。这里从模板本身取名字再断言，
+     * 而不是硬编码 —— 否则每次改名都要回来改测试，而它真正要验的是
+     * 「note 告诉用户匹配到了哪个布局」。
+     */
+    const tplName = getBuiltinScreenTemplate("tianjiao-heat-pump")?.name ?? "";
+    expect(tplName).not.toBe("");
+    expect(choice.note).toContain(tplName);
   });
 
   it("★ 套装是英文也能匹配（hvac-hud-v1）", () => {

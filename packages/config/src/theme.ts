@@ -147,9 +147,17 @@ export function readStoredTheme(storage?: Storage | null): NgxThemeName {
   const store = storage === undefined ? defaultStorage() : storage;
   try {
     const raw = store?.getItem(NGX_THEME_STORAGE_KEY);
-    return raw === "dark" ? "dark" : "light";
+    /*
+     * 默认深色（2026-12-03 客户要求：默认就是深色主体，不要白屏切换）。
+     *
+     * 判据写成「只有明确存过 light 才亮」而不是「存过 dark 才暗」：
+     * 未存过（第一次访问）、存了 "system"、或脏数据，全部落到深色。
+     * ⚠️ 必须与 index.html 里那段内联脚本保持一致 —— 那边决定**首帧**，
+     * 这边决定 React 接管后的值；两边判据不同就会出现一次主题跳动。
+     */
+    return raw === "light" ? "light" : "dark";
   } catch {
-    return "light";
+    return "dark";
   }
 }
 

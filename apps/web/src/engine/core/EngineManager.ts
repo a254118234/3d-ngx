@@ -19,6 +19,7 @@ import {
 } from "../animation/track-mount";
 import { disposeSharedPicker } from "../interaction/PickingManager";
 import { convertSplatBufferToPlyBuffer, extractModelFileName, isGsplatPathOrName, stripUrlHash } from "../../utils/gsplat-converter";
+import { assetUrl } from "../../config/asset-base";
 
 export interface LoadedModel {
   url: string;
@@ -463,7 +464,20 @@ export class EngineManager {
     if (!app) throw new Error("引擎尚未初始化");
     const token = ++this.loadToken;
     this.disposeModel();
-    const cleanUrl = stripUrlHash(url);
+    /*
+     * 基址在这里拼一次，覆盖下面**全部**加载路径（2026-12-04）：
+     *   · GLB 走 `new Asset({url: cleanUrl})` —— PlayCanvas 自己发请求，
+     *     所以必须在构造 Asset 之前就拼好；
+     *   · gsplat 的 `.splat/.ksplat` 走 `fetch(cleanUrl)` 转 PLY；
+     *   · `.ply/.sog` 直接把 cleanUrl 交给 PlayCanvas。
+     *
+     * <p>传进来的 url 可能是 `/models/x.glb`（站点相对，需拼基址），
+     * 也可能是 `blob:` / `https://platform/…`（`assetUrl` 原样返回）。
+     *
+     * <p>`this.model.url` 仍存**原始** url：那是可移植的标识，
+     * 拿它当缓存 key 或回写文档时不能带 CDN 前缀。
+     */
+    const cleanUrl = assetUrl(stripUrlHash(url));
 
     if (isGsplatPathOrName(url)) {
       let gsplatLoadUrl = cleanUrl;

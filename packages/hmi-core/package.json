@@ -1,0 +1,88 @@
+{
+  "name": "@idt/hmi-core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "2D 工艺组态内核：模型、序列化、管线几何、导出。与 UI 框架无关，只依赖 React hook。",
+  "exports": {
+    "./model": {
+      "types": "./src/model.ts",
+      "import": "./src/model.ts"
+    },
+    "./assets": {
+      "types": "./src/assets.ts",
+      "import": "./src/assets.ts"
+    },
+    "./store": {
+      "types": "./src/store.ts",
+      "import": "./src/store.ts"
+    },
+    "./project-json": {
+      "types": "./src/project-json.ts",
+      "import": "./src/project-json.ts"
+    },
+    "./pipeline": {
+      "types": "./src/pipeline.ts",
+      "import": "./src/pipeline.ts"
+    },
+    "./animations": {
+      "types": "./src/animations.ts",
+      "import": "./src/animations.ts"
+    },
+    "./scene": {
+      "types": "./src/scene.ts",
+      "import": "./src/scene.ts"
+    },
+    "./export": {
+      "types": "./src/export/index.ts",
+      "import": "./src/export/index.ts"
+    },
+    "./draft": {
+      "types": "./src/draft.ts",
+      "import": "./src/draft.ts"
+    },
+    "./preview": {
+      "types": "./src/preview.ts",
+      "import": "./src/preview.ts"
+    },
+    "./asset-object": {
+      "types": "./src/asset-object.ts",
+      "import": "./src/asset-object.ts"
+    },
+    "./asset-fit": {
+      "types": "./src/asset-fit.ts",
+      "import": "./src/asset-fit.ts"
+    },
+    "./marquee": {
+      "types": "./src/marquee.ts",
+      "import": "./src/marquee.ts"
+    },
+    "./process-icons": {
+      "types": "./src/process-icons.ts",
+      "import": "./src/process-icons.ts"
+    },
+    "./ui-render": {
+      "types": "./src/ui-render.ts",
+      "import": "./src/ui-render.ts"
+    },
+    "./initial-project.json": {
+      "types": "./src/initial-project.json",
+      "import": "./src/initial-project.json"
+    }
+  },
+  "scripts": {
+    "build:types": "tsc -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "19.2.7",
+    "typescript": "5.9.3"
+  }
+}

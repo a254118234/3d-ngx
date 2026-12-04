@@ -1,0 +1,316 @@
+/**
+ * 2D 工艺组态工程的平台存储。
+ *
+ * <h3>为什么用「资产 + 服务端属性」而不是新加后端端点</h3>
+ * guard-server 的 TB 内核已经提供完整的通用资产 API：
+ *
+ *   POST   /api/asset                                           建资产
+ *   GET    /api/tenant/assets?pageSize=&page=                   列资产
+ *   POST   /api/plugins/telemetry/ASSET/{id}/attributes/...     写属性
+ *   GET    /api/plugins/telemetry/ASSET/{id}/values/attributes  读属性
+ *   DELETE /api/asset/{id}                                      删资产
+ *
+ * 工程 JSON 是「一张图 = 一个资产」，天然契合。走这条路**不需要改 Java**，
+ * 也不必为 2D 单开一套表 —— 而且权限、租户隔离、客户可见性全部继承平台既有规则。
+ *
+ * <h3>为什么工程 JSON 放 SERVER_SCOPE 属性而不是 additionalInfo</h3>
+ * `additionalInfo` 会随资产列表**全量返回**（列表页会拖到几十 MB）。
+ * 属性可以按需单读（`?keys=hmiProject`），列表只拿名字与元信息。
+ *
+ * <h3>大小上限</h3>
+ * 实测一张 1400×820 的工艺图工程 JSON 约 21KB。平台的单属性上限是
+ * 10MB（见 guard-server `EnergySceneMeta.MAX_ATTR_CHARS`），余量充足；
+ * 但仍在这里显式挡一道，避免超大工程悄悄写坏。
+ */
+
+import type { AuthHeadersConfig } from "@/core/vfsClient";
+
+/** 工程资产类型。与 guard-server 里其它自研资产用同一种命名风格。 */
+export const HMI_PROJECT_ASSET_TYPE = "hmi_project";
+
+/** 存工程 JSON 的属性键（SERVER_SCOPE）。 */
+const PROJECT_ATTR = "hmiProject";
+
+/** 单工程上限，与平台属性上限一致。 */
+const MAX_PROJECT_BYTES = 10 * 1024 * 1024;
+
+export interface HmiProjectSummary {
+  id: string;
+  /** 资产 label，即用户看到的图纸名。 */
+  name: string;
+  /** 资产 name（平台唯一名，可能带后缀）。 */
+  technicalName: string;
+  updatedTs: number | null;
+  /** 画布尺寸，来自 additionalInfo，列表页不需要读工程本体。 */
+  canvas?: { width: number; height: number } | null;
+  description?: string | null;
+  /**
+   * 这张图绑定的场站与分组（来自 additionalInfo）。
+   *
+   * <p>绑定信息**不写进工程 JSON** —— 那份 JSON 的契约是「能被原工艺站打开」，
+   * 加字段就破坏了。它跟着平台资产走。
+   */
+  binding?: {
+    siteId: string;
+    siteName: string;
+    groupId: string;
+    groupName: string;
+    viewType: string;
+  } | null;
+}
+
+interface TbAsset {
+  id: { id: string };
+  name: string;
+  label?: string | null;
+  createdTime?: number;
+  additionalInfo?: {
+    canvas?: { width: number; height: number };
+    description?: string;
+    updatedTs?: number;
+    siteId?: string;
+    siteName?: string;
+    groupId?: string;
+    groupName?: string;
+    viewType?: string;
+  } | null;
+}
+
+interface TbAssetPage {
+  data: TbAsset[];
+  totalElements: number;
+  hasNext: boolean;
+}
+
+function headers(auth: AuthHeadersConfig, json = false): Record<string, string> {
+  const out: Record<string, string> = {
+    "X-TB-Role": auth.role,
+    "X-TB-Tenant-Id": auth.tenantId,
+    "X-TB-Actor": auth.actor,
+  };
+  if (json) out["Content-Type"] = "application/json";
+  if (auth.token) out["X-Authorization"] = `Bearer ${auth.token}`;
+  if (auth.customerId) out["X-TB-Customer-Id"] = auth.customerId;
+  return out;
+}
+
+async function call<T>(url: string, init: RequestInit, auth: AuthHeadersConfig): Promise<T> {
+  const res = await fetch(url, {
+    ...init,
+    headers: { ...headers(auth, init.body !== undefined), ...(init.headers as Record<string, string>) },
+    cache: "no-store",
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    /* 不把平台原始报错直接抛给用户，但保留状态码便于定位。 */
+    let detail = "";
+    try {
+      detail = (JSON.parse(text) as { message?: string }).message ?? "";
+    } catch {
+      /* 非 JSON 就不带细节 */
+    }
+    throw new Error(`平台返回 HTTP ${res.status}${detail ? `：${detail}` : ""}`);
+  }
+  return (text ? JSON.parse(text) : null) as T;
+}
+
+/** 列出本租户的全部工艺图工程（按更新时间倒序由平台保证）。 */
+export async function listHmiProjects(auth: AuthHeadersConfig): Promise<HmiProjectSummary[]> {
+  const out: HmiProjectSummary[] = [];
+  /* 平台分页最大 1000；工艺图数量远小于此，但仍按 hasNext 循环以防万一。 */
+  for (let page = 0; page < 10; page += 1) {
+    const res = await call<TbAssetPage>(
+      `/api/tenant/assets?pageSize=100&page=${page}`,
+      { method: "GET" },
+      auth,
+    );
+    for (const asset of res.data) {
+      /* ★ 平台没有按 type 过滤的参数，只能客户端筛 —— 但不能因此假定
+         「拿到的都是工艺图」，否则会把别的资产画进列表。 */
+      if ((asset as unknown as { type?: string }).type !== HMI_PROJECT_ASSET_TYPE) continue;
+      out.push({
+        id: asset.id.id,
+        name: asset.label || asset.name,
+        technicalName: asset.name,
+        updatedTs: asset.additionalInfo?.updatedTs ?? asset.createdTime ?? null,
+        canvas: asset.additionalInfo?.canvas ?? null,
+        description: asset.additionalInfo?.description ?? null,
+        binding: asset.additionalInfo?.siteId
+          ? {
+              siteId: asset.additionalInfo.siteId,
+              siteName: asset.additionalInfo.siteName ?? "",
+              groupId: asset.additionalInfo.groupId ?? "",
+              groupName: asset.additionalInfo.groupName ?? "",
+              viewType: asset.additionalInfo.viewType ?? "item",
+            }
+          : null,
+      });
+    }
+    if (!res.hasNext) break;
+  }
+  return out;
+}
+
+/** 读一张图的工程 JSON。返回 `unknown` 由调用方的 `parseProject` 校验。 */
+export async function loadHmiProject(auth: AuthHeadersConfig, assetId: string): Promise<unknown> {
+  const rows = await call<{ key: string; value: unknown }[]>(
+    `/api/plugins/telemetry/ASSET/${assetId}/values/attributes/SERVER_SCOPE?keys=${PROJECT_ATTR}`,
+    { method: "GET" },
+    auth,
+  );
+  const found = rows.find((r) => r.key === PROJECT_ATTR);
+  if (!found) throw new Error("这张图纸还没有保存过内容（缺少 hmiProject 属性）");
+  return found.value;
+}
+
+/**
+ * 只读一张图的绑定（不拉工程本体）。
+ *
+ * <h3>为什么需要单独一个函数</h3>
+ * 从 URL 直进 `/studio/hmi/:hmiId` 时，工程 JSON 和绑定信息是**两个地方**：
+ * 工程在 `SERVER_SCOPE` 属性里，绑定在 `additionalInfo` 里。
+ * `loadHmiProject` 只读前者 —— 如果自动加载不另外拉一次后者，
+ * 从外部链接进来时「平台」面板就不知道该切到哪个场站/分组
+ * （实测会停在默认场站、分组为空）。
+ *
+ * <p>不直接复用 `listHmiProjects` 找：那要翻页拿全量资产，为了一个 id 不值。
+ */
+export async function loadHmiProjectBinding(
+  auth: AuthHeadersConfig,
+  assetId: string,
+): Promise<NonNullable<HmiProjectSummary["binding"]> | null> {
+  try {
+    const asset = await call<TbAsset>(`/api/asset/${assetId}`, { method: "GET" }, auth);
+    const ai = asset.additionalInfo;
+    if (!ai?.siteId) return null;
+    return {
+      siteId: ai.siteId,
+      siteName: ai.siteName ?? "",
+      groupId: ai.groupId ?? "",
+      groupName: ai.groupName ?? "",
+      viewType: ai.viewType ?? "item",
+    };
+  } catch {
+    /* 取不到绑定不该让「打开图纸」失败 —— 图照样打开，只是面板停在默认场站 */
+    return null;
+  }
+}
+
+export interface SaveHmiProjectInput {
+  /** 已有资产 id；为空时新建。 */
+  assetId?: string | null;
+  /** 用户可见的图纸名。 */
+  name: string;
+  description?: string;
+  /** 序列化后的工程对象。 */
+  project: unknown;
+  canvas: { width: number; height: number };
+  /** 这张图绑定的场站与分组。空串表示未绑定。 */
+  binding?: {
+    siteId: string;
+    siteName: string;
+    groupId: string;
+    groupName: string;
+    viewType: string;
+  };
+}
+
+export interface SaveHmiProjectResult {
+  id: string;
+  /** true = 新建，false = 覆盖已有。 */
+  created: boolean;
+}
+
+/**
+ * 保存工程。先写属性，再回填元信息（canvas / updatedTs）到 additionalInfo。
+ *
+ * <p>顺序有讲究：**属性先成功**才算保存成功。若反过来先写 additionalInfo、
+ * 属性失败，列表里就会出现一张「有名字、点开没内容」的空图 —— 比直接报错更糟。
+ */
+export async function saveHmiProject(
+  auth: AuthHeadersConfig,
+  input: SaveHmiProjectInput,
+): Promise<SaveHmiProjectResult> {
+  const payload = JSON.stringify(input.project ?? {});
+  const bytes = new TextEncoder().encode(payload).length;
+  if (bytes > MAX_PROJECT_BYTES) {
+    throw new Error(`工程太大（${(bytes / 1024 / 1024).toFixed(1)} MB），平台单属性上限 10 MB`);
+  }
+
+  let assetId = input.assetId ?? "";
+  let created = false;
+
+  if (!assetId) {
+    const asset = await call<TbAsset>(
+      "/api/asset",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          name: input.name,
+          label: input.name,
+          type: HMI_PROJECT_ASSET_TYPE,
+        }),
+      },
+      auth,
+    );
+    assetId = asset.id.id;
+    created = true;
+  }
+
+  /* ① 工程本体 —— 这是「保存成功」的判据 */
+  await call<unknown>(
+    `/api/plugins/telemetry/ASSET/${assetId}/attributes/SERVER_SCOPE`,
+    { method: "POST", body: JSON.stringify({ [PROJECT_ATTR]: input.project }) },
+    auth,
+  );
+
+  /*
+   * ② 元信息（画布尺寸 / 说明 / 更新时间）。
+   *
+   * ⚠ 平台的 `POST /api/asset` 是**全量覆盖**，不是 patch：
+   * 只带 id+name+additionalInfo 会把 tenantId / assetProfileId / version
+   * 一起清掉（实测会让资产从列表里消失）。所以必须先 GET 完整对象再合并。
+   *
+   * 这一步失败**不判为保存失败** —— 工程本体已经落库，用户重开就能看到内容；
+   * 只是列表里少了更新时间而已。
+   */
+  try {
+    const current = await call<TbAsset>(`/api/asset/${assetId}`, { method: "GET" }, auth);
+    await call<TbAsset>(
+      "/api/asset",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          ...current,
+          label: input.name,
+          additionalInfo: {
+            ...(current.additionalInfo ?? {}),
+            canvas: input.canvas,
+            description: input.description ?? current.additionalInfo?.description ?? "",
+            updatedTs: Date.now(),
+            /* 绑定信息：图纸画的是哪个场站/分组下的设备 */
+            ...(input.binding
+              ? {
+                  siteId: input.binding.siteId,
+                  siteName: input.binding.siteName,
+                  groupId: input.binding.groupId,
+                  groupName: input.binding.groupName,
+                  viewType: input.binding.viewType,
+                }
+              : {}),
+          },
+        }),
+      },
+      auth,
+    );
+  } catch {
+    /* 见上：不影响「工程已保存」这个结论 */
+  }
+
+  return { id: assetId, created };
+}
+
+/** 删除一张图（连同资产与属性一起）。 */
+export async function deleteHmiProject(auth: AuthHeadersConfig, assetId: string): Promise<void> {
+  await call<unknown>(`/api/asset/${assetId}`, { method: "DELETE" }, auth);
+}
