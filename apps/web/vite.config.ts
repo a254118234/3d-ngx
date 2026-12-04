@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   /*
    * 后端只有一个：guard-server。
    *
@@ -41,7 +41,26 @@ export default defineConfig(({ mode }) => {
     },
   };
 
+  /*
+   * 部署子路径（2026-12-04）。
+   *
+   * <p>3d-ngx 现在通过 nginx（energy-static）挂在 `/ngx/` 下，
+   * 接口仍调 guard-server 的 `/api`。
+   * 构建时必须让 Vite 把所有资源引用（`/assets/*.js`、`/models/*.glb` 等）
+   * 都带上 `/ngx/` 前缀，否则线上全部 404。
+   *
+   * <p>★ 为什么 dev 仍是 `/`：
+   * 开发者习惯 `http://localhost:5173/`。若 dev 也套 `/ngx/`，
+   * 每个页面 URL 都多一层，且 vite proxy 的 `/api` 规则还要跟着调。
+   * 两者不一致的风险已经由 `asset-base.ts` 读 `BASE_URL` 消除了 ——
+   * 它跟着 Vite 走，dev 得到空串（不改写）、构建得到 `/ngx`。
+   *
+   * <p>`VITE_BASE_PATH` 可覆盖（交付到别的路径时用）。
+   */
+  const basePath = env.VITE_BASE_PATH || (command === "build" ? "/ngx/" : "/");
+
   return {
+    base: basePath,
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
