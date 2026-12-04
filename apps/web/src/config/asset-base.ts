@@ -83,7 +83,25 @@ function prefixEnvName(prefix: string): string {
 
 /** 全局基址。 */
 export function assetBaseUrl(): string {
-  return normalizeBase(readEnv("VITE_ASSET_BASE"));
+  /*
+   * 优先级：VITE_ASSET_BASE（显式指定，如 COS）> Vite 的 BASE_URL（部署子路径）。
+   *
+   * <p>`BASE_URL` 由 Vite 根据 `base` 配置自动注入：
+   * dev 时为 `/`，`base: "/ngx/"` 构建后为 `/ngx/`。
+   *
+   * <p>★ 为什么必须读它（2026-12-04）：
+   * 3d-ngx 现在通过 nginx 挂在 `/ngx/` 子路径下（静态由 energy-static 直出，
+   * 接口仍走 guard-server 的 `/api`），
+   * `public/models/*.glb` 实际由服务器从 `/ngx/models/…` 提供。
+   * 而本模块拼出的是 `/models/…` 这种**绝对路径**，Vite 不会自动加 base ——
+   * 不读 BASE_URL 的话，所有模型、图片、模板包在子路径部署下全部 404，
+   * 且开发环境完全看不出问题（dev 的 base 就是 `/`）。
+   */
+  const explicit = normalizeBase(readEnv("VITE_ASSET_BASE"));
+  if (explicit) return explicit;
+  const viteBase = normalizeBase(readEnv("BASE_URL"));
+  /* `/` 归一后是空串，正好表示「不改写」 */
+  return viteBase;
 }
 
 /** 某个前缀的基址：分桶变量优先，其次全局，最后空（= 站点相对）。 */
