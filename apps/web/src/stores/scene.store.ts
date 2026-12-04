@@ -2,6 +2,7 @@
 import { create } from "zustand";
 import type { ParsedHmiScene, SceneDocument, SceneEntity } from "@idt/shared-types";
 import {
+  EMPTY_WIDGET_LAYOUT,
   getConnectedGuardClient,
   resolveSceneBindings,
   resolveSceneWidgets,
@@ -136,9 +137,15 @@ export const useSceneStore = create<SceneState>((set, get) => ({
           if (bindings.source === "platform" && bindings.document.bindings.length > 0) {
             document = { ...document, bindings: bindings.document.bindings };
           }
+          /*
+           * 兜底用 `EMPTY_WIDGET_LAYOUT` 而不是就地写字面量：
+           * 后者缺 `dataSources` 等可选字段，会让 `widgets.document` 推断成
+           * 「SceneWidgetLayout | 字面量」的联合，下游访问 `.dataSources` 直接报错。
+           * 用包内常量后形状与服务端返回一致（2026-12-03 修）。
+           */
           const widgets = await resolveSceneWidgets(client, topologyId, undefined, undefined, sceneId).catch(() => ({
             source: "empty" as const,
-            document: { schemaVersion: "1.0.0" as const, widgets: [] },
+            document: EMPTY_WIDGET_LAYOUT,
           }));
           sceneWidgets = widgets.document;
           /*

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   studioApi,
   type AuthHeadersConfig,
@@ -148,6 +148,50 @@ export function StudioLoginGate({ onAuthenticated }: StudioLoginGateProps) {
 
 type ConsoleTab = "customers" | "customer-dashboards" | "templates" | "settings";
 
+/*
+ * 「运营配置」子页共用的样式。
+ * 写成常量而不是在 JSX 里重复内联对象：三块表单字段多，
+ * 重复内联很容易改一处漏两处（比如输入框背景不一致）。
+ */
+const CONFIG_CARD: React.CSSProperties = {
+  maxWidth: 560,
+  background: "#0f172a",
+  border: "1px solid #1e293b",
+  borderRadius: 12,
+  padding: 20,
+  display: "flex",
+  flexDirection: "column",
+  gap: 12,
+};
+const CONFIG_HINT: React.CSSProperties = {
+  fontSize: 11,
+  color: "#94a3b8",
+  margin: 0,
+  lineHeight: 1.6,
+};
+const CONFIG_FIELD: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 4 };
+const CONFIG_LABEL: React.CSSProperties = { fontSize: 11, color: "#94a3b8" };
+const CONFIG_INPUT: React.CSSProperties = {
+  width: "100%",
+  padding: "8px 10px",
+  background: "#020617",
+  border: "1px solid #334155",
+  borderRadius: 6,
+  color: "#f8fafc",
+  fontSize: 13,
+};
+const CONFIG_SAVE: React.CSSProperties = {
+  alignSelf: "flex-start",
+  marginTop: 4,
+  background: "#16a34a",
+  color: "#fff",
+  border: "none",
+  borderRadius: 6,
+  padding: "8px 20px",
+  fontWeight: 600,
+  cursor: "pointer",
+};
+
 interface TenantConsolePanelProps {
   auth: AuthHeadersConfig;
   displayName: string;
@@ -169,10 +213,21 @@ export function TenantConsolePanel({
   const [dashboards, setDashboards] = useState<DashboardSummary[]>([]);
   const [sceneCatalog, setSceneCatalog] = useState<SceneCatalogItem[]>([]);
   const [settings, setSettings] = useState<TenantSettings>({
+    llm_provider: "deepseek",
     llm_base_url: "https://api.deepseek.com/v1",
     llm_api_key: "",
     llm_model: "deepseek-chat",
+    weather_provider: "qweather",
+    qweather_enabled: true,
+    qweather_api_host: "https://devapi.qweather.com",
+    qweather_api_key: "",
   });
+  /*
+   * 「运营配置」内部的子菜单。
+   * 原来是一整页堆在一起（过场动画 + 大模型），加上气象就是三块，
+   * 全铺开太长且容易漏改，所以拆成三个子页。
+   */
+  const [configTab, setConfigTab] = useState<"transition" | "llm" | "weather">("transition");
   const [notice, setNotice] = useState<string>("");
 
   // Create Wizard modal state
@@ -254,8 +309,16 @@ export function TenantConsolePanel({
   };
 
   const handleSaveSettings = async () => {
-    await studioApi.updateTenantSettings(settings, auth);
-    setNotice("✓ 系统大模型设置已持久化保存");
+    /*
+     * 必须捕获：`updateTenantSettings` 现在会因「拿不到真实租户 id」而抛错，
+     * 不捕获就是 unhandled rejection —— 用户点了保存，界面没任何反馈。
+     */
+    try {
+      await studioApi.updateTenantSettings(settings, auth);
+      setNotice("✓ 运营配置已保存到平台（TENANT / SERVER_SCOPE）");
+    } catch (error) {
+      setNotice(`✗ 保存失败：${error instanceof Error ? error.message : String(error)}`);
+    }
   };
 
   return (
@@ -276,7 +339,7 @@ export function TenantConsolePanel({
         {[
           { key: "customers" as const, label: "🏢 客户管理", active: tab === "customers" || tab === "customer-dashboards" },
           { key: "templates" as const, label: "📦 模板库", active: tab === "templates" },
-          { key: "settings" as const, label: "⚙ 系统设置", active: tab === "settings" },
+          { key: "settings" as const, label: "⚙ 运营配置", active: tab === "settings" },
         ].map((item) => (
           <button
             key={item.key}
@@ -498,54 +561,172 @@ export function TenantConsolePanel({
 
         {tab === "settings" && (
           <section>
-            <div style={{ marginBottom: 20 }}>
-              <h2 style={{ fontSize: 20, margin: 0 }}>系统基础设置</h2>
+            <div style={{ marginBottom: 18 }}>
+              <h2 style={{ fontSize: 20, margin: 0 }}>运营配置</h2>
               <p style={{ fontSize: 12, color: "#94a3b8", marginTop: 4 }}>
-                统一配置进入/切换三维场景的 3 秒科技感 AIoT 智能装配过场动画（内置环境检测、工厂节能、空调系统 3 套主题，支持全屏预览与无限新增）以及 AI 双轨大模型接口。
+                租户级运营参数：入场/切换场景的过场动画、AI 大模型网关、实时气象接口。
+                全部存在平台的 <code>TENANT / SERVER_SCOPE</code> 属性里，不依赖任何外部后端。
               </p>
             </div>
-            <div style={{ marginBottom: 22 }}>
+
+            {/* 子菜单：三块配置分页展示，避免一整页堆到底 */}
+            <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+              {([
+                { key: "transition" as const, icon: "🎬", label: "加载动画" },
+                { key: "llm" as const, icon: "🤖", label: "AI 模型" },
+                { key: "weather" as const, icon: "🌤", label: "和风天气" },
+              ]).map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setConfigTab(item.key)}
+                  style={{
+                    border: `1px solid ${configTab === item.key ? "#38bdf8" : "#334155"}`,
+                    background: configTab === item.key ? "rgba(2,132,199,0.22)" : "#0f172a",
+                    color: configTab === item.key ? "#7dd3fc" : "#cbd5e1",
+                    borderRadius: 8,
+                    padding: "8px 14px",
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  {item.icon} {item.label}
+                </button>
+              ))}
+            </div>
+
+            {configTab === "transition" && (
               <SceneTransitionSettingsPanel
                 darkMode
                 extraAuthHeaders={auth.token ? { "X-Authorization": `Bearer ${auth.token}` } : undefined}
               />
-            </div>
-            <div style={{ maxWidth: 540, background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12, padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
-              <div style={{ fontWeight: 700, color: "#c084fc" }}>AI 双轨构建大模型配置</div>
-              <div>
-                <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>API Base URL</div>
-                <input
-                  value={settings.llm_base_url}
-                  onChange={(e) => setSettings({ ...settings, llm_base_url: e.target.value })}
-                  style={{ width: "100%", padding: "8px 10px", background: "#020617", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }}
-                />
+            )}
+
+            {configTab === "llm" && (
+              <div style={CONFIG_CARD}>
+                <div style={{ fontWeight: 700, color: "#c084fc", marginBottom: 4 }}>AI 大模型网关</div>
+                <p style={CONFIG_HINT}>
+                  兼容 DeepSeek / OpenAI 接口。支持 <code>测试连通性</code> 需要在后端提供代理端点，
+                  当前 guard-server 未提供 —— 保存本身不受影响。
+                </p>
+
+                <div style={CONFIG_FIELD}>
+                  <div style={CONFIG_LABEL}>服务商（provider）</div>
+                  <select
+                    value={settings.llm_provider}
+                    onChange={(e) => setSettings({ ...settings, llm_provider: e.target.value })}
+                    style={CONFIG_INPUT}
+                  >
+                    <option value="deepseek">deepseek · DeepSeek 官方网关</option>
+                    <option value="qwen">qwen · 阿里百炼 DashScope</option>
+                    <option value="openai">openai · OpenAI 官方</option>
+                    <option value="custom">custom · 自定义兼容网关</option>
+                  </select>
+                </div>
+
+                <div style={CONFIG_FIELD}>
+                  <div style={CONFIG_LABEL}>API Base URL</div>
+                  <input
+                    value={settings.llm_base_url}
+                    onChange={(e) => setSettings({ ...settings, llm_base_url: e.target.value })}
+                    placeholder="https://api.deepseek.com/v1"
+                    style={CONFIG_INPUT}
+                  />
+                </div>
+
+                <div style={CONFIG_FIELD}>
+                  <div style={CONFIG_LABEL}>API Key</div>
+                  <input
+                    type="password"
+                    value={settings.llm_api_key}
+                    onChange={(e) => setSettings({ ...settings, llm_api_key: e.target.value })}
+                    placeholder="sk-..."
+                    style={CONFIG_INPUT}
+                  />
+                </div>
+
+                <div style={CONFIG_FIELD}>
+                  <div style={CONFIG_LABEL}>模型名称（Model）</div>
+                  <input
+                    value={settings.llm_model}
+                    onChange={(e) => setSettings({ ...settings, llm_model: e.target.value })}
+                    placeholder="deepseek-chat"
+                    style={CONFIG_INPUT}
+                  />
+                </div>
+
+                <button type="button" onClick={() => void handleSaveSettings()} style={CONFIG_SAVE}>
+                  保存大模型设置
+                </button>
               </div>
-              <div>
-                <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>API Key</div>
-                <input
-                  type="password"
-                  value={settings.llm_api_key}
-                  onChange={(e) => setSettings({ ...settings, llm_api_key: e.target.value })}
-                  placeholder="sk-..."
-                  style={{ width: "100%", padding: "8px 10px", background: "#020617", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }}
-                />
+            )}
+
+            {configTab === "weather" && (
+              <div style={CONFIG_CARD}>
+                <div style={{ fontWeight: 700, color: "#38bdf8", marginBottom: 4 }}>实时气象接口</div>
+                <p style={CONFIG_HINT}>
+                  对接和风天气 QWeather v7。各场站可通过资产属性 <code>weatherProvider</code> 单独覆盖。
+                </p>
+
+                <div style={CONFIG_FIELD}>
+                  <div style={CONFIG_LABEL}>气象数据源（weather_provider）</div>
+                  <select
+                    value={settings.weather_provider}
+                    onChange={(e) => setSettings({ ...settings, weather_provider: e.target.value })}
+                    style={CONFIG_INPUT}
+                  >
+                    <option value="qweather">qweather · 和风天气</option>
+                    <option value="open_meteo">open_meteo · Open-Meteo（免 Key 兜底）</option>
+                    <option value="sensor_only">sensor_only · 仅场站气象站 + 本地天文</option>
+                  </select>
+                </div>
+
+                <div style={CONFIG_FIELD}>
+                  <div style={CONFIG_LABEL}>接口地址 / API Host</div>
+                  <input
+                    value={settings.qweather_api_host}
+                    onChange={(e) => setSettings({ ...settings, qweather_api_host: e.target.value })}
+                    placeholder="https://devapi.qweather.com"
+                    style={CONFIG_INPUT}
+                  />
+                </div>
+
+                <div style={CONFIG_FIELD}>
+                  <div style={CONFIG_LABEL}>和风天气 API Key</div>
+                  <input
+                    type="password"
+                    value={settings.qweather_api_key}
+                    onChange={(e) => setSettings({ ...settings, qweather_api_key: e.target.value })}
+                    placeholder="输入和风天气 API Key..."
+                    style={CONFIG_INPUT}
+                  />
+                </div>
+
+                <label
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    fontSize: 12,
+                    color: "#cbd5e1",
+                    marginBottom: 14,
+                    cursor: "pointer",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={settings.qweather_enabled}
+                    onChange={(e) => setSettings({ ...settings, qweather_enabled: e.target.checked })}
+                  />
+                  启用在线实时气象同步
+                </label>
+
+                <button type="button" onClick={() => void handleSaveSettings()} style={CONFIG_SAVE}>
+                  保存气象设置
+                </button>
               </div>
-              <div>
-                <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>模型名称（Model）</div>
-                <input
-                  value={settings.llm_model}
-                  onChange={(e) => setSettings({ ...settings, llm_model: e.target.value })}
-                  style={{ width: "100%", padding: "8px 10px", background: "#020617", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => void handleSaveSettings()}
-                style={{ alignSelf: "flex-start", background: "#16a34a", color: "#fff", border: "none", borderRadius: 6, padding: "8px 20px", fontWeight: 600, cursor: "pointer" }}
-              >
-                保存大模型设置
-              </button>
-            </div>
+            )}
           </section>
         )}
       </main>

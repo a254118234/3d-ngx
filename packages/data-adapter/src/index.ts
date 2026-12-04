@@ -293,6 +293,8 @@ export {
   OVERVIEW_SITUATION_REPLACE_CONFIRM,
   parseSceneWidgetControl,
   parseSceneWidgetControlList,
+  parseKpiMatrix,
+  parseFaultDiagnostic,
   energyMetricOf,
   energyKindOf,
 } from "./scene-widget-layout";
@@ -307,6 +309,11 @@ export type {
   SceneWidgetScope,
   SceneWidgetScopeKind,
   SceneWidgetControl,
+  SceneWidgetKpiCell,
+  SceneWidgetKpiBadge,
+  SceneWidgetKpiMatrix,
+  SceneWidgetFaultEntry,
+  SceneWidgetFaultDiagnostic,
 } from "./scene-widget-layout";
 export {
   SCREEN_TEMPLATE_SCHEMA,

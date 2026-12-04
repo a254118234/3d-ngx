@@ -23,22 +23,34 @@ describe("天骄冷热站模板", () => {
 
   it("能取到内置模板", () => {
     expect(template).toBeDefined();
-    expect(template?.name).toBe("天骄冷热站");
+    expect(template?.name).toBe("风冷热泵冷热机柜组标准版");
   });
 
-  it("区域齐全（7 块：标题 + 左3 + 右3，底部不再放部件）", () => {
-    expect(template?.regions).toHaveLength(7);
+  /*
+   * 区域结构在 2026-11-28 定型为「标题 + 左3 + 右3 + 底2」：
+   *   · 左翼：群控总功率 / 板换水力包络 / 机组队列（原先的 power-trend 移到底部）
+   *   · 右翼：装机容量 / 压缩机诊断 / 告警跑马灯
+   *   · 底部：供回水温度趋势 + 机组加载率对比
+   *
+   * 同日模板名也从「天骄冷热站」改为「风冷热泵冷热机柜组标准版」——
+   * 与左侧资源库里的机组名对齐，避免同一个东西两个叫法。
+   */
+  it("区域齐全（9 块：标题 + 左3 + 右3 + 底2）", () => {
+    expect(template?.regions).toHaveLength(9);
     const ids = template!.regions.map((r) => r.id);
     expect(ids).toEqual([
       "title",
-      /* 2026-11-23：左翼「用电量 / 趋势 / 排名」 */
+      /* 左翼 */
       "system-power",
-      "power-trend",
-      "load-compare",
-      /* 右翼：碳排放 / 机组状态 / 告警跑马灯 */
-      "plant-capacity",
+      "hydronic-envelope",
       "unit-list",
+      /* 右翼 */
+      "plant-capacity",
+      "compressor-diag",
       "alarm-ticker",
+      /* 底部 */
+      "water-temp-trend",
+      "load-compare",
     ]);
   });
 
@@ -69,9 +81,19 @@ describe("天骄冷热站模板", () => {
     expect(types).not.toContain("control-bar");
   });
 
-  it("底部不再有部件（原先的趋势/对比已上移到右翼）", () => {
+  /*
+   * 2026-11-28 改版把趋势与对比移回**底部独立成行**，不再挤在右翼：
+   * 右翼原本 4 块（容量/诊断/告警 + 趋势），1320 高的屏上标题被压到看不清。
+   * 现在是底部两块并排（y=78.5，各占 48% 宽），右翼只剩 3 块。
+   */
+  it("底部是趋势与对比两块（不再挤进右翼）", () => {
     const bottom = template!.regions.filter((r) => r.zone === "bottom");
-    expect(bottom).toEqual([]);
+    expect(bottom.map((r) => r.id).sort()).toEqual(["load-compare", "water-temp-trend"]);
+    /* 两者同一行并排，不能上下叠 */
+    const [a, b] = bottom;
+    expect(a!.y).toBe(b!.y);
+    /* 右翼只剩 3 块 */
+    expect(template!.regions.filter((r) => r.zone === "right")).toHaveLength(3);
   });
 
   it("同一次点击区域不重叠（新增卡最容易撞上邻居）", () => {

@@ -708,10 +708,18 @@ class SharedSmartAssemblyGL {
         [-2.05, 0.95],
         [2.05, 0.95],
       ];
+      /*
+       * 非空断言的依据：函数开头（约 587 行）有
+       * `if (!gl || ... || !this.cylPrim || !this.ringPrim ...) return null;`
+       * 但那是属性访问，TS 在**闭包内**会丢弃这个窄化（属性随时可能被改），
+       * 所以这里必须显式标注。
+       */
+      const cylPrim = this.cylPrim;
+      const ringPrim = this.ringPrim;
       podCoords.forEach(([px, pz], idx) => {
         const drop = (1 - easeOutCubic(clamp01((p - idx * 0.08) * 2.2))) * 1.4;
-        drawPrim(this.cylPrim, mat4TRS(px, 0.9 + drop, pz, 0, 0, 0, 1.28, 1.18, 1.28), steelDark, secRgb, 0.18, true);
-        drawPrim(this.ringPrim, mat4TRS(px, 1.48 + drop, pz, 0, 0, 0, 1.32, 1.0, 1.32), priRgb, glowRgb, 0.78, true);
+        drawPrim(cylPrim, mat4TRS(px, 0.9 + drop, pz, 0, 0, 0, 1.28, 1.18, 1.28), steelDark, secRgb, 0.18, true);
+        drawPrim(ringPrim, mat4TRS(px, 1.48 + drop, pz, 0, 0, 0, 1.32, 1.0, 1.32), priRgb, glowRgb, 0.78, true);
         fanTops.push([px, 1.54 + drop, pz]);
         iotSources.push([px, 1.5, pz]);
       });

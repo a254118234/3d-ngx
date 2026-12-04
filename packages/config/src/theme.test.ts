@@ -36,12 +36,21 @@ class MemoryStorage implements Storage {
 }
 
 describe("ngx theme", () => {
-  it("defaults to light when nothing is stored and does not follow a fake system value", () => {
+  /*
+   * 默认深色（2026-12-03 客户要求：默认就是深色主体，不要白屏切换）。
+   * 判据是「只有明确存过 light 才亮」—— 未存过 / 存了 system / 存到别的 key
+   * 一律落到深色。这条断言必须与 index.html 的内联脚本同源，
+   * 否则首帧和 React 接管后会出现一次主题跳动。
+   */
+  it("defaults to dark when nothing is stored and does not follow a fake system value", () => {
     const storage = new MemoryStorage();
-    expect(readStoredTheme(storage)).toBe("light");
+    expect(readStoredTheme(storage)).toBe("dark");
     storage.setItem(NGX_THEME_STORAGE_KEY, "system");
-    expect(readStoredTheme(storage)).toBe("light");
+    expect(readStoredTheme(storage)).toBe("dark");
     storage.setItem("theme", "dark");
+    expect(readStoredTheme(storage)).toBe("dark");
+    /* 明确存过 light 才需要尊重 */
+    storage.setItem(NGX_THEME_STORAGE_KEY, "light");
     expect(readStoredTheme(storage)).toBe("light");
   });
 

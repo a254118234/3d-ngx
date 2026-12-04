@@ -23,6 +23,7 @@ import {
 } from "@idt/data-adapter";
 import { emptyScene, saveScene } from "../../services/scene/sceneService";
 import { importAssetFile } from "../../services/asset/assetService";
+import { assetUrl } from "../../config/asset-base";
 import { parseHmiGlb } from "@idt/engine-adapter";
 import { attachHmiSnapshot } from "../../services/scene/sceneService";
 import { emptyGsplatHmiScene, isGsplatPathOrName, isSupportedModelFileName } from "../../utils/gsplat-converter";
@@ -172,7 +173,8 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
         const rawKey = pickedTemplate.glbObjectKey?.trim() || "";
         if (rawKey.startsWith("builtin-model:")) {
           const publicUrl = rawKey.slice("builtin-model:".length).trim();
-          const res = await fetch(publicUrl);
+          /* 基准模型也是静态资源，走同一层基址（2026-12-04）。 */
+          const res = await fetch(assetUrl(publicUrl));
           if (!res.ok) throw new GuardHttpError("基准模型读取失败", res.status);
           buffer = await res.arrayBuffer();
         } else {

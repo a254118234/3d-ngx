@@ -1,12 +1,11 @@
 import {
   formatPlatformDeviceName,
   getConnectedGuardClient,
-  getSceneTemplateApi,
-  getTopologyApi,
   listCustomerPlatformDevices,
   writeDefaultSceneDraft,
   writeSceneJumpDraft,
   writeSceneWidgetDraft,
+  type SceneWidgetSlot,
   type SceneWidgetsDocument,
 } from "@idt/data-adapter";
 import { parseHmiGlb } from "@idt/engine-adapter";
@@ -70,9 +69,19 @@ export async function pruneLegacyLocalScenes(): Promise<void> {
         (row.rootAssetId?.startsWith("baseline-asset-") &&
           row.rootAssetId !== BASELINE_GLB_SX5H_ASSET_ID &&
           row.rootAssetId !== BASELINE_GLB_ASSET_ID);
-      const isNonKeptOnMigration = firstV4Purge && (!tid || !KEPT_INSTANCE_IDS.has(tid));
-
-      if (isGsplatScene || isObsoleteBaseline || isNonKeptOnMigration) {
+      /*
+       * ⛔ 删掉了原来的 `isNonKeptOnMigration`（= 首次迁移时把本地草稿里
+       * 「id 不在 KEPT_INSTANCE_IDS 中」的全部删掉）。理由同上：
+       * 白名单是 `inst-sx5h-campus` 这类语义 id，而平台场景的 id 是 UUID，
+       * 按它删等于「除两个不存在的 id，其余全清」——
+       * 实测会把天骄/五院场景的本地草稿一并干掉，用户看到的是空列表。
+       *
+       * 现在只删两类真正确定的脏数据：
+       *   • 高斯泼溅（gsplat）——业务已转向 GLB，不再用；
+       *   • `isObsoleteBaseline` 里那几种旧前缀 / 旧 baseline 资产引用。
+       * 这两类都是「旧版本遗留」，不是用户或迁移产生的新数据。
+       */
+      if (isGsplatScene || isObsoleteBaseline) {
         await db.scenes.delete(row.scene.id);
       }
     }
@@ -82,11 +91,16 @@ export async function pruneLegacyLocalScenes(): Promise<void> {
       for (let i = 0; i < window.localStorage.length; i += 1) {
         const k = window.localStorage.key(i);
         if (!k) continue;
+        /*
+         * 只清两个**确定过期的旧标记**。
+         *
+         * 原来这里还有一条：`idt-scene-widgets:` / `idt-scene-jumps:` 里
+         * 不包含 `KEPT_INSTANCE_IDS` 的也删 —— 同样是按语义 id 白名单误杀
+         * （平台场景 id 是 UUID），会把用户已摆好的微件/跳转草稿一并清掉。已移除。
+         */
         if (
           k.startsWith("idt-3d-ngx-focused-2scenes-v2:") ||
-          k.startsWith("idt-3d-ngx-seeded-baseline:") ||
-          ((k.startsWith("idt-scene-widgets:") || k.startsWith("idt-scene-jumps:")) &&
-            ![...KEPT_INSTANCE_IDS].some((id) => k.includes(id)))
+          k.startsWith("idt-3d-ngx-seeded-baseline:")
         ) {
           keysToRemove.push(k);
         }
@@ -100,24 +114,29 @@ export async function pruneLegacyLocalScenes(): Promise<void> {
     const client = getConnectedGuardClient();
     if (client && window.localStorage.getItem(REMOTE_PURGED_STORAGE_KEY) !== "1") {
       window.localStorage.setItem(REMOTE_PURGED_STORAGE_KEY, "1");
-      void (async () => {
-        try {
-          const listed = await getTopologyApi().listAll({ sceneInstance: true });
-          for (const item of listed.items) {
-            if (!KEPT_INSTANCE_IDS.has(item.id)) {
-              await getTopologyApi().delete(item.id).catch(() => undefined);
-            }
-          }
-          const tpls = await getSceneTemplateApi().list().catch(() => []);
-          for (const tpl of tpls) {
-            if (!KEPT_TEMPLATE_IDS.has(tpl.id)) {
-              await getSceneTemplateApi().delete(tpl.id).catch(() => undefined);
-            }
-          }
-        } catch {
-          // Ignore permission errors when logged in as customer user
-        }
-      })();
+      /*
+       * ⛔ 这里原本有一段**破坏性**的远端清理，已于 2026-12-04 移除。
+       *
+       * 原实现（保留描述以便日后辨认，不要恢复）：
+       *   const listed = await getTopologyApi().listAll({ sceneInstance: true });
+       *   for (const item of listed.items)
+       *     if (!KEPT_INSTANCE_IDS.has(item.id)) await getTopologyApi().delete(item.id);
+       *   // 模板同理，只留 KEPT_TEMPLATE_IDS 两个
+       *
+       * 它干了什么：首次连上平台（localStorage 没标记）时，把**全租户**
+       * 所有 `sceneInstance` 场景和模板里、id 不在那两个硬编码白名单中的
+       * 全部删掉。`listAll` 还没带 customerId。
+       *
+       * 为什么必须移除：
+       *   ① 它把「本地草稿迁移清理」错扩到了云端数据，是破坏性的；
+       *   ② 白名单是 `inst-sx5h-campus` / `inst-sx5h-chiller` 这种**语义 id**，
+       *      而平台上真实场景的 id 是 UUID —— 等于「除了两个不存在的 id，其余全删」；
+       *   ③ 实测事故：刚为「天骄科技园区」「山西省第五人民医院」建好的 3 个三维场景，
+       *      打开一次前端后全部消失（POST 返回 200、3 秒内回查还在，随后被本段删除）。
+       *
+       * 现在的业务也不需要「只留两套纯净 GLB」了：多客户、多场景、2D 工艺图并存。
+       * 标记保留不删，避免老的浏览器重跑旧逻辑；但不再做任何远端删除。
+       */
     }
   } catch {
     // Ignore storage errors
@@ -255,7 +274,6 @@ export function buildRationalizedSceneWidgets(
             {
               key: "right",
               label: "乙二醇防冻配比",
-              source: "attribute",
               assetId: siteId,
               attributeKey: "glycolConcentrationPct",
               attributeScope: "SERVER_SCOPE",
@@ -338,15 +356,21 @@ export function buildRationalizedSceneWidgets(
         filterText: unitFilter,
         slots: [
           { key: "main", label: "9台群控总功率", telemetryKey: "power_total", unit: "kW", aggregate: "sum" },
+          /*
+           * 三元两支的字面量必须各自标成 `SceneWidgetSlot[]`：
+           * 不标的话 TS 会把两支的数组合并推断，`aggregate` 从 "avg"
+           * 宽化成 `string`，与 `SceneWidgetSlot.aggregate` 的联合类型不符。
+           * 用类型标注而不是 `as` 断言 —— 标注会真的检查元素，断言不会。
+           */
           ...(leadHp
-            ? [
+            ? ([
                 { key: "left", label: "换热温差 ΔT", telemetryKey: "water_delta_t_c", unit: "℃", deviceId: leadHp.id },
                 { key: "right", label: "板换压降(40~85)", telemetryKey: "water_pressure_drop_kpa", unit: "kPa", deviceId: leadHp.id },
-              ]
-            : [
+              ] satisfies SceneWidgetSlot[])
+            : ([
                 { key: "left", label: "出水均温", telemetryKey: "water_out_temp", unit: "℃", aggregate: "avg" },
                 { key: "right", label: "回水均温", telemetryKey: "water_in_temp", unit: "℃", aggregate: "avg" },
-              ]),
+              ] satisfies SceneWidgetSlot[])),
         ],
       },
       {
@@ -365,7 +389,6 @@ export function buildRationalizedSceneWidgets(
           {
             key: "left",
             label: "乙二醇浓度",
-            source: "attribute",
             assetId: siteId,
             attributeKey: "glycolConcentrationPct",
             attributeScope: "SERVER_SCOPE",
@@ -604,6 +627,17 @@ export async function ensureBaselineCustomerScenes(customerId: string): Promise<
       snapSize: 0.1,
       coordinateSpace: "world",
       stylePack: "campus-daynight-v1@1.0.0",
+      /*
+       * 默认相机视角（2026-12-04）。
+       *
+       * <p>值来自 3d-api 的 `scene3d.scenes[scene-sx5h-campus].camera`，
+       * 迁成 3d-ngx 的 look-at 形式。运行时的优先级见
+       * `RuntimeShell` 的相机恢复注释：用户导航记录 > 这里的默认值 > 自动取景。
+       *
+       * <p>⛔ 只给**新环境首次播种**用；已有场景不会被它覆盖（见下方 bulkPut
+       * 前的 `preserveUserCameraView`）。
+       */
+      cameraView: { position: [0, 28, 52], target: [0, 1, 0], fov: 45 },
     },
     entities: campusHmi
       ? uniqueEntitiesFromParsed(campusHmi).map((item) => ({
@@ -659,6 +693,8 @@ export async function ensureBaselineCustomerScenes(customerId: string): Promise<
       snapSize: 0.1,
       coordinateSpace: "world",
       stylePack: "hvac-hud-v1@1.0.0",
+      /* 来源与语义同 campus：3d-api 的 `scene-sx5h-chiller` 机位。 */
+      cameraView: { position: [0, 12, 24], target: [0, 1.2, 0], fov: 45 },
     },
     entities: chillerHmi
       ? uniqueEntitiesFromParsed(chillerHmi).map((item) => ({
@@ -693,6 +729,32 @@ export async function ensureBaselineCustomerScenes(customerId: string): Promise<
     },
   };
   if (chillerHmi) chillerDoc = attachHmiSnapshot(chillerDoc, chillerHmi);
+
+  /*
+   * 保留用户已调好的机位（2026-12-04）。
+   *
+   * <p>`bulkPut` 按固定的 `scene.id` 覆盖。正常路径有 localStorage marker
+   * 守着不会重跑，但 marker 一被清（换浏览器 / 换 profile / 隐私模式）
+   * 而 IndexedDB 还在时就会重播 —— 那会把用户拖好的视角打回种子的默认值。
+   * 视角是「他们的选择」，不该因为清了一次 localStorage 就丢。
+   *
+   * <p>只保留 `cameraView`：其余 settings（背景、网格、风格套装）仍以种子为准，
+   * 那些是产品配置，不是用户偏好。
+   */
+  const previous = await db.scenes.bulkGet([campusDoc.scene.id, chillerDoc.scene.id]);
+  const [prevCampus, prevChiller] = previous;
+  if (prevCampus?.settings?.cameraView) {
+    campusDoc = {
+      ...campusDoc,
+      settings: { ...campusDoc.settings, cameraView: prevCampus.settings.cameraView },
+    };
+  }
+  if (prevChiller?.settings?.cameraView) {
+    chillerDoc = {
+      ...chillerDoc,
+      settings: { ...chillerDoc.settings, cameraView: prevChiller.settings.cameraView },
+    };
+  }
 
   await db.scenes.bulkPut([campusDoc, chillerDoc]);
 

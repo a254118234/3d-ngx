@@ -1,16 +1,45 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>3D-NGX 工业三维数字孪生</title>
+    <!--
+      首屏防闪白（2026-12-03）。
+
+      问题：原来 html 写死 data-theme="light"，且 html 本身没有背景色，
+      CSS bundle 下载完成前浏览器用的是默认白底 —— 打开页面先白一下、
+      再变浅灰、最后才变深（若用户存过 dark）。三次跳变。
+
+      修法：
+        ① 初始属性改 dark；
+        ② 内联一份最小背景 —— 它随 HTML 一起到达，不等任何 CSS 请求，
+           所以**第一帧就是深色**；
+        ③ color-scheme 让原生滚动条 / 输入框也跟着深色，
+           否则白色滚动条本身又是一次闪。
+
+      ⛔ 不要把这几个值改成 var(--ngx-color-bg)：变量来自 theme.css，
+         那一刻样式还没来，等于没写。
+    -->
+    <style>
+      html {
+        background: #12161c;
+        color-scheme: dark;
+      }
+      /* 用户显式选过亮色时跟上，避免深→浅跳 */
+      html[data-theme="light"] {
+        background: #edf1f7;
+        color-scheme: light;
+      }
+    </style>
     <script>
       (function () {
         try {
           var t = localStorage.getItem("ngx-theme");
-          document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light");
+          /* 只有明确存过 "light" 才用亮色；未存过 / 存了 system / 脏数据一律深色 */
+          document.documentElement.setAttribute("data-theme", t === "light" ? "light" : "dark");
         } catch (e) {
-          document.documentElement.setAttribute("data-theme", "light");
+          document.documentElement.setAttribute("data-theme", "dark");
         }
       })();
     </script>

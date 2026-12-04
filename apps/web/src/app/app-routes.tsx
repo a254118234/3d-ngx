@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Outlet, type RouteObject } from "react-router-dom";
 import { GuestOnly, HomeRedirect, RequireAuth, RequireTenant } from "../auth/AuthSession";
 import { RETIRED_APP_PATHS, routes } from "../constants/routes";
@@ -11,6 +12,17 @@ import { TemplatesPage } from "../pages/templates/TemplatesPage";
 import { DefaultRuntimePage } from "../pages/entry/DefaultRuntimePage";
 import { ClosedLoopStudioPage } from "../modules/ClosedLoopStudioPage";
 import { AppErrorPage } from "./AppErrorPage";
+
+/**
+ * 2D 工艺组态编辑器**懒加载**。
+ *
+ * 这不只是性能优化：`HmiEditorPage` 会 `import "./hmi.css"`（959 行含 Tailwind
+ * preflight）。若静态 import，那份样式会进主 bundle，3D 大屏首屏也要下载并
+ * 解析它。懒加载后，只有真正进入 /studio/hmi 时才拉取。
+ */
+const HmiEditorPage = lazy(() =>
+  import("../features/hmi-editor/HmiEditorPage").then((m) => ({ default: m.HmiEditorPage })),
+);
 
 function childPath(absolute: string): string {
   return absolute.replace(/^\//, "");
@@ -82,6 +94,23 @@ export const appRouteObjects: RouteObject[] = [
         element: (
           <RequireTenant>
             <StudioEditorPage />
+          </RequireTenant>
+        ),
+      },
+      {
+        /*
+         * 2D 工艺组态编辑器。
+         *
+         * `:hmiId` 目前只占位 —— 工程存档属于下一阶段（后端还没有承接
+         * 2d 工程 JSON 的端点，见 docs/guard-server-对接方案.md 第 6 节）。
+         * 现在进入即打开编辑器（默认工程 + 本机草稿恢复）。
+         */
+        path: "studio/hmi/:hmiId?",
+        element: (
+          <RequireTenant>
+            <Suspense fallback={null}>
+              <HmiEditorPage />
+            </Suspense>
           </RequireTenant>
         ),
       },

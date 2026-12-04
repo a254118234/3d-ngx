@@ -1,0 +1,1068 @@
+/* ────────────────────────────────────────────────────────────────
+   2D 工艺组态（原 2d-ngx）的样式入口 —— 合并进 3d-ngx 后的隔离版。
+
+   ★ 分层策略（这是能安全共存的关键，改动前务必读完）：
+
+     1. preflight 放进 `layer(hmi-base)`。
+        CSS 规范规定「未分层样式的优先级高于所有分层样式」，
+        而 antd 的 reset.css 是未分层的 ⇒ **antd 天然赢过 preflight**，
+        不会出现「Tailwind 把 antd 的 button 背景重置成透明」这类事故。
+
+     2. utilities **不放进任何 layer**（`@tailwind utilities` 原样输出）。
+        原因：2d 的画布控件大量依赖 `text-[#e0e9f4]` 这类工具类，
+        而 antd 有 `input, button { color: inherit }` 这种元素级 reset。
+        若 utilities 也在层里，会被那条 unlayered 规则压住 ⇒ 2d 界面全花。
+        不放进层后，工具类是 class（特异性 0,1,0），自然高过元素选择器（0,0,1）。
+
+     3. theme 不放进层：它只是 `:root` 上的 CSS 变量定义，不与 antd 冲突。
+
+   ⛔ 不要把这三行改回 `@import "tailwindcss"` —— 那会把 utilities 也塞进
+      `@layer utilities`，第 2 条的失效会让整个编辑器界面失去颜色。
+   ──────────────────────────────────────────────────────────────── */
+
+@import "tailwindcss/theme.css";
+
+/*
+ * ★ rem 基准固化 —— 必须紧跟 theme.css、在 utilities 之前。
+ *
+ * 原因：本项目把根字号设成 13px（`html,body,#root{font-size:var(--ngx-fs-body)}`），
+ * 而 Tailwind 的间距/字号/圆角全是 rem ⇒ 2D 界面整体缩到 81.25%
+ * （实测：工具栏按钮 28px → 22.75px，gap-3 12px → 9.75px）。
+ *
+ * 这里把用到的 theme 变量按 **16px 基准**固化成 px，rem 就不再受根字号影响。
+ * ⛔ 位置很关键：写在 utilities 之后 Tailwind 不会处理它（@theme 会被当成未知
+ *    at-rule 原样输出，浏览器直接忽略）。以后新增 rem 类要同步补 px 值。
+ */
+@theme {
+  --spacing: 4px;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --text-4xl: 36px;
+  --text-5xl: 48px;
+  --text-6xl: 60px;
+  --text-7xl: 72px;
+  --text-8xl: 96px;
+  --text-9xl: 128px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+  --radius-4xl: 32px;
+}
+@import "tailwindcss/preflight.css" layer(hmi-base);
+@import "tailwindcss/utilities.css";
+
+/* ★ 必须显式限定扫描范围（2026-12-03 实测，漏了会挂死）。
+ *
+ * Tailwind 4 默认自动扫描「项目根」的所有文件。3d-ngx 根下有 57MB 的
+ * public/（GLB 模型）、pnpm 的 node_modules 符号链接迷宫、以及若干 zip，
+ * 实测让 tailwindcss-oxide 的原生扫描器跑到 99% CPU 且永不结束
+ * （`sample` 采样全是 tailwindcss-oxide，2 分钟仍未完成）。
+ *
+ * 限定到本 feature 目录后：构建 1.4 秒。
+ *
+ * ⛔ 新增会用到 Tailwind 类的目录时，记得同步加一条 @source，
+ *    否则那部分样式会静默不生成（不报错，页面上就是没样式）。
+ */
+@source "./**/*.{ts,tsx}";
+
+/* 排除自动扫描会撞上的两个大目录（相对本文件：../..=src，../../..=apps/web）：
+ *   node_modules —— pnpm 的符号链接迷宫，oxide 会跟着走进去扫几万个文件
+ *   public       —— 57MB 的 GLB / PDF，Tailwind 不需要从里面提取类名
+ * 实测不加这两条，vite build 会卡在 99% CPU 数分钟不结束。 */
+@source not "../../../node_modules";
+@source not "../../../public";
+
+/* ────────────────────────────────────────────────────────────────
+   2D 界面的 line-height 继承基线（2026-12-03 CDP 实测）
+
+   现象：合并进来以后，凡是靠行高撑开的盒子都比原版矮，例如工具栏
+   36px（原版 44px）、草稿恢复条 40px（原版 49px）。
+
+   实测两边继承链（同视口 1440×900）：
+     2d-ngx : body=normal → main.studio=normal → … → 按钮=normal
+     3d-ngx : body=20.8px → antd 容器=21px → main.studio=22.6154px → …
+
+   根因：3d 的设计系统在 html/body 上声明了 line-height
+   （`--ngx-line-height`，无单位，子元素按自己 font-size 重算：
+   13px→20.8、14px→22.6154）；而 2d-ngx 原版的 html/body 从未声明过
+   line-height，全站是 normal。
+
+   所以只要在 `main.studio` 上把继承基线截断成 normal，整棵 2D 子树就
+   回到原版基线 —— **不要逐个覆盖 button / input**：那样特异性 (0,1,2)
+   会连组件自带的 `leading-*` 工具类一起压掉，埋下新的一像素差。
+   `main.studio`(0,1,1) 只影响「自己没有声明」的元素，组件行高类照常生效。
+
+   ⛔ 不要提到 :root / body / 裸 button —— 那会把 3D 和 antd 一起改掉。
+   ──────────────────────────────────────────────────────────────── */
+main.studio {
+  line-height: normal;
+}
+
+/* ────────────────────────────────────────────────────────────────
+   ★ rem 基准固化（2026-12-03 实测，非常重要）
+
+   3d-ngx 的设计系统把根字号设成了 13px：
+     html, body, #root { font-size: var(--ngx-fs-body) }   /* = 13px */
+
+   而 2D 编辑器是从一个根字号 16px 的工程里逐像素复刻出来的。
+   Tailwind 的间距/字号/圆角全部是 rem，于是合并后**整体缩小 18.75%**：
+     同一个工具栏按钮：2d-ngx 原版 28px → 合并后 22.75px
+     同一个间距 gap-3：原 12px → 9.75px
+
+   修法不是去改 3d 的根字号（那会动整个 3D 界面），而是把 Tailwind 的
+   theme 变量在这里**固化成 px**。rem → px 后不再受根字号影响，
+   2D 界面恢复到原来的绝对尺寸。
+
+   ⛔ 不要再把这些改回 rem。以后新增用到 rem 的 Tailwind 变量，
+      要一并在这里补一条对应的 px 值。
+   ──────────────────────────────────────────────────────────────── */
+
+
+
+/*
+ * 例外：画布内的 svg / 图形不该受上面影响，但 SVG 没有 line-height，无需处理。
+ * `[role='button']` 的 div 同理（不是真 button 元素）。
+ */
+
+/* 字体：原站不加载任何 webfont（实测），沿用它的系统栈。 */
+@theme inline {
+  --font-sans: "Segoe UI", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "Consolas", "Courier New", monospace;
+}
+
+@theme inline {
+  /* surfaces */
+  --color-sgue-app: #0b111c; /* main.studio background */
+  --color-sgue-bar: #101a29; /* topbar / rail / statusbar */
+  --color-sgue-toolbar: #111c2b; /* studio-toolbar */
+  --color-sgue-panel: #121e2e; /* resource + inspector panels */
+  --color-sgue-canvas: #0c1420; /* canvas-shell */
+  --color-sgue-canvas-head: #131f30; /* canvas-heading */
+
+  /* text */
+  --color-sgue-fg: #dbe5f0;
+  --color-sgue-fg-btn: #d9eaff;
+  --color-sgue-fg-strong: #e6f6ff;
+  --color-sgue-muted: #869bb7;
+  --color-sgue-muted-2: #7e92ad;
+  --color-sgue-muted-3: #8da4bf;
+  --color-sgue-status: #839cba;
+  --color-sgue-status-2: #9eb4d0;
+  --color-sgue-eyebrow: #89a0bf;
+  --color-sgue-hint: #8fb2cb;
+  --color-sgue-kicker: #7893b4;
+  --color-sgue-rail: #91a3bb;
+  --color-sgue-rail-on: #91baff;
+  --color-sgue-asset-name: #bdcce0;
+  --color-sgue-info: #b5c8e2;
+  --color-sgue-small: #7b91ae;
+  --color-sgue-caption: #7f96b6;
+
+  /* accents */
+  --color-sgue-primary: #2767da;
+  --color-sgue-primary-line: #4281ec;
+  /* Hover is one global rule on the live site: every interactive control
+     (topbar buttons, toolbar tools, rail items, category tabs, export buttons,
+     asset-card buttons) goes to bg #233752 / border #558add. Verified by
+     hovering each and re-reading getComputedStyle(). */
+  --color-sgue-hover: #233752;
+  --color-sgue-hover-line: #558add;
+  --color-sgue-card-hover: #1d304a;
+  --color-sgue-brand: #2667d7;
+  --color-sgue-rail-on-bg: #203352;
+  --color-sgue-badge: #9bbdec;
+  --color-sgue-badge-bg: #233550;
+  --color-sgue-badge-line: #344e70;
+  --color-sgue-canvas-dot: #70a1f1;
+
+  /* asset cards */
+  --color-sgue-card: #172538;
+  --color-sgue-thumb: #0e1826;
+  --color-sgue-search: #0f1926;
+  --color-sgue-selected: #1a2b41;
+  --color-sgue-fav: #8298b1;
+
+  /* hairlines */
+  --color-sgue-line: #263448;
+  --color-sgue-line-2: #29384a;
+  --color-sgue-line-3: #2b3b50;
+  --color-sgue-line-4: #2b3c51;
+  --color-sgue-line-5: #2d4059;
+  --color-sgue-line-6: #28384d;
+  --color-sgue-divider: rgba(121, 174, 213, 0.15);
+  --color-sgue-selected-line: rgba(30, 215, 255, 0.25);
+
+  --radius-sgue: 5px;
+}
+
+@layer base {
+  /* The live app never loads a webfont — it renders in the platform UI stack.
+     Scoped to the studio root so other routes keep the scaffold default. */
+  .sgue-studio,
+  .sgue-studio button,
+  .sgue-studio input,
+  .sgue-studio select,
+  .sgue-studio textarea {
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Panels scroll internally; the original keeps the thumb unobtrusive. */
+  .sgue-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #2b3b50 transparent;
+  }
+  .sgue-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .sgue-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .sgue-scroll::-webkit-scrollbar-thumb {
+    background: #2b3b50;
+    border-radius: 4px;
+  }
+  .sgue-scroll::-webkit-scrollbar-thumb:hover {
+    background: #3a4d66;
+  }
+}
+
+/* ==================================================================
+   sgue studio — page-level layout
+   The live app's workspace is a 4-column grid (60 / 258 / 1fr / 292)
+   whose columns collapse when a side panel is closed, and whose right
+   column disappears entirely on narrow viewports.
+   ================================================================== */
+
+.sgue-workspace {
+  display: grid;
+  grid-template-columns: 60px 258px minmax(0, 1fr) 292px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (min-width: 1181px) {
+  .sgue-workspace[data-library="closed"] {
+    grid-template-columns: 60px minmax(0, 1fr) 292px;
+  }
+  .sgue-workspace[data-inspector="closed"] {
+    grid-template-columns: 60px 258px minmax(0, 1fr) 42px;
+  }
+  .sgue-workspace[data-library="closed"][data-inspector="closed"] {
+    grid-template-columns: 60px minmax(0, 1fr) 42px;
+  }
+}
+
+/*
+ * Preview mode. The live page toggles `main.is-preview` + `.preview-workspace`
+ * and hides the rail, the resource panel, the inspector AND the whole toolbar —
+ * the canvas then takes the entire row. Without this the hidden columns still
+ * occupy their tracks and the canvas collapses into a narrow strip.
+ * Declared outside the min-width query so it also wins on narrow viewports.
+ */
+body[data-sgue-preview] .sgue-workspace {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+body[data-sgue-preview] .sgue-workspace > .studio-rail,
+body[data-sgue-preview] .sgue-workspace > .resource-panel,
+body[data-sgue-preview] .sgue-workspace > .sgue-inspector {
+  display: none;
+}
+
+/*
+ * 背景素材卡的「当前背景」高亮。上游 `vendor/index.css` @37592 段逐字三条
+ * （无媒体查询、无 !important，作用在 `.asset-card` 自身 + 后代）：
+ *   .asset-card.is-active-background{border-color:#4d8cff;box-shadow:inset 0 0 0 2px #3977df55}
+ *   .asset-card.is-active-background .asset-add{background:#214274}
+ *   .asset-card.is-active-background .asset-image{outline:1px solid #70a4ff}
+ * 克隆的类名已与上游对齐（AssetCard.tsx:48 = `asset-card`、:76 = `asset-image`、
+ * :49 = `asset-add`），所以选择器原样可用。类的产出方（ResourcePanel/AssetCard 按
+ * `ui.kind === 'background'` 现算）由 task-72 接线：上游是纯派生态、没有独立存储。
+ */
+.asset-card.is-active-background {
+  border-color: #4d8cff;
+  box-shadow: inset 0 0 0 2px #3977df55;
+}
+
+.asset-card.is-active-background .asset-add {
+  background: #214274;
+}
+
+.asset-card.is-active-background .asset-image {
+  outline: 1px solid #70a4ff;
+}
+
+/* V-9（task-141）：上游 `vendor/index.css` 基区规则 `.asset-card .asset-add{… font-size:12px …}`。
+ * ⚠ 必须留在基区（所有媒体查询之前）：后面 ≤950 档那条 `.asset-card .asset-add{font-size:11px}`
+ * 与本规则特异性同为 (0,2,0)，靠源序后者胜 —— 插到文件尾会把 ≤950 档一起压成 12px。 */
+.asset-card .asset-add {
+  font-size: 12px;
+}
+
+/*
+ * N-1（2026-10-03）：`SVG 图标` 分页缩略图盒的浅灰底。
+ *
+ * 活原站实测（本次窗口，1440×900）：`SVG 图标` 分页 52 张卡片的 `.asset-image`
+ * 生效背景色全集 = `rgb(168, 173, 181)`；`UI 素材 / 按钮` 分页 39 张 = `rgb(14, 24, 38)`。
+ * 类名由 `AssetCard.tsx` 按条目自己的 `kind === 'svg'` 现算（**不是**按分页名/`category`：
+ * `category:"图标"` 那 24 条是 `kind:"icon"`，不带这个类）。上游样式表跨源，
+ * `document.styleSheets[..].cssRules` 读不到 ⇒ 本规则按**实测生效颜色**落值，不转抄上游文本。
+ */
+.asset-image.asset-image-svg {
+  background: rgb(168, 173, 181);
+}
+
+/*
+ * 高级取色器（`.advanced-color-picker`）。上游 `vendor/index.css` 逐字切出，
+ * 偏移区间（字符）：A 组 @20687–@23132 / B 组 @@16361–@16542 / C 组 @23840–@24560。
+ * 切法 = `.dsh-tmp/css-slice.cjs` 直读原文件，不经人手转抄（避免 OCR/转写错值）。
+ *
+ * ⛔ 不变式：本段一律**不加 `!important`**。上游这 27 条都没有；一旦加上，
+ *    `@32967 .ui-field input{…background:#0e1928!important}` 就压不过本段的
+ *    `@22722 .advanced-color-picker .ui-field input{background:#fff}` —— 而按上游
+ *    语义**该压过**：弹窗里的 R/G/B 数字框就是深色（那不是缺陷，是真实观感）。
+ *
+ * ⚠️ 作用域前提（D1）：弹窗根节点必须带 `advanced-color-picker` 类，否则
+ *    `.advanced-color-picker …` 全族**无处绑定**、本段整体空转。克隆原来的
+ *    dialog 没有这个类名（该串只出现在 TSX 注释里），`tools/probe-ui-inspector/
+ *    read-dialog-rect.js:14` 等三条探针也因此恒取 null（靠 `,[role=dialog]`
+ *    兜底才活）。接线归 task-81：dialog 加类 + 探针改
+ *    `[role=dialog][aria-label$="色板"]` 并保留 throw 断言。
+ */
+.advanced-color-picker {
+  z-index: 10000;
+  box-sizing: border-box;
+  color: #444;
+  background: #fff;
+  border: 1px solid #bbb;
+  border-radius: 7px;
+  width: min(360px, 100vw - 16px);
+  max-height: calc(100vh - 16px);
+  padding: 18px;
+  font-size: 13px;
+  position: fixed;
+  overflow: auto;
+  box-shadow: 0 10px 35px #0005;
+}
+
+.advanced-color-picker button,
+.advanced-color-picker input,
+.advanced-color-picker select {
+  color: #444;
+  font: inherit;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+}
+
+.picker-heading,
+.picker-actions {
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  display: flex;
+}
+
+.picker-heading button {
+  border: 0;
+  font-size: 22px;
+}
+
+.picker-spectrum {
+  gap: 16px;
+  height: 240px;
+  display: flex;
+}
+
+.picker-sv {
+  touch-action: none;
+  cursor: crosshair;
+  background-image: linear-gradient(#0000, #000), linear-gradient(90deg, #fff, #0000);
+  border: 1px solid #ddd;
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.picker-sv span {
+  pointer-events: none;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 2px 1px #444;
+}
+
+/* D6：这两条是「可见差异」而非等效项 —— 少了 writing-mode/direction，色相与
+   不透明度滑块会横躺；少了 ::-webkit-slider-thumb，滑块没有上游的白色药丸外形。 */
+.advanced-color-picker .picker-hue,
+.advanced-color-picker .picker-alpha {
+  writing-mode: vertical-lr;
+  appearance: none;
+  direction: rtl;
+  border: 0;
+  border-radius: 5px;
+  width: 18px;
+  height: 240px;
+  padding: 0;
+}
+
+.advanced-color-picker .picker-hue {
+  background: linear-gradient(red, #f0f, #00f, #0ff, #0f0, #ff0, red);
+}
+
+.advanced-color-picker .picker-alpha {
+  background: linear-gradient(#555, #fff0),
+    repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%) 0 0 / 12px 12px;
+}
+
+.picker-hue::-webkit-slider-thumb,
+.picker-alpha::-webkit-slider-thumb {
+  appearance: none;
+  background: 0 0;
+  border: 2px solid #fff;
+  border-radius: 8px;
+  width: 22px;
+  height: 12px;
+  box-shadow: 0 0 2px #333;
+}
+
+.picker-values {
+  align-items: end;
+  gap: 8px;
+  margin: 18px 0;
+  display: flex;
+}
+
+.picker-values > input {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+}
+
+.picker-values select {
+  width: 62px;
+  height: 32px;
+}
+
+.advanced-color-picker .ui-field {
+  color: #555;
+  min-width: 0;
+}
+
+.advanced-color-picker .ui-field input {
+  color: #444;
+  background: #fff;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 4px;
+}
+
+.picker-values .ui-field {
+  flex: 0 0 75px;
+}
+
+.picker-numbers {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+  display: grid;
+}
+
+.picker-saved {
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 14px;
+  display: flex;
+}
+
+.picker-saved button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 20px;
+}
+
+.picker-actions {
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.picker-actions button {
+  padding: 6px 10px;
+}
+
+/* ── B 组：不透明度行（@16361–@16542）。D13 = 弹窗内的 thumb 反色（白底 + 深边框），
+   这是「在白色弹窗里仍然看得见」的关键，不是可选美化。moz 分支上游同样存在，
+但切片只取到开头（`background:#fff;…`），此处按 webkit 同值补写并注明。 */
+.opacity-percent input[type="number"] {
+  appearance: textfield;
+  width: 48px;
+  min-width: 0;
+  color: inherit;
+  text-align: right;
+  background: 0 0;
+  border: 0;
+  border-radius: 0;
+  padding: 5px 2px;
+}
+
+.opacity-percent input::-webkit-inner-spin-button,
+.opacity-percent input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.opacity-percent:focus-within {
+  border-color: #1ed7ff;
+}
+
+.advanced-color-picker .opacity-control {
+  color: #444;
+  margin-bottom: 14px;
+  margin-top: 14px;
+}
+
+.advanced-color-picker .opacity-control input[type="range"]::-webkit-slider-thumb {
+  background: #fff;
+  border-color: #444;
+}
+
+.advanced-color-picker .opacity-control input[type="range"]::-moz-range-thumb {
+  background: #fff;
+  border-color: #444;
+}
+
+/* ── C 组：`live-number` + 步进按钮（@23840–@24560）。上游所有数字字段共用这一族
+   （`ne @197890`），弹窗里的 R/G/B 与 H/S/V 只是其中一个消费者。 */
+.live-number {
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+}
+
+.live-number input[type="number"] {
+  appearance: textfield;
+  flex: 1;
+  width: 0;
+  min-width: 0;
+}
+
+.live-number input::-webkit-inner-spin-button,
+.live-number input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.number-step-buttons {
+  flex-shrink: 0;
+  gap: 2px;
+  display: inline-flex;
+}
+
+.number-step-buttons button {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  border-radius: 4px;
+  justify-content: center;
+  align-items: center;
+  width: 28px;
+  min-width: 28px;
+  height: 32px;
+  padding: 0;
+  font-size: 18px;
+  display: inline-flex;
+}
+
+.number-step-buttons button:active {
+  color: #fff;
+  background: #2769c5;
+}
+
+.opacity-percent {
+  flex-basis: 108px;
+}
+
+.opacity-percent .live-number {
+  width: 94px;
+}
+
+.opacity-percent .number-step-buttons button {
+  width: 24px;
+  min-width: 24px;
+}
+
+.number-entry .live-number {
+  width: 116px;
+}
+
+/*
+ * 窄视口（= 上游 `@media (width<=720px)` 那一档；V-8 定因 2026-10-03）。
+ *
+ * ⚠️ 这一档原先挂在 **max-width: 1180px** 上 —— 那是把上游 **720** 档的规则挂错
+ * 了阈值，后果实测：1181–1250 该收窄没窄（上游 `54/222/1fr/255`+pad 12）、
+ * 1051–1180 该保持四列却整档折叠（1024×768 下整页高 1481px 必须整页滚动，上游
+ * 768px 一屏装下）。本窗把它复位回真正的 720；1250 / 1050 / 950 三档由文件末
+ * 追加的 4 条 `@media` 补齐（未分层规则胜过 Tailwind 的 `@layer utilities`，
+ * 所以不需要提高特指度）。
+ *
+ * 内容（保持上游 720 档语义，测量口径见原注释）：
+ * Narrow viewport (measured at 390×844 against the live site):
+ *   workspace  -> grid 48px / 1fr, three stacked rows (resources, canvas, inspector)
+ *   rail       -> 48px wide, spans all three rows, its buttons shrink to 37px
+ *   inspector  -> NOT hidden; it simply moves below the canvas
+ *   the page   -> scrolls as a whole (main grows to ~1467px) with the status bar
+ *                 pinned to the viewport bottom
+ */
+@media (max-width: 720px) {
+  .sgue-workspace {
+    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-rows: 260px 440px 550px;
+    overflow: visible;
+  }
+  .sgue-workspace > .studio-rail {
+    grid-row: 1 / -1;
+    width: 48px;
+  }
+  .sgue-workspace > .studio-rail button {
+    width: 37px;
+  }
+  .sgue-workspace > .resource-panel,
+  .sgue-workspace > .canvas-shell,
+  .sgue-workspace > .sgue-inspector {
+    grid-column: 2;
+  }
+  .sgue-inspector .inspector-panel {
+    width: 100%;
+  }
+}
+
+/*
+ * Copied verbatim from the target's stylesheet. Each pipe's flowing overlay
+ * (.flow) and its arrow-dot layer (.pipe-arrow-flow) run this animation with
+ * their own duration (1s / 0.8s / 1.16s …), which is carried per element from
+ * src/lib/sgue/scene.ts.
+ */
+@keyframes pipe-flow {
+  100% {
+    stroke-dashoffset: -92px;
+  }
+}
+
+/*
+ * V-5 管线样式预览跑马灯（+ V-6 下载旋转指示器）—— 逐字取自上游 vendor/index.css。
+ * 原站这 5 档预览的 ::after 各带一条跑马灯动画，克隆侧只搬了静态背景、漏了动画 ⇒
+ * 切「工艺」后 document.getAnimations() 少 5 条（克隆 8 / 原站 13，差集全是
+ * preview-pipe-flow 挂在这 5 档的 ::after 上）。V-6 的类名切换归 task-97
+ * （…LayerLibrary.tsx:694-703 现用 Tailwind animate-spin），本卡只补类定义。
+ * ⛔ 不加 !important：本块在 @layer 之外（未分层规则优先于 Tailwind 的 @layer utilities），
+ *    且选择器 (0,2,1) 高于任意值工具的 (0,1,1)，源序在后即胜出。
+ */
+@keyframes preview-pipe-flow{to{background-position:42px 0}}
+.pipe-style-preview.neon:after{background:repeating-linear-gradient(90deg,#0000 0 10px,#fff 10px 15px,#0000 15px 24px) 0 0/48px 100%;height:2px;animation:.72s linear infinite preview-pipe-flow}
+.pipe-style-preview.bubble:after{background:radial-gradient(circle,#eafffff2 0 1px,#0000 2px) 0/16px 100% repeat-x,radial-gradient(circle,#5ef7ffe6 0 1.5px,#0000 2.5px) 6px/22px 100% repeat-x;height:8px;animation:.78s linear infinite preview-pipe-flow}
+.pipe-style-preview.whiteArrow:after{background:linear-gradient(135deg,#0000 0 34%,#1178ff 34% 66%,#0000 66%) 0 0/18px 6px repeat-x,linear-gradient(45deg,#0000 0 34%,#1178ff 34% 66%,#0000 66%) 0 6px/18px 6px repeat-x,repeating-linear-gradient(90deg,#0000 0 6px,#1178ff 6px 11px,#0000 11px 18px);border-radius:0;height:auto;animation:.9s linear infinite preview-pipe-flow;top:3px;bottom:3px}
+.pipe-style-preview.blueArrow:after{background:linear-gradient(135deg,#0000 0 34%,#fff 34% 66%,#0000 66%) 0 0/18px 6px repeat-x,linear-gradient(45deg,#0000 0 34%,#fff 34% 66%,#0000 66%) 0 6px/18px 6px repeat-x,repeating-linear-gradient(90deg,#0000 0 6px,#fff 6px 11px,#0000 11px 18px);border-radius:0;height:auto;animation:.9s linear infinite preview-pipe-flow;top:3px;bottom:3px}
+.pipe-style-preview.arrowline:after{background:repeating-linear-gradient(90deg,#0000 0 7px,#46f0ff 7px 14px,#0000 14px 21px) 0 0/42px 100%;height:4px;animation:.86s linear infinite preview-pipe-flow}
+.layer-download-status{color:#63e3ff;grid-column:2/-1;align-items:center;gap:6px;padding:5px 0;font-size:12px;display:flex}
+.layer-download-spinner{border:2px solid #63e3ff40;border-top-color:#63e3ff;border-radius:50%;width:12px;height:12px;animation:.8s linear infinite layer-download-spin}
+@keyframes layer-download-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.layer-download-spinner{animation:none}}
+.layer-exporting{color:#65e7ff;letter-spacing:0;min-width:14px;font-weight:700}
+
+/*
+ * line-height baseline (measured against the live site, 2026-10-02):
+ * the live stylesheet never declares line-height on html/body, so every text box
+ * there computes to `normal`. Tailwind's preflight ships html{line-height:1.5},
+ * which inflated ~298 text boxes in the clone — e.g. `.project-breadcrumb strong`
+ * computed 19.5px instead of the live 17px, `.studio-status` 16.5px instead of
+ * 15px, the inspector's +/- step buttons 18px instead of 13px.
+ * Minimal-disturbance fix: restore the inherited baseline to `normal` here.
+ * Containers whose height must stay fixed pin it themselves (h-12, h-[19px], …).
+ */
+html {
+  line-height: normal;
+}
+
+/*
+ * base font-size baseline (measured against the live site, 2026-10-02):
+ * the live stylesheet's ONLY base font-size declaration is on the studio root —
+ *   .integrated-studio{color:#dbe5f0;background:#0b111c;...;font-size:14px;...}
+ * (`html`, `body` and `:root` never declare one). The clone lacks it, so every
+ * descendant that does not set its own size inherited 16px instead of the live
+ * 14px: `.topbar`, `.resource-panel`, `main`, `.inspector-heading`,
+ * `.inspector-panel`, `.selection-card`, `.ui-library` and the other libraries.
+ * Elements that declare their own size are untouched by this rule; it only fixes
+ * the inherited baseline. Kept separate from the line-height rule above because
+ * the two mismatches have independent causes.
+ */
+.integrated-studio {
+  font-size: 14px;
+}
+
+/*
+ * H76 预览遮罩（`.video-preview-backdrop`）。上游 `vendor/index.css` @18849 逐字：
+ *   .video-preview-backdrop{z-index:100;-webkit-backdrop-filter:blur(8px);
+ *     backdrop-filter:blur(8px);background:#020811d1;place-items:center;padding:24px;
+ *     display:grid;position:fixed;inset:0}
+ * 克隆原先只写 Tailwind `z-[60] bg-black/70`，三项与上游不同（缺 blur、底色不同、
+ * 层级偏低）。一致项 `grid / place-items:center / padding:24px / fixed / inset:0`
+ * 仍由 `ExportMenu.tsx` 的工具类给出。
+ * ⛔ 必须保留 `.video-preview-backdrop` 类名：探针按该类名读计算样式，换成内联样式
+ *    或工具类会连带改掉按类名/结构取的选择器命中。
+ */
+.video-preview-backdrop {
+  z-index: 100;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  background: #020811d1;
+}
+
+/*
+ * H78 空态几何（`.library-empty`）。上游 `index.css` @30122
+ *   .library-empty{padding:25px 0;text-align:center;color:#8ca1bf}
+ * 里**没有任何 reset** ⇒ 里面的 `<svg>` 保持 UA 默认 `display:inline`；Tailwind
+ * preflight 把 `svg` 设成 `display:block`，于是空态盒矮 32px（克隆 114 vs 原站 146）
+ * 且图标 x 偏（原站 ≈176）。这里只补回 inline，不动其它几何。
+ * 兄弟差异 —— `<p>` 的 `margin:1em 0` 与 `<small>` 的 `font-size:smaller` ——
+ * 已由 `ResourcePanel.tsx` 的 `my-[1em]` + `text-[83.3333%]` 就地补上。
+ */
+.library-empty svg {
+  display: inline;
+  /*
+   * H106（2026-10-03 真机钉死 · 构建 #4 第二批复读）：只补 `display` 不够 ——
+   * Tailwind preflight 还给 `svg` 设了 `vertical-align: middle`，上游是 UA 默认
+   * `baseline` ⇒ 行内行盒矮 4px（= 30 − 26 图标高）：
+   *   原站 `emptyBox.scrollHeight = 146` / `p.y = 433` / `small.y = 468` /
+   *        `uploadBox[1] = 525` / `libraryBox[3] = 467`
+   *   克隆 `142` / `429` / `464` / `521` / `463`  （每处恒差 4）
+   * 自证：两端 `iconBox` 同 `[176,389,26,26]`、`display` 同 `inline`、
+   *       `childHeightsSum` 同 61、padding 25px / font 14px / line-height normal 全同。
+   * 验收（`tools/tester-rv-empty.json` 19 步两端同法）：上面五个值两端逐值相同。
+   */
+  vertical-align: baseline;
+}
+
+/*
+ * ===========================================================================
+ * V-8 · 工作区响应断点四档（≤1250 / ≤1050 / ≤950 / ≤720）
+ * ===========================================================================
+ *
+ * 落点：文件末。本文件是**未分层（unlayered）**样式，未分层规则一律胜过 Tailwind
+ * 的 `@layer utilities` ⇒ 这四档**不需要**提高特指度即可盖住组件里的
+ * `max-[1180px]:*`（`TopBar.tsx` / `StudioToolbar.tsx` / `StudioStatus.tsx` /
+ * `ExportMenu.tsx` / `StudioShell.tsx`）。
+ *
+ * 逐字配方出处：`_150交接\定因-V8-断点缺口-20261003.md` §5.1（浏览器注入态实测
+ * 47 键中 43 键逐值收敛、1440×900 零位移）。本窗只把 `@media (width <= Npx)` 的
+ * 区间语法统一写成等价的 `max-width: Npx`（与本文件既有写法一致），规则体逐条不变。
+ *
+ * ⛔ 不要抄上游 `@media (width<=1420px)` 那档：它在**上游**是死规则（被
+ * `.integrated-studio .topbar/.brand` 的 0,2,0 规则盖掉，1421→1420 零变化），但
+ * 克隆没有那条 0,2,0 规则 ⇒ 抄进来会**真的生效**，在 1181–1420 引入新的不一致
+ * （V-8 定因件负例 N6 已实测）。
+ */
+
+/* 上游 `@media (width<=1250px)`：四列收窄 + padding 22→12 + 面包屑/对齐工具/状态尾项隐藏 */
+@media (max-width: 1250px) {
+  .sgue-workspace {
+    grid-template-columns: 54px 222px minmax(230px, 1fr) 255px;
+    grid-template-rows: none;
+    overflow: hidden;
+  }
+  .sgue-workspace[data-library="closed"] {
+    grid-template-columns: 54px minmax(230px, 1fr) 255px;
+  }
+  .sgue-workspace[data-inspector="closed"] {
+    grid-template-columns: 54px 222px minmax(230px, 1fr) 42px;
+  }
+  .sgue-workspace[data-library="closed"][data-inspector="closed"] {
+    grid-template-columns: 54px minmax(230px, 1fr) 42px;
+  }
+  .sgue-workspace > .studio-rail {
+    width: 54px;
+    grid-row: auto;
+  }
+  .sgue-workspace > .studio-rail button {
+    width: 43px;
+  }
+  .sgue-workspace > .resource-panel {
+    width: 222px;
+  }
+  .sgue-workspace > .canvas-shell,
+  .sgue-workspace > .sgue-inspector {
+    grid-column: auto;
+  }
+  .integrated-studio {
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .sgue-inspector .inspector-panel {
+    width: 255px;
+  }
+  /* NP-62（task-147）：本档把面板宽钉成展开档宽（255px），收起态没有覆盖 ⇒ 42px 轨道里塞着
+     255px 面板、右侧溢出，按钮被 `mx-auto` 推到水平中点而出视口、真鼠标点不到。收起态改为填满轨道：
+     width: 100%，与 ≥1181 档隐式行为、≤720 档 `width:100%` 同语义；特异性 (0,3,0) 高于上面的 (0,2,0)，与源序无关。 */
+  .sgue-inspector .inspector-panel.is-collapsed {
+    width: 100%;
+  }
+  header.topbar {
+    height: 62px;
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding: 0 18px;
+  }
+  .brand {
+    width: 240px;
+    min-width: 240px;
+    flex: 0 0 auto;
+  }
+  .project-breadcrumb {
+    display: none;
+  }
+  .draft-status {
+    display: block;
+    margin-left: auto;
+  }
+  .align-tools {
+    display: none;
+  }
+  .studio-status {
+    position: static;
+    bottom: auto;
+  }
+  .studio-status > span:last-child {
+    display: none;
+  }
+  .top-actions {
+    flex-basis: auto;
+    justify-content: normal;
+  }
+  .top-actions button span {
+    display: inline;
+  }
+  .studio-toolbar {
+    height: 44px;
+    flex-wrap: nowrap;
+    gap: 12px;
+    padding: 0 18px;
+  }
+  .canvas-viewport {
+    padding: 12px;
+  }
+  .asset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: auto;
+  }
+  .asset-grid .asset-card {
+    width: 100%;
+  }
+  .asset-grid .asset-card .asset-add {
+    width: 100%;
+  }
+  .asset-grid .asset-card .asset-image {
+    width: 100%;
+  }
+}
+
+/* 上游 `@media (width<=1050px)`：topbar 转列 + 画布壳改 62vh。
+   注：上游该档的 `.workspace{grid-template-columns:1fr}` 与 topbar 的
+   `height:auto;padding:14px` 是**死声明**（被 0,2,0 规则盖掉，1051/1024/951
+   三档实测列值恒 54/222/1fr/255、topbar 高恒 62px）⇒ 一并照录会修错方向，故不抄。 */
+@media (max-width: 1050px) {
+  header.topbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .top-actions {
+    flex-wrap: wrap;
+  }
+  .sgue-workspace > .canvas-shell {
+    height: 62vh;
+  }
+  .panel {
+    max-height: none;
+  }
+}
+
+/* 上游 `@media (width<=950px)`：列值 50/180/1fr/225 + 12 项细则（库 padding、
+   素材网格 gap 与图高、字号、工具栏间距…） */
+@media (max-width: 950px) {
+  .sgue-workspace {
+    grid-template-columns: 50px 180px minmax(170px, 1fr) 225px;
+  }
+  .sgue-workspace[data-library="closed"] {
+    grid-template-columns: 50px minmax(170px, 1fr) 225px;
+  }
+  .sgue-workspace[data-inspector="closed"] {
+    grid-template-columns: 50px 180px minmax(170px, 1fr) 42px;
+  }
+  .sgue-workspace[data-library="closed"][data-inspector="closed"] {
+    grid-template-columns: 50px minmax(170px, 1fr) 42px;
+  }
+  .sgue-workspace > .studio-rail {
+    width: 50px;
+  }
+  .sgue-workspace > .studio-rail button {
+    width: 39px;
+  }
+  .sgue-workspace > .resource-panel {
+    width: 180px;
+  }
+  .sgue-inspector .inspector-panel {
+    width: 225px;
+  }
+  /* NP-62（task-147）：本档把面板宽钉成展开档宽（225px），收起态没有覆盖 ⇒ 42px 轨道里塞着
+     225px 面板、右侧溢出，按钮被 `mx-auto` 推到水平中点而出视口、真鼠标点不到。收起态改为填满轨道：
+     width: 100%，与 ≥1181 档隐式行为、≤720 档 `width:100%` 同语义；特异性 (0,3,0) 高于上面的 (0,2,0)，与源序无关。 */
+  .sgue-inspector .inspector-panel.is-collapsed {
+    width: 100%;
+  }
+  .ui-library,
+  .process-library,
+  .project-library,
+  .layer-library {
+    padding: 12px 9px;
+  }
+  .asset-grid {
+    gap: 6px;
+  }
+  .asset-card .asset-add {
+    font-size: 11px;
+  }
+  .asset-image {
+    height: 55px;
+  }
+  .library-info small,
+  .draft-status {
+    display: none;
+  }
+  header.topbar {
+    justify-content: space-between;
+  }
+  .top-actions button {
+    padding: 0 8px;
+  }
+  .canvas-heading small {
+    display: none;
+  }
+  .tool-group {
+    gap: 3px;
+    padding-right: 7px;
+  }
+  .studio-toolbar {
+    gap: 7px;
+    padding: 0 9px;
+  }
+}
+
+/* 上游 `@media (width<=720px)`：整页由「固定视口」改为「整页滚动」（这一档的
+   骨架在克隆里已经对了 —— 就是前面那条 `max-width: 720px` 的 48px/1fr 折叠，
+   本块补的是它缺的 14 项细则）。 */
+@media (max-width: 720px) {
+  .integrated-studio {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .sgue-workspace,
+  .sgue-workspace[data-library="closed"],
+  .sgue-workspace[data-inspector="closed"],
+  .sgue-workspace[data-library="closed"][data-inspector="closed"] {
+    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-rows: 260px 440px 550px;
+    overflow: visible;
+    flex: none;
+  }
+
+  /* NP-58（task-141）：上游该档第三行由内容驱动（auto），收起时
+     `.inspector-panel.is-collapsed{height:46px}` 把它压到 46px；克隆这里把第三行
+     写死成 550px ⇒ 收起态多留 504px 空轨。两个选择器都列：双闭组合的特异性 (0,3,0)
+     与上面那条持平，靠源序（同一块内更靠后）胜；普通展开组合不在列，第三行仍 550px。 */
+  .sgue-workspace[data-inspector="closed"],
+  .sgue-workspace[data-library="closed"][data-inspector="closed"] {
+    grid-template-rows: 260px 440px 46px;
+  }
+
+  .sgue-workspace > .studio-rail {
+    grid-row: 1 / -1;
+    width: 48px;
+  }
+  .sgue-workspace > .studio-rail button {
+    width: 37px;
+  }
+  .sgue-workspace > .resource-panel,
+  .sgue-workspace > .canvas-shell,
+  .sgue-workspace > .sgue-inspector {
+    grid-column: 2;
+  }
+  .sgue-workspace > .resource-panel {
+    width: auto;
+    max-height: 260px;
+  }
+  .sgue-workspace > .canvas-shell {
+    height: 440px;
+  }
+  .sgue-inspector .inspector-panel {
+    width: 100%;
+    max-height: 550px;
+  }
+  .canvas-viewport {
+    padding: 12px;
+  }
+  header.topbar {
+    flex-wrap: wrap;
+    gap: 12px;
+    height: auto;
+    padding: 12px;
+  }
+  .brand {
+    flex: 1;
+    min-width: 200px;
+    width: auto;
+  }
+  .studio-toolbar {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 8px;
+  }
+  .top-actions button span {
+    display: none;
+  }
+  .asset-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .studio-status {
+    position: sticky;
+    bottom: 0;
+  }
+  .draft-recovery {
+    flex-wrap: wrap;
+  }
+}
+
+.pipe-style-list button.selected { background: #146f858c; border-color: #1ed7ffcc; }
+.pipe-style-list button.selected:hover { background: #233752; border-color: #558add; }

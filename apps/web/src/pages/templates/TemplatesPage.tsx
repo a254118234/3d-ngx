@@ -242,7 +242,7 @@ export function TemplatesPage() {
           <div>
             <h1>模板库</h1>
             <p className={styles.sub}>
-              纯净保留「山西省第五人民医院 · 院区冷热源」与「风冷热泵冷热机柜组（含 HMI Schema 状态与动作绑定）」两套 GLB 三维可视化模板。
+              管理可复用的三维可视化模板（含 GLB 模型、HMI Schema 状态与动作绑定）。
             </p>
           </div>
           <Space>

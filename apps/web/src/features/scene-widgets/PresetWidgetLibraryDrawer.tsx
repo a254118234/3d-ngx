@@ -702,7 +702,7 @@ export function PresetWidgetLibraryDrawer({
     <Drawer
       title={`📚 微件库（共沉淀 ${PRESET_SCENE_WIDGET_LIBRARY.length} 款冷热源与院区标准微件）`}
       placement="right"
-      width={500}
+      size={500}   /* antd 6：width 已废弃，size 接受 number/string */
       open={open}
       onClose={onClose}
     >
