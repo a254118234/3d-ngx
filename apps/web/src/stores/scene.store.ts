@@ -11,21 +11,28 @@ import {
   writeSceneWidgetDraft,
   type SceneWidgetsDocument,
 } from "@idt/data-adapter";
-import { getScene, getSceneByTopologyId, inspectTopologyScene, saveScene } from "../services/scene/sceneService";
-import { SX5H_CAMPUS_INSTANCE_ID, SX5H_CHILLER_INSTANCE_ID, ensureBaselineCustomerScenes } from "../services/scene/baseline-customer-scenes";
+import { emptyScene, getScene, getSceneByTopologyId, inspectTopologyScene, saveScene } from "../services/scene/sceneService";
+import { SX5H_CAMPUS_INSTANCE_ID, SX5H_CHILLER_INSTANCE_ID, buildRationalizedSceneWidgets, ensureBaselineCustomerScenes } from "../services/scene/baseline-customer-scenes";
 import { hydrateRootModelFromPlatform } from "../services/scene/hydrate-platform-model";
 import { publishSceneToPlatform } from "../services/scene/publish-scene-to-platform";
 import { resolveOpenScene, SCENE_OPEN_ERRORS, type SceneOpenAccess } from "../services/scene/open-scene";
-import { LOAD_TIMEOUT_MS } from "../constants/load-timeout";
+import {
+  buildEntitiesFromShowcaseSpec,
+  buildSyntheticHmiFromShowcaseSpec,
+  isShowcaseBuiltinScene,
+  resolveDeclarativeShowcaseScene,
+} from "../engine/showcase/declarative-scenes";
 import { useEditorStore } from "./editor.store";
 import { createLoadSession } from "./scene-load-session";
 
+/** 三维场景首次打开需下载并解析最高 37MB GLB 模型，超时上限设为 90s（列表页仍保持 15s）。 */
+const SCENE_LOAD_TIMEOUT_MS = 90_000;
 const loadSession = createLoadSession();
-let loadTimeoutMs = LOAD_TIMEOUT_MS;
+let loadTimeoutMs = SCENE_LOAD_TIMEOUT_MS;
 
 /** 单测用：缩短超时，测完必须还原。 */
 export function setSceneLoadTimeoutForTests(ms?: number): void {
-  loadTimeoutMs = ms ?? LOAD_TIMEOUT_MS;
+  loadTimeoutMs = ms ?? SCENE_LOAD_TIMEOUT_MS;
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
@@ -106,12 +113,40 @@ export const useSceneStore = create<SceneState>((set, get) => ({
             stub = inspected.document;
           } else if (
             typeof window !== "undefined" &&
-            import.meta.env?.MODE !== "test" &&
-            (id === SX5H_CAMPUS_INSTANCE_ID || id === SX5H_CHILLER_INSTANCE_ID)
+            import.meta.env?.MODE !== "test"
           ) {
-            await ensureBaselineCustomerScenes(access?.customerId || "customer-001");
-            local = (await getSceneByTopologyId(id, viewerCustomerId)) ?? null;
-            if (!local) cause = inspected.status;
+            const builtinProbe = resolveDeclarativeShowcaseScene({ topologyId: id });
+            if (isShowcaseBuiltinScene(builtinProbe)) {
+              const baseDoc = emptyScene(builtinProbe.name);
+              const canonicalFile = builtinProbe.modelUrl.split("/").pop() || "model.glb";
+              stub = {
+                ...baseDoc,
+                platform: {
+                  siteId: "",
+                  siteName: builtinProbe.kind === "tianjiao-chiller" ? "天骄科技园" : "山西省第五人民医院",
+                  customerId: viewerCustomerId,
+                  topologyId: id,
+                  topologyName: builtinProbe.name,
+                  viewType: builtinProbe.kind === "sx5h-campus" ? "area" : "space",
+                  packId: builtinProbe.kind === "sx5h-campus" ? "campus-daynight-v1" : "hvac-hud-v1",
+                  packVersion: "1.0.0",
+                  stylePack: builtinProbe.kind === "sx5h-campus" ? "campus-daynight-v1@1.0.0" : "hvac-hud-v1@1.0.0",
+                  sceneInstance: true,
+                  publishState: "published",
+                  glb: {
+                    objectKey: `builtin-model:${builtinProbe.modelUrl}`,
+                    fileName: canonicalFile,
+                    url: builtinProbe.modelUrl,
+                  },
+                },
+              };
+            } else if (id === SX5H_CAMPUS_INSTANCE_ID || id === SX5H_CHILLER_INSTANCE_ID) {
+              await ensureBaselineCustomerScenes(access?.customerId || "customer-001");
+              local = (await getSceneByTopologyId(id, viewerCustomerId)) ?? null;
+              if (!local) cause = inspected.status;
+            } else {
+              cause = inspected.status;
+            }
           } else {
             cause = inspected.status;
           }
@@ -121,9 +156,67 @@ export const useSceneStore = create<SceneState>((set, get) => ({
           return { ok: false as const, error: result.error };
         }
         let document = result.document;
-        if (!document.rootAssetId && document.platform?.glb?.objectKey) {
+        let initialHmi: ParsedHmiScene | null = null;
+        const isBrowserLive = typeof window !== "undefined" && import.meta.env?.MODE !== "test";
+
+        if (isBrowserLive) {
+          const showcaseSpec = resolveDeclarativeShowcaseScene({
+            topologyId: document.platform?.topologyId || id,
+            sceneName: document.platform?.topologyName || document.scene.name,
+            siteName: document.platform?.siteName,
+            packId: document.platform?.packId ?? document.settings?.packId,
+            glbFileName: document.platform?.glb?.fileName,
+            glbUrl: document.platform?.glb?.url,
+          });
+          if (isShowcaseBuiltinScene(showcaseSpec)) {
+            const canonicalFileName = showcaseSpec.modelUrl.split("/").pop() || "model.glb";
+            initialHmi = buildSyntheticHmiFromShowcaseSpec(showcaseSpec);
+            const synthEntities = buildEntitiesFromShowcaseSpec(
+              showcaseSpec,
+              document.rootAssetId || `showcase:${showcaseSpec.id}`,
+            );
+            document = {
+              ...document,
+              scene: {
+                ...document.scene,
+                name:
+                  showcaseSpec.kind === "sx5h-campus" || showcaseSpec.kind === "sx5h-basement"
+                    ? showcaseSpec.name
+                    : document.scene.name || showcaseSpec.name,
+              },
+              entities: document.entities.length > 0 ? document.entities : synthEntities,
+              ...(document.platform
+                ? {
+                    platform: {
+                      ...document.platform,
+                      glb: {
+                        ...document.platform.glb,
+                        objectKey: `builtin-model:${showcaseSpec.modelUrl}`,
+                        fileName: canonicalFileName,
+                        url: showcaseSpec.modelUrl,
+                      },
+                    },
+                  }
+                : {}),
+            };
+          } else if (!document.rootAssetId && document.platform?.glb?.objectKey) {
+            const isStreamingViewportRoute =
+              window.location.pathname.includes("/digital-twin/runtime/") ||
+              window.location.pathname.includes("/studio/editor/");
+            if (isStreamingViewportRoute) {
+              void hydrateRootModelFromPlatform(document).catch(() => {});
+            } else {
+              try {
+                document = await hydrateRootModelFromPlatform(document);
+              } catch {
+                /* 平台对象存储不可达时允许进入设计页手动替换或走静态回退，不直接报错阻断 */
+              }
+            }
+          }
+        } else if (!document.rootAssetId && document.platform?.glb?.objectKey) {
           document = await hydrateRootModelFromPlatform(document);
         }
+
         let persistence: SceneState["persistence"] = { available: false, bindingsSource: "local-draft", widgetsSource: "empty" };
         let sceneWidgets: SceneWidgetsDocument | null = null;
         const topologyId = document.platform?.topologyId;
@@ -137,25 +230,38 @@ export const useSceneStore = create<SceneState>((set, get) => ({
           if (bindings.source === "platform" && bindings.document.bindings.length > 0) {
             document = { ...document, bindings: bindings.document.bindings };
           }
-          /*
-           * 兜底用 `EMPTY_WIDGET_LAYOUT` 而不是就地写字面量：
-           * 后者缺 `dataSources` 等可选字段，会让 `widgets.document` 推断成
-           * 「SceneWidgetLayout | 字面量」的联合，下游访问 `.dataSources` 直接报错。
-           * 用包内常量后形状与服务端返回一致（2026-12-03 修）。
-           */
           const widgets = await resolveSceneWidgets(client, topologyId, undefined, undefined, sceneId).catch(() => ({
             source: "empty" as const,
             document: EMPTY_WIDGET_LAYOUT,
           }));
           sceneWidgets = widgets.document;
-          /*
-           * 数据源从**平台布局**回填（2026-11-23）。
-           *
-           * <p>`SceneDocument` 整体存在浏览器 IndexedDB，只有本机可见；
-           * 而数据源是团队共享的施工信息（「网关是这台」「9 台机组是这个范围」）。
-           * 所以保存时同步一份到 scene-widgets（平台侧），加载时以平台那份为准 ——
-           * 换台机器、清缓存都不会丢。
-           */
+          if (
+            isBrowserLive &&
+            (!sceneWidgets || !sceneWidgets.widgets || sceneWidgets.widgets.length === 0)
+          ) {
+            const specCheck = resolveDeclarativeShowcaseScene({
+              topologyId,
+              sceneName: document.platform?.topologyName || document.scene.name,
+              siteName: document.platform?.siteName,
+              packId: document.platform?.packId ?? document.settings?.packId,
+              glbFileName: document.platform?.glb?.fileName,
+              glbUrl: document.platform?.glb?.url,
+            });
+            if (isShowcaseBuiltinScene(specCheck)) {
+              sceneWidgets = buildRationalizedSceneWidgets(
+                specCheck.kind === "sx5h-campus" ? "campus" : "chiller",
+                {
+                  siteId: document.platform?.siteId || "asset-park-001",
+                  siteName:
+                    document.platform?.siteName ||
+                    (specCheck.kind === "tianjiao-chiller" ? "天骄科技园" : "山西省第五人民医院"),
+                  topologyId,
+                  topologyName: document.scene.name,
+                  devices: [],
+                },
+              );
+            }
+          }
           if (widgets.document?.dataSources?.length) {
             document = { ...document, dataSources: widgets.document.dataSources };
           }
@@ -173,14 +279,21 @@ export const useSceneStore = create<SceneState>((set, get) => ({
             widgetsSource: widgets.source === "platform" ? "local-draft" : widgets.source,
           };
         }
-        return { ok: true as const, document, persistence, sceneWidgets };
+        return { ok: true as const, document, initialHmi, persistence, sceneWidgets };
       })(), loadTimeoutMs, SCENE_OPEN_ERRORS.timeout);
       if (!ticket.isCurrent()) return;
       if (!opened.ok) {
         set({ loading: false, error: opened.error, document: null, sceneWidgets: null });
         return;
       }
-      set({ document: opened.document, loading: false, error: null, persistence: opened.persistence, sceneWidgets: opened.sceneWidgets });
+      set({
+        document: opened.document,
+        ...(opened.initialHmi ? { hmi: opened.initialHmi } : {}),
+        loading: false,
+        error: null,
+        persistence: opened.persistence,
+        sceneWidgets: opened.sceneWidgets,
+      });
       useEditorStore.getState().markDirty(false);
     } catch (error) {
       if (!ticket.isCurrent()) return;

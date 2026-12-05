@@ -1,0 +1,48 @@
+{
+  "topUrl": "http://localhost:5174/customers/fd8adcb0-ef34-11f1-ab10-4ba0b32640cd/scenes",
+  "frameUrl": "http://localhost:5174/twin-visual-v3.html?embedMode=console&consoleView=customers&_v=20261205v5",
+  "loginVisible": false,
+  "consoleVisible": true,
+  "consoleView": "customer-dashboards",
+  "dashboardId": "7ab70310-ef37-11f1-ab10-4ba0b32640cd",
+  "dashboardTitle": "天骄科技园 · 风冷热泵冷热机柜组",
+  "activeSceneId": "scene-chiller-unit",
+  "splatBadge": "GLB · 270.3k 面",
+  "wsBadge": "● 在线",
+  "buildingsCount": 189,
+  "sampleBuildings": [
+    "1# 涡旋风冷热泵机组",
+    "2# 涡旋风冷热泵机组",
+    "3# 涡旋风冷热泵机组",
+    "4# 涡旋风冷热泵机组",
+    "5# 涡旋风冷热泵机组",
+    "6# 涡旋风冷热泵机组"
+  ],
+  "gtCampusLoaderClass": "",
+  "gtCampusPct": "0%",
+  "gtPlantLoaderClass": "",
+  "studioOpen": false,
+  "canvasTheme": "industrial-dark",
+  "cam": {
+    "yaw": -2.02,
+    "pitch": 0.96,
+    "dist": 2.8
+  },
+  "leftCards": [
+    "📋 设备名录 (189)",
+    "冷媒吸排气压力与变频 IPM 诊断",
+    "压缩机加载容量与最高排气监测",
+    "热泵群控输入功率趋势"
+  ],
+  "rightCards": [
+    "风冷热泵手册故障码诊断与复位指引",
+    "压缩机与变频驱动实时告警",
+    "模块主机启停与 40057 故障复位"
+  ],
+  "geoBtnText": "☀ 晴 ▾",
+  "peerBtnText": "🧭 同组场景 · 空间位置 (1/3) ▾",
+  "labels3dCount": 5,
+  "floorPanelOpen": false,
+  "errors": [],
+  "receivedAt": 1796452356721
+}

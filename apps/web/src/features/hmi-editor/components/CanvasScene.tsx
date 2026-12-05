@@ -62,6 +62,12 @@ import { uiRenderHref } from "@idt/hmi-core/ui-render";
 import { AnimationEffectGroup } from "./AnimationLayer";
 import { PipelineDrawing, PipeShape } from "./PipelineDrawing";
 import { createAnimationObject, LIQUID_DRAW_KEY, useStudio } from "./StudioContext";
+import { useHmiBindingStore } from "../stores/binding.store";
+import {
+  evaluateScadaSymbolState,
+  formatScadaBoundText,
+  useHmiLiveTelemetry,
+} from "./useHmiLiveTelemetry";
 import {
   DRAFT_DASH,
   DRAFT_FILL,
@@ -590,10 +596,10 @@ export function CanvasScene() {
   );
   const solo = editing.soloSelected;
   const background = backdrop ?? store.project.canvas.background ?? null;
-  // 画布尺寸 is user-configurable (7 presets + 自定义), so the viewBox, the three
-  // backdrop rects and the background image all read the LIVE size. Pinning them
-  // to a 1400×820 constant is what made a preset change look like a no-op.
   const canvas = store.project.canvas;
+  const entityAliases = useHmiBindingStore((s) => s.entityAliases);
+  const symbolBindings = useHmiBindingStore((s) => s.symbolBindings);
+  const liveValues = useHmiLiveTelemetry();
 
   /* ------------------------------------------------------------ handles */
 
@@ -787,6 +793,16 @@ export function CanvasScene() {
     const box = hitBoxOf(object);
     const centre = objectCenter(object);
     const showHandles = selected && solo?.id === object.id && !object.locked;
+    const sym = symbolBindings[object.id];
+    const isProcessDevice = object.kind === "device" && object.role !== "ui";
+    const liveScada =
+      sym && isProcessDevice
+        ? evaluateScadaSymbolState(sym, entityAliases, liveValues)
+        : null;
+    const effectiveObject =
+      liveScada && liveScada.statusFilter !== "original" && object.kind === "device"
+        ? { ...object, status: liveScada.statusFilter }
+        : object;
     return (
       <g
         key={object.id}
@@ -805,16 +821,6 @@ export function CanvasScene() {
           pointerEvents={object.locked ? "none" : "all"}
         />
         {editing.editingTextId === object.id && "ui" in object && object.ui ? (
-          /*
-           * 内联文字编辑（H128）：编辑中上游把对象自身换成 HTML `<textarea>`
-           * （组件 `ae`，`vendor/index-D5ygHA-v.js:16`；真机读数 textarea rect
-           * 124×28 ≈ 对象盒 220×50 × `786/1400`，即尺寸用画布单位、随 `<svg>` 缩放）
-           * ⇒ 这里用 `<foreignObject>` 承接，尺寸直接取对象盒。
-           *
-           * 它放在对象自己的 `<g>` 内 ⇒ **跟随对象旋转**（Q3：上游未测、我方按跟随
-           * 落，⛔ 不写成「上游如此」；J 系判据只取 `rotation=0` 的读数，日后若测得
-           * 上游不跟随 ⇒ 按 L2 处理）。
-           */
           <foreignObject
             x={object.x}
             y={object.y}
@@ -836,29 +842,62 @@ export function CanvasScene() {
             y={object.y}
             width={object.width}
             height={object.height}
-            // UI objects render LIVE from their `ui` sub-model (upstream `Oo(ui,w,h)`,
-            // bundle @416796). The stored `src` is that same call's derived mirror —
-            // `H157`（b）起由 store 层在 `ui`/宽高变更时同步重算（`store.ts` 的
-            // `withDerivedSrc`），所以画布与导出/落盘不再分叉；此处现算仍是画布侧
-            // 的唯一路径。Plain devices (and every kind without a `ui` block) keep
-            // using their stored `src`.
-            //
-            // ★ 更正留痕（`b8-③`，`H157` 管辖 —— Lead `m06734` 裁定②「准改、⛔ 不回退」；
-            //   原句**逐字保留**、⛔ 不静默删）—— 原写：
-            //     「the stored `src` is only that call's derived mirror, so a panel edit
-            //      that changes `ui` repaints without touching `src`」
-            //   后半句在 (b) 落地后**由「错」变「更错」**：面板改 `ui` 现在**会**重算
-            //   `src`（`InspectorControls.tsx:3070-3072` 的 `patchUi` ⇒ `store.updateObject`
-            //   ⇒ `withDerivedSrc`）。留在原地等于对着刚落地的代码说反话。
             href={"src" in object ? uiRenderHref(object) : ""}
-            // 设备状态（H117）：上游把 ` filter="url(#device-status-*)"` 拼在设备图元上，
-            // 由 `deviceStatusFilter` 复刻同一口径（`original` / 未设 ⇒ 不输出属性）。
-            // 只加在设备这一支，⛔ 不碰管线渲染（管线自己的 filter 是 `steel-*` 钢影）。
-            filter={deviceStatusFilter(object)}
+            filter={deviceStatusFilter(effectiveObject)}
             preserveAspectRatio="xMidYMid meet"
             pointerEvents="none"
           />
         )}
+        {liveScada ? (
+          <g className="tb-scada-live-hud" pointerEvents="none" data-testid={`scada-hud-${object.id}`}>
+            <circle
+              cx={object.x + 18}
+              cy={object.y + 20}
+              r={4.5}
+              fill={liveScada.stateColor}
+            />
+            <text
+              x={object.x + 28}
+              y={object.y + 24}
+              fill="#e2e8f0"
+              fontSize={12}
+              fontWeight={600}
+            >
+              {(object.name || liveScada.resolvedLabel).slice(0, 12)}
+            </text>
+            <text
+              x={object.x + object.width - 14}
+              y={object.y + 24}
+              fill={liveScada.stateColor}
+              fontSize={11}
+              fontWeight={700}
+              textAnchor="end"
+            >
+              {liveScada.stateText}
+            </text>
+            {liveScada.primaryText ? (
+              <text
+                x={object.x + 14}
+                y={object.y + Math.min(object.height - 26, 62)}
+                fill="#7dd3fc"
+                fontSize={12.5}
+                fontWeight={600}
+              >
+                {liveScada.primaryText}
+              </text>
+            ) : null}
+            {liveScada.secondaryText ? (
+              <text
+                x={object.x + 14}
+                y={object.y + Math.min(object.height - 10, 82)}
+                fill="#94a3b8"
+                fontSize={11.5}
+              >
+                {liveScada.secondaryText}
+              </text>
+            ) : null}
+          </g>
+        ) : null}
         {showHandles ? renderHandles(object, object.id) : null}
       </g>
     );
@@ -1031,6 +1070,10 @@ export function CanvasScene() {
 
   const renderText = (object: SgueObject, selected: boolean): ReactElement | null => {
     if (object.kind !== "text") return null;
+    const sym = symbolBindings[object.id];
+    const displayText = sym
+      ? formatScadaBoundText(object.content, sym, entityAliases, liveValues)
+      : object.content;
     return (
       <text
         key={object.id}
@@ -1043,7 +1086,7 @@ export function CanvasScene() {
         textAnchor={object.align === "middle" ? "middle" : object.align === "end" ? "end" : "start"}
         opacity={object.opacity}
       >
-        {object.content}
+        {displayText}
       </text>
     );
   };

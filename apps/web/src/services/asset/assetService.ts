@@ -6,6 +6,7 @@ import { assetUrl } from "../../config/asset-base";
 const URL_CACHE = new Map<string, string>();
 
 export const BASELINE_GLB_SX5H_ASSET_ID = "baseline-asset-glb-sx5h";
+export const BASELINE_GLB_SX5H_BASEMENT_ASSET_ID = "baseline-asset-glb-sx5h-basement";
 export const BASELINE_GLB_ASSET_ID = "baseline-asset-glb-park";
 /** Backward-compatible alias pointing to the Chiller Cabinet Group GLB model. */
 export const BASELINE_GSPLAT_CHILLER_ASSET_ID = BASELINE_GLB_ASSET_ID;
@@ -25,6 +26,14 @@ export const BASELINE_MODEL_SPECS: ReadonlyArray<{
     url: "/models/shanxi_5th_hospital.glb",
     fileName: "shanxi_5th_hospital.glb",
     fileSize: 461396,
+  },
+  {
+    id: BASELINE_GLB_SX5H_BASEMENT_ASSET_ID,
+    name: "山西省第五人民医院 · 10号楼地下冷热源机房 (GLB)",
+    type: "glb",
+    url: "/models/sx5h_basement_plant.glb",
+    fileName: "sx5h_basement_plant.glb",
+    fileSize: 37732024,
   },
   {
     id: BASELINE_GLB_ASSET_ID,

@@ -5,6 +5,13 @@ import { useNavigate } from "react-router-dom";
 import { parseHmiGlb } from "@idt/engine-adapter";
 import type { ParsedHmiScene, SceneEntity } from "@idt/shared-types";
 import { EngineViewport } from "../../engine/react/EngineViewport";
+import { ShowcaseViewport } from "../../engine/showcase/ShowcaseViewport";
+import {
+  buildSyntheticHmiFromShowcaseSpec,
+  isShowcaseBuiltinScene,
+  resolveDeclarativeShowcaseScene,
+} from "../../engine/showcase/declarative-scenes";
+import { useTelemetryStore } from "../../stores/telemetry.store";
 import { WidgetOverlay, hasSummaryCard } from "../scene-widgets/WidgetOverlay";
 import { PresetWidgetLibraryDrawer } from "../scene-widgets/PresetWidgetLibraryDrawer";
 import { customerScopePath, shouldShowWidgetDraftMark, workbenchChrome } from "../../auth/access";
@@ -337,9 +344,36 @@ export function EditorShell() {
   const devices = useDeviceStore((s) => s.devices);
   const refreshDevices = useDeviceStore((s) => s.refresh);
   const ready = useAppStore((s) => s.ready);
+  const latest = useTelemetryStore((s) => s.latest);
+  const [pureScene, setPureScene] = useState(false);
 
   const [modelUrl, setModelUrl] = useState<string>();
   const [loadState, setLoadState] = useState("未加载模型");
+
+  const showcaseSpec = useMemo(
+    () =>
+      resolveDeclarativeShowcaseScene({
+        topologyId: document?.platform?.topologyId,
+        sceneName: document?.platform?.topologyName || document?.scene.name,
+        siteName: document?.platform?.siteName,
+        packId: document?.platform?.packId ?? document?.settings?.packId,
+        glbFileName: document?.platform?.glb?.fileName,
+        glbUrl: document?.platform?.glb?.url,
+        fallbackModelUrl: modelUrl,
+      }),
+    [
+      document?.platform?.topologyId,
+      document?.platform?.topologyName,
+      document?.scene.name,
+      document?.platform?.siteName,
+      document?.platform?.packId,
+      document?.settings?.packId,
+      document?.platform?.glb?.fileName,
+      document?.platform?.glb?.url,
+      modelUrl,
+    ],
+  );
+  const isBuiltinShowcase = isShowcaseBuiltinScene(showcaseSpec);
 
   useEffect(() => {
     if (ready) void refreshDevices();
@@ -349,8 +383,13 @@ export function EditorShell() {
 
   useEffect(() => {
     const id = document?.rootAssetId;
+    if (isBuiltinShowcase && (!id || id.startsWith("showcase:"))) {
+      setModelUrl(showcaseSpec.modelUrl);
+      setHmi(buildSyntheticHmiFromShowcaseSpec(showcaseSpec));
+      return;
+    }
     if (!id) {
-      setModelUrl(undefined);
+      setModelUrl(document?.platform?.glb?.url || undefined);
       return;
     }
     let cancelled = false;
@@ -358,24 +397,37 @@ export function EditorShell() {
       try {
         const { getAsset } = await import("../../services/asset/assetService");
         const asset = await getAsset(id);
-        if (!asset || cancelled) return;
+        if (!asset || cancelled) {
+          if (isBuiltinShowcase && !cancelled) {
+            setModelUrl(showcaseSpec.modelUrl);
+            setHmi(buildSyntheticHmiFromShowcaseSpec(showcaseSpec));
+          }
+          return;
+        }
         const url = await resolveAssetUrl(asset);
-        if (!cancelled) setModelUrl(url);
+        if (!cancelled) setModelUrl(isBuiltinShowcase ? showcaseSpec.modelUrl : url);
         if (asset.type === "gsplat" || isGsplatPathOrName(url)) {
           if (!cancelled) setHmi(emptyGsplatHmiScene(asset.name));
+        } else if (isBuiltinShowcase) {
+          if (!cancelled) setHmi(buildSyntheticHmiFromShowcaseSpec(showcaseSpec));
         } else {
           const buffer = await readAssetBuffer(id);
           const parsed = parseHmiGlb(buffer);
           if (!cancelled) setHmi(parsed);
         }
       } catch (error) {
+        if (isBuiltinShowcase && !cancelled) {
+          setModelUrl(showcaseSpec.modelUrl);
+          setHmi(buildSyntheticHmiFromShowcaseSpec(showcaseSpec));
+          return;
+        }
         if (!cancelled) message.error(error instanceof Error ? error.message : "模型读取失败");
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [document?.rootAssetId, setHmi]);
+  }, [document?.rootAssetId, document?.platform?.glb?.url, isBuiltinShowcase, showcaseSpec, setHmi]);
 
 
   const applyParsedScene = useCallback(
@@ -900,70 +952,111 @@ export function EditorShell() {
          */}
         <HudSkinProvider enabled>
         <div className={styles.viewport} data-ngx-hud="on">
-          <EngineViewport
-            mode={surface.viewportMode}
-            modelUrl={modelUrl}
-            emptyText="还没有模型"
-            gridEnabled={previewing ? false : document.settings.gridEnabled}
-            selectedNode={selectedNode}
-            bindings={document.bindings}
-            hmi={hmi}
-            dataLabel={dataLabel}
-            dataSource="live"
-            drawerOpen={drawerOpen}
-            resolveNode={resolveNode}
-            onToggleDrawer={() => {
-              if (selectedNode) return;
-              setPinnedDrawer((open) => !open);
-            }}
-            onSelect={onSelect}
-            onLoaded={(names) => setLoadState(names.length ? `已加载 ${names.length} 个节点` : "模型无节点")}
-            onError={(msg) => {
-              setLoadState("加载失败");
-              message.error(msg);
-            }}
-            onOverview={() => {
-              const summary = hasSummaryCard(sceneWidgets?.widgets ?? []);
-              if (summary) setFocusWidgetId(summary.id);
-            }}
-          >
-            <ViewportFrame variant={surface.frame} />
-            <WidgetOverlay
-              layout={sceneWidgets}
-              surface={surface.widgetSurface}
-              arranging={false}
-              readOnly={true}
-              showDraftMark={surface.showDraftMark}
-              role={role}
-              widgetsSource={persistence.widgetsSource}
-              sceneTitle={document.scene.name}
-              bindings={document.bindings}
-              devices={devices}
-              hmi={hmi}
+          {isGsplatPathOrName(modelUrl || document.platform?.glb?.fileName || "") ? (
+            <EngineViewport
+              mode={surface.viewportMode}
+              modelUrl={modelUrl}
+              emptyText="还没有模型"
+              gridEnabled={previewing ? false : document.settings.gridEnabled}
               selectedNode={selectedNode}
-              selectedEntityId={selectedEntityId}
-              platform={document.platform}
-              focusWidgetId={focusWidgetId}
-              activeWidgetId={activeWidgetId}
-              onConsumeFocus={() => setFocusWidgetId(null)}
-              onScopeDevicesChange={setScopeDevices}
-              onChangeLayout={setSceneWidgets}
-              onSelectWidget={(id) => {
-                /*
-                 * 点部件只「选中」，**不自动打开核对绑定**（2026-11-23 客户要求）。
-                 *
-                 * <p>原来这里会 `setWorkbenchPanel("bindings")` ——
-                 * 每次点一张卡片，右侧就弹出整个核对抽屉，把画布压掉一大半。
-                 * 而「核对绑定」是低频的配置动作，不该和「看一眼这张卡」绑定。
-                 *
-                 * <p>现在：点部件 → 高亮 + 聚焦（用于定位），
-                 * 要看绑定就走「场景设置 → 核对绑定」。
-                 */
-                setActiveWidgetId(id);
-                setFocusWidgetId(id);
+              bindings={document.bindings}
+              hmi={hmi}
+              dataLabel={dataLabel}
+              dataSource="live"
+              drawerOpen={drawerOpen}
+              resolveNode={resolveNode}
+              onToggleDrawer={() => {
+                if (selectedNode) return;
+                setPinnedDrawer((open) => !open);
               }}
-            />
-          </EngineViewport>
+              onSelect={onSelect}
+              onLoaded={(names) => setLoadState(names.length ? `已加载 ${names.length} 个节点` : "模型无节点")}
+              onError={(msg) => {
+                setLoadState("加载失败");
+                message.error(msg);
+              }}
+              onOverview={() => {
+                const summary = hasSummaryCard(sceneWidgets?.widgets ?? []);
+                if (summary) setFocusWidgetId(summary.id);
+              }}
+            >
+              <ViewportFrame variant={surface.frame} />
+              <WidgetOverlay
+                layout={sceneWidgets}
+                surface={surface.widgetSurface}
+                arranging={false}
+                readOnly={true}
+                showDraftMark={surface.showDraftMark}
+                role={role}
+                widgetsSource={persistence.widgetsSource}
+                sceneTitle={document.scene.name}
+                bindings={document.bindings}
+                devices={devices}
+                hmi={hmi}
+                selectedNode={selectedNode}
+                selectedEntityId={selectedEntityId}
+                platform={document.platform}
+                focusWidgetId={focusWidgetId}
+                activeWidgetId={activeWidgetId}
+                onConsumeFocus={() => setFocusWidgetId(null)}
+                onScopeDevicesChange={setScopeDevices}
+                onChangeLayout={setSceneWidgets}
+                onSelectWidget={(id) => {
+                  setActiveWidgetId(id);
+                  setFocusWidgetId(id);
+                }}
+              />
+            </EngineViewport>
+          ) : (
+            <ShowcaseViewport
+              mode={previewing ? "runtime" : "studio"}
+              sceneSpec={showcaseSpec}
+              devices={devices}
+              latest={latest}
+              selectedNode={selectedNode}
+              pureScene={pureScene}
+              onTogglePureScene={() => setPureScene((v) => !v)}
+              hudFramed={!pureScene && Boolean(sceneWidgets?.widgets?.length)}
+              hasBottomCards={
+                !pureScene &&
+                Boolean(sceneWidgets?.widgets?.some((w) => (w.y ?? 0) >= 68))
+              }
+              onLoadedNodes={(names) =>
+                setLoadState(names.length ? `已加载 ${names.length} 个三维对象` : "模型已就绪")
+              }
+              onSelectNode={(nodeName) => onSelect(nodeName)}
+            >
+              <ViewportFrame variant={surface.frame} />
+              {!pureScene ? (
+                <WidgetOverlay
+                  layout={sceneWidgets}
+                  surface={surface.widgetSurface}
+                  arranging={false}
+                  readOnly={true}
+                  showDraftMark={surface.showDraftMark}
+                  role={role}
+                  widgetsSource={persistence.widgetsSource}
+                  sceneTitle={document.scene.name}
+                  bindings={document.bindings}
+                  devices={devices}
+                  hmi={hmi}
+                  selectedNode={selectedNode}
+                  selectedEntityId={selectedEntityId}
+                  platform={document.platform}
+                  focusWidgetId={focusWidgetId}
+                  activeWidgetId={activeWidgetId}
+                  onConsumeFocus={() => setFocusWidgetId(null)}
+                  onScopeDevicesChange={setScopeDevices}
+                  onChangeLayout={setSceneWidgets}
+                  onExitDeviceFocus={() => onSelect(null)}
+                  onSelectWidget={(id) => {
+                    setActiveWidgetId(id);
+                    setFocusWidgetId(id);
+                  }}
+                />
+              ) : null}
+            </ShowcaseViewport>
+          )}
         </div>
         </HudSkinProvider>
         {!previewing && workbenchPanel === "bindings" ? (
@@ -1051,7 +1144,7 @@ export function EditorShell() {
       </div>
       {!previewing ? (
       <footer className={styles.status}>
-        <span>{document.rootAssetId ? "已导入模型" : "还没有模型"}</span>
+        <span>{document.rootAssetId || isBuiltinShowcase || document.platform?.glb?.url ? "已挂载三维模型" : "还没有模型"}</span>
         <span>{loadState}</span>
         <span>可点选 {objectCount} 个对象</span>
         <span>已连接 {boundCount} 台设备</span>

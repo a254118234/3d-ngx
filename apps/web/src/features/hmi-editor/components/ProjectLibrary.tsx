@@ -59,6 +59,7 @@ import {
   listHmiProjects,
   loadHmiProject,
   loadHmiProjectBinding,
+  loadHmiProjectBindingDocument,
   saveHmiProject,
   type HmiProjectSummary,
 } from "../api/projects";
@@ -532,6 +533,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
    */
   const binding = useHmiBindingStore((st) => st.binding);
   const setBinding = useHmiBindingStore((st) => st.setBinding);
+  const setBindingDocument = useHmiBindingStore((st) => st.setBindingDocument);
   const resetBinding = useHmiBindingStore((st) => st.reset);
   const [platformProjects, setPlatformProjects] = useState<HmiProjectSummary[]>([]);
   const [platformSelected, setPlatformSelected] = useState("");
@@ -547,65 +549,78 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
     try {
       const rows = await listHmiProjects(busAuth);
       setPlatformProjects(rows);
+      return rows;
     } catch (error) {
       setPlatformMsg(`读取平台图纸失败：${error instanceof Error ? error.message : String(error)}`);
+      return [];
     } finally {
       setPlatformBusy(false);
     }
   }, [busAuth]);
 
-  /*
-   * `/studio/hmi/:hmiId` —— 带 id 进来时自动加载那张图。
-   *
-   * 只加载一次（`autoLoadedRef`）：本组件在 StudioShell 里常驻，
-   * 而 StrictMode 会把 effect 跑两遍 —— 不挡住就会把用户正在画的东西
-   * 覆盖成平台里的旧版本。
-   */
   const { hmiId } = useParams<{ hmiId?: string }>();
   const autoLoadedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!hmiId) return;
-    if (autoLoadedRef.current === hmiId) return;
-    /* 没登录时不发请求（会必然 401，还会在面板上闪一条红字） */
     if (!busAuth.token) return;
-    autoLoadedRef.current = hmiId;
-    setPlatformBusy(true);
+    if (hmiId) {
+      if (autoLoadedRef.current === hmiId) return;
+      autoLoadedRef.current = hmiId;
+      setPlatformBusy(true);
+      void (async () => {
+        try {
+          const [raw, bindingInfo, bindingDoc] = await Promise.all([
+            loadHmiProject(busAuth, hmiId),
+            loadHmiProjectBinding(busAuth, hmiId),
+            loadHmiProjectBindingDocument(busAuth, hmiId),
+          ]);
+          const parsed = parseProjectDetailed(raw);
+          store.setProject(parsed.project, { resetHistory: true });
+          setPlatformAssetId(hmiId);
+          if (bindingInfo) setBinding(bindingInfo);
+          else resetBinding();
+          setBindingDocument(bindingDoc);
+          setPlatformMsg(
+            parsed.repairs.length > 0
+              ? `已从平台打开该图纸，并修复了 ${parsed.repairs.length} 处旧格式`
+              : "已从平台打开该图纸",
+          );
+        } catch (error) {
+          setPlatformMsg(`自动打开失败：${error instanceof Error ? error.message : String(error)}`);
+        } finally {
+          setPlatformBusy(false);
+        }
+      })();
+      return;
+    }
+
+    // 未指定 hmiId 且画布未发生人工编辑时：自动加载平台首张已归档工艺图（避免默认展示静态示例储罐）
+    if (autoLoadedRef.current === "__default__" || store.canUndo) return;
+    autoLoadedRef.current = "__default__";
     void (async () => {
+      const rows = await refreshPlatformProjects();
+      const target = rows[0];
+      if (!target || store.canUndo) return;
       try {
-        /*
-         * 工程本体与绑定分开取（两个地方）。绑定取失败不阻断打开 ——
-         * 图能看就比「报错什么也没有」强。
-         */
-        const [raw, bindingInfo] = await Promise.all([
-          loadHmiProject(busAuth, hmiId),
-          loadHmiProjectBinding(busAuth, hmiId),
+        const [raw, bindingDoc] = await Promise.all([
+          loadHmiProject(busAuth, target.id),
+          loadHmiProjectBindingDocument(busAuth, target.id),
         ]);
         const parsed = parseProjectDetailed(raw);
         store.setProject(parsed.project, { resetHistory: true });
-        setPlatformAssetId(hmiId);
-        /*
-         * 回填绑定：否则「平台」面板会停在默认场站，分组是空的（实测）。
-         * 目标**没有**绑定时必须 reset —— 否则上一条图纸的绑定会残留下来，
-         * 接着「保存到平台」就会把旧绑定写给新图（审查发现的真实缺陷）。
-         */
-        if (bindingInfo) setBinding(bindingInfo);
+        setPlatformAssetId(target.id);
+        setPlatformSelected(target.id);
+        setPlatformName(target.name);
+        if (target.binding) setBinding(target.binding);
         else resetBinding();
-        setPlatformMsg(
-          parsed.repairs.length > 0
-            ? `已从平台打开该图纸，并修复了 ${parsed.repairs.length} 处旧格式`
-            : "已从平台打开该图纸",
-        );
-      } catch (error) {
-        setPlatformMsg(`自动打开失败：${error instanceof Error ? error.message : String(error)}`);
-      } finally {
-        setPlatformBusy(false);
+        setBindingDocument(bindingDoc);
+        setPlatformMsg(`已自动载入「${target.name}」`);
+      } catch {
+        /* 首张图读取失败时静默保留内置画布 */
       }
     })();
-  }, [hmiId, busAuth, store]);
+  }, [hmiId, busAuth, store, refreshPlatformProjects, setBinding, resetBinding, setBindingDocument]);
 
   const handleSaveToPlatform = useCallback(async () => {
-    /* SgueProject 本身不带名字（工程 JSON 里没有该字段），
-       所以名字只能来自用户输入；空则给一个明确的默认值。 */
     const name = platformName.trim() || "未命名工艺图";
     setPlatformBusy(true);
     setPlatformMsg(null);
@@ -616,6 +631,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
         project: JSON.parse(serializeProjectToJson(store.project)) as unknown,
         canvas: { width: store.project.canvas.width, height: store.project.canvas.height },
         binding,
+        bindingDocument: useHmiBindingStore.getState().getBindingDocument(),
       });
       setPlatformAssetId(result.id);
       setPlatformMsg(result.created ? `已新建并保存「${name}」` : `已覆盖保存「${name}」`);
@@ -635,19 +651,18 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
     setPlatformBusy(true);
     setPlatformMsg(null);
     try {
-      const raw = await loadHmiProject(busAuth, platformSelected);
-      /* ★ 必须过 parseProjectDetailed 而不是直接 setProject：
-         平台里的内容可能来自旧版本，字段缺失时要走既有的修复流程，
-         否则会把一个不合法的工程塞进 store，后续渲染整片空白。 */
+      const [raw, bindingDoc] = await Promise.all([
+        loadHmiProject(busAuth, platformSelected),
+        loadHmiProjectBindingDocument(busAuth, platformSelected),
+      ]);
       const parsed = parseProjectDetailed(raw);
       store.setProject(parsed.project, { resetHistory: true });
       setPlatformAssetId(platformSelected);
       const summary = platformProjects.find((p) => p.id === platformSelected);
       setPlatformName(summary?.name ?? "");
-      /* 回填绑定：让「平台」面板跟着切到这张图所属的场站/分组。
-         无绑定则 reset，避免继承上一张图的绑定后被误保存。 */
       if (summary?.binding) setBinding(summary.binding);
       else resetBinding();
+      setBindingDocument(bindingDoc);
       setPlatformMsg(
         parsed.repairs.length > 0
           ? `已打开「${summary?.name ?? ""}」，并修复了 ${parsed.repairs.length} 处旧格式`

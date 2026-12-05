@@ -8,7 +8,6 @@
  * 浏览器 ──► gateway (nginx, 容器)
  *              ├── /ngx/           → energy-static 容器（静态直出）
  *              ├── /models/ 等     → energy-static 容器（原有，不受影响）
- *              ├── /api/ai-studio/ → 3d-api 容器
  *              ├── /               → guard-server（Angular ui-ngx）
  *              └── /api/           → guard-server
  * ```
@@ -40,6 +39,7 @@
  */
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 
 const SSH_KEY = process.env.GUARD_SSH_KEY || `${process.env.HOME}/.ssh/guard-ops`;
@@ -55,17 +55,26 @@ const GATEWAY_CONF = "/opt/energy-app/nginx/http.d/energy.conf";
 const DIST = new URL("../apps/web/dist/", import.meta.url).pathname;
 
 const APPLY = process.argv.includes("--apply");
+const CONFIG_ONLY = process.argv.includes("--config-only");
 const DRY = !APPLY;
 
+
 const SSH_OPTS = [
+  "-F", "/dev/null",
   "-i", SSH_KEY,
+  "-o", "IdentitiesOnly=yes",
+  "-o", "IPQoS=none",
+  "-o", "UserKnownHostsFile=/tmp/guard_known_hosts",
+  "-o", "ControlMaster=auto",
+  "-o", "ControlPath=/tmp/guard-cm-%C",
+  "-o", "ControlPersist=300",
   "-o", "ConnectTimeout=20",
   "-o", "StrictHostKeyChecking=no",
   "-o", "ServerAliveInterval=15",
 ];
 
 /** 交付环境 sshd 在高负载下会间歇拒连（实测），重试是必须的。 */
-function ssh(script, { retries = 3, label = "ssh" } = {}) {
+function ssh(script, { retries = 8, label = "ssh" } = {}) {
   let last;
   for (let i = 1; i <= retries; i++) {
     try {
@@ -76,28 +85,63 @@ function ssh(script, { retries = 3, label = "ssh" } = {}) {
       last = err;
       if (i < retries) {
         process.stderr.write(`[deploy] ${label} 第 ${i} 次失败，重试…\n`);
-        execFileSync("sleep", ["4"]);
+        execFileSync("sleep", [String(Math.min(2 + i * 2, 10))]);
       }
     }
   }
   throw last;
 }
 
-function scp(local, remote, { retries = 3 } = {}) {
-  let last;
-  for (let i = 1; i <= retries; i++) {
-    try {
-      execFileSync("scp", [...SSH_OPTS, local, `${SSH_TARGET}:${remote}`], { stdio: "pipe" });
-      return;
-    } catch (err) {
-      last = err;
-      if (i < retries) {
-        process.stderr.write(`[deploy] scp 第 ${i} 次失败，重试…\n`);
-        execFileSync("sleep", ["4"]);
+/**
+ * 分片断点续传（48KB/片 + 远端 SHA256 完整性校验）：
+ * 跨境链路对单次 MB 级突发 SSH 流会触发 QoS/PMTU RST（Connection closed by remote host），
+ * 而 48KB 小包 100% 稳定通过。即便某一片偶发闪断也只重传该分片，进度永不归零。
+ */
+function scp(local, remote, { retries = 8 } = {}) {
+  const payload = readFileSync(local);
+  const expectedSha = createHash("sha256").update(payload).digest("hex");
+  const CHUNK = 48 * 1024;
+  const total = Math.max(1, Math.ceil(payload.length / CHUNK));
+  const partPrefix = `${remote}.part`;
+
+  console.log(`[deploy] 分片上传 ${(payload.length / 1024).toFixed(0)} KB（共 ${total} 片 × 48KB）…`);
+  for (let idx = 0; idx < total; idx++) {
+    const slice = payload.subarray(idx * CHUNK, Math.min((idx + 1) * CHUNK, payload.length));
+    const partPath = `${partPrefix}.${String(idx).padStart(4, "0")}`;
+    let last;
+    let ok = false;
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      try {
+        execFileSync("ssh", [...SSH_OPTS, SSH_TARGET, `cat > '${partPath}'`], {
+          input: slice,
+          maxBuffer: 16 * 1024 * 1024,
+          stdio: ["pipe", "pipe", "pipe"],
+        });
+        ok = true;
+        break;
+      } catch (err) {
+        last = err;
+        if (attempt < retries) {
+          process.stderr.write(`\n[deploy] 分片 ${idx + 1}/${total} 第 ${attempt} 次闪断，续传该片…\n`);
+          execFileSync("sleep", [String(Math.min(1 + attempt * 2, 8))]);
+        }
       }
     }
+    if (!ok) throw last;
+    if ((idx + 1) % 6 === 0 || idx + 1 === total) {
+      process.stdout.write(`  进度: ${idx + 1}/${total}\n`);
+    }
   }
-  throw last;
+
+  const remoteSha = ssh(
+    `set -e; cat '${partPrefix}'.* > '${remote}'; rm -f '${partPrefix}'.*; sha256sum '${remote}' | awk '{print $1}'`,
+    { label: "合并校验" },
+  ).trim().split(/\s+/).pop();
+
+  if (remoteSha !== expectedSha) {
+    throw new Error(`远端 SHA256 校验不一致: 期望 ${expectedSha}，实际 ${remoteSha}`);
+  }
+  console.log(`[deploy] ✓ 分片合并与 SHA256 校验通过 (${expectedSha.slice(0, 12)}…)`);
 }
 
 /* ────────────────── 1. 本地产物 ────────────────── */
@@ -135,10 +179,25 @@ function uploadDist() {
    * COPYFILE_DISABLE=1：macOS 的 bsdtar 会为每个文件生成 `._*` 伴生文件，
    * 服务器上表现为一堆垃圾（上一轮静态同步清出过 244 个）。
    */
-  execFileSync("tar", ["czf", pack, "-C", DIST, "."], {
-    env: { ...process.env, COPYFILE_DISABLE: "1" },
-    stdio: "pipe",
-  });
+  execFileSync(
+    "tar",
+    [
+      "--exclude=models",
+      "--exclude=sites",
+      "--exclude=docs",
+      "--exclude=template-packs",
+      "--exclude=.DS_Store",
+      "-czf",
+      pack,
+      "-C",
+      DIST,
+      ".",
+    ],
+    {
+      env: { ...process.env, COPYFILE_DISABLE: "1" },
+      stdio: "pipe",
+    },
+  );
   scp(pack, pack);
 
   if (DRY) {
@@ -152,10 +211,16 @@ function uploadDist() {
     `
 set -e
 TARGET="${REMOTE_DIST}"
+PUBLIC_DIR="/opt/demo-app/3d-ngx/apps/web/public"
 mkdir -p "$TARGET"
 rm -rf "\${TARGET:?}"/*
 tar xzf "${pack}" -C "$TARGET"
 rm -f "${pack}"
+for sub in models sites docs template-packs; do
+  if [ -d "$PUBLIC_DIR/$sub" ]; then
+    cp -al "$PUBLIC_DIR/$sub" "$TARGET/$sub"
+  fi
+done
 echo "  文件数: $(find "$TARGET" -type f | wc -l)"
 echo "  大小: $(du -sh "$TARGET" | cut -f1)"
 test -f "$TARGET/index.html" && echo "  ✓ index.html 就位"
@@ -173,32 +238,70 @@ const STATIC_CONF = `# energy-static 的配置（由 deploy-ngx.mjs 生成，勿
 #   /       → /usr/share/nginx/html（public：models / sites / docs / template-packs）
 #   /ngx/   → /srv/ngx（3d-ngx 构建产物）
 #
-# dist 挂在 /srv/ngx 而不是 html/ngx：public 是 :ro 挂载，
-# docker 不能在只读挂载的子路径上建挂载点（read-only file system）。
+# 开启 gzip_static + gzip：36MB 的 sx5h_basement_plant.glb 预压缩后仅 5.4MB（零 CPU 直出）。
 server {
     listen       80;
     listen  [::]:80;
     server_name  localhost;
 
+    gzip on;
+    gzip_static on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_min_length 1024;
+    gzip_comp_level 5;
+    gzip_types
+        text/plain text/css text/xml text/javascript
+        application/json application/javascript application/xml
+        image/svg+xml model/gltf-binary application/octet-stream;
+
     location / {
         root   /usr/share/nginx/html;
+        gzip_static on;
         index  index.html index.htm;
     }
 
-    # 3d-ngx：createBrowserRouter（history 模式），深链接必须回退到 index.html
-    #
-    # try_files 三段：真实文件 → 目录下的 index.html → /ngx/index.html
-    # 第三段不能省，否则刷新 /ngx/closed-loop 直接 404。
-    location ^~ /ngx/ {
+    # 三维模型与静态目录：预压缩直出（.gz），缺失时直接 404，禁止回退到 index.html
+    location ^~ /ngx/models/ {
         root /srv;
-        try_files $uri $uri/index.html /ngx/index.html;
+        gzip_static on;
+        expires 7d;
+        add_header Cache-Control "public, no-transform";
+    }
+
+    location ^~ /ngx/sites/ {
+        root /srv;
+        gzip_static on;
+        expires 7d;
+        add_header Cache-Control "public";
+    }
+
+    location ^~ /ngx/template-packs/ {
+        root /srv;
+        gzip_static on;
+        expires 1h;
+        add_header Cache-Control "public";
+    }
+
+    location ^~ /ngx/docs/ {
+        root /srv;
+        gzip_static on;
+        expires 1d;
+        add_header Cache-Control "public";
     }
 
     # 构建产物文件名带内容哈希，可长缓存
     location ^~ /ngx/assets/ {
         root /srv;
+        gzip_static on;
         expires 1y;
         add_header Cache-Control "public, immutable";
+    }
+
+    # 3d-ngx：createBrowserRouter（history 模式），深链接必须回退到 index.html
+    location ^~ /ngx/ {
+        root /srv;
+        try_files $uri $uri/index.html /ngx/index.html;
     }
 
     error_page   500 502 503 504  /50x.html;
@@ -207,6 +310,45 @@ server {
     }
 }
 `;
+
+function ensurePrecompressedAssets() {
+  if (DRY) {
+    console.log("[deploy] dry-run：将在服务端预压缩 GLB 与 JS/CSS 资产（未执行）");
+    return;
+  }
+  const out = ssh(
+    `
+set -e
+PUBLIC_DIR="/opt/demo-app/3d-ngx/apps/web/public"
+TARGET="${REMOTE_DIST}"
+count=0
+for f in "$PUBLIC_DIR"/models/*.glb "$PUBLIC_DIR"/models/*.ply "$TARGET"/assets/*.js "$TARGET"/assets/*.css; do
+  [ -f "$f" ] || continue
+  size=$(wc -c < "$f")
+  [ "$size" -ge 4096 ] || continue
+  if [ ! -f "$f.gz" ] || [ "$f" -nt "$f.gz" ]; then
+    gzip -c -6 "$f" > "$f.gz"
+    touch -r "$f" "$f.gz"
+    count=$((count + 1))
+  fi
+done
+mkdir -p "$TARGET/models"
+for gz in "$PUBLIC_DIR"/models/*.gz; do
+  [ -f "$gz" ] || continue
+  cp -alf "$gz" "$TARGET/models/$(basename "$gz")"
+done
+if [ -f "$TARGET/models/sx5h_basement_plant.glb.gz" ]; then
+  raw_sz=$(du -h "$TARGET/models/sx5h_basement_plant.glb" | cut -f1)
+  gz_sz=$(du -h "$TARGET/models/sx5h_basement_plant.glb.gz" | cut -f1)
+  echo "  ✓ 预压缩就绪（新增/更新 \${count} 个 .gz，五院地下机房模型 \${raw_sz} -> \${gz_sz}）"
+else
+  echo "  ✓ 预压缩就绪（新增/更新 \${count} 个 .gz）"
+fi
+`,
+    { label: "预压缩静态资产" },
+  );
+  console.log(out.trim());
+}
 
 function ensureStaticConfig() {
   if (DRY) {
@@ -243,8 +385,22 @@ function ensureStaticContainer() {
   const hasDist = check.includes(REMOTE_DIST);
   const hasConf = check.includes(REMOTE_CONF);
 
-  if (hasDist && hasConf) {
-    console.log("[deploy] ✓ energy-static 挂载已齐全，跳过重建");
+  let confSynced = true;
+  if (hasDist && hasConf && !DRY) {
+    const inContainer = ssh(
+      `sudo docker exec energy-static grep -c "gzip_static" /etc/nginx/conf.d/default.conf 2>/dev/null || echo 0`,
+      { label: "核对容器内配置" },
+    ).trim();
+    confSynced = Number(inContainer) > 0;
+  }
+
+  if (hasDist && hasConf && confSynced) {
+    if (!DRY) {
+      ssh(`sudo docker exec energy-static nginx -t && sudo docker exec energy-static nginx -s reload`, { label: "重载配置" });
+      console.log("[deploy] ✓ energy-static 挂载已齐全并已热重载 gzip_static 配置");
+    } else {
+      console.log("[deploy] ✓ energy-static 挂载已齐全，跳过重建");
+    }
     return;
   }
   console.log(`[deploy] energy-static 缺少挂载：dist=${hasDist} conf=${hasConf}`);
@@ -364,7 +520,7 @@ function verify() {
 
   const out = ssh(
     `
-for p in "/ngx/" "/ngx/assets/${js}" "/ngx/closed-loop" "/models/tianjiao.glb" "/"; do
+for p in "/ngx/" "/ngx/assets/${js}" "/ngx/customers" "/ngx/studio/hmi" "/models/tianjiao.glb" "/models/sx5h_basement_plant.glb" "/"; do
   printf "  %-40s %s\\n" "$p" "$(curl -sk -o /dev/null -w '%{http_code}' --max-time 12 -H 'Host: 43.143.117.44' https://127.0.0.1$p)"
 done
 echo "--- 内容判据 ---"
@@ -380,9 +536,14 @@ echo "  含 app-root:     $(echo "$H" | grep -c 'app-root')  （应为 0，否�
 /* ────────────────── main ────────────────── */
 
 try {
-  console.log(`[deploy] 3d-ngx → ${SSH_TARGET}:${REMOTE_DIST}  ${DRY ? "(dry-run)" : "(APPLY)"}\n`);
-  checkLocal();
-  uploadDist();
+  console.log(`[deploy] 3d-ngx → ${SSH_TARGET}:${REMOTE_DIST}  ${DRY ? "(dry-run)" : CONFIG_ONLY ? "(APPLY · config-only)" : "(APPLY)"}\n`);
+  if (!CONFIG_ONLY) {
+    checkLocal();
+    uploadDist();
+  } else {
+    console.log("[deploy] ✓ --config-only：跳过重复上传 dist，仅同步压缩配置与 .gz 资产");
+  }
+  ensurePrecompressedAssets();
   ensureStaticConfig();
   ensureStaticContainer();
   ensureGatewayLocation();

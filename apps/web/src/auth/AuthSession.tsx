@@ -10,7 +10,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { Navigate, useLocation } from "react-router-dom";
 import { useAppStore } from "../stores/app.store";
 import { homePath } from "./access";
-import { routes } from "../constants/routes";
+import { routes, withBasePath } from "../constants/routes";
 import { CustomerAccessBlocked } from "../pages/entry/CustomerAccessBlocked";
 import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS } from "../constants/load-timeout";
 import { ThemeToggle } from "../theme/ThemeToggle";
@@ -25,37 +25,73 @@ interface AuthContextValue extends AuthSnapshot {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function readEngineSessionFallback(): { active: boolean; role: SessionRole; customerId?: string; username?: string } {
+  try {
+    const raw = sessionStorage.getItem("3dngx_session");
+    if (!raw) return { active: false, role: "anonymous" };
+    const parsed = JSON.parse(raw) as { token?: string; role?: string; authority?: string; customer_id?: string; username?: string };
+    if (!parsed?.token) return { active: false, role: "anonymous" };
+    const auth = parsed.authority || parsed.role || "TENANT_ADMIN";
+    return {
+      active: true,
+      role: auth === "CUSTOMER_USER" ? "customer" : "tenant",
+      customerId: parsed.customer_id || undefined,
+      username: parsed.username || undefined,
+    };
+  } catch {
+    return { active: false, role: "anonymous" };
+  }
+}
+
 export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const bootReady = useAppStore((s) => s.ready);
   const [snapshot, setSnapshot] = useState<AuthSnapshot>(() => getAuthSnapshot());
+  const [, setTick] = useState(0);
 
   useEffect(() => {
-    const sync = () => setSnapshot(getAuthSnapshot());
+    const sync = () => {
+      setSnapshot(getAuthSnapshot());
+      setTick((n) => n + 1);
+    };
     sync();
     window.addEventListener("idt-provider-changed", sync);
     return () => window.removeEventListener("idt-provider-changed", sync);
   }, [bootReady]);
 
-  const value = useMemo<AuthContextValue>(() => ({
-    ...snapshot,
-    ready: bootReady,
-    async login(username: string, password: string) {
-      const saved = loadSavedGuardSettings();
-      await connectGuard({
-        apiBase: saved?.apiBase || "/api",
-        username,
-        password,
-      });
-      const next = getAuthSnapshot();
-      setSnapshot(next);
-      return next;
-    },
-    async logout() {
-      await disconnectGuard();
-      const next = getAuthSnapshot();
-      setSnapshot(next);
-    },
-  }), [snapshot, bootReady]);
+  const value = useMemo<AuthContextValue>(() => {
+    const engineSess = readEngineSessionFallback();
+    const effectiveConnected = snapshot.connected || engineSess.active;
+    const effectiveRole = snapshot.connected ? snapshot.role : engineSess.role;
+    return {
+      ...snapshot,
+      connected: effectiveConnected,
+      role: effectiveRole,
+      customerId: snapshot.customerId ?? engineSess.customerId,
+      username: snapshot.username ?? engineSess.username,
+      ready: bootReady,
+      async login(username: string, password: string) {
+        const saved = loadSavedGuardSettings();
+        await connectGuard({
+          apiBase: saved?.apiBase || "/api",
+          username,
+          password,
+        });
+        const next = getAuthSnapshot();
+        setSnapshot(next);
+        return next;
+      },
+      async logout() {
+        try {
+          sessionStorage.removeItem("3dngx_session");
+        } catch {
+          // ignore
+        }
+        await disconnectGuard();
+        const next = getAuthSnapshot();
+        setSnapshot(next);
+      },
+    };
+  }, [snapshot, bootReady]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -81,20 +117,22 @@ function BootPlaceholder() {
       </div>
     );
   }
+  const customersHref = withBasePath(routes.selectCustomer);
+  const loginHref = withBasePath(routes.login);
   return (
     <div className={entryStyles.stage} style={{ minHeight: "100vh" }}>
       <div className={entryStyles.top}>
-        <a className={entryStyles.brand} href={routes.selectCustomer} data-testid="app-logo">
+        <a className={entryStyles.brand} href={customersHref} data-testid="app-logo">
           3D-NGX
         </a>
         <div className={entryStyles.crumb}>
-          <a href={routes.selectCustomer} className={entryStyles.link} style={{ marginRight: 0 }}>
+          <a href={customersHref} className={entryStyles.link} style={{ marginRight: 0 }}>
             选择客户
           </a>
         </div>
         <div className={entryStyles.spacer} />
         <ThemeToggle />
-        <a className={entryStyles.ghost} href={routes.login} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+        <a className={entryStyles.ghost} href={loginHref} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
           退出
         </a>
       </div>
@@ -106,7 +144,7 @@ function BootPlaceholder() {
               刷新
             </button>
             <a
-              href={routes.login}
+              href={loginHref}
               className={entryStyles.ghost}
               style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
             >

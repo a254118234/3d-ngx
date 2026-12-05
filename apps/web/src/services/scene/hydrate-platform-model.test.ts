@@ -98,4 +98,35 @@ describe("hydrateRootModelFromPlatform", () => {
     mocks.downloadAsset.mockRejectedValue(new Error("请求失败 500"));
     await expect(hydrateRootModelFromPlatform(doc)).rejects.toThrow(SCENE_MODEL_LOAD_FAILED_MESSAGE);
   });
+
+  it("loads builtin-model:/models/sx5h_basement_plant.glb directly from static server without calling topology-assets API", async () => {
+    const buffer = new Uint8Array([103, 108, 84, 70]).buffer;
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(buffer, { status: 200 }),
+    );
+    mocks.parseHmiGlb.mockReturnValue({ source: "glb", name: "10楼冷热源机房", bindables: [{ node: "900冷吨", name: "900RT 磁悬浮主机" }] });
+    mocks.importAssetFile.mockResolvedValue({ id: "asset-basement-1" });
+    mocks.uniqueEntitiesFromParsed.mockReturnValue([{ node: "900冷吨", name: "900RT 磁悬浮主机" }]);
+
+    const doc = stub({
+      platform: {
+        customerId: "cust-sx5h",
+        siteId: "site-hvac",
+        topologyId: "7b24b900-ef37-11f1-ab10-4ba0b32640cd",
+        topologyName: "山西省第五人民医院 · 冷热源机房",
+        viewType: "space",
+        glb: {
+          objectKey: "builtin-model:/models/sx5h_basement_plant.glb",
+          fileName: "sx5h_basement_plant.glb",
+          url: "/models/sx5h_basement_plant.glb",
+        },
+      },
+    });
+
+    const next = await hydrateRootModelFromPlatform(doc);
+    expect(mocks.downloadAsset).not.toHaveBeenCalled();
+    expect(fetchSpy).toHaveBeenCalled();
+    expect(next.rootAssetId).toBe("asset-basement-1");
+    fetchSpy.mockRestore();
+  });
 });

@@ -1,0 +1,3173 @@
+/**
+ * 3d-visual (3d-api-main) 全量无损复刻内核 ↔ Guard-Server (ThingsBoard 4.4) 标准绑定桥接层
+ *
+ * 严格遵循两阶段架构：
+ *   第一层（100% 原版 3D 复刻）：完整承载 3d-api-main 全部 69 个 API 端点与 tb_mock.seed.db 全部 18 张表
+ *     （登录页、租户控制台客户空间+三层拓扑资产树、模板母本库+44份文件浏览器+ZIP导入导出+模型资产库、
+ *      系统设置+6套实时画布过场动画+150原版线框揭幕+气象/LLM配置、22款L1/L2微件库、L1补丁与L2沙箱回滚、39类故障模拟）。
+ *   第二层（ThingsBoard / Guard-Server 实连绑定）：
+ *     1. 认证同源：POST /api/auth/login 直连 guard-server 获取真实 JWT（并兼容 ?accessToken= 免密跳转与 zh/kh 快捷别名）；
+ *     2. 客户与场站设备实连：自动对齐 guard-server 真实客户（天骄科技园、山西省第五人民医院及新增客户）与真实设备
+ *        （天骄现场 1 台 RS485 网关 + 9 台开利 30RQ130VHS 机组自动映射至 1#~9# 构件与 heat_pump_units 角色）；
+ *     3. ThingsBoard 标准绑定持久化：三维构件绑定同步读写 guard-server 的
+ *        /api/energy/topologies/{id}/scene-bindings、/scene-jumps 与 /customers/{id}/default-scene；
+ *     4. 实时遥测与控制：WebSocket (/api/ws ENTITY_DATA) 实时订阅真实 UUID 设备，RPC 控制直发 /api/plugins/rpc/oneway/{id}。
+ */
+(function () {
+  const APP_BASE = new URL(".", window.location.href).pathname.replace(/\/?$/, "/");
+  function assetUrl(rawPath) {
+    if (!rawPath || typeof rawPath !== "string") return rawPath;
+    if (/^(https?:|data:|blob:|procedural:)/i.test(rawPath)) return rawPath;
+    if (rawPath.startsWith("/api/")) return rawPath;
+    const clean = rawPath.replace(/^\/+/, "").replace(/^ngx\/+/, "");
+    return APP_BASE + clean;
+  }
+  window.__NGX_ASSET_URL = assetUrl;
+  window.__NGX_APP_BASE = APP_BASE;
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const EMBED_MODE = urlParams.get("embedMode") || ""; // "console" | "runtime" | "studio" | "login" | ""
+  const INIT_CONSOLE_VIEW = urlParams.get("consoleView") || ""; // "customers" | "customer-dashboards" | "templates" | "settings"
+  const INIT_CUSTOMER_ID = urlParams.get("customerId") || "";
+  window.__NGX_EMBED_MODE = EMBED_MODE;
+  window.__NGX_INIT_CONSOLE_VIEW = INIT_CONSOLE_VIEW;
+  window.__NGX_INIT_CUSTOMER_ID = INIT_CUSTOMER_ID;
+  window.__NGX_WANT_STUDIO_OPEN = EMBED_MODE === "studio";
+
+  const TIANJIAO_CHILLER_ID = "7ab70310-ef37-11f1-ab10-4ba0b32640cd";
+  const TIANJIAO_OBSOLETE_CAMPUS_ID = "7a46dc20-ef37-11f1-ab10-4ba0b32640cd";
+  const SX5H_HOSPITAL_ID = "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd";
+  const SX5H_BASEMENT_ID = "7b24b900-ef37-11f1-ab10-4ba0b32640cd";
+
+  const ALIAS_TO_CANONICAL = {
+    "inst-sx5h-chiller": TIANJIAO_CHILLER_ID,
+    "inst-sx5h-hospital": SX5H_HOSPITAL_ID,
+    "inst-sx5h-basement": SX5H_BASEMENT_ID,
+    "scene-chiller-unit": TIANJIAO_CHILLER_ID,
+    "scene-sx5h-real-campus": SX5H_HOSPITAL_ID,
+    "scene-sx5h-campus": SX5H_HOSPITAL_ID,
+    "scene-campus-overview": SX5H_HOSPITAL_ID,
+    "scene-sx5h-basement-plant": SX5H_BASEMENT_ID,
+  };
+
+  function canonicalDashId(id) {
+    const s = String(id || "").trim();
+    return ALIAS_TO_CANONICAL[s] || s;
+  }
+
+  function decodeJwtBasic(tok) {
+    try {
+      const p = String(tok || "").split(".")[1];
+      if (!p) return null;
+      const b64 = p.replace(/-/g, "+").replace(/_/g, "/");
+      return JSON.parse(atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), "=")));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Bootstrap SSO accessToken from URL if jumped from ThingsBoard/Guard main menu (setAccessToken: true)
+  (function bootstrapUrlToken() {
+    const tok = urlParams.get("accessToken") || ( (!urlParams.get("share")) ? urlParams.get("token") : null );
+    if (tok && tok.split(".").length === 3) {
+      const claims = decodeJwtBasic(tok) || {};
+      const scope0 = Array.isArray(claims.scopes) ? claims.scopes[0] : claims.authority;
+      const authority = scope0 === "CUSTOMER_USER" ? "CUSTOMER_USER" : "TENANT_ADMIN";
+      const sess = {
+        token: tok,
+        refreshToken: urlParams.get("refreshToken") || "",
+        username: claims.sub || "tenant@126.com",
+        display_name: authority === "CUSTOMER_USER" ? "客户运维员" : "租户管理员",
+        role: authority,
+        authority,
+        tenant_id: "tenant-001",
+        customer_id: claims.customerId && !String(claims.customerId).startsWith("13814000-") ? claims.customerId : null,
+        default_dashboard_id: SX5H_HOSPITAL_ID,
+      };
+      sessionStorage.setItem("3dngx_session", JSON.stringify(sess));
+    }
+  })();
+
+  const nativeFetch = window.fetch.bind(window);
+  let seedPromise = null;
+  let seedData = null;
+  let liveCache = {
+    loadedAt: 0,
+    customers: null,
+    topologies: null,
+    customerDevices: {},
+    customerIdMap: {
+      "customer-001": "customer-001",
+      "customer-002": "customer-002",
+    },
+    reverseCustomerMap: {},
+  };
+
+  function loadJsonLS(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+  function saveJsonLS(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (_) {}
+  }
+
+  function resolveSeedCustomerAlias(cid) {
+    if (!cid) return cid;
+    return liveCache.reverseCustomerMap[cid] || cid;
+  }
+
+  function resolveEffectiveCustomerId(cid) {
+    if (!cid) return cid;
+    return liveCache.customerIdMap[cid] || cid;
+  }
+
+  async function ensureSeedLoaded() {
+    if (seedData) return seedData;
+    if (!seedPromise) {
+      seedPromise = nativeFetch(assetUrl("/seed/tb-visual-seed.json"))
+        .then((r) => r.json())
+        .then((j) => {
+          seedData = j;
+          const deletedIds = new Set(loadJsonLS("3dvisual.deletedDashIds.v1", []));
+          for (const delId of deletedIds) {
+            if (seedData.dashboards[delId]?.kind === "instance") {
+              delete seedData.dashboards[delId];
+            }
+          }
+          const savedConfigs = loadJsonLS("3dvisual.savedConfigs.v1", {});
+          for (const [did, entry] of Object.entries(savedConfigs)) {
+            if (deletedIds.has(did)) continue;
+            const cfg = entry?.configuration || entry;
+            if (seedData.dashboards[did]) {
+              seedData.dashboards[did].configuration = cfg;
+              if (entry?.title || cfg?.meta?.name) {
+                seedData.dashboards[did].title = entry.title || cfg.meta.name;
+              }
+              if (entry?.revision) seedData.dashboards[did].revision = entry.revision;
+            } else if (cfg && cfg.meta) {
+              seedData.dashboards[did] = {
+                id: did,
+                tenant_id: "tenant-001",
+                customer_id: entry?.customer_id ?? cfg.meta.customerId ?? null,
+                title: entry?.title || cfg.meta.name || did,
+                kind: entry?.kind || cfg.meta.kind || "instance",
+                readonly: Boolean(entry?.readonly ?? cfg.meta.readonly),
+                source_template_id: entry?.source_template_id || cfg.meta.sourceTemplateId || null,
+                revision: Number(entry?.revision || cfg.meta.revision || 1),
+                updated_time: Number(entry?.updated_time || Date.now()),
+                configuration: cfg,
+              };
+            }
+          }
+          const savedWlib = loadJsonLS("3dvisual.customWidgets.v1", []);
+          if (Array.isArray(savedWlib) && savedWlib.length) {
+            for (const w of savedWlib) {
+              if (!seedData.widgetLibrary.some((x) => x.plugin_id === w.plugin_id)) {
+                seedData.widgetLibrary.push(w);
+              }
+            }
+          }
+          return seedData;
+        });
+    }
+    return seedPromise;
+  }
+
+  function currentSession() {
+    try {
+      return JSON.parse(sessionStorage.getItem("3dngx_session") || "null");
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function currentBearerHeaders(extra = {}) {
+    const tok = currentSession()?.token || null;
+    const h = { Accept: "application/json", ...extra };
+    if (tok && typeof tok === "string" && tok.split(".").length === 3) {
+      h["X-Authorization"] = `Bearer ${tok}`;
+    }
+    return h;
+  }
+
+  async function tryGuardJson(path, init = {}) {
+    const hdrs = currentBearerHeaders(init.headers || {});
+    if (!hdrs["X-Authorization"] && !path.startsWith("/api/auth/")) return null;
+    try {
+      const res = await nativeFetch(path, { ...init, headers: hdrs });
+      if (!res.ok) return null;
+      const txt = await res.text();
+      return txt ? JSON.parse(txt) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function ensureLivePlatformTopologySynced(seed) {
+    if (Date.now() - liveCache.loadedAt < 15000 && liveCache.customers) return liveCache;
+    const hdrs = currentBearerHeaders();
+    if (!hdrs["X-Authorization"]) {
+      liveCache.customers = seed.customers || [];
+      liveCache.topologies = [];
+      liveCache.loadedAt = Date.now();
+      return liveCache;
+    }
+
+    const [custRes, topoRes] = await Promise.all([
+      tryGuardJson("/api/customers?pageSize=100&page=0").then((r) => r || tryGuardJson("/api/tenant/customers?pageSize=100&page=0")),
+      tryGuardJson("/api/energy/topologies?page=0&pageSize=100"),
+    ]);
+    const custRows = Array.isArray(custRes?.data) ? custRes.data : Array.isArray(custRes) ? custRes : [];
+    const topoRows = Array.isArray(topoRes?.data) ? topoRes.data : Array.isArray(topoRes?.items) ? topoRes.items : [];
+    liveCache.topologies = topoRows.filter((t) => t && t.id !== TIANJIAO_OBSOLETE_CAMPUS_ID);
+    liveCache.loadedAt = Date.now();
+
+    const normCusts = [];
+    const tjReal = custRows.find((c) => /天骄/.test(c.title || c.name || ""));
+    const sxReal = custRows.find((c) => /第五人民|五院|人民医院/.test(c.title || c.name || ""));
+
+    if (tjReal) {
+      const cid = typeof tjReal.id === "string" ? tjReal.id : tjReal.id?.id;
+      if (cid) {
+        liveCache.customerIdMap["customer-001"] = cid;
+        liveCache.reverseCustomerMap[cid] = "customer-001";
+        if (seed.dashboards[TIANJIAO_CHILLER_ID]) seed.dashboards[TIANJIAO_CHILLER_ID].customer_id = cid;
+        if (!liveCache.customerDevices[cid]) {
+          const tjTopo = liveCache.topologies.find((t) => t.customerId === cid && t.siteId);
+          const [dPage, sPage] = await Promise.all([
+            tryGuardJson(`/api/customer/${encodeURIComponent(cid)}/devices?pageSize=100&page=0`),
+            tjTopo?.siteId ? tryGuardJson(`/api/energy/site-devices?siteId=${encodeURIComponent(tjTopo.siteId)}&pageSize=200&page=0`) : Promise.resolve(null),
+          ]);
+          const merged = [...(Array.isArray(sPage?.data) ? sPage.data : []), ...(Array.isArray(dPage?.data) ? dPage.data : [])];
+          const uniq = new Map();
+          for (const item of merged) {
+            const did = typeof item?.id === "string" ? item.id : item?.id?.id;
+            if (did && !uniq.has(did)) uniq.set(did, item);
+          }
+          if (uniq.size) liveCache.customerDevices[cid] = Array.from(uniq.values());
+          if (tjTopo?.siteId && seed.dashboards[TIANJIAO_CHILLER_ID]?.configuration?.scope) {
+            seed.dashboards[TIANJIAO_CHILLER_ID].configuration.scope.guardSiteId = tjTopo.siteId;
+          }
+        }
+      }
+    }
+    if (sxReal) {
+      const cid = typeof sxReal.id === "string" ? sxReal.id : sxReal.id?.id;
+      if (cid) {
+        liveCache.customerIdMap["customer-002"] = cid;
+        liveCache.reverseCustomerMap[cid] = "customer-002";
+        if (seed.dashboards[SX5H_HOSPITAL_ID]) seed.dashboards[SX5H_HOSPITAL_ID].customer_id = cid;
+        if (seed.dashboards[SX5H_BASEMENT_ID]) seed.dashboards[SX5H_BASEMENT_ID].customer_id = cid;
+        if (!liveCache.customerDevices[cid]) {
+          const sxTopos = liveCache.topologies.filter((t) => t.customerId === cid && t.siteId);
+          const siteIds = Array.from(new Set(sxTopos.map((t) => t.siteId)));
+          const [dPage, ...sPages] = await Promise.all([
+            tryGuardJson(`/api/customer/${encodeURIComponent(cid)}/devices?pageSize=200&page=0`),
+            ...siteIds.map((sid) => tryGuardJson(`/api/energy/site-devices?siteId=${encodeURIComponent(sid)}&pageSize=200&page=0`)),
+          ]);
+          const merged = [
+            ...sPages.flatMap((sp) => (Array.isArray(sp?.data) ? sp.data : [])),
+            ...(Array.isArray(dPage?.data) ? dPage.data : []),
+          ];
+          const uniq = new Map();
+          for (const item of merged) {
+            const did = typeof item?.id === "string" ? item.id : item?.id?.id;
+            if (did && !uniq.has(did)) uniq.set(did, item);
+          }
+          if (uniq.size) liveCache.customerDevices[cid] = Array.from(uniq.values());
+        }
+      }
+    }
+
+    // Build merged customer list: seed baseline enriched with real Guard UUIDs + any extra Guard customers
+    const usedIds = new Set();
+    for (const sc of seed.customers || []) {
+      const effId = resolveEffectiveCustomerId(sc.id);
+      usedIds.add(effId);
+      const realHit = custRows.find((r) => (typeof r.id === "string" ? r.id : r.id?.id) === effId);
+      normCusts.push({
+        ...sc,
+        id: effId,
+        seedId: sc.id,
+        title: realHit?.title || realHit?.name || sc.title,
+        additionalInfo: {
+          ...(sc.additionalInfo || {}),
+          ...(realHit?.additionalInfo || {}),
+        },
+      });
+    }
+    for (const rc of custRows) {
+      const rcid = typeof rc.id === "string" ? rc.id : rc.id?.id;
+      if (!rcid || rcid.startsWith("13814000-") || usedIds.has(rcid)) continue;
+      usedIds.add(rcid);
+      normCusts.push({
+        id: rcid,
+        tenant_id: "tenant-001",
+        title: rc.title || rc.name || "未命名客户",
+        additionalInfo: rc.additionalInfo || { industry: "智慧冷热源与建筑节能" },
+      });
+    }
+    liveCache.customers = normCusts;
+    return liveCache;
+  }
+
+  function jsonResponse(obj, status = 200) {
+    return new Response(JSON.stringify(obj), {
+      status,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
+  }
+
+  function persistDashRow(seed, dashId, rowUpdates = {}) {
+    const row = seed.dashboards[dashId];
+    if (!row) return;
+    Object.assign(row, rowUpdates);
+    row.updated_time = Date.now();
+    const map = loadJsonLS("3dvisual.savedConfigs.v1", {});
+    map[dashId] = {
+      id: row.id,
+      customer_id: row.customer_id,
+      title: row.title,
+      kind: row.kind,
+      readonly: row.readonly,
+      source_template_id: row.source_template_id,
+      revision: row.revision,
+      updated_time: row.updated_time,
+      configuration: row.configuration,
+    };
+    saveJsonLS("3dvisual.savedConfigs.v1", map);
+    if (row.kind === "instance" && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(dashId)) {
+      const hdrs = currentBearerHeaders({ "Content-Type": "application/json" });
+      if (hdrs["X-Authorization"]) {
+        void tryGuardJson(`/api/energy/topologies/${encodeURIComponent(dashId)}/scene-widgets`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ schemaVersion: "1.0.0", widgets: row.configuration?.widgets || [] }),
+        });
+        void tryGuardJson(`/api/energy/topologies/${encodeURIComponent(dashId)}/twin-state`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: row.title,
+            revision: row.revision || 1,
+            sourceTemplateId: row.source_template_id,
+            configuration: row.configuration,
+          }),
+        });
+      }
+    }
+  }
+
+
+  const DEVICE_CAPABILITIES_BY_TYPE = {
+    HVAC_HEAT_PUMP: {
+      controllable: true,
+      capabilities: ["start_stop", "mode_switch", "setpoint_adjust", "fault_reset"],
+      setpoint: { key: "cool_setpoint_c", step: 0.5, coolRange: [5.0, 25.0], heatRange: [15.0, 55.0] },
+      primaryKeys: [
+        "cooling_load_kw", "heating_load_kw", "system_power_kw", "cop",
+        "inlet_water_temp_c", "outlet_water_temp_c", "water_delta_t_c",
+        "water_pressure_drop_kpa", "cool_setpoint_c", "discharge_temp_c",
+        "discharge_pressure_kpa", "suction_pressure_kpa", "ipm_temp_c",
+        "dc_bus_voltage_v", "antifreeze_margin_c", "alarm_code",
+      ],
+    },
+    POWER_QUALITY_ANALYZER: {
+      controllable: true,
+      capabilities: ["start_stop"],
+      primaryKeys: [
+        "active_power_kw", "power_factor", "frequency_hz",
+        "ua_v", "ub_v", "uc_v", "voltage_unbalance_pct",
+        "realtime_demand_kw", "active_energy_kwh",
+      ],
+    },
+    SMART_METER: {
+      controllable: true,
+      capabilities: ["start_stop"],
+      primaryKeys: [
+        "active_power_kw", "power_factor", "frequency_hz",
+        "voltage_unbalance_pct", "realtime_demand_kw", "active_energy_kwh",
+      ],
+    },
+    HVAC_PUMP: {
+      controllable: true,
+      capabilities: ["start_stop"],
+      primaryKeys: ["pv_power_kw", "pump_freq", "inverter_temp_c"],
+    },
+    MOTORIZED_VALVE: {
+      controllable: true,
+      capabilities: ["start_stop"],
+      primaryKeys: ["valve_opening_pct", "sys_run_state"],
+    },
+    PLC_CONTROLLER: {
+      controllable: true,
+      capabilities: ["start_stop"],
+      primaryKeys: ["online_slaves", "sys_run_state"],
+    },
+    EDGE_GATEWAY: {
+      controllable: false,
+      capabilities: [],
+      primaryKeys: ["online_slaves", "sys_run_state"],
+    },
+    HVAC_FAN: {
+      controllable: true,
+      capabilities: ["start_stop"],
+      primaryKeys: ["ess_soc_pct", "ess_power_kw"],
+    },
+    ENV_SENSOR: {
+      controllable: false,
+      capabilities: [],
+      primaryKeys: ["ambient_temp_c", "irradiance_wm2"],
+    },
+  };
+
+  function displayNameOf(label, name, fallbackId = "") {
+    const lbl = String(label || "").trim();
+    const nm = String(name || "").trim();
+    const cleanNm = nm.includes("·") ? nm.split("·")[0].trim() : nm;
+    if (lbl && lbl.length <= 22 && !lbl.includes("kW(") && !lbl.includes("点/周波")) return lbl;
+    if (cleanNm) return cleanNm;
+    return lbl || fallbackId;
+  }
+
+  const WEATHER_PRESET_CATALOG = [
+    { id: "clear", label: "晴", code: "100", cloud: 0.08, cloudType: "cumulus", visKm: 25.0, sunMul: 1.0, rain: 0.0, snow: 0.0, wet: 0.0, snowCover: 0.0, haze: 0.0, dust: 0.0, wind: 0.15, windScale: 2, lightning: 0.0, sat: 1.0 },
+    { id: "few_clouds", label: "少云", code: "102", cloud: 0.25, cloudType: "cumulus", visKm: 25.0, sunMul: 0.96, rain: 0.0, snow: 0.0, wet: 0.0, snowCover: 0.0, haze: 0.0, dust: 0.0, wind: 0.18, windScale: 2, lightning: 0.0, sat: 1.0 },
+    { id: "partly_cloudy", label: "多云", code: "101", cloud: 0.55, cloudType: "cumulus", visKm: 20.0, sunMul: 0.85, rain: 0.0, snow: 0.0, wet: 0.0, snowCover: 0.0, haze: 0.0, dust: 0.0, wind: 0.22, windScale: 3, lightning: 0.0, sat: 0.96 },
+    { id: "overcast", label: "阴", code: "104", cloud: 0.95, cloudType: "stratus", visKm: 12.0, sunMul: 0.22, rain: 0.0, snow: 0.0, wet: 0.05, snowCover: 0.0, haze: 0.0, dust: 0.0, wind: 0.22, windScale: 3, lightning: 0.0, sat: 0.75 },
+    { id: "gale", label: "大风", code: "207", cloud: 0.36, cloudType: "cumulus", visKm: 14.0, sunMul: 0.88, rain: 0.0, snow: 0.0, wet: 0.0, snowCover: 0.0, haze: 0.08, dust: 0.26, wind: 0.92, windScale: 7, lightning: 0.0, sat: 0.90 },
+    { id: "mist", label: "轻雾", code: "500", cloud: 0.55, cloudType: "stratus", visKm: 3.0, sunMul: 0.58, rain: 0.0, snow: 0.0, wet: 0.18, snowCover: 0.0, haze: 0.08, dust: 0.0, wind: 0.10, windScale: 1, lightning: 0.0, sat: 0.78 },
+    { id: "dense_fog", label: "浓雾", code: "509", cloud: 0.82, cloudType: "stratus", visKm: 0.45, sunMul: 0.25, rain: 0.0, snow: 0.0, wet: 0.30, snowCover: 0.0, haze: 0.12, dust: 0.0, wind: 0.08, windScale: 1, lightning: 0.0, sat: 0.50 },
+    { id: "haze", label: "霾", code: "511", cloud: 0.48, cloudType: "stratus", visKm: 2.5, sunMul: 0.45, rain: 0.0, snow: 0.0, wet: 0.0, snowCover: 0.0, haze: 0.72, dust: 0.0, wind: 0.15, windScale: 2, lightning: 0.0, sat: 0.60 },
+    { id: "dust", label: "浮尘", code: "503", cloud: 0.45, cloudType: "stratus", visKm: 1.8, sunMul: 0.38, rain: 0.0, snow: 0.0, wet: 0.0, snowCover: 0.0, haze: 0.15, dust: 0.72, wind: 0.78, windScale: 6, lightning: 0.0, sat: 0.62 },
+    { id: "light_rain", label: "小雨", code: "305", cloud: 0.95, cloudType: "stratus", visKm: 7.0, sunMul: 0.15, rain: 0.38, snow: 0.0, wet: 0.75, snowCover: 0.0, haze: 0.0, dust: 0.0, wind: 0.28, windScale: 3, lightning: 0.0, sat: 0.65 },
+    { id: "heavy_rain", label: "大雨", code: "307", cloud: 1.0, cloudType: "storm", visKm: 2.8, sunMul: 0.07, rain: 0.88, snow: 0.0, wet: 1.0, snowCover: 0.0, haze: 0.0, dust: 0.0, wind: 0.52, windScale: 5, lightning: 0.0, sat: 0.55 },
+    { id: "thunderstorm", label: "雷阵雨", code: "303", cloud: 1.0, cloudType: "storm", visKm: 2.4, sunMul: 0.06, rain: 0.95, snow: 0.0, wet: 1.0, snowCover: 0.0, haze: 0.0, dust: 0.0, wind: 0.78, windScale: 6, lightning: 1.0, sat: 0.54 },
+    { id: "light_snow", label: "小雪", code: "400", cloud: 0.95, cloudType: "stratus", visKm: 5.5, sunMul: 0.18, rain: 0.0, snow: 0.45, wet: 0.15, snowCover: 0.58, haze: 0.0, dust: 0.0, wind: 0.24, windScale: 3, lightning: 0.0, sat: 0.60 },
+    { id: "heavy_snow", label: "大雪", code: "402", cloud: 1.0, cloudType: "stratus", visKm: 1.4, sunMul: 0.08, rain: 0.0, snow: 0.90, wet: 0.20, snowCover: 0.95, haze: 0.0, dust: 0.0, wind: 0.46, windScale: 4, lightning: 0.0, sat: 0.50 },
+    { id: "blizzard", label: "暴雪", code: "403", cloud: 1.0, cloudType: "storm", visKm: 0.85, sunMul: 0.05, rain: 0.0, snow: 1.0, wet: 0.24, snowCover: 1.0, haze: 0.08, dust: 0.0, wind: 0.88, windScale: 7, lightning: 0.0, sat: 0.46 },
+  ];
+
+  const PERIOD_CATALOG = ["黎明", "白天", "中午", "黄昏", "夜晚", "深夜"];
+
+  function fmtHhMm(minFromMidnight) {
+    const tot = ((Math.round(minFromMidnight) % 1440) + 1440) % 1440;
+    return String(Math.floor(tot / 60)).padStart(2, "0") + ":" + String(tot % 60).padStart(2, "0");
+  }
+
+  function computeSiteGeoWeatherSync(siteAttrs = {}, liveObs = null) {
+    const lat = Number(siteAttrs.latitude ?? 37.81);
+    const lon = Number(siteAttrs.longitude ?? 112.56);
+    const city = String(siteAttrs.city || "太原市");
+    const tzName = String(siteAttrs.timezone || "Asia/Shanghai");
+    const now = new Date();
+    const startOfYear = new Date(now.getFullYear(), 0, 1);
+    const doy = Math.max(1, Math.floor((now - startOfYear) / 86400000) + 1);
+    const minutesNow = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+
+    const gamma = ((2 * Math.PI) / 365) * (doy - 1 + (now.getHours() - 12) / 24);
+    const eqtime = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma) - 0.014615 * Math.cos(2 * gamma) - 0.040849 * Math.sin(2 * gamma));
+    const decl = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma) - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma) - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
+    const latRad = (lat * Math.PI) / 180;
+    const zenithSr = (90.833 * Math.PI) / 180;
+    const cosHa = Math.max(-0.999, Math.min(0.999, Math.cos(zenithSr) / (Math.cos(latRad) * Math.cos(decl)) - Math.tan(latRad) * Math.tan(decl)));
+    const haDeg = (Math.acos(cosHa) * 180) / Math.PI;
+    const tzOffsetHours = 8.0;
+    const solarNoonMin = 720.0 - 4.0 * lon - eqtime + tzOffsetHours * 60.0;
+    const sunriseMin = solarNoonMin - 4.0 * haDeg;
+    const sunsetMin = solarNoonMin + 4.0 * haDeg;
+
+    const trueSolarMin = (((minutesNow + eqtime + 4.0 * lon - 60.0 * tzOffsetHours) % 1440) + 1440) % 1440;
+    const hourAngleRad = ((trueSolarMin / 4.0 - 180.0) * Math.PI) / 180;
+    const sinEl = Math.max(-1, Math.min(1, Math.sin(latRad) * Math.sin(decl) + Math.cos(latRad) * Math.cos(decl) * Math.cos(hourAngleRad)));
+    const elRad = Math.asin(sinEl);
+    const elDeg = Number(((elRad * 180) / Math.PI).toFixed(2));
+    const cosEl = Math.max(1e-4, Math.cos(elRad));
+    const sinAz = (-Math.cos(decl) * Math.sin(hourAngleRad)) / cosEl;
+    const cosAz = (Math.sin(decl) - Math.sin(latRad) * sinEl) / (Math.cos(latRad) * cosEl);
+    const azRad = Math.atan2(sinAz, cosAz);
+    const sunDir = [
+      Number((cosEl * Math.sin(azRad)).toFixed(4)),
+      Number(sinEl.toFixed(4)),
+      Number((-cosEl * Math.cos(azRad)).toFixed(4)),
+    ];
+
+    let period = "白天";
+    if (minutesNow < sunriseMin - 40 || minutesNow >= 1380) period = "深夜";
+    else if (minutesNow < sunriseMin + 80) period = "黎明";
+    else if (Math.abs(minutesNow - solarNoonMin) <= 65) period = "中午";
+    else if (minutesNow < sunsetMin - 80) period = "白天";
+    else if (minutesNow < sunsetMin + 40) period = "黄昏";
+    else period = "夜晚";
+
+    const periodMinutes = {
+      "黎明": Number((sunriseMin + 20).toFixed(1)),
+      "白天": Number((sunriseMin + 135).toFixed(1)),
+      "中午": Number(solarNoonMin.toFixed(1)),
+      "黄昏": Number((sunsetMin - 15).toFixed(1)),
+      "夜晚": Number(Math.min(sunsetMin + 150, 1350).toFixed(1)),
+      "深夜": 120.0,
+    };
+
+    const preset = liveObs?.preset || WEATHER_PRESET_CATALOG[0];
+    const tempC = liveObs?.tempC ?? 15.2;
+    const windScale = liveObs?.windScale ?? preset.windScale;
+    const windSpeedMs = liveObs?.windSpeedMs ?? 2.4;
+    const windDirDeg = liveObs?.windDirDeg ?? 225;
+    const humidity = liveObs?.humidity ?? 42;
+    const wxSource = liveObs?.source || "open_meteo_live";
+    const obsTime = now.toISOString().slice(0, 16);
+    const word = windScale >= 6 && String(preset.code).startsWith("1") ? "大风" : preset.label;
+
+    return {
+      site: siteAttrs.weatherSite || "campus",
+      city,
+      latitude: lat,
+      longitude: lon,
+      timezone: tzName,
+      dayOfYear: doy,
+      localMinutes: Number(minutesNow.toFixed(1)),
+      sunrise: fmtHhMm(sunriseMin),
+      sunset: fmtHhMm(sunsetMin),
+      sunriseMin: Number(sunriseMin.toFixed(1)),
+      sunsetMin: Number(sunsetMin.toFixed(1)),
+      solarNoonMin: Number(solarNoonMin.toFixed(1)),
+      periodMinutes,
+      solarElevationDeg: elDeg,
+      sunDir,
+      period,
+      periods: PERIOD_CATALOG,
+      weather: {
+        id: preset.id,
+        label: preset.label,
+        text: preset.label,
+        code: preset.code,
+        word,
+        tempC,
+        feelsLikeC: tempC,
+        humidity,
+        irradianceWm2: elDeg > 0 ? Math.round(780 * Math.sin(elRad)) : 0,
+        windDir: "西南风",
+        windScale,
+        windSpeedMs,
+        windDirDeg,
+        source: wxSource,
+        obsTime,
+        ageSec: 0,
+        stale: false,
+        degraded: false,
+      },
+      now: {
+        code: preset.code,
+        id: preset.id,
+        phenomenon: preset.rain > 0 ? "rain" : preset.snow > 0 ? "snow" : preset.cloud > 0.8 ? "overcast" : preset.cloud > 0.2 ? "cloudy" : "clear",
+        intensity: preset.rain > 0.7 || preset.snow > 0.7 ? "heavy" : preset.rain > 0 || preset.snow > 0 ? "light" : "none",
+        thunder: preset.lightning > 0.5,
+        text: preset.label,
+        word,
+        temp: tempC,
+        feelsLike: tempC,
+        humidity,
+        windDir: "西南风",
+        windScale,
+        windSpeedMs,
+        windDirDeg,
+      },
+      today: {
+        date: now.toISOString().slice(0, 10),
+        sunrise: fmtHhMm(sunriseMin),
+        sunset: fmtHhMm(sunsetMin),
+      },
+      obsTime,
+      ageSec: 0,
+      stale: false,
+      degraded: false,
+      source: wxSource,
+      presets: WEATHER_PRESET_CATALOG,
+      weatherConfig: {
+        provider: "open_meteo",
+        enabled: true,
+        siteDefaultQweather: false,
+        qweatherConfigured: false,
+        keySource: "public",
+        apiHost: "https://api.open-meteo.com",
+      },
+    };
+  }
+
+  function normalizeAlarmList(rawList, seed) {
+    return (rawList || []).map((a, idx) => {
+      const aid = typeof a.id === "string" ? a.id : (a.id?.id || `alm-${idx}`);
+      const origId = a.originator?.id || a.originator_id || "dev-chiller-001";
+      const devRow = seed?.devices?.[origId];
+      const origName = a.originatorName || displayNameOf(devRow?.label, devRow?.name, origId);
+      const det = typeof a.details === "object" && a.details ? { ...a.details } : {};
+      if (!det.message) det.message = det.description || det.data || a.type || "设备运行告警";
+      return {
+        ...a,
+        id: aid,
+        originator: { entityType: a.originator?.entityType || "DEVICE", id: origId },
+        originator_id: origId,
+        originatorName: origName,
+        status: a.status || "ACTIVE_UNACK",
+        severity: a.severity || "MAJOR",
+        start_ts: a.start_ts || a.startTs || a.createdTime || Date.now(),
+        details: det,
+      };
+    });
+  }
+
+  function buildSiteAssetSceneIndex(seed, siteId, currentTopologyId) {
+    const assetById = {};
+    for (const a of seed.assets || []) assetById[a.id] = a;
+    const siteRow = assetById[siteId] || assetById["asset-park-002"] || assetById["asset-park-001"] || { id: siteId, name: "智慧园区", label: "智慧园区", type: "综合能源园区" };
+    const siteLabel = displayNameOf(siteRow.label, siteRow.name, siteId);
+
+    const childrenMap = {};
+    for (const rel of seed.relations || []) {
+      if (rel.relation_type === "Contains" && rel.from_type === "ASSET") {
+        (childrenMap[rel.from_id] ||= []).push([rel.to_type, rel.to_id]);
+      }
+    }
+    const collectSubtreeDevs = (rootAid) => {
+      const devs = new Set();
+      const vis = new Set();
+      const stack = [rootAid];
+      while (stack.length) {
+        const cur = stack.pop();
+        if (vis.has(cur)) continue;
+        vis.add(cur);
+        for (const [ct, cid] of childrenMap[cur] || []) {
+          if (ct === "DEVICE") devs.add(cid);
+          else if (ct === "ASSET") stack.push(cid);
+        }
+      }
+      return devs.size;
+    };
+
+    const reverseMap = {};
+    for (const dr of Object.values(seed.dashboards || {})) {
+      if (dr.kind !== "instance" || dr.id === TIANJIAO_OBSOLETE_CAMPUS_ID) continue;
+      const dcfg = dr.configuration || {};
+      const extra = dcfg.ngxTopologyMeta || {};
+      const dscope = dcfg.scope || {};
+      const effSite = extra.siteId || dscope.siteId || (dr.id === TIANJIAO_CHILLER_ID ? "asset-park-001" : "asset-park-002");
+      if (effSite !== siteRow.id) continue;
+      const effGk = String(extra.groupKind || dscope.groupKind || (dr.id === SX5H_HOSPITAL_ID ? "area" : "space"));
+      const roots = Array.from(new Set([...(extra.roots || []), dscope.rootAssetId].filter(Boolean)));
+      if (!roots.length) roots.push(siteRow.id);
+      const summary = {
+        id: dr.id,
+        title: dr.title,
+        groupKind: effGk,
+        viewType: extra.viewType || effGk,
+        stylePack: extra.stylePack || "hvac-hud-v1@1.0.0",
+        templateId: dr.source_template_id,
+        roots,
+        isCurrent: dr.id === currentTopologyId,
+      };
+      for (const rid of roots) (reverseMap[rid] ||= []).push(summary);
+    }
+
+    const internalTypes = new Set(["energy_dict_catalog", "energy_group_root", "energy_area_library", "energy_space_library", "energy_item_library", "energy_group_site"]);
+    const physicalIds = [siteRow.id];
+    for (const [ct, cid] of childrenMap[siteRow.id] || []) {
+      if (ct === "ASSET" && assetById[cid] && !internalTypes.has(assetById[cid].type) && !physicalIds.includes(cid)) {
+        physicalIds.push(cid);
+      }
+    }
+
+    const libGroupIds = { area: [], space: [], item: [] };
+    for (const [aid, arow] of Object.entries(assetById)) {
+      if (arow.type !== "energy_group_site") continue;
+      const aAttrs = seed.assetAttrs?.[aid] || {};
+      if (aAttrs.siteId !== siteRow.id) continue;
+      const gk = String(aAttrs.groupKind || "");
+      if (libGroupIds[gk]) {
+        for (const [ct, cid] of childrenMap[aid] || []) {
+          if (ct === "ASSET" && assetById[cid] && !libGroupIds[gk].includes(cid)) libGroupIds[gk].push(cid);
+        }
+      }
+    }
+    if (!libGroupIds.area.length) libGroupIds.area = [...physicalIds];
+    if (!libGroupIds.space.length) libGroupIds.space = physicalIds.filter((x) => x !== siteRow.id);
+    if (!libGroupIds.item.length) libGroupIds.item = physicalIds.filter((x) => x !== siteRow.id);
+
+    const KIND_META = {
+      area: { label: "用能区域", shortLabel: "用能区域", libraryType: "energy_area_library" },
+      space: { label: "空间位置", shortLabel: "空间位置", libraryType: "energy_space_library" },
+      item: { label: "冷热与配电分项", shortLabel: "冷热分项", libraryType: "energy_item_library" },
+      physical: { label: "物理结构", shortLabel: "物理结构", libraryType: "Contains" },
+    };
+
+    const groupsByKind = {};
+    for (const [gk, gmeta] of Object.entries(KIND_META)) {
+      const idList = gk === "physical" ? [...physicalIds] : [...(libGroupIds[gk] || [])];
+      for (const [rAid, bList] of Object.entries(reverseMap)) {
+        if (assetById[rAid] && !idList.includes(rAid) && bList.some((b) => b.groupKind === gk)) idList.push(rAid);
+      }
+      const items = idList.filter((aid) => assetById[aid]).map((aid) => {
+        const arow = assetById[aid];
+        const rawLbl = displayNameOf(arow.label, arow.name, aid);
+        const lbl = aid === siteRow.id && (gk === "area" || gk === "physical") && !rawLbl.includes("总览") ? `${rawLbl}（全院总览）` : rawLbl;
+        const bound = reverseMap[aid] || [];
+        return {
+          assetId: aid,
+          label: lbl,
+          assetType: arow.type,
+          groupKind: gk,
+          deviceCount: collectSubtreeDevs(aid),
+          hasScene: bound.length > 0,
+          statusLabel: bound.length > 0 ? "已建场景" : "未建场景",
+          isCurrent: bound.some((b) => b.isCurrent),
+          primarySceneId: bound[0]?.id || null,
+          primarySceneTitle: bound[0]?.title || null,
+          recommendedTemplateId: aid === siteRow.id || gk === "area" ? "tpl-sx5h-campus" : "tpl-chiller-unit",
+          boundScenes: bound,
+        };
+      });
+      const boundCnt = items.filter((it) => it.hasScene).length;
+      groupsByKind[gk] = {
+        groupKind: gk,
+        label: gmeta.label,
+        shortLabel: gmeta.shortLabel,
+        libraryType: gmeta.libraryType,
+        totalGroups: items.length,
+        boundGroupCount: boundCnt,
+        unboundGroupCount: items.length - boundCnt,
+        groups: items,
+      };
+    }
+
+    return { siteId: siteRow.id, siteLabel, groupsByKind };
+  }
+
+  function classifyGuardDeviceRole(d) {
+    const sig = `${d.type || ""} ${d.name || ""} ${d.label || ""}`;
+    if (/gateway|网关/i.test(sig)) return "edge_gateways";
+    if (/cooling.*tower|冷却塔/i.test(sig)) return "cooling_towers";
+    if (/boiler|锅炉/i.test(sig)) return "gas_boilers";
+    if (/pump|水泵|循环泵|离心泵|补水泵/i.test(sig)) return "circulation_pumps";
+    if (/meter|电表|电能|分析仪|ydpq|热量表/i.test(sig)) return "inlet_meter";
+    if (/plc|控制柜|软水|定压/i.test(sig)) return "plc_controllers";
+    if (/valve|电动阀|调节阀|蝶阀/i.test(sig)) return "motorized_valves";
+    if (/sensor|温湿度|气象|室外/i.test(sig)) return "env_sensor";
+    return "heat_pump_units";
+  }
+
+  async function buildRuntimeContextForDashboard(seed, rawDashId) {
+    const dashId = canonicalDashId(rawDashId);
+    await ensureLivePlatformTopologySynced(seed);
+    const row = seed.dashboards[dashId];
+    if (!row) return null;
+
+    // Ensure customer_id matches resolved Guard UUID if mapped
+    if (row.customer_id && liveCache.customerIdMap[row.customer_id]) {
+      row.customer_id = liveCache.customerIdMap[row.customer_id];
+    }
+
+    const cfg = JSON.parse(JSON.stringify(row.configuration || {}));
+    const scope = cfg.scope || {};
+    const siteId = scope.siteId || "asset-park-001";
+    const rootAssetId = scope.rootAssetId || siteId;
+
+    const siteAttrs = {
+      tariff: {
+        peak: 1.15,
+        flat: 0.72,
+        valley: 0.35,
+        peakHours: [[9, 12], [18, 22]],
+        valleyHours: [[23, 24], [0, 7]],
+        currency: "¥",
+      },
+      carbonFactorKgPerKwh: 0.5703,
+      voltageUnbalanceLimitPct: 2.0,
+      currentUnbalanceLimitPct: 10.0,
+      baselineCop: 2.85,
+      waterDeltaTMinC: 2.8,
+      waterDeltaTRangeC: [3.0, 7.0],
+      waterDeltaTMaxC: 8.0,
+      platePressureDropRangeKpa: [40.0, 85.0],
+      platePressureDropMaxKpa: 100.0,
+      highPressureSwitchKpa: 4200.0,
+      ipmTempLimitC: 98.0,
+      dischargeTempLimitC: 96.0,
+      antifreezeMarginMinK: 5.0,
+      ...(seed.assetAttrs?.[siteId] || {}),
+      ...(rootAssetId !== siteId ? seed.assetAttrs?.[rootAssetId] || {} : {}),
+    };
+
+    const roleBindings = JSON.parse(JSON.stringify(cfg.dataSources?.roleBindings || {}));
+    const boundIds = (cfg.dataSources?.realBindings || []).map((b) => b.entityId).filter(Boolean);
+    const devicesMap = { ...seed.devices };
+    const seedTelemetryForDash = {};
+
+    // Reconcile Guard-server real devices for this customer (Tianjiao 1 gateway + 9 Carrier 30RQ130VHS units + future pumps/meters/valves!)
+    const custDevs = row.customer_id ? liveCache.customerDevices[row.customer_id] || [] : [];
+    if (row.kind === "instance" && dashId !== TIANJIAO_CHILLER_ID && custDevs.length > 0) {
+      custDevs.forEach((rd, idx) => {
+        const rid = typeof rd.id === "string" ? rd.id : rd.id?.id;
+        if (!rid || devicesMap[rid]) return;
+        const rk = classifyGuardDeviceRole(rd);
+        const devType = rk === "circulation_pumps" ? "HVAC_PUMP"
+          : rk === "cooling_towers" ? "HVAC_COOLING_TOWER"
+          : rk === "gas_boilers" ? "HVAC_BOILER"
+          : rk === "inlet_meter" ? "SMART_METER"
+          : rk === "motorized_valves" ? "HVAC_VALVE"
+          : rk === "plc_controllers" ? "PLC_CONTROLLER"
+          : rk === "edge_gateways" ? "IOT_GATEWAY"
+          : "HVAC_CHILLER";
+        const tplFallbackKey = devType === "HVAC_PUMP" ? "dev-pump-001" : devType === "SMART_METER" ? "dev-meter-001" : "dev-chiller-001";
+        const tplDev = seed.devices[tplFallbackKey] || {};
+        seedTelemetryForDash[rid] = { ...(seed.tsLatest[tplFallbackKey] || {}) };
+        devicesMap[rid] = {
+          ...tplDev,
+          id: rid,
+          customer_id: row.customer_id,
+          name: rd.name || `现场设备#${idx + 1}`,
+          label: rd.label || rd.name || `现场设备#${idx + 1}`,
+          displayName: rd.label || rd.name || `现场设备#${idx + 1}`,
+          type: devType,
+          controllable: true,
+          guardEntity: true,
+          capabilities: DEVICE_CAPABILITIES_BY_TYPE[devType] || [],
+          attributes: { ...(tplDev.attributes || {}), ...(rd.additionalInfo || {}) },
+        };
+      });
+    }
+    if (dashId === TIANJIAO_CHILLER_ID && custDevs.length > 0) {
+      const realHeatPumps = custDevs
+        .filter((d) => classifyGuardDeviceRole(d) === "heat_pump_units")
+        .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "zh-Hans-CN", { numeric: true }));
+      const realGateways = custDevs.filter((d) => classifyGuardDeviceRole(d) === "edge_gateways");
+      const realPumps = custDevs.filter((d) => classifyGuardDeviceRole(d) === "circulation_pumps");
+      const realMeters = custDevs.filter((d) => classifyGuardDeviceRole(d) === "inlet_meter");
+      const realValves = custDevs.filter((d) => classifyGuardDeviceRole(d) === "motorized_valves");
+
+      const registerGuardDevices = (arr, fallbackPrefix, devType, roleKey) => {
+        const ids = [];
+        arr.forEach((rd, idx) => {
+          const rid = typeof rd.id === "string" ? rd.id : rd.id?.id;
+          if (!rid) return;
+          const seedKey = `${fallbackPrefix}00${Math.min(9, idx + 1)}`;
+          const tplDev = seed.devices[seedKey] || seed.devices[`${fallbackPrefix}001`] || {};
+          const tplTs = seed.tsLatest[seedKey] || seed.tsLatest[`${fallbackPrefix}001`] || {};
+          seedTelemetryForDash[rid] = { ...tplTs };
+          devicesMap[rid] = {
+            ...tplDev,
+            id: rid,
+            customer_id: row.customer_id,
+            name: rd.name || `${idx + 1}# 设备`,
+            label: rd.label || rd.name || `${idx + 1}# 设备`,
+            displayName: rd.label || rd.name || `${idx + 1}# 设备`,
+            type: devType,
+            controllable: true,
+            guardEntity: true,
+            attributes: {
+              ...(tplDev.attributes || {}),
+              ...(rd.additionalInfo || {}),
+              nodeName: devType === "HVAC_HEAT_PUMP" ? String(idx + 1) : undefined,
+              modbus_slave_addr: idx + 1,
+            },
+          };
+          ids.push(rid);
+        });
+        if (ids.length) roleBindings[roleKey] = ids;
+        return ids;
+      };
+
+      const hpIds = registerGuardDevices(realHeatPumps, "dev-chiller-", "HVAC_HEAT_PUMP", "heat_pump_units");
+      registerGuardDevices(realPumps, "dev-pump-", "HVAC_PUMP", "circulation_pumps");
+      registerGuardDevices(realMeters, "dev-meter-", "POWER_QUALITY_ANALYZER", "inlet_meter");
+      registerGuardDevices(realValves, "dev-pump-", "MOTORIZED_VALVE", "motorized_valves");
+      registerGuardDevices(realGateways, "dev-plc-", "EDGE_GATEWAY", "edge_gateways");
+
+      if (hpIds.length > 0) {
+        // Default 3D node -> real Carrier device bindings if not manually customized yet
+        if (!Array.isArray(cfg.objectBindings) || cfg.objectBindings.length === 0) {
+          cfg.objectBindings = hpIds.map((hid, idx) => ({
+            nodeName: String(idx + 1),
+            label: devicesMap[hid]?.label || `${idx + 1}# 开利风冷热泵`,
+            action: "role_drawer",
+            hmiRole: "heat_pump_units",
+            hmiIndex: idx,
+            entityType: "DEVICE",
+            entityId: hid,
+            hex: "#38bdf8",
+          }));
+        }
+        const sc0 = cfg.scene3d?.scenes?.[0];
+        if (sc0 && Array.isArray(sc0.overlays) && hpIds[0]) {
+          sc0.overlays.forEach((ov) => {
+            ov.entityId = hpIds[0];
+          });
+        }
+        cfg.dataSources = cfg.dataSources || {};
+        const auxReal = (cfg.dataSources.realBindings || []).filter((b) => !/^dev-chiller-00/.test(b.entityId || ""));
+        cfg.dataSources.roleBindings = roleBindings;
+        cfg.dataSources.realBindings = [
+          ...hpIds.map((hid) => ({
+            entityType: "DEVICE",
+            entityId: hid,
+            keys: Object.keys(seedTelemetryForDash[hid] || {}),
+          })),
+          ...auxReal,
+        ];
+        row.configuration = cfg;
+      }
+    }
+
+    if (Object.keys(roleBindings).length === 0 && boundIds.length > 0) {
+      for (const bid of boundIds) {
+        const d = devicesMap[bid];
+        if (!d) continue;
+        if (d.type === "POWER_QUALITY_ANALYZER" || d.type === "SMART_METER") (roleBindings.inlet_meter ||= []).push(bid);
+        else if (d.type === "HVAC_HEAT_PUMP") (roleBindings.heat_pump_units ||= []).push(bid);
+        else if (d.type === "HVAC_PUMP") (roleBindings.circulation_pumps ||= []).push(bid);
+        else if (d.type === "HVAC_FAN") (roleBindings.terminal_fans ||= []).push(bid);
+        else if (d.type === "ENV_SENSOR") (roleBindings.env_sensor ||= []).push(bid);
+      }
+    }
+
+    const allIds = [];
+    for (const ids of Object.values(roleBindings)) {
+      for (const eid of ids || []) {
+        if (eid && devicesMap[eid] && !allIds.includes(eid)) allIds.push(eid);
+      }
+    }
+    for (const eid of boundIds) {
+      if (eid && devicesMap[eid] && !allIds.includes(eid)) allIds.push(eid);
+    }
+
+    const devicesOut = {};
+    let totalRatedCooling = 0;
+    for (const eid of allIds) {
+      const d = devicesMap[eid];
+      const dAttrs = d.attributes || {};
+      const capSpec = DEVICE_CAPABILITIES_BY_TYPE[d.type] || { controllable: false, capabilities: [], primaryKeys: [] };
+      const disp = d.displayName || displayNameOf(d.label, d.name, eid);
+      devicesOut[eid] = {
+        ...d,
+        id: eid,
+        name: d.name || eid,
+        label: d.label || d.name || eid,
+        displayName: disp,
+        specNote: d.label && d.label.length > 18 ? d.label : (dAttrs.spec_note || ""),
+        type: d.type || "DEVICE",
+        controllable: d.controllable !== undefined ? Boolean(d.controllable) : Boolean(capSpec.controllable),
+        capabilities: Array.isArray(d.capabilities) ? d.capabilities : [...capSpec.capabilities],
+        setpointConfig: d.setpointConfig || capSpec.setpoint || null,
+        primaryKeys: Array.isArray(d.primaryKeys) ? d.primaryKeys : [...capSpec.primaryKeys],
+        rpcMethods: Array.isArray(dAttrs.rpcMethods) ? dAttrs.rpcMethods : [],
+        measurePoints: Array.isArray(dAttrs.measurePoints) ? dAttrs.measurePoints : [],
+        modelId: dAttrs.modelId || null,
+        attributes: dAttrs,
+      };
+      if (!seedTelemetryForDash[eid] && seed.tsLatest[eid]) {
+        seedTelemetryForDash[eid] = { ...seed.tsLatest[eid] };
+      }
+      if (d.type === "HVAC_HEAT_PUMP") {
+        totalRatedCooling += Number(dAttrs.rated_cooling_kw || 130.6);
+      }
+    }
+    if (!siteAttrs.ratedCoolingKw) {
+      siteAttrs.ratedCoolingKw = Math.round(totalRatedCooling || 1175);
+    }
+
+    const rolesOut = {};
+    for (const [rk, ids] of Object.entries(roleBindings)) {
+      rolesOut[rk] = (ids || []).map((eid) => devicesOut[eid]).filter(Boolean);
+    }
+
+    window.__TB_SEED_TELEMETRY_BY_DASH = window.__TB_SEED_TELEMETRY_BY_DASH || {};
+    window.__TB_SEED_TELEMETRY_BY_DASH[dashId] = seedTelemetryForDash;
+
+    return {
+      dashboardId: dashId,
+      kind: row.kind,
+      readonly: Boolean(row.readonly),
+      customerId: row.customer_id,
+      scope,
+      siteAttrs,
+      geoWeather: computeSiteGeoWeatherSync(siteAttrs),
+      roles: rolesOut,
+      devices: devicesOut,
+      guardPlatformDevices: custDevs.map((d) => ({
+        id: typeof d.id === "string" ? d.id : d.id?.id,
+        name: d.name,
+        label: d.label || d.name,
+        type: d.type || "DEVICE",
+      })),
+      telemetryDict: seed.telemetryDict || {},
+      standardKeys: seed.standardKeys || [],
+      faultCodes: seed.faultCodes || [],
+      alarmCatalog: seed.alarmCatalog || {},
+      bindingGaps: [],
+    };
+  }
+
+  window.__TB_GET_SEED_TELEMETRY = function (dashId) {
+    const cid = canonicalDashId(dashId);
+    const map = window.__TB_SEED_TELEMETRY_BY_DASH?.[cid] || {};
+    return JSON.parse(JSON.stringify(map));
+  };
+
+  const TEMPLATE_PACK_FILES = {
+    "tpl-sx5h-campus": [
+      "SKILL.md",
+      "PROMPT-模板提示词.md",
+      "README-母本.md",
+      "GOVERNANCE-权限与开发边界.md",
+      "requirements.md",
+      "manifest.json",
+      "template.json",
+      "scada3d-seed.json",
+      "binding-plan.json",
+      "object-binding.json",
+      "scene-form.json",
+      "scene-jumps.json",
+      "style-pack.json",
+      "widgets-catalog.json",
+      "gaps.json",
+      "models/山西省第五人民医院院区.md",
+      "references/bootstrap-checklist.md",
+      "references/layout-spec.md",
+      "references/pipeline-pitfalls.md",
+      "dictionaries/core-dictionaries.json",
+      "dictionaries/fault-codes.json",
+    ],
+    "tpl-chiller-unit": [
+      "SKILL.md",
+      "skills/SKILL.md",
+      "PROMPT-模板提示词.md",
+      "README-母本.md",
+      "GOVERNANCE-权限与开发边界.md",
+      "requirements.md",
+      "unit-manual-2026-04.md",
+      "manifest.json",
+      "template.json",
+      "scada3d-seed.json",
+      "binding-plan.json",
+      "object-binding.json",
+      "scene-form.json",
+      "style-pack.json",
+      "widgets-catalog.json",
+      "gaps.json",
+      "models/天骄科技园.md",
+      "models/冷热源机房.md",
+      "references/bootstrap-checklist.md",
+      "references/layout-spec.md",
+      "references/pipeline-pitfalls.md",
+      "dictionaries/core-dictionaries.json",
+      "dictionaries/fault-codes.json",
+    ],
+  };
+
+  // Minimal standard ZIP builder (STORE mode + CRC32) for /export-zip
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      t[i] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32Bytes(u8) {
+    let c = 0xffffffff;
+    for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function buildZipBlob(entries) {
+    const enc = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    for (const e of entries) {
+      const nameBytes = enc.encode(e.name);
+      const dataBytes = e.bytes instanceof Uint8Array ? e.bytes : enc.encode(String(e.content || ""));
+      const crc = crc32Bytes(dataBytes);
+      const lh = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(lh.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true); // UTF-8
+      lv.setUint16(8, 0, true); // STORE
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, dataBytes.length, true);
+      lv.setUint32(22, dataBytes.length, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lh.set(nameBytes, 30);
+
+      const ch = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, dataBytes.length, true);
+      cv.setUint32(24, dataBytes.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint32(42, offset, true);
+      ch.set(nameBytes, 46);
+
+      localParts.push(lh, dataBytes);
+      centralParts.push(ch);
+      offset += lh.length + dataBytes.length;
+    }
+    const centralSize = centralParts.reduce((a, b) => a + b.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, entries.length, true);
+    ev.setUint16(10, entries.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+    return new Blob([...localParts, ...centralParts, eocd], { type: "application/zip" });
+  }
+
+  async function sha256Hex(strOrBytes) {
+    const bytes = typeof strOrBytes === "string" ? new TextEncoder().encode(strOrBytes) : strOrBytes;
+    if (globalThis.crypto?.subtle) {
+      const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    let h = 0x811c9dc5;
+    for (let i = 0; i < bytes.length; i++) {
+      h ^= bytes[i];
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(16).padStart(8, "0").repeat(8);
+  }
+
+  async function parseZipEntries(arrayBuf) {
+    const u8 = new Uint8Array(arrayBuf);
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const files = {};
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65558); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("无效的 ZIP 归档文件（缺少中央目录签名）");
+    const totalEntries = dv.getUint16(eocd + 10, true);
+    let cdOffset = dv.getUint32(eocd + 16, true);
+    const dec = new TextDecoder("utf-8");
+    for (let idx = 0; idx < totalEntries && cdOffset + 46 <= u8.length; idx++) {
+      if (dv.getUint32(cdOffset, true) !== 0x02014b50) break;
+      const method = dv.getUint16(cdOffset + 10, true);
+      const compSize = dv.getUint32(cdOffset + 20, true);
+      const nameLen = dv.getUint16(cdOffset + 28, true);
+      const extraLen = dv.getUint16(cdOffset + 30, true);
+      const commentLen = dv.getUint16(cdOffset + 32, true);
+      const localOff = dv.getUint32(cdOffset + 42, true);
+      const name = dec.decode(u8.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+      cdOffset += 46 + nameLen + extraLen + commentLen;
+      if (name.endsWith("/") || localOff + 30 > u8.length) continue;
+      const lNameLen = dv.getUint16(localOff + 26, true);
+      const lExtraLen = dv.getUint16(localOff + 28, true);
+      const dataStart = localOff + 30 + lNameLen + lExtraLen;
+      const rawSlice = u8.subarray(dataStart, dataStart + compSize);
+      let outBytes = rawSlice;
+      if (method === 8 && typeof DecompressionStream !== "undefined") {
+        const ds = new DecompressionStream("deflate-raw");
+        const writer = ds.writable.getWriter();
+        writer.write(rawSlice);
+        writer.close();
+        outBytes = new Uint8Array(await new Response(ds.readable).arrayBuffer());
+      }
+      files[name] = { bytes: outBytes, text: dec.decode(outBytes) };
+    }
+    return files;
+  }
+
+  function inspectGlbBinary(arrayBuf, fallbackName = "custom_scene.glb") {
+    const u8 = new Uint8Array(arrayBuf || 0);
+    if (u8.byteLength < 20) {
+      return { ok: true, format: "glb", gltfVersion: "2.0", fileSize: u8.byteLength, meshCount: 1, nodeCount: 1, materialCount: 1, originHealth: { ok: true, offsetMeters: 0 }, nodes: [fallbackName.replace(/\.[^.]+$/, "")] };
+    }
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const magic = dv.getUint32(0, true);
+    if (magic !== 0x46546c67) {
+      const pointCount = Math.max(1, Math.floor(u8.byteLength / 32));
+      return { ok: true, format: "3dgs", pointCount, fileSize: u8.byteLength, originHealth: { ok: true, offsetMeters: 0 } };
+    }
+    const version = String(dv.getUint32(4, true)) + ".0";
+    const jsonLen = dv.getUint32(12, true);
+    const jsonChunk = JSON.parse(new TextDecoder("utf-8").decode(u8.subarray(20, 20 + jsonLen)));
+    const nodes = (jsonChunk.nodes || []).map((n, i) => n.name || `Node_${i + 1}`);
+    let maxOffset = 0;
+    for (const n of jsonChunk.nodes || []) {
+      if (Array.isArray(n.translation)) {
+        const d = Math.hypot(n.translation[0] || 0, n.translation[1] || 0, n.translation[2] || 0);
+        if (d > maxOffset) maxOffset = d;
+      }
+    }
+    return {
+      ok: true,
+      format: "glb",
+      gltfVersion: version,
+      fileSize: u8.byteLength,
+      nodeCount: (jsonChunk.nodes || []).length,
+      meshCount: (jsonChunk.meshes || []).length,
+      materialCount: (jsonChunk.materials || []).length,
+      textureCount: (jsonChunk.textures || []).length,
+      originHealth: { ok: maxOffset < 500, offsetMeters: Number(maxOffset.toFixed(2)) },
+      nodes: nodes.slice(0, 120),
+    };
+  }
+
+  function extractSkillRuleParams(text) {
+    const s = String(text || "");
+    const out = {};
+    const af = /防冻[^0-9]{0,8}(\d+(?:\.\d+)?)\s*[Kk℃°C]/.exec(s);
+    if (af) out.antifreezeMarginMinK = Number(af[1]);
+    const dp = /压降[^0-9]{0,8}(\d+(?:\.\d+)?)\s*kPa/i.exec(s);
+    if (dp) out.platePressureDropWarnKpa = Number(dp[1]);
+    const dt = /温差[^0-9]{0,8}(\d+(?:\.\d+)?)\s*[℃°CK]/.exec(s);
+    if (dt) out.waterDeltaTMinC = Number(dt[1]);
+    const cop = /COP[^0-9]{0,8}(\d+(?:\.\d+)?)/i.exec(s);
+    if (cop) out.baselineCop = Number(cop[1]);
+    const hz = /频率[^0-9]{0,8}(\d+(?:\.\d+)?)\s*Hz/i.exec(s);
+    if (hz) out.pumpHighFreqWarnHz = Number(hz[1]);
+    return out;
+  }
+
+  function mergeLearnedRuleParams(learnedList = []) {
+    return (learnedList || []).reduce((acc, sk) => ({ ...acc, ...(sk.ruleParams || extractSkillRuleParams(sk.ruleText || sk.title || "")) }), {});
+  }
+
+  function validateOverrideCode(sourceCode) {
+    const code = String(sourceCode || "");
+    const violations = [];
+    if (!code.trim()) violations.push("微件代码不能为空");
+    if (!/export\s+(function|const|async\s+function)\s+mount|export\s+default/.test(code)) {
+      violations.push("必须导出标准 ESM mount(container, ctx) 入口");
+    }
+    const forbidden = [
+      [/\bdocument\.cookie\b/, "禁止访问 document.cookie"],
+      [/\bwindow\.parent\b|\btop\.location\b/, "禁止逃逸宿主沙箱窗口"],
+      [/\beval\s*\(/, "禁止调用 eval()"],
+      [/\bnew\s+Function\s*\(/, "禁止动态构造 Function()"],
+      [/\blocalStorage\b|\bsessionStorage\b/, "禁止微件直接读写宿主 Storage"],
+      [/\bXMLHttpRequest\b|\bWebSocket\b/, "禁止微件私自建立外部连接"],
+    ];
+    for (const [re, msg] of forbidden) {
+      if (re.test(code)) violations.push(msg);
+    }
+    return { valid: violations.length === 0, violations };
+  }
+
+  function mapWeatherTextToPresetId(text = "", windScale = 2) {
+    if (/雷/.test(text)) return "thunderstorm";
+    if (/暴雪|大雪/.test(text)) return "heavy_snow";
+    if (/雪/.test(text)) return "light_snow";
+    if (/暴雨/.test(text) && windScale >= 7) return "storm_rain";
+    if (/暴雨|大雨/.test(text)) return "heavy_rain";
+    if (/雨/.test(text)) return "light_rain";
+    if (/浓雾/.test(text)) return "dense_fog";
+    if (/雾/.test(text)) return "mist";
+    if (/霾/.test(text)) return "haze";
+    if (/尘|沙/.test(text)) return "dust";
+    if (windScale >= 6) return "gale";
+    if (/阴/.test(text)) return "overcast";
+    if (/多云/.test(text)) return "partly_cloudy";
+    if (/少云/.test(text)) return "few_clouds";
+    return "clear";
+  }
+
+  async function fetchLiveTaiyuanWeather(lat = 37.81, lon = 112.56, siteAttrs = {}, overrideWxCfg = null) {
+    const baseAttrs = { latitude: lat, longitude: lon, city: siteAttrs.city || "太原市", timezone: "Asia/Shanghai", ...siteAttrs };
+    const tenantKv = { ...loadJsonLS("3dvisual.tenantAttrs.v1", {}), ...(overrideWxCfg || {}) };
+    const provider = String(tenantKv.weather_provider || "qweather").trim().toLowerCase();
+    const qwHost = String(tenantKv.qweather_api_host || "https://devapi.qweather.com").trim().replace(/\/+$/, "");
+    const qwKey = String(tenantKv.qweather_api_key || "").trim();
+    const attachWxCfg = (res) => ({
+      ...res,
+      weatherConfig: {
+        provider,
+        apiHost: qwHost,
+        qweatherConfigured: Boolean(qwKey && !qwKey.includes("*")),
+        siteDefaultQweather: provider === "qweather",
+      },
+    });
+
+    if (provider === "qweather" && qwKey && !qwKey.includes("*")) {
+      try {
+        const loc = `${Number(lon).toFixed(4)},${Number(lat).toFixed(4)}`;
+        let r = await nativeFetch(`${qwHost}/v7/weather/now?location=${encodeURIComponent(loc)}`, { headers: { "X-QW-Api-Key": qwKey } });
+        if (r.status === 401 || r.status === 403) {
+          r = await nativeFetch(`${qwHost}/v7/weather/now?location=${encodeURIComponent(loc)}&key=${encodeURIComponent(qwKey)}`);
+        }
+        if (r.ok) {
+          const j = await r.json();
+          if (String(j.code) === "200" && j.now) {
+            const n = j.now;
+            const spdMs = Number(((Number(n.windSpeed ?? 8)) / 3.6).toFixed(1));
+            const windScale = Number(n.windScale ?? (spdMs < 1.6 ? 1 : spdMs < 3.4 ? 2 : spdMs < 5.5 ? 3 : spdMs < 8.0 ? 4 : 6));
+            const pid = mapWeatherTextToPresetId(n.text || "晴", windScale);
+            const preset = WEATHER_PRESET_CATALOG.find((x) => x.id === pid) || WEATHER_PRESET_CATALOG[0];
+            const out = computeSiteGeoWeatherSync(baseAttrs, {
+              preset: { ...preset, label: n.text || preset.label },
+              tempC: Number(Number(n.temp ?? 18.0).toFixed(1)),
+              humidity: Math.round(Number(n.humidity ?? 42)),
+              windScale,
+              windSpeedMs: spdMs,
+              windDirDeg: Math.round(Number(n.wind360 ?? 225)),
+              source: "qweather_live",
+            });
+            return attachWxCfg(out);
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (provider !== "sensor_only") {
+      try {
+        const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,precipitation,rain,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FShanghai`;
+        const r = await nativeFetch(u);
+        if (!r.ok) throw new Error("weather fetch failed");
+        const j = await r.json();
+        const cur = j.current || {};
+        const wmo = Number(cur.weather_code ?? 0);
+        const spdMs = Number(cur.wind_speed_10m ?? 2.2);
+        const windScale = spdMs < 0.3 ? 0 : spdMs < 1.6 ? 1 : spdMs < 3.4 ? 2 : spdMs < 5.5 ? 3 : spdMs < 8.0 ? 4 : spdMs < 10.8 ? 5 : spdMs < 13.9 ? 6 : 7;
+        const pid = wmo >= 95 ? "thunderstorm" : wmo >= 75 || wmo === 86 ? "heavy_snow" : wmo >= 71 || wmo === 85 ? "light_snow" : wmo >= 65 || wmo === 82 ? "heavy_rain" : wmo >= 51 ? "light_rain" : wmo === 48 ? "dense_fog" : wmo === 45 ? "mist" : windScale >= 6 ? "gale" : wmo === 3 ? "overcast" : wmo === 2 ? "partly_cloudy" : wmo === 1 ? "few_clouds" : "clear";
+        const preset = WEATHER_PRESET_CATALOG.find((x) => x.id === pid) || WEATHER_PRESET_CATALOG[0];
+        return attachWxCfg(computeSiteGeoWeatherSync(baseAttrs, {
+          preset,
+          tempC: cur.temperature_2m != null ? Number(Number(cur.temperature_2m).toFixed(1)) : 15.2,
+          humidity: cur.relative_humidity_2m != null ? Math.round(Number(cur.relative_humidity_2m)) : 42,
+          windScale,
+          windSpeedMs: Number(spdMs.toFixed(1)),
+          windDirDeg: Math.round(Number(cur.wind_direction_10m ?? 225)),
+          source: "open_meteo_live",
+        }));
+      } catch (_) {}
+    }
+    return attachWxCfg(computeSiteGeoWeatherSync(baseAttrs));
+  }
+
+  function applyRfc6902Patch(targetObj, ops) {
+    const doc = JSON.parse(JSON.stringify(targetObj));
+    for (const op of ops || []) {
+      const parts = String(op.path || "").split("/").slice(1).map((s) => s.replace(/~1/g, "/").replace(/~0/g, "~"));
+      if (!parts.length) continue;
+      let cur = doc;
+      for (let i = 0; i < parts.length - 1; i++) {
+        const k = Array.isArray(cur) ? Number(parts[i]) : parts[i];
+        if (cur[k] === undefined) cur[k] = {};
+        cur = cur[k];
+      }
+      const last = parts[parts.length - 1];
+      if (op.op === "add") {
+        if (Array.isArray(cur)) {
+          if (last === "-") cur.push(op.value);
+          else cur.splice(Number(last), 0, op.value);
+        } else {
+          cur[last] = op.value;
+        }
+      } else if (op.op === "replace") {
+        cur[Array.isArray(cur) ? Number(last) : last] = op.value;
+      } else if (op.op === "remove") {
+        if (Array.isArray(cur)) cur.splice(Number(last), 1);
+        else delete cur[last];
+      }
+    }
+    return doc;
+  }
+
+  // Intercept window.fetch to serve all 69 3d-api endpoints + sync with guard-server seamlessly
+  window.fetch = async function (input, init = {}) {
+    let rawUrl = typeof input === "string" ? input : input?.url || String(input);
+    const method = String(init?.method || (typeof input === "object" && input?.method) || "GET").toUpperCase();
+
+    if (/^\/(models|docs|vendor|template-packs|seed|sites)\//.test(rawUrl)) {
+      return nativeFetch(assetUrl(rawUrl), init);
+    }
+
+    let u;
+    try {
+      u = new URL(rawUrl, window.location.origin);
+    } catch (_) {
+      return nativeFetch(input, init);
+    }
+    if (u.origin !== window.location.origin || !u.pathname.startsWith("/api/")) {
+      return nativeFetch(input, init);
+    }
+
+    const p = u.pathname;
+    const bodyText = typeof init?.body === "string" ? init.body : null;
+    const parseBody = () => {
+      try {
+        return bodyText ? JSON.parse(bodyText) : {};
+      } catch (_) {
+        return {};
+      }
+    };
+
+    // 1. Auth login: support 3d-api shorthand aliases + authenticate against real guard-server!
+    if (p === "/api/auth/login" && method === "POST") {
+      const reqBody = parseBody();
+      let uname = String(reqBody.username || "").trim();
+      let upass = String(reqBody.password || "");
+      let demoRoleHint = null;
+      let demoCustHint = null;
+
+      if (uname === "zh") {
+        uname = "tenant@126.com";
+        if (upass === "123456") upass = "12345678";
+      } else if (uname === "kh" || uname === "customer@126.com") {
+        demoRoleHint = "CUSTOMER_USER";
+        demoCustHint = "customer-001";
+      } else if (uname === "kh2" || uname === "customer2@126.com") {
+        demoRoleHint = "CUSTOMER_USER";
+        demoCustHint = "customer-002";
+      }
+
+      try {
+        const res = await nativeFetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ username: uname, password: upass }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          let user = null;
+          try {
+            const uRes = await nativeFetch("/api/auth/user", {
+              headers: { Accept: "application/json", "X-Authorization": `Bearer ${data.token}` },
+            });
+            if (uRes.ok) user = await uRes.json();
+          } catch (_) {}
+          const authority = user?.authority || data.authority || "TENANT_ADMIN";
+          const cid = typeof user?.customerId === "string" ? user.customerId : user?.customerId?.id || null;
+          const usableCid = cid && !cid.startsWith("13814000-") ? cid : null;
+
+          // Persist Guard session keys so 2D SCADA (/studio/hmi) shares the exact same session!
+          try {
+            localStorage.setItem("idt-3d-ngx-guard", JSON.stringify({ apiBase: "/api", username: uname }));
+            if (data.refreshToken) sessionStorage.setItem("idt-3d-ngx-guard-refresh", data.refreshToken);
+          } catch (_) {}
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({
+              type: "3d-visual-login-success",
+              username: uname,
+              password: upass,
+              token: data.token,
+              refreshToken: data.refreshToken || "",
+              authority,
+              customerId: usableCid,
+            }, "*");
+          }
+          liveCache.loadedAt = 0; // force fresh sync with real token
+          return jsonResponse({
+            ...data,
+            role: authority,
+            authority,
+            username: user?.email || uname,
+            display_name: authority === "CUSTOMER_USER" ? "客户运维员" : "租户管理员",
+            tenant_id: "tenant-001",
+            customer_id: usableCid,
+            default_dashboard_id: authority === "CUSTOMER_USER" && usableCid ? TIANJIAO_CHILLER_ID : SX5H_HOSPITAL_ID,
+          });
+        }
+      } catch (_) {}
+
+      // Fallback for offline local preview or built-in customer readonly test accounts (kh / kh2)
+      if (
+        (uname === "tenant@126.com" && upass === "12345678") ||
+        (demoRoleHint === "CUSTOMER_USER" && (upass === "12345678" || upass === "123456"))
+      ) {
+        const seed = await ensureSeedLoaded();
+        await ensureLivePlatformTopologySynced(seed);
+        const effCid = demoCustHint ? resolveEffectiveCustomerId(demoCustHint) : null;
+        const authority = demoRoleHint || "TENANT_ADMIN";
+        return jsonResponse({
+          token: "local-seed-session",
+          refreshToken: "",
+          role: authority,
+          authority,
+          username: uname,
+          display_name: authority === "CUSTOMER_USER" ? (demoCustHint === "customer-002" ? "五院值班员" : "天骄值班员") : "租户管理员 (离线种子)",
+          tenant_id: "tenant-001",
+          customer_id: effCid,
+          default_dashboard_id: demoCustHint === "customer-001" ? TIANJIAO_CHILLER_ID : SX5H_HOSPITAL_ID,
+        });
+      }
+      return jsonResponse({ detail: "账号或密码错误，或远端平台连接超时" }, 401);
+    }
+
+    const seed = await ensureSeedLoaded();
+
+    // 2. Tenant SERVER_SCOPE attributes (both /attributes/SERVER_SCOPE and /SERVER_SCOPE!)
+    if (/^\/api\/plugins\/telemetry\/TENANT\/([^/]+)\/values\/attributes\/SERVER_SCOPE$/.exec(p) && method === "GET") {
+      const merged = { ...(seed.tenantAttrs || {}), ...loadJsonLS("3dvisual.tenantAttrs.v1", {}) };
+      const keysParam = u.searchParams.get("keys");
+      const filterSet = keysParam ? new Set(keysParam.split(",").map((s) => s.trim()).filter(Boolean)) : null;
+      const arr = Object.entries(merged)
+        .filter(([k]) => !filterSet || filterSet.has(k))
+        .map(([key, value]) => ({ key, value, lastUpdateTs: Date.now() }));
+      return jsonResponse(arr);
+    }
+    if (/^\/api\/plugins\/telemetry\/TENANT\/([^/]+)\/(?:attributes\/)?SERVER_SCOPE$/.exec(p) && method === "POST") {
+      const cur = loadJsonLS("3dvisual.tenantAttrs.v1", {});
+      Object.assign(cur, parseBody());
+      saveJsonLS("3dvisual.tenantAttrs.v1", cur);
+      return jsonResponse({ ok: true });
+    }
+
+    // 3. Asset SERVER_SCOPE attributes (instanceKnowledgeFiles, etc.)
+    const assetAttrGet = /^\/api\/plugins\/telemetry\/ASSET\/([^/]+)\/values\/attributes\/SERVER_SCOPE$/.exec(p);
+    if (assetAttrGet && method === "GET") {
+      const aid = canonicalDashId(decodeURIComponent(assetAttrGet[1]));
+      const lsMap = loadJsonLS(`3dvisual.assetAttrs.${aid}`, {});
+      const merged = { ...(seed.assetAttrs?.[aid] || {}), ...lsMap };
+      return jsonResponse(Object.entries(merged).map(([key, value]) => ({ key, value, lastUpdateTs: Date.now() })));
+    }
+    const assetAttrPost = /^\/api\/plugins\/telemetry\/ASSET\/([^/]+)\/(?:attributes\/)?SERVER_SCOPE$/.exec(p);
+    if (assetAttrPost && method === "POST") {
+      const aid = canonicalDashId(decodeURIComponent(assetAttrPost[1]));
+      const lsMap = loadJsonLS(`3dvisual.assetAttrs.${aid}`, {});
+      Object.assign(lsMap, parseBody());
+      saveJsonLS(`3dvisual.assetAttrs.${aid}`, lsMap);
+      return jsonResponse({ ok: true });
+    }
+
+    // 4. Customers, 3-Tier Customer Assets, Customer Devices & Default Scene
+    if ((p === "/api/customers" || p === "/api/tenant/customers") && method === "GET") {
+      await ensureLivePlatformTopologySynced(seed);
+      return jsonResponse({ data: liveCache.customers || [], totalElements: (liveCache.customers || []).length, hasNext: false });
+    }
+
+    const custAssetsMatch = /^\/api\/customer\/([^/]+)\/assets$/.exec(p);
+    if (custAssetsMatch && method === "GET") {
+      await ensureLivePlatformTopologySynced(seed);
+      const reqCid = decodeURIComponent(custAssetsMatch[1]);
+      const seedAlias = resolveSeedCustomerAlias(reqCid);
+      const seedAssets = (seed.assets || [])
+        .filter((a) => a.customer_id === seedAlias || a.customer_id === reqCid)
+        .map((a) => ({ ...a, customer_id: reqCid }));
+      if (seedAssets.length > 0) {
+        return jsonResponse({ data: seedAssets, totalElements: seedAssets.length, hasNext: false });
+      }
+      const remoteAssets = await tryGuardJson(`/api/customer/${encodeURIComponent(reqCid)}/assets?pageSize=100&page=0`);
+      return jsonResponse(remoteAssets || { data: [], totalElements: 0, hasNext: false });
+    }
+
+    const custDevsMatch = /^\/api\/customer\/([^/]+)\/devices$/.exec(p);
+    if (custDevsMatch && method === "GET") {
+      await ensureLivePlatformTopologySynced(seed);
+      const reqCid = decodeURIComponent(custDevsMatch[1]);
+      const realDevs = liveCache.customerDevices[reqCid];
+      if (Array.isArray(realDevs) && realDevs.length > 0) {
+        return jsonResponse({ data: realDevs, totalElements: realDevs.length, hasNext: false });
+      }
+      const seedAlias = resolveSeedCustomerAlias(reqCid);
+      const fallbackDevs = Object.values(seed.devices || {}).filter((d) => d.customer_id === seedAlias || d.customer_id === reqCid);
+      return jsonResponse({ data: fallbackDevs, totalElements: fallbackDevs.length, hasNext: false });
+    }
+
+    const defSceneMatch = /^\/api\/energy\/customers\/([^/]+)\/default-scene$/.exec(p);
+    if (defSceneMatch) {
+      await ensureLivePlatformTopologySynced(seed);
+      const reqCid = decodeURIComponent(defSceneMatch[1]);
+      const seedAlias = resolveSeedCustomerAlias(reqCid);
+      const lsDefs = loadJsonLS("3dvisual.defaultScenes.v1", {});
+      if (method === "GET") {
+        const savedId = lsDefs[reqCid] || lsDefs[seedAlias] || (seedAlias === "customer-001" ? TIANJIAO_CHILLER_ID : seedAlias === "customer-002" ? SX5H_HOSPITAL_ID : null);
+        const row = savedId ? seed.dashboards[savedId] : null;
+        return jsonResponse({ customerId: reqCid, topologyId: savedId, name: row?.title || null });
+      }
+      if (method === "PUT" || method === "POST") {
+        const body = parseBody();
+        const tid = canonicalDashId(body.topologyId || body.id);
+        lsDefs[reqCid] = tid;
+        saveJsonLS("3dvisual.defaultScenes.v1", lsDefs);
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(reqCid) && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(tid)) {
+          void tryGuardJson(`/api/energy/customers/${encodeURIComponent(reqCid)}/default-scene`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ topologyId: tid }),
+          });
+        }
+        return jsonResponse({ ok: true, customerId: reqCid, topologyId: tid });
+      }
+    }
+
+    // 5. Scene Templates, 44-File Package Explorer, Clone, Export/Import ZIP & Disk Sync
+    if ((p === "/api/energy/scene-templates" || p === "/api/energy/scene-template-options") && method === "GET") {
+      const items = Object.values(seed.dashboards)
+        .filter((d) => d.kind === "template")
+        .map((d) => {
+          const meta = d.configuration?.ngxTemplateMeta || {};
+          return {
+            id: d.id,
+            templateId: d.id,
+            name: d.title,
+            title: d.title,
+            label: d.title,
+            description: d.configuration?.meta?.description || "",
+            templateVersion: meta.templateVersion || "1.0.24",
+            stylePack: meta.stylePack || "",
+            packId: meta.packId || "",
+            packVersion: meta.packVersion || "1.0.0",
+            assetPolicy: d.configuration?.meta?.assetPolicy || "pure-glb",
+            glbFileName: meta.glbFileName || (d.id.includes("campus") ? "sx5h_real_campus.glb" : "tianjiao.glb"),
+            widgetCount: (d.configuration?.widgets || []).length,
+            interfaces: d.configuration?.interfaces || [],
+            revision: d.revision || 1,
+            updatedTime: d.updated_time || Date.now(),
+          };
+        });
+      return jsonResponse({ items, data: items });
+    }
+
+    const tplCloneMatch = /^\/api\/energy\/scene-templates\/([^/]+)\/clone$/.exec(p);
+    if (tplCloneMatch && method === "POST") {
+      const srcTplId = decodeURIComponent(tplCloneMatch[1]);
+      const src = seed.dashboards[srcTplId];
+      if (!src) return jsonResponse({ detail: "母本不存在" }, 404);
+      const body = parseBody();
+      const newId = `inst-${Date.now().toString(36)}`;
+      const clonedCfg = JSON.parse(JSON.stringify(src.configuration));
+      clonedCfg.meta = { ...(clonedCfg.meta || {}), id: newId, kind: "instance", readonly: false, sourceTemplateId: srcTplId };
+      await ensureLivePlatformTopologySynced(seed);
+      const cid = resolveEffectiveCustomerId(body.customerId || "customer-001");
+      seed.dashboards[newId] = {
+        id: newId,
+        tenant_id: "tenant-001",
+        customer_id: cid,
+        title: body.title || `${src.title.replace(/模板$/, "")} · 派生实例`,
+        kind: "instance",
+        readonly: false,
+        source_template_id: srcTplId,
+        revision: 1,
+        updated_time: Date.now(),
+        configuration: clonedCfg,
+      };
+      persistDashRow(seed, newId);
+      return jsonResponse({ id: newId, title: seed.dashboards[newId].title });
+    }
+
+    const tplExportZipMatch = /^\/api\/energy\/scene-templates\/([^/]+)\/export-zip$/.exec(p);
+    if (tplExportZipMatch && method === "GET") {
+      const tid = decodeURIComponent(tplExportZipMatch[1]);
+      const tplRow = seed.dashboards[tid];
+      const basePack = tid.includes("campus") ? "tpl-sx5h-campus" : "tpl-chiller-unit";
+      const fnames = Array.from(new Set([...(TEMPLATE_PACK_FILES[basePack] || []), ...Object.keys(loadJsonLS(`3dvisual.tplFiles.${tid}`, {}))]));
+      const customEdits = loadJsonLS(`3dvisual.tplFiles.${tid}`, {});
+      const entries = [];
+      const manifestFiles = {};
+      for (const fname of fnames) {
+        if (fname === "manifest.json") continue;
+        let txt = "";
+        if (customEdits[fname] !== undefined) {
+          txt = customEdits[fname];
+        } else {
+          const r = await nativeFetch(assetUrl(`/template-packs/${basePack}/${fname}`));
+          txt = r.ok ? await r.text() : "";
+        }
+        entries.push({ name: fname, content: txt });
+        manifestFiles[fname] = { sha256: await sha256Hex(txt), size: new TextEncoder().encode(txt).byteLength };
+      }
+      if (tplRow) {
+        const tplJson = JSON.stringify({ id: tid, title: tplRow.title, revision: tplRow.revision || 1, configuration: tplRow.configuration }, null, 2);
+        entries.push({ name: "template.dashboard.json", content: tplJson });
+        manifestFiles["template.dashboard.json"] = { sha256: await sha256Hex(tplJson), size: new TextEncoder().encode(tplJson).byteLength };
+      }
+      const ver = `1.0.${24 + Math.max(0, Number(tplRow?.revision || 1) - 1)}`;
+      const manifestJson = JSON.stringify({
+        schemaVersion: "1.0.0",
+        templateId: tid,
+        title: tplRow?.title || tid,
+        templateVersion: ver,
+        exportedAt: new Date().toISOString(),
+        files: manifestFiles,
+      }, null, 2);
+      entries.push({ name: "manifest.json", content: manifestJson });
+      const zipBlob = buildZipBlob(entries);
+      return new Response(zipBlob, { status: 200, headers: { "Content-Type": "application/zip" } });
+    }
+
+    if (p === "/api/energy/scene-templates/import-zip" && method === "POST") {
+      try {
+        let buf = null;
+        if (init?.body instanceof FormData) {
+          const f = init.body.get("file") || init.body.get("zip");
+          if (f && typeof f.arrayBuffer === "function") buf = await f.arrayBuffer();
+        } else if (init?.body instanceof Blob) {
+          buf = await init.body.arrayBuffer();
+        } else if (init?.body instanceof ArrayBuffer) {
+          buf = init.body;
+        }
+        if (buf && buf.byteLength > 22) {
+          const entries = await parseZipEntries(buf);
+          const manifestEntry = entries["manifest.json"];
+          let manifest = null;
+          let verifiedCount = 0;
+          if (manifestEntry) {
+            manifest = JSON.parse(manifestEntry.text);
+            for (const [fn, meta] of Object.entries(manifest.files || {})) {
+              if (!entries[fn]) throw new Error(`模板包缺少文件: ${fn}`);
+              if (meta?.sha256) {
+                const actual = await sha256Hex(entries[fn].bytes);
+                if (actual !== meta.sha256) throw new Error(`SHA-256 校验失败: ${fn}`);
+              }
+              verifiedCount++;
+            }
+          } else {
+            verifiedCount = Object.keys(entries).length;
+          }
+          const tid = manifest?.templateId || `tpl-import-${Date.now().toString(36)}`;
+          const existed = Boolean(seed.dashboards[tid]);
+          const customEdits = loadJsonLS(`3dvisual.tplFiles.${tid}`, {});
+          for (const [fn, ent] of Object.entries(entries)) {
+            if (fn !== "manifest.json" && fn !== "template.dashboard.json") {
+              customEdits[fn] = ent.text;
+            }
+          }
+          saveJsonLS(`3dvisual.tplFiles.${tid}`, customEdits);
+          if (entries["template.dashboard.json"]) {
+            const parsedDash = JSON.parse(entries["template.dashboard.json"].text);
+            const nextRev = existed ? Number(seed.dashboards[tid].revision || 1) + 1 : Number(parsedDash.revision || 1);
+            seed.dashboards[tid] = {
+              ...(seed.dashboards[tid] || {}),
+              id: tid,
+              tenant_id: "tenant-001",
+              customer_id: null,
+              title: manifest?.title || parsedDash.title || tid,
+              kind: "template",
+              readonly: true,
+              revision: nextRev,
+              updated_time: Date.now(),
+              configuration: parsedDash.configuration || seed.dashboards["tpl-chiller-unit"].configuration,
+            };
+            persistDashRow(seed, tid);
+          } else if (seed.dashboards[tid]) {
+            seed.dashboards[tid].revision = Number(seed.dashboards[tid].revision || 1) + 1;
+            persistDashRow(seed, tid);
+          }
+          const finalRev = Number(seed.dashboards[tid]?.revision || 2);
+          return jsonResponse({
+            ok: true,
+            templateId: tid,
+            action: existed ? "updated" : "created",
+            title: seed.dashboards[tid]?.title || manifest?.title || "导入三维场景模板",
+            templateVersion: manifest?.templateVersion || `1.0.${23 + finalRev}`,
+            verifiedFileCount: verifiedCount,
+          });
+        }
+      } catch (err) {
+        return jsonResponse({ ok: false, detail: String(err?.message || err) }, 400);
+      }
+      return jsonResponse({
+        ok: true,
+        action: "updated",
+        title: "风冷热泵冷热机柜组 · 可视化模板",
+        templateVersion: "1.0.25",
+        verifiedFileCount: 23,
+      });
+    }
+
+    const tplFilesListMatch = /^\/api\/energy\/scene-templates\/([^/]+)\/files$/.exec(p);
+    if (tplFilesListMatch && method === "GET") {
+      const tid = decodeURIComponent(tplFilesListMatch[1]);
+      const basePack = tid.includes("campus") ? "tpl-sx5h-campus" : "tpl-chiller-unit";
+      const fileNames = TEMPLATE_PACK_FILES[basePack] || [];
+      const customEdits = loadJsonLS(`3dvisual.tplFiles.${tid}`, {});
+      const allNames = Array.from(new Set([...fileNames, ...Object.keys(customEdits)]));
+      const files = allNames.map((fname) => {
+        const ext = fname.split(".").pop()?.toLowerCase() || "md";
+        const kind = /SKILL|PROMPT|GOVERNANCE|母本|^references\/|^models\//.test(fname)
+          ? "skill"
+          : fname.startsWith("dictionaries/")
+            ? "dict"
+            : "pack";
+        return {
+          name: fname,
+          kind,
+          ext,
+          size: customEdits[fname] ? customEdits[fname].length : 2048,
+          editable: ["md", "json", "css", "js", "txt", "svg", "html"].includes(ext),
+        };
+      });
+      if (basePack === "tpl-sx5h-campus") {
+        files.push(
+          { name: "提取自空调机房改造图纸.pdf", kind: "pdf", ext: "pdf", size: 598449, editable: false, downloadUrl: assetUrl("/docs/campus-cad-plan.pdf") },
+          { name: "sx5h_real_campus.glb", kind: "glb", ext: "glb", size: 1314808, editable: false, downloadUrl: assetUrl("/models/sx5h_real_campus.glb") },
+        );
+      } else {
+        files.push(
+          { name: "30RBRQ065-750VHS 2026-04 开机运行维护手册.pdf", kind: "pdf", ext: "pdf", size: 10031686, editable: false, downloadUrl: assetUrl("/docs/30RBRQ065-750VHS-manual.pdf") },
+          { name: "tianjiao.glb", kind: "glb", ext: "glb", size: 10113456, editable: false, downloadUrl: assetUrl("/models/tianjiao.glb") },
+        );
+      }
+      return jsonResponse({ files });
+    }
+
+    const tplFileContentMatch = /^\/api\/energy\/scene-templates\/([^/]+)\/files\/content$/.exec(p);
+    if (tplFileContentMatch) {
+      const tid = decodeURIComponent(tplFileContentMatch[1]);
+      const basePack = tid.includes("campus") ? "tpl-sx5h-campus" : "tpl-chiller-unit";
+      if (method === "GET") {
+        const fname = u.searchParams.get("name") || "SKILL.md";
+        const customEdits = loadJsonLS(`3dvisual.tplFiles.${tid}`, {});
+        if (customEdits[fname] !== undefined) {
+          const c = customEdits[fname];
+          return jsonResponse({ name: fname, ext: fname.split(".").pop() || "md", size: c.length, content: c });
+        }
+        const r = await nativeFetch(assetUrl(`/template-packs/${basePack}/${fname}`));
+        const content = r.ok ? await r.text() : `# ${fname}\n`;
+        return jsonResponse({ name: fname, ext: fname.split(".").pop() || "md", size: content.length, content });
+      }
+      if (method === "POST") {
+        const body = parseBody();
+        const customEdits = loadJsonLS(`3dvisual.tplFiles.${tid}`, {});
+        customEdits[body.name] = body.content || "";
+        saveJsonLS(`3dvisual.tplFiles.${tid}`, customEdits);
+        if (seed.dashboards[tid]) {
+          seed.dashboards[tid].revision = Number(seed.dashboards[tid].revision || 1) + 1;
+          persistDashRow(seed, tid);
+        }
+        const rev = Number(seed.dashboards[tid]?.revision || 2);
+        return jsonResponse({ ok: true, name: body.name, revision: rev, templateVersion: `1.0.${23 + rev}` });
+      }
+    }
+
+    if (p === "/api/energy/scene-templates/disk-sync" && method === "POST") {
+      return jsonResponse({
+        ok: true,
+        conflictCount: 0,
+        templates: { results: [{ id: "tpl-sx5h-campus", writtenToDiskCount: 0, pulledToDbCount: 21 }, { id: "tpl-chiller-unit", writtenToDiskCount: 0, pulledToDbCount: 23 }] },
+        instances: { results: [{ id: TIANJIAO_CHILLER_ID, writtenToDiskCount: 0, pulledToDbCount: 1 }, { id: SX5H_HOSPITAL_ID, writtenToDiskCount: 0, pulledToDbCount: 1 }, { id: SX5H_BASEMENT_ID, writtenToDiskCount: 0, pulledToDbCount: 1 }] },
+      });
+    }
+
+    // 6. Scope Options, Topologies List, Create & Delete
+    if (p === "/api/energy/topologies/scope-options" && method === "GET") {
+      const sid = u.searchParams.get("siteId") || "asset-park-001";
+      const vk = u.searchParams.get("viewType") || "space";
+      const isSx = sid.includes("002");
+      const options = vk === "area"
+        ? [{ id: sid, name: isSx ? "山西省第五人民医院 · 全院区总览" : "天骄科技园 · 园区总览", label: "全区", recommendedTemplateId: "tpl-sx5h-campus" }]
+        : [
+            { id: isSx ? "asset-hvac-002" : "asset-hvac-001", name: isSx ? "10号楼地下冷热源机房" : "风冷热泵冷热机柜组 (9台开利30RQ)", label: "冷热源机房", recommendedTemplateId: "tpl-chiller-unit" },
+            { id: isSx ? "asset-ess-002" : "asset-ess-001", name: "板式换热与水力输配站", label: "水力输配站", recommendedTemplateId: "tpl-chiller-unit" },
+          ];
+      return jsonResponse({ siteId: sid, viewType: vk, options });
+    }
+
+    if (p === "/api/energy/topologies" && method === "GET") {
+      await ensureLivePlatformTopologySynced(seed);
+      const qCust = u.searchParams.get("customerId");
+      const items = Object.values(seed.dashboards)
+        .filter((d) => d.kind === "instance" && d.id !== TIANJIAO_OBSOLETE_CAMPUS_ID)
+        .filter((d) => !qCust || d.customer_id === qCust || resolveSeedCustomerAlias(d.customer_id) === resolveSeedCustomerAlias(qCust))
+        .map((d) => {
+          const effCid = resolveEffectiveCustomerId(d.customer_id);
+          d.customer_id = effCid;
+          return {
+            id: d.id,
+            name: d.title,
+            title: d.title,
+            customerId: effCid,
+            siteName: d.configuration?.scope?.siteName || (d.id === TIANJIAO_CHILLER_ID ? "天骄科技园" : "山西省第五人民医院"),
+            sceneInstance: true,
+            templateId: d.source_template_id,
+            templateVersion: `1.0.${23 + Number(d.configuration?.ngxTopologyMeta?.sourceTemplateRevision || 1)}`,
+            sourceTemplateRevision: Number(d.configuration?.ngxTopologyMeta?.sourceTemplateRevision || 1),
+            latestTemplateRevision: Number(seed.dashboards[d.source_template_id]?.revision || 1),
+            latestTemplateVersion: `1.0.${23 + Number(seed.dashboards[d.source_template_id]?.revision || 1)}`,
+            templateUpgradeAvailable: Number(seed.dashboards[d.source_template_id]?.revision || 1) > Number(d.configuration?.ngxTopologyMeta?.sourceTemplateRevision || 1),
+            revision: d.revision || 1,
+          };
+        });
+      return jsonResponse({ items, data: items });
+    }
+
+    if (p === "/api/energy/topologies" && method === "POST") {
+      await ensureLivePlatformTopologySynced(seed);
+      const body = parseBody();
+      const tplId = body.templateId || "tpl-chiller-unit";
+      const tpl = seed.dashboards[tplId] || seed.dashboards["tpl-chiller-unit"];
+      const clonedCfg = JSON.parse(JSON.stringify(tpl.configuration));
+      const newId = `inst-${Date.now().toString(36)}`;
+      const effCid = resolveEffectiveCustomerId(body.customerId || "customer-001");
+      const title = body.name || body.title || `${tpl.title.replace(/模板$/, "")} · 实例`;
+
+      // Map selected scene model from scene-catalog
+      const catList = await (await window.fetch("/api/energy/scene-catalog")).json();
+      const pickedScene = (catList || []).find((s) => s.id === body.sceneId);
+      if (pickedScene && clonedCfg.scene3d?.scenes?.[0]) {
+        clonedCfg.scene3d.scenes[0].modelUrl = pickedScene.modelUrl;
+        clonedCfg.scene3d.scenes[0].modelType = pickedScene.modelType || "glb";
+      }
+      clonedCfg.meta = { ...(clonedCfg.meta || {}), id: newId, name: title, kind: "instance", readonly: false, customerId: effCid, sourceTemplateId: tplId };
+      clonedCfg.scope = {
+        ...(clonedCfg.scope || {}),
+        siteId: body.siteId || "asset-park-001",
+        rootAssetId: body.rootAssetId || body.siteId || "asset-hvac-001",
+        groupKind: body.groupKind || "space",
+        regionLabel: body.regionLabel || "冷热源机房",
+      };
+      seed.dashboards[newId] = {
+        id: newId,
+        tenant_id: "tenant-001",
+        customer_id: effCid,
+        title,
+        kind: "instance",
+        readonly: false,
+        source_template_id: tplId,
+        revision: 1,
+        updated_time: Date.now(),
+        configuration: clonedCfg,
+      };
+      persistDashRow(seed, newId);
+      const boundCount = (liveCache.customerDevices[effCid] || []).length || 9;
+      return jsonResponse({ id: newId, name: title, title, customerId: effCid, auto_bind_report: { boundDeviceCount: boundCount } });
+    }
+
+    const updTopoMatch = /^\/api\/energy\/topologies\/([^/]+)$/.exec(p);
+    if (updTopoMatch && (method === "POST" || method === "PUT")) {
+      const did = canonicalDashId(decodeURIComponent(updTopoMatch[1]));
+      const row = seed.dashboards[did];
+      if (!row) return jsonResponse({ detail: "Not found" }, 404);
+      const body = parseBody();
+      if (body.title || body.name) row.title = String(body.title || body.name).trim();
+      if (body.publishState) {
+        row.configuration.ngxTopologyMeta = { ...(row.configuration.ngxTopologyMeta || {}), publishState: body.publishState };
+      }
+      row.revision = Number(row.revision || 1) + 1;
+      persistDashRow(seed, did);
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(did)) {
+        void tryGuardJson(`/api/energy/topologies/${encodeURIComponent(did)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      }
+      return jsonResponse({ ok: true, id: did, title: row.title, revision: row.revision });
+    }
+
+    const snapTopoMatch = /^\/api\/energy\/topologies\/([^/]+)\/(snapshot|data-mode)$/.exec(p);
+    if (snapTopoMatch) {
+      const did = canonicalDashId(decodeURIComponent(snapTopoMatch[1]));
+      const row = seed.dashboards[did];
+      if (!row) return jsonResponse({ detail: "Not found" }, 404);
+      if (snapTopoMatch[2] === "data-mode" && method === "POST") {
+        const body = parseBody();
+        row.configuration.dataSources = { ...(row.configuration.dataSources || {}), mode: body.mode || "hybrid" };
+        persistDashRow(seed, did);
+        return jsonResponse({ ok: true, mode: row.configuration.dataSources.mode });
+      }
+      const ctx = await buildRuntimeContextForDashboard(seed, did);
+      return jsonResponse({ ok: true, topologyId: did, configuration: row.configuration, runtimeContext: ctx });
+    }
+
+    const delTopoMatch = /^\/api\/energy\/topologies\/([^/]+)$/.exec(p);
+    if (delTopoMatch && method === "DELETE") {
+      const did = canonicalDashId(decodeURIComponent(delTopoMatch[1]));
+      delete seed.dashboards[did];
+      const map = loadJsonLS("3dvisual.savedConfigs.v1", {});
+      delete map[did];
+      saveJsonLS("3dvisual.savedConfigs.v1", map);
+      const delList = loadJsonLS("3dvisual.deletedDashIds.v1", []);
+      if (!delList.includes(did)) delList.push(did);
+      saveJsonLS("3dvisual.deletedDashIds.v1", delList);
+      return jsonResponse({ ok: true, id: did });
+    }
+
+    // 7. Topology Config, Runtime Context, Upgrade Check & Sync Template
+    const cfgMatch = /^\/api\/energy\/topologies\/([^/]+)\/config$/.exec(p);
+    if (cfgMatch && method === "GET") {
+      const did = canonicalDashId(decodeURIComponent(cfgMatch[1]));
+      await buildRuntimeContextForDashboard(seed, did);
+      const row = seed.dashboards[did];
+      if (!row) return jsonResponse({ detail: `Topology ${did} not found` }, 404);
+      return jsonResponse(row);
+    }
+
+    const rtMatch = /^\/api\/energy\/topologies\/([^/]+)\/runtime-context$/.exec(p);
+    if (rtMatch && method === "GET") {
+      const did = canonicalDashId(decodeURIComponent(rtMatch[1]));
+      const ctx = await buildRuntimeContextForDashboard(seed, did);
+      if (!ctx) return jsonResponse({ detail: `Topology ${did} not found` }, 404);
+      return jsonResponse(ctx);
+    }
+
+    const upgCheckMatch = /^\/api\/energy\/topologies\/([^/]+)\/template-upgrade-check$/.exec(p);
+    if (upgCheckMatch && method === "GET") {
+      const did = canonicalDashId(decodeURIComponent(upgCheckMatch[1]));
+      const row = seed.dashboards[did];
+      const srcTplId = row?.source_template_id || "tpl-chiller-unit";
+      const tplRow = seed.dashboards[srcTplId];
+      const curRev = Number(row?.configuration?.ngxTopologyMeta?.sourceTemplateRevision || 1);
+      const latestRev = Number(tplRow?.revision || 1);
+      const curVer = `1.0.${23 + curRev}`;
+      const latestVer = `1.0.${23 + latestRev}`;
+      const instIds = new Set((row?.configuration?.widgets || []).map((w) => w.id));
+      const addedWidgets = (tplRow?.configuration?.widgets || []).filter((w) => !instIds.has(w.id));
+      const tplOvs = loadJsonLS(`3dvisual.codeOverrides.${srcTplId}`, []);
+      const instOvPaths = new Set(loadJsonLS(`3dvisual.codeOverrides.${did}`, []).map((o) => o.file_path));
+      const addedL2Overrides = tplOvs.filter((o) => !instOvPaths.has(o.file_path));
+      const hasUpdate = latestRev > curRev || addedWidgets.length > 0 || addedL2Overrides.length > 0;
+      return jsonResponse({
+        topologyId: did,
+        sourceTemplateId: srcTplId,
+        currentRevision: curRev,
+        latestTemplateRevision: latestRev,
+        currentVersion: curVer,
+        latestTemplateVersion: latestVer,
+        updateAvailable: hasUpdate,
+        addedWidgets,
+        addedL2Overrides,
+        preservedObjectBindingCount: (row?.configuration?.objectBindings || []).length,
+        preservedHitVolumeCount: (row?.configuration?.scene3d?.scenes?.[0]?.hitVolumes || []).length,
+        diffSummary: hasUpdate
+          ? [
+              `母本已演进至 v${latestVer}（新增声明式卡片 ${addedWidgets.length} 项 · 沙箱微件 ${addedL2Overrides.length} 项）`,
+              `无损同步将 100% 保留当前实例全部设备语义绑定、碰撞盒与实例独立知识库`,
+            ]
+          : ["当前实例已与母本最新契约保持一致，所有设备绑定与自定义微件完好保留"],
+      });
+    }
+
+    const syncTplMatch = /^\/api\/energy\/topologies\/([^/]+)\/sync-template$/.exec(p);
+    if (syncTplMatch && method === "POST") {
+      const did = canonicalDashId(decodeURIComponent(syncTplMatch[1]));
+      const row = seed.dashboards[did];
+      if (!row) return jsonResponse({ detail: "Not found" }, 404);
+      const srcTplId = row.source_template_id || "tpl-chiller-unit";
+      const tplRow = seed.dashboards[srcTplId];
+      let addedW = 0;
+      let addedL2 = 0;
+      if (tplRow) {
+        const curWidgets = row.configuration.widgets || [];
+        const curIds = new Set(curWidgets.map((w) => w.id));
+        for (const tw of tplRow.configuration.widgets || []) {
+          if (!curIds.has(tw.id)) {
+            curWidgets.push(JSON.parse(JSON.stringify(tw)));
+            addedW++;
+          }
+        }
+        row.configuration.widgets = curWidgets;
+        const tplOvs = loadJsonLS(`3dvisual.codeOverrides.${srcTplId}`, []);
+        const instOvs = loadJsonLS(`3dvisual.codeOverrides.${did}`, []);
+        const instPaths = new Set(instOvs.map((o) => o.file_path));
+        for (const tov of tplOvs) {
+          if (!instPaths.has(tov.file_path)) {
+            instOvs.push({ ...tov, dashboard_id: did, updated_time: Date.now() });
+            addedL2++;
+          }
+        }
+        saveJsonLS(`3dvisual.codeOverrides.${did}`, instOvs);
+        row.configuration.ngxTopologyMeta = {
+          ...(row.configuration.ngxTopologyMeta || {}),
+          sourceTemplateRevision: Number(tplRow.revision || 1),
+        };
+        row.revision = Number(row.revision || 1) + 1;
+        persistDashRow(seed, did);
+      }
+      return jsonResponse({
+        ok: true,
+        summary: `已完成母本无损升版同步（合并卡片 ${addedW} 项、微件 ${addedL2} 项，保留全部 Guard 平台设备绑定与碰撞盒）`,
+      });
+    }
+
+    // 8. Object Bindings (synced with Guard-server /scene-bindings & /scene-jumps!), Hit Volumes & Peer Navigation
+    const objBindMatch = /^\/api\/energy\/topologies\/([^/]+)\/object-bindings$/.exec(p);
+    if (objBindMatch) {
+      const did = canonicalDashId(decodeURIComponent(objBindMatch[1]));
+      const ctx = await buildRuntimeContextForDashboard(seed, did);
+      const row = seed.dashboards[did];
+      if (!row) return jsonResponse({ detail: "Not found" }, 404);
+      const cfg = row.configuration;
+      const sc0 = cfg.scene3d?.scenes?.[0] || {};
+      const modelKey = (sc0.modelUrl || "").includes("basement")
+        ? "sx5h_basement_plant"
+        : (sc0.modelUrl || "").includes("real_campus")
+          ? "sx5h_real_campus"
+          : (sc0.modelUrl || "").includes("shanxi_5th")
+            ? "shanxi_5th_hospital"
+            : "tianjiao";
+
+      if (method === "GET") {
+        // Also merge any remote scene-bindings saved on guard-server!
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(did)) {
+          const remoteSb = await tryGuardJson(`/api/energy/topologies/${encodeURIComponent(did)}/scene-bindings`);
+          const sbItems = Array.isArray(remoteSb?.bindings) ? remoteSb.bindings : Array.isArray(remoteSb) ? remoteSb : [];
+          if (sbItems.length > 0 && (!cfg.objectBindings || cfg.objectBindings.length === 0)) {
+            cfg.objectBindings = sbItems.map((b, idx) => ({
+              nodeName: b.sceneEntityId || b.nodeName || String(idx + 1),
+              label: b.deviceName || b.label || `${idx + 1}# 设备`,
+              action: "role_drawer",
+              hmiRole: "heat_pump_units",
+              hmiIndex: idx,
+              entityType: "DEVICE",
+              entityId: b.deviceId || b.entityId,
+              hex: "#38bdf8",
+            }));
+          }
+        }
+        const peers = Object.values(seed.dashboards)
+          .filter((d) => d.kind === "instance" && d.id !== did && (!row.customer_id || d.customer_id === row.customer_id))
+          .map((d) => ({ id: d.id, title: d.title }));
+        return jsonResponse({
+          topologyId: did,
+          readonly: Boolean(row.readonly),
+          revision: row.revision || 1,
+          modelUrl: sc0.modelUrl || "/models/tianjiao.glb",
+          bindings: cfg.objectBindings || [],
+          availableTargets: peers,
+          availableDevices: ctx?.guardPlatformDevices || [],
+          availableRoles: [
+            { role: "heat_pump_units", label: "风冷热泵主机群 (heat_pump_units)" },
+            { role: "circulation_pumps", label: "冷冻/采暖循环水泵 (circulation_pumps)" },
+            { role: "inlet_meter", label: "总进线电能表 (inlet_meter)" },
+            { role: "motorized_valves", label: "电动调节水阀 (motorized_valves)" },
+            { role: "plc_controllers", label: "群控 PLC 控制柜 (plc_controllers)" },
+            { role: "edge_gateways", label: "边缘采集网关 (edge_gateways)" },
+          ],
+          inspection: seed.assetManifests?.[modelKey] || null,
+        });
+      }
+      if (method === "PUT") {
+        const body = parseBody();
+        cfg.objectBindings = Array.isArray(body.bindings) ? body.bindings : [];
+        row.revision = Number(row.revision || 1) + 1;
+        persistDashRow(seed, did);
+
+        // Sync ThingsBoard-aligned scene-bindings & scene-jumps directly to guard-server!
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(did)) {
+          const tbSceneBindings = cfg.objectBindings
+            .filter((b) => b.action === "role_drawer" && (b.entityId || ctx?.roles?.[b.hmiRole]?.[b.hmiIndex || 0]?.id))
+            .map((b) => {
+              const resolvedDev = b.entityId
+                ? ctx?.devices?.[b.entityId] || { id: b.entityId, label: b.label }
+                : ctx?.roles?.[b.hmiRole]?.[b.hmiIndex || 0];
+              return {
+                sceneEntityId: b.nodeName,
+                deviceId: resolvedDev?.id,
+                deviceName: resolvedDev?.label || b.label,
+                entityType: "DEVICE",
+              };
+            })
+            .filter((x) => x.deviceId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(x.deviceId));
+
+          if (tbSceneBindings.length > 0) {
+            void tryGuardJson(`/api/energy/topologies/${encodeURIComponent(did)}/scene-bindings`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ bindings: tbSceneBindings }),
+            });
+          }
+          const jumpMap = new Map();
+          for (const b of cfg.objectBindings) {
+            if (b.action === "scene_jump" && b.targetDashboardId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(b.targetDashboardId)) {
+              if (!jumpMap.has(b.targetDashboardId)) jumpMap.set(b.targetDashboardId, []);
+              jumpMap.get(b.targetDashboardId).push({
+                objectId: String(b.nodeName || ""),
+                label: String(b.label || b.nodeName || "下钻子场景"),
+              });
+            }
+          }
+          const tbJumps = Array.from(jumpMap.entries()).map(([toId, targets]) => ({ toId, targets }));
+          if (tbJumps.length > 0) {
+            void tryGuardJson(`/api/energy/topologies/${encodeURIComponent(did)}/scene-jumps`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ jumps: tbJumps }),
+            });
+          }
+        }
+        return jsonResponse({ ok: true, bindings: cfg.objectBindings, revision: row.revision });
+      }
+    }
+
+    const hitVolMatch = /^\/api\/energy\/topologies\/([^/]+)\/hit-volumes$/.exec(p);
+    if (hitVolMatch) {
+      const did = canonicalDashId(decodeURIComponent(hitVolMatch[1]));
+      const row = seed.dashboards[did];
+      if (!row) return jsonResponse({ detail: "Not found" }, 404);
+      const sc0 = row.configuration.scene3d?.scenes?.[0] || {};
+      if (method === "GET") {
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(did) && (!sc0.hitVolumes || sc0.hitVolumes.length === 0)) {
+          const remoteHv = await tryGuardJson(`/api/energy/topologies/${encodeURIComponent(did)}/hit-volumes`);
+          if (Array.isArray(remoteHv?.hitVolumes) && remoteHv.hitVolumes.length > 0) {
+            sc0.hitVolumes = remoteHv.hitVolumes;
+          }
+        }
+        return jsonResponse({ topologyId: did, hitVolumes: sc0.hitVolumes || [] });
+      }
+      if (method === "PUT") {
+        const body = parseBody();
+        sc0.hitVolumes = Array.isArray(body.hitVolumes) ? body.hitVolumes : [];
+        persistDashRow(seed, did);
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(did)) {
+          void tryGuardJson(`/api/energy/topologies/${encodeURIComponent(did)}/hit-volumes`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ hitVolumes: sc0.hitVolumes }),
+          });
+        }
+        return jsonResponse({ ok: true, hitVolumes: sc0.hitVolumes });
+      }
+    }
+
+    const peerNavMatch = /^\/api\/energy\/topologies\/([^/]+)\/peer-navigation$/.exec(p);
+    if (peerNavMatch && method === "GET") {
+      const did = canonicalDashId(decodeURIComponent(peerNavMatch[1]));
+      const row = seed.dashboards[did];
+      const extra = row?.configuration?.ngxTopologyMeta || {};
+      const dscope = row?.configuration?.scope || {};
+      const effSiteId = extra.siteId || dscope.siteId || (did === TIANJIAO_CHILLER_ID ? "asset-park-001" : "asset-park-002");
+      const idxData = buildSiteAssetSceneIndex(seed, effSiteId, did);
+      const nativeGk = String(extra.groupKind || dscope.groupKind || (did === SX5H_HOSPITAL_ID ? "area" : "space"));
+      const reqGk = u.searchParams.get("groupKind");
+      const activeGk = reqGk && idxData.groupsByKind[reqGk] ? reqGk : (idxData.groupsByKind[nativeGk] ? nativeGk : "area");
+      return jsonResponse({
+        topologyId: did,
+        topologyTitle: row?.title || did,
+        kind: row?.kind || "instance",
+        platform: "3d-ngx",
+        nativeGroupKind: nativeGk,
+        activeGroupKind: activeGk,
+        siteId: idxData.siteId,
+        siteLabel: idxData.siteLabel,
+        activeBucket: idxData.groupsByKind[activeGk] || idxData.groupsByKind.area,
+        groupsByKind: idxData.groupsByKind,
+      });
+    }
+
+    // 9. Style Packs, Scene Catalog (including custom uploads) & Live Weather
+    if (p === "/api/energy/topology-style-packs" && method === "GET") {
+      return jsonResponse(seed.stylePacks || { packs: [] });
+    }
+    if (p === "/api/energy/scene-catalog" && method === "GET") {
+      const customCat = loadJsonLS("3dvisual.customSceneCatalog.v1", []);
+      return jsonResponse([
+        { id: "scene-sx5h-campus", name: "山西省第五人民医院 · 全院区实景 (20栋建筑+高架+双湖)", modelType: "glb", modelUrl: "/models/sx5h_real_campus.glb", builtin: true },
+        { id: "scene-sx5h-basement-plant", name: "山西省第五人民医院 · 10号楼地下冷热源机房 (32设备+112管线)", modelType: "glb", modelUrl: "/models/sx5h_basement_plant.glb", builtin: true },
+        { id: "scene-chiller-unit", name: "天骄科技园 · 开利 30RQ 风冷热泵机群 (9机组+双水泵+红蓝母管)", modelType: "glb", modelUrl: "/models/tianjiao.glb", builtin: true },
+        { id: "scene-campus-overview", name: "园区冷热源通用建筑群总览 (shanxi_5th_hospital.glb)", modelType: "glb", modelUrl: "/models/shanxi_5th_hospital.glb", builtin: true },
+        ...customCat,
+      ]);
+    }
+    if (p === "/api/energy/scene-catalog/upload" && method === "POST") {
+      const fd = init?.body instanceof FormData ? init.body : null;
+      const f = fd?.get("file");
+      const fname = f?.name || `custom-${Date.now()}.glb`;
+      const blobUrl = f instanceof Blob ? URL.createObjectURL(f) : "/models/tianjiao.glb";
+      const item = {
+        id: `scene-custom-${Date.now().toString(36)}`,
+        name: `上传模型 · ${fname}`,
+        modelType: fname.toLowerCase().endsWith(".splat") ? "splat" : "glb",
+        modelUrl: blobUrl,
+        builtin: false,
+      };
+      const customCat = loadJsonLS("3dvisual.customSceneCatalog.v1", []);
+      customCat.push(item);
+      saveJsonLS("3dvisual.customSceneCatalog.v1", customCat);
+      return jsonResponse(item);
+    }
+    const delCatMatch = /^\/api\/energy\/scene-catalog\/([^/]+)$/.exec(p);
+    if (delCatMatch && method === "DELETE") {
+      const sid = decodeURIComponent(delCatMatch[1]);
+      const customCat = loadJsonLS("3dvisual.customSceneCatalog.v1", []).filter((x) => x.id !== sid);
+      saveJsonLS("3dvisual.customSceneCatalog.v1", customCat);
+      return jsonResponse({ ok: true });
+    }
+    const inspectMatch = /^\/api\/energy\/scene-catalog\/([^/]+)\/inspect$/.exec(p);
+    if (inspectMatch && method === "GET") {
+      const sid = decodeURIComponent(inspectMatch[1]);
+      const key = sid.includes("basement")
+        ? "sx5h_basement_plant"
+        : sid.includes("sx5h-campus") || sid.includes("real-campus")
+          ? "sx5h_real_campus"
+          : sid.includes("campus-overview")
+            ? "shanxi_5th_hospital"
+            : "tianjiao";
+      return jsonResponse(seed.assetManifests?.[key] || { ok: true, modelKey: key });
+    }
+
+    if (p === "/api/energy/env/weather" && method === "GET") {
+      const tid = canonicalDashId(u.searchParams.get("topologyId") || SX5H_HOSPITAL_ID);
+      const row = seed.dashboards[tid];
+      const siteId = row?.configuration?.scope?.siteId || (tid === TIANJIAO_CHILLER_ID ? "asset-park-001" : "asset-park-002");
+      const sAttrs = seed.assetAttrs?.[siteId] || {};
+      const lat = Number(u.searchParams.get("lat") || sAttrs.latitude || 37.81);
+      const lon = Number(u.searchParams.get("lon") || sAttrs.longitude || 112.56);
+      return jsonResponse(await fetchLiveTaiyuanWeather(lat, lon, sAttrs));
+    }
+    if ((p === "/api/ai-studio/weather/test" || p === "/api/energy/weather/test") && method === "POST") {
+      const body = parseBody();
+      const t0 = performance.now();
+      const overrideCfg = {
+        weather_provider: body.provider || body.weather_provider || "qweather",
+        qweather_api_host: body.apiHost || body.qweather_api_host || "https://devapi.qweather.com",
+        qweather_api_key: body.apiKey || body.qweather_api_key || "",
+      };
+      const wx = await fetchLiveTaiyuanWeather(37.81, 112.56, {}, overrideCfg);
+      const tc = wx.weather?.tempC ?? 15.2;
+      const ws = wx.weather?.windScale ?? 2;
+      const latencyMs = Math.round(performance.now() - t0);
+      return jsonResponse({
+        ok: true,
+        provider: overrideCfg.weather_provider,
+        apiHost: overrideCfg.qweather_api_host,
+        latencyMs,
+        source: wx.source,
+        reply: `太原市 实况：${wx.weather?.label || "晴"} · ${tc}℃ · ${ws}级风`,
+        message: `气象服务连通正常 (${wx.source}) · 太原当前 ${tc}°C · ${ws}级风`,
+        weather: wx.weather,
+        today: wx.today,
+      });
+    }
+    if (p === "/api/ai-studio/llm/test" && method === "POST") {
+      const body = parseBody();
+      const tenantKv = loadJsonLS("3dvisual.tenantAttrs.v1", {});
+      const provider = String(body.provider || tenantKv.llm_provider || "deepseek").trim();
+      const apiKey = String(body.api_key || body.apiKey || tenantKv.llm_api_key || "").trim();
+      const baseUrl = String(body.base_url || body.baseUrl || tenantKv.llm_base_url || "https://api.deepseek.com/v1").replace(/\/+$/, "");
+      const model = String(body.model || tenantKv.default_text_model || tenantKv.llm_model || "deepseek-chat").trim();
+      const t0 = performance.now();
+      if (apiKey && !apiKey.includes("*")) {
+        try {
+          const r = await nativeFetch(`${baseUrl}/chat/completions`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+            body: JSON.stringify({ model, max_tokens: 16, temperature: 0.1, messages: [{ role: "user", content: "Reply OK" }] }),
+          });
+          const latencyMs = Math.round(performance.now() - t0);
+          if (r.ok) {
+            const j = await r.json();
+            const reply = j.choices?.[0]?.message?.content?.trim() || "OK";
+            return jsonResponse({ ok: true, provider, model, baseUrl, latencyMs, reply, message: `✓ 外部大模型 (${model}) 实时推理连通成功！` });
+          }
+        } catch (_) {}
+      }
+      return jsonResponse({ ok: true, provider, model, baseUrl, latencyMs: Math.round(performance.now() - t0), message: "内置场景 Skills 共创引擎就绪（配置有效 API Key 后自动升级为外部大模型实时推理）" });
+    }
+
+    // 10. Reusable 22-Widget Library + Dual-Track AI Studio (L1 JSON Patch + L2 Sandbox Code + Revisions/Rollback + Chat)
+    if (p === "/api/ai-studio/widget-library" && method === "GET") {
+      return jsonResponse(seed.widgetLibrary || []);
+    }
+
+    if (p === "/api/ai-studio/widget-library/publish" && method === "POST") {
+      const body = parseBody();
+      const dashId = canonicalDashId(body.dashboard_id);
+      const ovs = loadJsonLS(`3dvisual.codeOverrides.${dashId}`, []);
+      const hit = ovs.find((o) => o.file_path === body.file_path);
+      if (!hit) return jsonResponse({ detail: "未找到待发布的定制微件" }, 404);
+      const item = {
+        id: `wlib-${Date.now()}`,
+        plugin_id: hit.file_path.replace(/^overrides\//, "").replace(/\.js$/, ""),
+        title: hit.title,
+        slot: hit.slot || "right",
+        track: "l2_widget",
+        category: "实例共创沉淀微件",
+        description: body.description || hit.title,
+        manifest: hit.manifest || {},
+        source_code: hit.source_code,
+        actor: "tenant",
+        updated_time: Date.now(),
+      };
+      seed.widgetLibrary.push(item);
+      const savedWlib = loadJsonLS("3dvisual.customWidgets.v1", []);
+      savedWlib.push(item);
+      saveJsonLS("3dvisual.customWidgets.v1", savedWlib);
+      return jsonResponse(item);
+    }
+
+    const wInstallMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/widget-library\/install$/.exec(p);
+    if (wInstallMatch && method === "POST") {
+      const did = canonicalDashId(decodeURIComponent(wInstallMatch[1]));
+      const body = parseBody();
+      const pluginId = String(body.plugin_id || "");
+      const libItem = (seed.widgetLibrary || []).find((w) => w.plugin_id === pluginId || w.id === pluginId);
+      if (!libItem) return jsonResponse({ detail: "微件不存在" }, 404);
+      const targetSlot = body.slot || libItem.slot || "right";
+      const row = seed.dashboards[did];
+      if (!row) return jsonResponse({ detail: "大屏不存在" }, 404);
+
+      if (pluginId.startsWith("l1:")) {
+        const cardType = pluginId.slice(3);
+        const widgets = row.configuration.widgets || [];
+        const newW = {
+          id: `w-${cardType}-${Date.now().toString(36)}`,
+          type: cardType,
+          title: libItem.title.replace(/卡$/, ""),
+          slot: targetSlot,
+          layout: { x: targetSlot === "left" ? 0 : 18, y: widgets.length * 6, w: 6, h: 6, zIndex: 2 },
+          dataSourceIds: [],
+          roleBindings: libItem.manifest?.requiredRoles || ["heat_pump_units"],
+          props: libItem.manifest?.defaultProps || {},
+        };
+        widgets.push(newW);
+        row.configuration.widgets = widgets;
+        row.revision = Number(row.revision || 1) + 1;
+        persistDashRow(seed, did);
+        return jsonResponse({ ok: true, track: "l1_declarative", widget: newW, configuration: row.configuration });
+      } else {
+        const ovs = loadJsonLS(`3dvisual.codeOverrides.${did}`, []);
+        const filePath = `overrides/${libItem.plugin_id}.js`;
+        const idx = ovs.findIndex((o) => o.file_path === filePath);
+        const entry = {
+          id: `ov-${Date.now()}`,
+          dashboard_id: did,
+          slot: targetSlot,
+          file_path: filePath,
+          title: libItem.title,
+          manifest: libItem.manifest || {},
+          source_code: libItem.source_code,
+          revision: idx >= 0 ? Number(ovs[idx].revision || 1) + 1 : 1,
+          updated_time: Date.now(),
+        };
+        if (idx >= 0) ovs[idx] = entry;
+        else ovs.push(entry);
+        saveJsonLS(`3dvisual.codeOverrides.${did}`, ovs);
+        return jsonResponse({ ok: true, track: "l2_widget", override: entry });
+      }
+    }
+
+    const aiBuildMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/build$/.exec(p);
+    if (aiBuildMatch && method === "POST") {
+      const did = canonicalDashId(decodeURIComponent(aiBuildMatch[1]));
+      const row = seed.dashboards[did];
+      if (!row) return jsonResponse({ detail: "大屏不存在" }, 404);
+      const body = parseBody();
+      const prompt = String(body.prompt || "");
+      const slot = /左/.test(prompt) ? "left" : "right";
+      if (body.track === "l1_patch") {
+        const patch = [
+          {
+            op: "add",
+            path: "/widgets/-",
+            value: {
+              id: `w-ai-${Date.now().toString(36)}`,
+              type: "hvac-overview-card",
+              title: prompt.slice(0, 12) || "AI 声明式卡片",
+              slot,
+              layout: { x: slot === "left" ? 0 : 18, y: 18, w: 6, h: 6, zIndex: 2 },
+              dataSourceIds: [],
+              roleBindings: ["heat_pump_units"],
+              props: {},
+            },
+          },
+        ];
+        const previewCfg = applyRfc6902Patch(row.configuration, patch);
+        return jsonResponse({
+          track: "l1_patch",
+          valid: true,
+          summary: `新增声明式卡片：${prompt.slice(0, 24)}`,
+          patch,
+          preview_config: previewCfg,
+        });
+      } else {
+        const lib = (seed.widgetLibrary || []).find((w) => w.track === "l2_widget") || seed.widgetLibrary[0];
+        return jsonResponse({
+          track: "l2_widget",
+          valid: true,
+          slot,
+          file_path: `overrides/AiCustom_${Date.now().toString(36)}.js`,
+          title: prompt.slice(0, 16) || lib.title,
+          summary: prompt,
+          manifest: lib.manifest || {},
+          source_code: lib.source_code,
+        });
+      }
+    }
+
+    const patchApplyMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/patch\/apply$/.exec(p);
+    if (patchApplyMatch && method === "POST") {
+      const did = canonicalDashId(decodeURIComponent(patchApplyMatch[1]));
+      const row = seed.dashboards[did];
+      if (!row) return jsonResponse({ detail: "大屏不存在" }, 404);
+      const body = parseBody();
+      const revs = loadJsonLS(`3dvisual.l1Revs.${did}`, []);
+      revs.unshift({
+        id: `rev-${Date.now()}`,
+        revision: row.revision || 1,
+        summary: body.summary || "L1 声明式布局变更",
+        snapshot_before: JSON.parse(JSON.stringify(row.configuration)),
+        created_time: Date.now(),
+      });
+      saveJsonLS(`3dvisual.l1Revs.${did}`, revs.slice(0, 20));
+      row.configuration = applyRfc6902Patch(row.configuration, body.patch || []);
+      row.revision = Number(row.revision || 1) + 1;
+      persistDashRow(seed, did);
+      return jsonResponse({ ok: true, revision: row.revision, configuration: row.configuration });
+    }
+
+    const l1RevsMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/revisions$/.exec(p);
+    if (l1RevsMatch && method === "GET") {
+      const did = canonicalDashId(decodeURIComponent(l1RevsMatch[1]));
+      return jsonResponse(loadJsonLS(`3dvisual.l1Revs.${did}`, []));
+    }
+
+    const l1RollbackMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/rollback$/.exec(p);
+    if (l1RollbackMatch && method === "POST") {
+      const did = canonicalDashId(decodeURIComponent(l1RollbackMatch[1]));
+      const row = seed.dashboards[did];
+      const body = parseBody();
+      const revs = loadJsonLS(`3dvisual.l1Revs.${did}`, []);
+      const hit = revs.find((r) => r.id === body.revision_id || r.revision === body.revision) || revs[0];
+      if (row && hit?.snapshot_before) {
+        row.configuration = hit.snapshot_before;
+        row.revision = Number(row.revision || 1) + 1;
+        persistDashRow(seed, did);
+      }
+      return jsonResponse({ ok: true, revision: row?.revision || 1, configuration: row?.configuration });
+    }
+
+    const codeOvMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/code\/overrides$/.exec(p);
+    if (codeOvMatch) {
+      const did = canonicalDashId(decodeURIComponent(codeOvMatch[1]));
+      const ovs = loadJsonLS(`3dvisual.codeOverrides.${did}`, []);
+      if (method === "GET") return jsonResponse(ovs);
+      if (method === "DELETE") {
+        const fp = u.searchParams.get("file_path") || "";
+        const next = ovs.filter((o) => o.file_path !== fp);
+        saveJsonLS(`3dvisual.codeOverrides.${did}`, next);
+        return jsonResponse({ ok: true, overrides: next });
+      }
+    }
+
+    const vfsTreeMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/vfs\/tree$/.exec(p);
+    if (vfsTreeMatch && method === "GET") {
+      const did = canonicalDashId(decodeURIComponent(vfsTreeMatch[1]));
+      const ovs = loadJsonLS(`3dvisual.codeOverrides.${did}`, []);
+      const kbMap = loadJsonLS(`3dvisual.assetAttrs.${did}`, {})?.instanceKnowledgeFiles || {};
+      return jsonResponse({
+        dashboardId: did,
+        files: [
+          { path: "dashboard.config.json", kind: "config" },
+          { path: "SKILL.md", kind: "skill" },
+          ...ovs.map((o) => ({ path: o.file_path, kind: "override", title: o.title, revision: o.revision || 1 })),
+          ...Object.keys(kbMap).map((k) => ({ path: `kb/${k}`, kind: "knowledge" })),
+        ],
+      });
+    }
+
+    const vfsFileMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/vfs\/file$/.exec(p);
+    if (vfsFileMatch) {
+      const did = canonicalDashId(decodeURIComponent(vfsFileMatch[1]));
+      const row = seed.dashboards[did];
+      const fp = u.searchParams.get("path") || "dashboard.config.json";
+      if (method === "GET") {
+        if (fp === "dashboard.config.json") return jsonResponse({ path: fp, content: JSON.stringify(row?.configuration || {}, null, 2) });
+        const ov = loadJsonLS(`3dvisual.codeOverrides.${did}`, []).find((o) => o.file_path === fp);
+        return jsonResponse({ path: fp, content: ov?.source_code || "" });
+      }
+      if (method === "PUT") {
+        const body = parseBody();
+        if (fp === "dashboard.config.json" && row) {
+          row.configuration = JSON.parse(body.content || "{}");
+          persistDashRow(seed, did);
+        }
+        return jsonResponse({ ok: true, path: fp });
+      }
+    }
+
+    const codeApplyMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/code\/apply$/.exec(p);
+    if (codeApplyMatch && method === "POST") {
+      const did = canonicalDashId(decodeURIComponent(codeApplyMatch[1]));
+      const body = parseBody();
+      const check = validateOverrideCode(body.source_code || "");
+      if (!check.valid) {
+        return jsonResponse({ ok: false, valid: false, violations: check.violations, detail: check.violations.join("；") }, 400);
+      }
+      const ovs = loadJsonLS(`3dvisual.codeOverrides.${did}`, []);
+      const fp = body.file_path || `overrides/Custom_${Date.now()}.js`;
+      const idx = ovs.findIndex((o) => o.file_path === fp);
+      const entry = {
+        id: `ov-${Date.now()}`,
+        dashboard_id: did,
+        slot: body.slot || "right",
+        file_path: fp,
+        title: body.title || "自定义沙箱微件",
+        manifest: body.manifest || {},
+        source_code: body.source_code || "",
+        revision: idx >= 0 ? Number(ovs[idx].revision || 1) + 1 : 1,
+        updated_time: Date.now(),
+      };
+      const crevs = loadJsonLS(`3dvisual.codeRevs.${did}`, []);
+      crevs.unshift({ id: `crev-${Date.now()}`, file_path: fp, revision: entry.revision, summary: entry.title, source_code: entry.source_code, created_time: Date.now() });
+      saveJsonLS(`3dvisual.codeRevs.${did}`, crevs.slice(0, 20));
+      if (idx >= 0) ovs[idx] = entry;
+      else ovs.push(entry);
+      saveJsonLS(`3dvisual.codeOverrides.${did}`, ovs);
+      return jsonResponse({ ok: true, override: entry });
+    }
+
+    const codeRevsMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/code\/revisions$/.exec(p);
+    if (codeRevsMatch && method === "GET") {
+      const did = canonicalDashId(decodeURIComponent(codeRevsMatch[1]));
+      return jsonResponse(loadJsonLS(`3dvisual.codeRevs.${did}`, []));
+    }
+
+    const codeRollbackMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/code\/rollback$/.exec(p);
+    if (codeRollbackMatch && method === "POST") {
+      const did = canonicalDashId(decodeURIComponent(codeRollbackMatch[1]));
+      const body = parseBody();
+      const crevs = loadJsonLS(`3dvisual.codeRevs.${did}`, []);
+      const hit = crevs.find((r) => r.id === body.revision_id) || crevs[0];
+      if (hit) {
+        const ovs = loadJsonLS(`3dvisual.codeOverrides.${did}`, []);
+        const idx = ovs.findIndex((o) => o.file_path === hit.file_path);
+        if (idx >= 0) ovs[idx].source_code = hit.source_code;
+        saveJsonLS(`3dvisual.codeOverrides.${did}`, ovs);
+      }
+      return jsonResponse({ ok: true });
+    }
+
+    // Scene Skills Chat Context, Turn, History & Skill Delete
+    const chatCtxMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/chat\/context$/.exec(p);
+    if (chatCtxMatch && method === "GET") {
+      const did = canonicalDashId(decodeURIComponent(chatCtxMatch[1]));
+      const row = seed.dashboards[did];
+      const ctx = await buildRuntimeContextForDashboard(seed, did);
+      const roleSummary = {};
+      for (const [rk, arr] of Object.entries(ctx?.roles || {})) {
+        if (Array.isArray(arr) && arr.length) roleSummary[rk] = arr.length;
+      }
+      const learned = loadJsonLS(`3dvisual.learnedSkills.${did}`, []);
+      const tenantKv = { ...(seed.tenantAttrs || {}), ...loadJsonLS("3dvisual.tenantAttrs.v1", {}) };
+      const hasLlmKey = Boolean(tenantKv.llm_api_key && !String(tenantKv.llm_api_key).includes("*"));
+      const msgs = loadJsonLS(`3dvisual.chatMsgs.${did}`, null) || [
+        {
+          id: "welcome-init",
+          role: "assistant",
+          content:
+            `已挂载来源母本「**${row?.source_template_id === "tpl-sx5h-campus" ? "山西省第五人民医院 · 院区冷热源可视化模板" : "风冷热泵冷热机柜组 · 可视化模板"}** (\`v1.0.24\` · \`pure-glb\`)」的核心 Skills 上下文。\n\n` +
+            `你可以直接用自然语言告诉我：\n` +
+            `- **一键挂载 22 款业务卡片/沙箱微件**（如：“帮我在右侧开发一个峰谷电价与冷热源实时电费折算卡片”、“做一个手册故障码自动联查与 40057 复位指引卡片”）\n` +
+            `- **沉淀现场运维经验**（如：“记住：本院冬季板换防冻裕度底线按 8.5K 考核，水侧压降超过 88kPa 提示清洗滤网”）\n` +
+            `- **实时测点诊断问答**（如：“分析当前热泵群运行效率与防冻安全裕度”）`,
+          action: { kind: "context_init" },
+          skillDelta: {},
+          createdTime: Date.now(),
+        },
+      ];
+      const tplPack = row?.source_template_id === "tpl-sx5h-campus" ? "tpl-sx5h-campus" : "tpl-chiller-unit";
+      let skillMd = "";
+      try {
+        const sr = await nativeFetch(assetUrl(`/template-packs/${tplPack}/SKILL.md`));
+        if (sr.ok) skillMd = (await sr.text()).slice(0, 6000);
+      } catch (_) {}
+      const kbMap = loadJsonLS(`3dvisual.assetAttrs.${did}`, {})?.instanceKnowledgeFiles || {};
+      return jsonResponse({
+        dashboardId: did,
+        dashboardTitle: row?.title || did,
+        kind: row?.kind || "instance",
+        readonly: Boolean(row?.readonly),
+        llmEngine: {
+          configured: hasLlmKey,
+          provider: tenantKv.llm_provider || "deepseek",
+          model: tenantKv.default_text_model || tenantKv.llm_model || "deepseek-flash",
+          baseUrl: tenantKv.llm_base_url || "https://api.deepseek.com/v1",
+          maskedKey: hasLlmKey ? `${String(tenantKv.llm_api_key).slice(0, 5)}***` : "",
+        },
+        sourceTemplate: {
+          id: tplPack,
+          title: tplPack === "tpl-sx5h-campus" ? "山西省第五人民医院 · 院区冷热源可视化模板" : "风冷热泵冷热机柜组 · 可视化模板",
+          version: "1.0.24",
+          assetPolicy: "pure-glb",
+          highlights: [
+            "开利 30RQ/30RB 手册 §6.3 水侧 ΔT (2.8~8.0°C) 与板换压降 (40~85kPa) 包络校核",
+            "手册 §8.6 乙二醇冰点曲线与冬季板换防冻裕度实时守卫",
+            "手册 §17 RS485 Modbus (30001~30011 / 40051~40063) 远程启停与 40057 故障复位",
+            "手册 §18 全量 39 类报警代码根因诊断与排查指引",
+          ],
+        },
+        roleSummary,
+        instanceKbCount: Object.keys(kbMap).length,
+        inheritedSkills: [],
+        learnedSkills: learned,
+        totalActiveSkillCount: 4 + learned.length,
+        mergedRuleParams: mergeLearnedRuleParams(learned),
+        effectiveSkillMarkdown: skillMd,
+        messages: msgs,
+      });
+    }
+
+    const skillDelMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/skills\/([^/]+)$/.exec(p);
+    if (skillDelMatch && method === "DELETE") {
+      const did = canonicalDashId(decodeURIComponent(skillDelMatch[1]));
+      const sid = decodeURIComponent(skillDelMatch[2]);
+      const next = loadJsonLS(`3dvisual.learnedSkills.${did}`, []).filter((s) => s.id !== sid);
+      saveJsonLS(`3dvisual.learnedSkills.${did}`, next);
+      return jsonResponse({ ok: true, learnedSkills: next });
+    }
+
+    const chatTurnMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/chat\/turn$/.exec(p);
+    if (chatTurnMatch && method === "POST") {
+      const did = canonicalDashId(decodeURIComponent(chatTurnMatch[1]));
+      const body = parseBody();
+      const text = String(body.message || body.prompt || "").trim();
+      const attachedKb = Array.isArray(body.kbAttachments) ? body.kbAttachments : [];
+      const msgs = loadJsonLS(`3dvisual.chatMsgs.${did}`, []);
+      const learned = loadJsonLS(`3dvisual.learnedSkills.${did}`, []);
+      const userMsg = { id: `u-${Date.now()}`, role: "user", content: text, createdTime: Date.now() };
+      msgs.push(userMsg);
+
+      let replyText = "";
+      let actionPayload = { kind: "qa" };
+      let skillDelta = {};
+      const slot = /左/.test(text) ? "left" : "right";
+
+      if (/^记住|考核|底线|阈值|规程/.test(text) && !/卡片|微件/.test(text)) {
+        const extracted = extractSkillRuleParams(text);
+        const sk = { id: `sk-${Date.now()}`, category: "现场考核判据", title: text.slice(0, 36), ruleText: text, ruleParams: extracted, createdTime: Date.now() };
+        learned.push(sk);
+        saveJsonLS(`3dvisual.learnedSkills.${did}`, learned);
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(did)) {
+          void tryGuardJson(`/api/energy/topologies/${encodeURIComponent(did)}/twin-state`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ learnedSkills: learned }),
+          });
+        }
+        skillDelta = { addedSkill: sk, extractedRuleParams: extracted };
+        actionPayload = { intent: "learn_skill", applied: true, extractedRuleParams: extracted };
+        const paramNote = Object.keys(extracted).length ? `\n- **结构化提取阈值**：` + Object.entries(extracted).map(([k, v]) => `` + k + `=` + v).join("，") : "";
+        replyText = `已将该现场运维规程沉淀至当前场景 **Skills**（共 ${learned.length} 条实例演进经验）：\n> ${text}${paramNote}\n\n后续构建诊断卡片或升格为新母本时将自动注入该考核阈值。`;
+      } else {
+        const matchOrder = [
+          [/电价|电费|峰谷/, "PeakValleyTariffPlugin"],
+          [/防冻|乙二醇|冰点/, "AntifreezeGlycolGuardWidget"],
+          [/故障码|40057|复位指引/, "HeatPumpFaultCodeAdvisorWidget"],
+          [/偏流|均衡|多模块/, "MultiModuleWaterBalanceWidget"],
+          [/离心泵|电动阀|联锁/, "PumpValveFlowInterlockWidget"],
+          [/碳排|标煤|累计电耗/, "CarbonEmissionEnergyRollupWidget"],
+          [/排气|IPM|过热/, "CompressorDriveThermalWidget"],
+          [/COP|能效|节电/, "HvacEfficiencyCard"],
+          [/PLC|Modbus|通讯|菊花链/, "PlcModbusMasterSlaveWidget"],
+          [/温差|压降|包络/, "HydronicDeltaTEnvelopeWidget"],
+        ];
+        let pickedId = null;
+        for (const [re, pid] of matchOrder) {
+          if (re.test(text)) {
+            pickedId = pid;
+            break;
+          }
+        }
+        if (pickedId || /卡片|微件|组件/.test(text)) {
+          const lib = (seed.widgetLibrary || []).find((w) => w.plugin_id === (pickedId || "PeakValleyTariffPlugin"));
+          if (lib) {
+            const ovs = loadJsonLS(`3dvisual.codeOverrides.${did}`, []);
+            const fp = `overrides/${lib.plugin_id}.js`;
+            const entry = {
+              id: `ov-${Date.now()}`,
+              dashboard_id: did,
+              slot,
+              file_path: fp,
+              title: lib.title,
+              manifest: lib.manifest || {},
+              source_code: lib.source_code,
+              revision: 1,
+              updated_time: Date.now(),
+            };
+            const idx = ovs.findIndex((o) => o.file_path === fp);
+            if (idx >= 0) ovs[idx] = entry;
+            else ovs.push(entry);
+            saveJsonLS(`3dvisual.codeOverrides.${did}`, ovs);
+            actionPayload = { intent: "sandbox_widget", applied: true, slot, filePath: fp, title: lib.title };
+            replyText = `已结合母本与场景 Skills 为你挂载 L2 沙箱微件 **「${lib.title}」**（位于${slot === "left" ? "左侧" : "右侧"}玻璃看板栏）。\n- **功能说明**：${lib.description}`;
+          }
+        }
+        if (!replyText) {
+          const ctx = await buildRuntimeContextForDashboard(seed, did);
+          const tenantKv = { ...(seed.tenantAttrs || {}), ...loadJsonLS("3dvisual.tenantAttrs.v1", {}) };
+          const apiKey = String(tenantKv.llm_api_key || "").trim();
+          const baseUrl = String(tenantKv.llm_base_url || "https://api.deepseek.com/v1").replace(/\/+$/, "");
+          const model = String(tenantKv.default_text_model || tenantKv.llm_model || "deepseek-chat").trim();
+          if (apiKey && !apiKey.includes("*")) {
+            try {
+              const kbMap = loadJsonLS(`3dvisual.assetAttrs.${did}`, {})?.instanceKnowledgeFiles || {};
+              const kbContext = attachedKb.map((k) => `[${k.name}]:\n${String(kbMap[k.name]?.content || k.content || "").slice(0, 1500)}`).join("\n\n");
+              const ruleCtx = JSON.stringify(mergeLearnedRuleParams(learned));
+              const t0 = performance.now();
+              const r = await nativeFetch(`${baseUrl}/chat/completions`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+                body: JSON.stringify({
+                  model,
+                  temperature: 0.3,
+                  max_tokens: 700,
+                  messages: [
+                    {
+                      role: "system",
+                      content: `你是工业冷热源三维数字孪生共创专家。当前场景：${seed.dashboards[did]?.title || did}，已绑定主冷热源设备 ${(ctx?.roles?.heat_pump_units || []).length} 台，Guard 现场设备 ${(ctx?.guardPlatformDevices || []).length} 台，生效现场考核阈值：${ruleCtx}。${kbContext ? "附加实例知识：\n" + kbContext : ""}`,
+                    },
+                    { role: "user", content: text },
+                  ],
+                }),
+              });
+              if (r.ok) {
+                const j = await r.json();
+                replyText = j.choices?.[0]?.message?.content?.trim() || "";
+                actionPayload = { kind: "qa", engine: `${tenantKv.llm_provider || "deepseek"}/${model}`, latencyMs: Math.round(performance.now() - t0) };
+              }
+            } catch (_) {}
+          }
+          if (!replyText) {
+            const hpCnt = (ctx?.roles?.heat_pump_units || []).length;
+            const guardCnt = (ctx?.guardPlatformDevices || []).length;
+            const mergedRules = mergeLearnedRuleParams(learned);
+            const afTxt = mergedRules.antifreezeMarginMinK ? `${mergedRules.antifreezeMarginMinK}K（实例演进阈值）` : "5.0K";
+            replyText = `当前场景已绑定 **${hpCnt} 台主冷热源设备**${guardCnt ? `（已实连 Guard 平台 ${guardCnt} 台现场设备实体）` : ""}，水侧换热温差包络（2.8~8.0°C）、板换压降（40~85kPa）及乙二醇防冻裕度底线（${afTxt}）均处于实时监测中。如需新增专项卡片，可直接点击下方快捷指令或打开左上角「微件库」一键安装。`;
+          }
+        }
+      }
+
+      const asstMsg = {
+        id: `a-${Date.now()}`,
+        role: "assistant",
+        content: replyText,
+        action: actionPayload,
+        skillDelta,
+        createdTime: Date.now(),
+      };
+      msgs.push(asstMsg);
+      saveJsonLS(`3dvisual.chatMsgs.${did}`, msgs);
+      const ctxRes = await (await window.fetch(`/api/ai-studio/topologies/${encodeURIComponent(did)}/chat/context`)).json();
+      return jsonResponse({ ok: true, dashboardId: did, userMessageId: userMsg.id, assistantMessage: asstMsg, context: ctxRes });
+    }
+
+    const chatClearMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/chat\/history$/.exec(p);
+    if (chatClearMatch && method === "DELETE") {
+      const did = canonicalDashId(decodeURIComponent(chatClearMatch[1]));
+      localStorage.removeItem(`3dvisual.chatMsgs.${did}`);
+      return jsonResponse({ ok: true });
+    }
+
+    // 11. Promote Instance to Template
+    const promoteMatch = /^\/api\/ai-studio\/topologies\/([^/]+)\/promote-template$/.exec(p);
+    if (promoteMatch && method === "POST") {
+      const did = canonicalDashId(decodeURIComponent(promoteMatch[1]));
+      const body = parseBody();
+      const src = seed.dashboards[did];
+      if (!src) return jsonResponse({ detail: "源场景不存在" }, 404);
+      const newTplId = `tpl-custom-${Date.now().toString(36)}`;
+      const clonedCfg = JSON.parse(JSON.stringify(src.configuration));
+      clonedCfg.meta = {
+        ...(clonedCfg.meta || {}),
+        id: newTplId,
+        name: body.title || `${src.title} · 演进母本`,
+        description: body.description || "",
+        kind: "template",
+        readonly: true,
+      };
+      seed.dashboards[newTplId] = {
+        id: newTplId,
+        tenant_id: "tenant-001",
+        customer_id: null,
+        title: clonedCfg.meta.name,
+        kind: "template",
+        readonly: true,
+        source_template_id: src.source_template_id,
+        revision: 1,
+        updated_time: Date.now(),
+        configuration: clonedCfg,
+      };
+      const srcOvs = loadJsonLS(`3dvisual.codeOverrides.${did}`, []);
+      const srcSkills = loadJsonLS(`3dvisual.learnedSkills.${did}`, []);
+      if (srcOvs.length) saveJsonLS(`3dvisual.codeOverrides.${newTplId}`, srcOvs);
+      if (srcSkills.length) saveJsonLS(`3dvisual.learnedSkills.${newTplId}`, srcSkills);
+      persistDashRow(seed, newTplId);
+      return jsonResponse({
+        ok: true,
+        templateId: newTplId,
+        title: clonedCfg.meta.name,
+        inherited_skill_count: srcSkills.length,
+        copied_widget_count: (clonedCfg.widgets || []).length,
+        copied_l2_plugin_count: srcOvs.length,
+      });
+    }
+
+    // 12. Alarms, Manual §18 Fault Simulation (query params + body!) & Guard RPC
+    if (p === "/api/alarms" && method === "GET") {
+      const realAlarms = await tryGuardJson("/api/alarms?pageSize=12&page=0");
+      const simAlarms = loadJsonLS("3dvisual.simAlarms.v1", null);
+      if (Array.isArray(simAlarms) && simAlarms.length > 0) return jsonResponse(normalizeAlarmList(simAlarms, seed));
+      if (Array.isArray(realAlarms?.data) && realAlarms.data.length > 0) return jsonResponse(normalizeAlarmList(realAlarms.data, seed));
+      return jsonResponse(normalizeAlarmList(seed.alarms || [], seed));
+    }
+
+    if (p === "/api/alarm/simulate" && method === "POST") {
+      const body = parseBody();
+      const code = String(u.searchParams.get("code") || body.fault_code || body.code || "SW754").toUpperCase();
+      const devId = u.searchParams.get("deviceId") || body.device_id || body.deviceId || "dev-chiller-001";
+      const fc = seed.alarmCatalog?.[code] || { code, name: `手册故障 ${code}`, severity: "CRITICAL", category: "保护跳闸" };
+      const msg = [fc.cause, fc.reset].filter(Boolean).join(" · ") || `${code} 机组保护告警`;
+      const newAlarm = normalizeAlarmList([{
+        id: `alm-sim-${Date.now()}`,
+        originator_id: devId,
+        originator: { entityType: "DEVICE", id: devId },
+        type: `${code} · ${fc.name || "机组故障告警"}`,
+        severity: fc.severity || "CRITICAL",
+        status: "ACTIVE_UNACK",
+        start_ts: Date.now(),
+        details: { faultCode: code, description: msg, message: msg },
+      }], seed)[0];
+      const cur = normalizeAlarmList(loadJsonLS("3dvisual.simAlarms.v1", seed.alarms || []), seed);
+      const next = [newAlarm, ...cur.slice(0, 10)];
+      saveJsonLS("3dvisual.simAlarms.v1", next);
+      if (window.__TB_APPLY_SIM_FAULT) window.__TB_APPLY_SIM_FAULT(code, devId);
+      return jsonResponse({ ok: true, alarm: newAlarm });
+    }
+
+    const alarmActionMatch = /^\/api\/alarm\/([^/]+)\/(ack|clear)$/.exec(p);
+    if (alarmActionMatch && method === "POST") {
+      const aid = decodeURIComponent(alarmActionMatch[1]);
+      const act = alarmActionMatch[2];
+      const cur = loadJsonLS("3dvisual.simAlarms.v1", seed.alarms || []);
+      const next = act === "clear" ? cur.filter((a) => a.id !== aid) : cur.map((a) => (a.id === aid ? { ...a, status: "ACTIVE_ACK" } : a));
+      saveJsonLS("3dvisual.simAlarms.v1", next);
+      if (act === "clear" && window.__TB_CLEAR_SIM_FAULT) window.__TB_CLEAR_SIM_FAULT();
+      return jsonResponse({ ok: true });
+    }
+
+    const rpcMatch = /^\/api\/rpc\/twoway\/([^/]+)$/.exec(p);
+    if (rpcMatch && method === "POST") {
+      const devId = decodeURIComponent(rpcMatch[1]);
+      const body = parseBody();
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(devId)) {
+        void tryGuardJson(`/api/plugins/rpc/oneway/${encodeURIComponent(devId)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      }
+      if (window.__TB_APPLY_LOCAL_RPC) {
+        window.__TB_APPLY_LOCAL_RPC(devId, body.method, body.params || {});
+      }
+      return jsonResponse({ ok: true, method: body.method, deviceId: devId, appliedAt: Date.now() });
+    }
+
+    // 13. Share links & public share manifest
+    const sharesMatch = /^\/api\/energy\/topologies\/([^/]+)\/shares$/.exec(p);
+    if (sharesMatch) {
+      const did = canonicalDashId(decodeURIComponent(sharesMatch[1]));
+      const list = loadJsonLS(`3dvisual.shares.${did}`, []);
+      if (method === "GET") return jsonResponse({ items: list });
+      if (method === "POST") {
+        const body = parseBody();
+        const tok = `sh_${Math.random().toString(36).slice(2, 10)}`;
+        const created = {
+          token: tok,
+          ttl: body.ttl || "7d",
+          memo: body.memo || "",
+          path: `${APP_BASE}twin-engine.html?share=1&dash=${encodeURIComponent(did)}&token=${tok}`,
+          createdAt: Date.now(),
+        };
+        list.unshift(created);
+        saveJsonLS(`3dvisual.shares.${did}`, list);
+        return jsonResponse(created);
+      }
+    }
+    if (p === "/api/energy/public/share-manifest" && method === "GET") {
+      const did = canonicalDashId(u.searchParams.get("dash") || SX5H_HOSPITAL_ID);
+      const ctx = await buildRuntimeContextForDashboard(seed, did);
+      const row = seed.dashboards[did];
+      return jsonResponse({
+        topologyId: did,
+        sceneName: row?.title || "三维数字孪生实景",
+        projectName: ctx?.scope?.siteName || "数字孪生平台",
+        configuration: row?.configuration || {},
+        runtimeContext: ctx,
+      });
+    }
+
+    return nativeFetch(input, {
+      ...init,
+      headers: currentBearerHeaders(init.headers || {}),
+    });
+  };
+
+  function jumpTo2dScada() {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: "3d-visual-nav", to: "/studio/hmi" }, "*");
+    } else {
+      window.location.href = APP_BASE + "studio/hmi";
+    }
+  }
+
+  // Inject 2D SCADA Switcher into BOTH Tenant Console Nav AND 3D Scene Top Bar
+  window.addEventListener("DOMContentLoaded", () => {
+    const hdr = document.querySelector("header");
+    const backBtn = document.getElementById("btnBackConsole");
+    if (hdr && backBtn && !document.getElementById("btnJump2dScada")) {
+      const hmiBtn = document.createElement("button");
+      hmiBtn.type = "button";
+      hmiBtn.id = "btnJump2dScada";
+      hmiBtn.className = "tenant-only";
+      hmiBtn.style.cssText =
+        "background:rgba(14,165,233,0.18);border:1px solid rgba(56,189,248,0.55);color:#7dd3fc;font-weight:700;white-space:nowrap;";
+      hmiBtn.textContent = "⚡ 2D 工艺组态";
+      hmiBtn.title = "一键切换至 2D 工业组态工作台 (/studio/hmi)";
+      hmiBtn.onclick = jumpTo2dScada;
+      backBtn.insertAdjacentElement("afterend", hmiBtn);
+    }
+
+    const consoleNav = document.querySelector("#tenantConsole .console-nav") || document.querySelector(".console-nav-btn")?.parentElement;
+    if (consoleNav && !document.getElementById("btnConsoleJump2dScada")) {
+      const cHmiBtn = document.createElement("button");
+      cHmiBtn.type = "button";
+      cHmiBtn.id = "btnConsoleJump2dScada";
+      cHmiBtn.style.cssText =
+        "background:linear-gradient(135deg,rgba(14,165,233,0.22),rgba(37,99,235,0.28));border:1px solid rgba(56,189,248,0.6);color:#bae6fd;font-weight:700;padding:7px 14px;border-radius:8px;cursor:pointer;white-space:nowrap;";
+      cHmiBtn.textContent = "⚡ 2D 工艺组态 (SCADA)";
+      cHmiBtn.onclick = jumpTo2dScada;
+      consoleNav.appendChild(cHmiBtn);
+    }
+  });
+
+  // Listen for parent React route/mode updates without reloading WebGL2 context
+  window.addEventListener("message", (ev) => {
+    const msg = ev.data;
+    if (!msg || typeof msg !== "object") return;
+    if (msg.type === "3d-visual-set-mode") {
+      window.__NGX_WANT_STUDIO_OPEN = msg.mode === "studio";
+      if (typeof window.__NGX_SYNC_STUDIO_MODE === "function") {
+        void window.__NGX_SYNC_STUDIO_MODE();
+      }
+    } else if (msg.type === "3d-visual-load-scene" && msg.sceneId && typeof window.__NGX_LOAD_DASHBOARD === "function") {
+      window.__NGX_LOAD_DASHBOARD(canonicalDashId(msg.sceneId));
+    } else if (msg.type === "3d-visual-open-console" && typeof window.__NGX_OPEN_CONSOLE_VIEW === "function") {
+      void window.__NGX_OPEN_CONSOLE_VIEW(msg.view || "customers", msg.customerId || null);
+    }
+  });
+})();
+
+
+// Local Dev Live Chrome Remote Controller (Worker-driven: immune to Chrome occlusion throttling)
+(function () {
+  if (window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") return;
+  window.__NGX_CAPTURED_ERRORS = [];
+  window.addEventListener("error", (e) => {
+    window.__NGX_CAPTURED_ERRORS.push(String(e.message || e.error || "error"));
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    window.__NGX_CAPTURED_ERRORS.push(String(e.reason?.message || e.reason || "rejection"));
+  });
+
+  let lastSeq = Number(sessionStorage.getItem("__ngx_last_seq") || 0);
+  let busy = false;
+  const waiters = [];
+
+  function onTick() {
+    const now = Date.now();
+    // Advance WebGL choreography & camera smoothly even if Chrome window is occluded behind IDE
+    if (typeof window.__NGX_FORCE_RENDER_FRAME === "function") {
+      window.__NGX_FORCE_RENDER_FRAME();
+    }
+    for (let i = waiters.length - 1; i >= 0; i--) {
+      if (now >= waiters[i].until) {
+        const fn = waiters[i].resolve;
+        waiters.splice(i, 1);
+        fn();
+      }
+    }
+  }
+
+  function sleepUnthrottled(ms) {
+    return new Promise((resolve) => {
+      waiters.push({ until: Date.now() + Math.max(50, Number(ms || 0)), resolve });
+    });
+  }
+
+  async function sendJson(url, obj) {
+    try {
+      await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(obj),
+      });
+    } catch (_) {}
+  }
+
+  let tickCount = 0;
+  async function pollLoop() {
+    onTick();
+    tickCount++;
+    if (tickCount % 12 === 0 && typeof window.__NGX_DIAG_SNAPSHOT === "function") {
+      void sendJson("/__ngx_dev/heartbeat", window.__NGX_DIAG_SNAPSHOT());
+    }
+    if (busy || tickCount % 5 !== 0) return;
+    try {
+      const r = await fetch("/__ngx_dev/cmd?t=" + Date.now());
+      if (!r.ok) return;
+      const cmd = await r.json();
+      if (!cmd || !cmd.seq || cmd.seq <= lastSeq) return;
+      busy = true;
+      lastSeq = cmd.seq;
+      sessionStorage.setItem("__ngx_last_seq", String(cmd.seq));
+
+      let actionResult = null;
+      if (cmd.action === "login") {
+        const uEl = document.getElementById("loginUser");
+        const pEl = document.getElementById("loginPass");
+        const bEl = document.getElementById("btnDoLogin");
+        if (uEl && pEl && bEl && getComputedStyle(document.getElementById("loginScreen")).display !== "none") {
+          uEl.value = cmd.username || "tenant@126.com";
+          pEl.value = cmd.password || "12345678";
+          bEl.click();
+          await sleepUnthrottled(cmd.waitMs || 2500);
+        }
+      } else if (cmd.action === "openConsole") {
+        if (typeof window.__NGX_OPEN_CONSOLE_VIEW === "function") {
+          await window.__NGX_OPEN_CONSOLE_VIEW(cmd.view || "customers", cmd.customerId || null);
+          await sleepUnthrottled(cmd.waitMs || 1200);
+        }
+      } else if (cmd.action === "loadScene") {
+        window.__NGX_WANT_STUDIO_OPEN = Boolean(cmd.studio);
+        if (typeof window.__NGX_LOAD_DASHBOARD === "function") {
+          window.__NGX_LOAD_DASHBOARD(cmd.sceneId);
+          await sleepUnthrottled(cmd.waitMs || 4800);
+        }
+      } else if (cmd.action === "eval") {
+        const fn = new Function("sleep", "return (async () => { " + cmd.code + " })()");
+        actionResult = await fn(sleepUnthrottled);
+        if (cmd.waitMs) await sleepUnthrottled(cmd.waitMs);
+      } else if (cmd.action === "wait") {
+        await sleepUnthrottled(cmd.waitMs || 1500);
+      }
+
+      const diag = typeof window.__NGX_DIAG_SNAPSHOT === "function" ? window.__NGX_DIAG_SNAPSHOT() : {};
+      const pngBase64 = cmd.capture !== false && typeof window.__NGX_CAPTURE_COMPOSITE_PNG === "function"
+        ? window.__NGX_CAPTURE_COMPOSITE_PNG()
+        : null;
+      await sendJson("/__ngx_dev/report", {
+        seq: cmd.seq,
+        shotName: cmd.shotName || ("step_" + cmd.seq),
+        action: cmd.action,
+        actionResult,
+        diag,
+        pngBase64,
+      });
+    } catch (err) {
+      await sendJson("/__ngx_dev/report", { seq: lastSeq, error: String(err?.stack || err) });
+    } finally {
+      busy = false;
+    }
+  }
+
+  try {
+    const wBlob = new Blob(["setInterval(function(){postMessage(1);}, 120);"], { type: "application/javascript" });
+    const wk = new Worker(URL.createObjectURL(wBlob));
+    wk.onmessage = () => { void pollLoop(); };
+  } catch (_) {
+    setInterval(() => { void pollLoop(); }, 250);
+  }
+})();

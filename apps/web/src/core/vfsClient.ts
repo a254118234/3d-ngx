@@ -799,92 +799,7 @@ export const studioApi = {
       body: JSON.stringify({ title, customer_id: customerId }),
     }),
 
-  promoteToTemplate: (dashboardId: string, title: string, description: string, auth: AuthHeadersConfig) =>
-    apiJson<{ template_id: string; title: string; copied_widget_count: number; copied_l2_plugin_count: number }>(
-      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/promote-template`,
-      auth,
-      {
-        method: "POST",
-        body: JSON.stringify({ title, description }),
-      },
-    ),
-
-  dualTrackBuild: (
-    dashboardId: string,
-    prompt: string,
-    track: "auto" | "l1_patch" | "l2_widget",
-    auth: AuthHeadersConfig,
-  ) =>
-    apiJson<DualTrackBuildResult>(
-      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/build`,
-      auth,
-      {
-        method: "POST",
-        body: JSON.stringify({ prompt, track, slot: "auto" }),
-      },
-    ),
-
-  listCodeOverrides: (dashboardId: string, auth: AuthHeadersConfig) =>
-    apiJson<SandboxWidgetOverride[]>(
-      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/code/overrides`,
-      auth,
-    ),
-
-  listCodeRevisions: (dashboardId: string, auth: AuthHeadersConfig) =>
-    apiJson<CodeRevisionItem[]>(
-      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/code/revisions`,
-      auth,
-    ),
-
-  applyCodeOverride: (
-    dashboardId: string,
-    payload: { slot: string; file_path: string; title: string; source_code: string; summary: string; manifest?: Record<string, unknown> },
-    auth: AuthHeadersConfig,
-  ) =>
-    apiJson<{ id: string; revision: number; title: string }>(
-      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/code/apply`,
-      auth,
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      },
-    ),
-
-  rollbackCodeOverride: (dashboardId: string, filePath: string, targetRevision: number, auth: AuthHeadersConfig) =>
-    apiJson<{ revision: number; rolled_back_to: number }>(
-      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/code/rollback`,
-      auth,
-      {
-        method: "POST",
-        body: JSON.stringify({ file_path: filePath, target_revision: targetRevision }),
-      },
-    ),
-
-  deleteCodeOverride: (dashboardId: string, filePath: string, auth: AuthHeadersConfig) =>
-    apiJson<{ deleted: boolean }>(
-      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/code/overrides?file_path=${encodeURIComponent(filePath)}`,
-      auth,
-      { method: "DELETE" },
-    ),
-
-  listWidgetLibrary: (auth: AuthHeadersConfig) =>
-    apiJson<WidgetLibraryItem[]>("/api/ai-studio/widget-library", auth),
-
-  publishWidgetToLibrary: (dashboardId: string, filePath: string, auth: AuthHeadersConfig) =>
-    apiJson<{ id: string; plugin_id: string; fqn?: string; title: string }>("/api/ai-studio/widget-library/publish", auth, {
-      method: "POST",
-      body: JSON.stringify({ dashboard_id: dashboardId, file_path: filePath }),
-    }),
-
-  installLibraryWidget: (dashboardId: string, pluginId: string, auth: AuthHeadersConfig) =>
-    apiJson<{ id: string; title: string; revision: number }>(
-      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/widget-library/install`,
-      auth,
-      {
-        method: "POST",
-        body: JSON.stringify({ plugin_id: pluginId }),
-      },
-    ),
+  /* 3d-api 遗留的 /api/ai-studio/* 端点已随 3d-api 下线移除。 */
 
   sendDeviceRpc: (deviceId: string, method: string, params: Record<string, unknown>, auth: AuthHeadersConfig) =>
     apiJson<{ status: string; running: boolean; latest: Record<string, unknown> }>(
@@ -939,64 +854,7 @@ export const studioApi = {
       auth,
     ),
 
-  getVfsTree: (dashboardId: string, auth: AuthHeadersConfig) =>
-    apiJson<VfsTreeNode>(`/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/vfs/tree`, auth),
-
-  readVfsFile: (dashboardId: string, path: string, auth: AuthHeadersConfig) =>
-    apiJson<{ vfs_path: string; readonly: boolean; revision: number; content: unknown }>(
-      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/vfs/file?path=${encodeURIComponent(path)}`,
-      auth,
-    ),
-
-  proposeAiPatch: (dashboardId: string, prompt: string, auth: AuthHeadersConfig, vfsFocusPath?: string) =>
-    apiJson<AiProposalResult>(`/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/propose`, auth, {
-      method: "POST",
-      body: JSON.stringify({ prompt, vfs_focus_path: vfsFocusPath }),
-    }),
-
-  applyPatch: (
-    dashboardId: string,
-    patch: JsonPatchOp[],
-    summary: string,
-    expectedRevision: number,
-    auth: AuthHeadersConfig,
-  ) =>
-    apiJson<{ dashboard_id: string; revision: number; revision_id: string; configuration: DashboardConfig }>(
-      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/patch/apply`,
-      auth,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          patch,
-          summary,
-          expected_revision: expectedRevision,
-          confirmed: true,
-        }),
-      },
-    ),
-
-  listRevisions: (dashboardId: string, auth: AuthHeadersConfig) =>
-    apiJson<RevisionItem[]>(`/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/revisions`, auth),
-
-  rollbackRevision: (dashboardId: string, targetRevision: number, reason: string, auth: AuthHeadersConfig) =>
-    apiJson<{ dashboard_id: string; revision: number; configuration: DashboardConfig }>(
-      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/rollback`,
-      auth,
-      {
-        method: "POST",
-        body: JSON.stringify({ target_revision: targetRevision, reason }),
-      },
-    ),
-
-  publishMirror: (dashboardId: string, auth: AuthHeadersConfig, siteAliasPrefix = "示范能源园区") =>
-    apiJson<{ mirror_dashboard_id: string; mirror_title: string; snapshot_id: string }>(
-      `/api/ai-studio/topologies/${encodeURIComponent(dashboardId)}/publish-mirror`,
-      auth,
-      {
-        method: "POST",
-        body: JSON.stringify({ perturbation_ratio: 0.08, site_alias_prefix: siteAliasPrefix }),
-      },
-    ),
+  /* 3d-api 遗留的 VFS / Patch / Mirror 端点已随 3d-api 下线移除。 */
 
   triggerAlarm: (entityId: string, active: boolean, auth: AuthHeadersConfig) =>
     apiJson<{ entityId: string; forcedAlarm: boolean }>(

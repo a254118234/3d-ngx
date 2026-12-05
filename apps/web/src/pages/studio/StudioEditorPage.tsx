@@ -1,10 +1,11 @@
 import { Spin } from "antd";
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
 import { customerScopePath } from "../../auth/access";
 import { writeLastCustomerId, usableCustomerId } from "../../auth/customer-scope";
 import { EditorShell } from "../../features/scene-editor/EditorShell";
+import { Original3dVisualHost } from "../../features/scene-runtime/Original3dVisualHost";
 import {
   SciFiSceneTransition,
   consumePendingSciFiWarp,
@@ -19,6 +20,8 @@ import { useSelectionStore } from "../../stores/selection.store";
 
 export function StudioEditorPage() {
   const { sceneId } = useParams();
+  const [searchParams] = useSearchParams();
+  const useClassicEditor = searchParams.get("classicEditor") === "1";
   const { role, customerId } = useAuthSession();
   const load = useSceneStore((s) => s.load);
   const reset = useSceneStore((s) => s.reset);
@@ -27,9 +30,12 @@ export function StudioEditorPage() {
   const error = useSceneStore((s) => s.error);
   const scopeId = usableCustomerId(customerId) ?? usableCustomerId(document?.platform?.customerId);
   const customerName = useCustomerName(scopeId);
-  const [activeWarp, setActiveWarp] = useState<SciFiWarpState | null>(() => peekPendingSciFiWarp(sceneId));
+  const [activeWarp, setActiveWarp] = useState<SciFiWarpState | null>(() =>
+    useClassicEditor ? peekPendingSciFiWarp(sceneId) : null,
+  );
 
   useEffect(() => {
+    if (!useClassicEditor) return;
     void fetchRemoteTransitionConfig();
     if (sceneId) {
       const pending = consumePendingSciFiWarp(sceneId);
@@ -40,12 +46,16 @@ export function StudioEditorPage() {
       reset();
       useSelectionStore.getState().clear();
     };
-  }, [sceneId, load, reset, role, customerId]);
+  }, [useClassicEditor, sceneId, load, reset, role, customerId]);
 
   useEffect(() => {
-    const id = usableCustomerId(document?.platform?.customerId);
+    const id = usableCustomerId(customerId) ?? usableCustomerId(document?.platform?.customerId);
     if (id) writeLastCustomerId(id);
-  }, [document?.platform?.customerId]);
+  }, [customerId, document?.platform?.customerId]);
+
+  if (!useClassicEditor && sceneId) {
+    return <Original3dVisualHost sceneId={sceneId} mode="studio" />;
+  }
 
   if (loading) {
     if (activeWarp) {
@@ -64,7 +74,10 @@ export function StudioEditorPage() {
       );
     }
     return (
-      <div className="page" style={{ alignItems: "center", justifyContent: "center", color: "var(--ngx-color-muted)", background: "var(--ngx-color-bg)" }}>
+      <div
+        className="page"
+        style={{ alignItems: "center", justifyContent: "center", color: "var(--ngx-color-muted)", background: "var(--ngx-color-bg)" }}
+      >
         <Spin description="正在打开场景" />
       </div>
     );

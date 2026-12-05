@@ -32,12 +32,21 @@ export interface CustomerSceneRow {
 const OBSOLETE_INSTANCE_RE = /^(scene-inst-|dash-inst-|dash-tpl-|baseline-tpl-|mirror-)/i;
 const GSPLAT_FILE_RE = /\.(splat|ply|sog|ksplat)$/i;
 
-function isObsoleteOrGsplatCard(card: Pick<TopologyCard, "id" | "name" | "glb">): boolean {
+const TIANJIAO_FAKE_CAMPUS_ID = "7a46dc20-ef37-11f1-ab10-4ba0b32640cd";
+
+function isObsoleteOrGsplatCard(card: Pick<TopologyCard, "id" | "name" | "siteName" | "glb">): boolean {
+  const cardName = card.name || "";
+  const combined = `${cardName} ${card.siteName ?? ""}`;
+  const isTianjiaoFakeCampus =
+    card.id === TIANJIAO_FAKE_CAMPUS_ID ||
+    (/天骄/.test(combined) &&
+      (/园区冷热源总览|园区总览/.test(cardName) || /shanxi_5th_hospital/i.test(card.glb?.fileName ?? "")));
   return (
+    isTianjiaoFakeCampus ||
     OBSOLETE_INSTANCE_RE.test(card.id) ||
     GSPLAT_FILE_RE.test(card.glb?.fileName ?? "") ||
     GSPLAT_FILE_RE.test(card.glb?.url ?? "") ||
-    /高斯|泼溅|3dgs|gsplat/i.test(card.name || "")
+    /高斯|泼溅|3dgs|gsplat/i.test(cardName)
   );
 }
 
@@ -66,8 +75,15 @@ export function mergeCustomerSceneRows(
   for (const doc of local) {
     if (doc.platform?.customerId && doc.platform.customerId !== customerId) continue;
     const id = doc.platform?.topologyId;
+    const combinedLocal = `${doc.scene.name || ""} ${doc.platform?.topologyName || ""} ${doc.platform?.siteName || ""}`;
+    const isTianjiaoFakeCampusLocal =
+      id === TIANJIAO_FAKE_CAMPUS_ID ||
+      (/天骄/.test(combinedLocal) &&
+        (/园区冷热源总览|园区总览/.test(`${doc.scene.name || ""} ${doc.platform?.topologyName || ""}`) ||
+          /shanxi_5th_hospital/i.test(doc.platform?.glb?.fileName ?? "")));
     if (
       !id ||
+      isTianjiaoFakeCampusLocal ||
       OBSOLETE_INSTANCE_RE.test(id) ||
       GSPLAT_FILE_RE.test(doc.platform?.glb?.fileName ?? "") ||
       GSPLAT_FILE_RE.test(doc.platform?.glb?.url ?? "") ||

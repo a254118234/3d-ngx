@@ -5,7 +5,6 @@ import { brandPath, workbenchChrome } from "../../auth/access";
 import { readLastCustomerId } from "../../auth/customer-scope";
 import { routes } from "../../constants/routes";
 import { PresetWidgetLibraryDrawer } from "../../features/scene-widgets/PresetWidgetLibraryDrawer";
-import { SX5H_CAMPUS_INSTANCE_ID } from "../../services/scene/baseline-customer-scenes";
 import { ThemeToggle } from "../../theme/ThemeToggle";
 import styles from "./EntryChrome.module.css";
 
@@ -28,6 +27,16 @@ export function EntryChrome(props: {
         </Link>
         <div className={styles.crumb}>{props.crumbs}</div>
         <div className={styles.spacer} />
+        {chrome.showPlatformSettings ? (
+          <Link
+            className={styles.ghost}
+            to={routes.studioHmi}
+            data-testid="open-hmi-studio"
+            style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
+          >
+            工艺组态
+          </Link>
+        ) : null}
         {chrome.showPlatformSettings ? (
           <button
             type="button"
@@ -66,7 +75,7 @@ export function EntryChrome(props: {
           setWidgetLibOpen(false);
           const cid = customerId || readLastCustomerId();
           if (cid) {
-            nav(routes.studioEditor(SX5H_CAMPUS_INSTANCE_ID));
+            nav(routes.customerScenes(cid));
           } else {
             nav(routes.selectCustomer);
           }
