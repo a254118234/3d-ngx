@@ -22,7 +22,15 @@
  *     exported here opens in the original app and vice versa.
  */
 
-import { FileImage, FolderOpen, Save, Type, WandSparkles } from "lucide-react";
+import {
+  EgCloudDownload as CloudDownload,
+  EgCloudUpload as CloudUpload,
+  EgFileImage as FileImage,
+  EgFolderOpen as FolderOpen,
+  EgSave as Save,
+  EgSparkles as WandSparkles,
+  EgTextTool as Type,
+} from "@/icons/energy-glyph";
 import {
   useCallback,
   useEffect,
@@ -49,7 +57,7 @@ import {
 } from "@idt/hmi-core/project-json";
 import { withDerivedSrc } from "@idt/hmi-core/store";
 
-import { CloudDownload, CloudUpload } from "lucide-react";
+
 
 import { useStudioBusStore } from "@/stores/useStudioBusStore";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
@@ -66,6 +74,7 @@ import {
 import { parseProjectDetailed } from "@idt/hmi-core/project-json";
 
 import { useHmiBindingStore } from "../stores/binding.store";
+import { NgxSelect } from "./NgxSelect";
 import { useStudio } from "./StudioContext";
 
 /** The 7 canvas sizes the live select offers, verbatim (bundle constant `Wo`). */
@@ -429,15 +438,6 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
    * so 自定义 changes the control without touching the canvas. `At` receives a
    * boolean — not the value itself — which is why the state below is a flag.
    */
-  const handlePresetChange = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => {
-      const value = event.target.value;
-      setCustomPicked(value === "custom");
-      const preset = CANVAS_PRESETS.find((p) => `${p.width}x${p.height}` === value);
-      if (preset) applySize(preset);
-    },
-    [applySize],
-  );
 
   /**
    * `In()` — the picked bitmap becomes the canvas backdrop.
@@ -559,35 +559,55 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
     }
   }, [busAuth]);
 
+  const setScreenBooting = useHmiBindingStore((st) => st.setScreenBooting);
   const { hmiId } = useParams<{ hmiId?: string }>();
   const autoLoadedRef = useRef<string | null>(null);
   useEffect(() => {
     if (hmiId) {
       if (autoLoadedRef.current === hmiId) return;
       autoLoadedRef.current = hmiId;
+      let cancelled = false;
+      let finished = false;
+      setScreenBooting(true);
       setPlatformBusy(true);
+      // 列表刷新异步后台执行，不阻塞当前大屏画布渲染与过渡动画揭幕
+      void listHmiProjects(busAuth)
+        .then((rows) => {
+          if (!cancelled) setPlatformProjects(rows);
+        })
+        .catch(() => {});
+
       void (async () => {
         try {
-          const [rows, raw, bindingInfo, bindingDoc] = await Promise.all([
-            listHmiProjects(busAuth).catch(() => [] as HmiProjectSummary[]),
+          const [raw, bindingInfo, bindingDoc] = await Promise.all([
             loadHmiProject(busAuth, hmiId),
             loadHmiProjectBinding(busAuth, hmiId),
             loadHmiProjectBindingDocument(busAuth, hmiId),
           ]);
-          setPlatformProjects(rows);
-          const matchedSummary = rows.find((item) => item.id === hmiId);
+          if (cancelled) return;
+          finished = true;
           const parsed = parseProjectDetailed(raw);
           store.setProject(parsed.project, { resetHistory: true });
           setPlatformAssetId(hmiId);
           setPlatformSelected(hmiId);
-          const resolvedTitle = matchedSummary?.name || "二维工艺组态大屏";
+          let localTitle = "";
+          let localCustomerId = "";
+          try {
+            const lsRaw = localStorage.getItem("3dvisual.hmiScreens.v1");
+            const rec = lsRaw ? (JSON.parse(lsRaw) as Record<string, { name?: string; customerId?: string }>)[hmiId] : undefined;
+            if (rec?.name) localTitle = rec.name;
+            if (rec?.customerId) localCustomerId = rec.customerId;
+          } catch {
+            /* ignore */
+          }
+          const resolvedTitle = localTitle || "二维工艺组态";
           setPlatformName(resolvedTitle);
           if (bindingInfo) setBinding(bindingInfo);
           else resetBinding();
           setScreenMeta({
             id: hmiId,
             title: resolvedTitle,
-            customerId: matchedSummary?.customerId || "",
+            customerId: localCustomerId,
           });
           setBindingDocument(bindingDoc);
           setPlatformMsg(
@@ -596,22 +616,34 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
               : `已载入大屏「${resolvedTitle}」`,
           );
         } catch (error) {
-          setPlatformMsg(`自动打开失败：${error instanceof Error ? error.message : String(error)}`);
+          if (!cancelled) {
+            finished = true;
+            setPlatformMsg(`自动打开失败：${error instanceof Error ? error.message : String(error)}`);
+          }
         } finally {
-          setPlatformBusy(false);
+          if (!cancelled) {
+            setPlatformBusy(false);
+            setScreenBooting(false);
+          }
         }
       })();
-      return;
+      return () => {
+        cancelled = true;
+        if (!finished && autoLoadedRef.current === hmiId) {
+          autoLoadedRef.current = null;
+        }
+      };
     }
 
     // 未指定 hmiId 且画布未发生人工编辑时：自动加载首张已归档 2D 大屏
     if (autoLoadedRef.current === "__default__" || store.canUndo) return;
     autoLoadedRef.current = "__default__";
+    setScreenBooting(true);
     void (async () => {
-      const rows = await refreshPlatformProjects();
-      const target = rows[0];
-      if (!target || store.canUndo) return;
       try {
+        const rows = await refreshPlatformProjects();
+        const target = rows[0];
+        if (!target || store.canUndo) return;
         const [raw, bindingDoc] = await Promise.all([
           loadHmiProject(busAuth, target.id),
           loadHmiProjectBindingDocument(busAuth, target.id),
@@ -631,10 +663,22 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
         setBindingDocument(bindingDoc);
         setPlatformMsg(`已自动载入「${target.name}」`);
       } catch {
-        /* 首张图读取失败时静默保留内置画布 */
+        /* 首张图读取失败时静默保留空白画布 */
+      } finally {
+        setScreenBooting(false);
       }
     })();
-  }, [hmiId, busAuth, store, refreshPlatformProjects, setBinding, setScreenMeta, resetBinding, setBindingDocument]);
+  }, [
+    hmiId,
+    busAuth,
+    store,
+    refreshPlatformProjects,
+    setBinding,
+    setScreenMeta,
+    resetBinding,
+    setBindingDocument,
+    setScreenBooting,
+  ]);
 
   const handleSaveToPlatform = useCallback(async () => {
     const name = platformName.trim() || "未命名工艺图";
@@ -784,17 +828,26 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
       <section className={SECTION}>
         <p className={EYEBROW}>画布设置</p>
 
-        <label className={FIELD}>
-          画布尺寸
-          <select className={CONTROL} value={choice} onChange={handlePresetChange}>
-            {CANVAS_PRESETS.map((preset) => (
-              <option key={preset.label} value={`${preset.width}x${preset.height}`}>
-                {preset.label} · {preset.width}×{preset.height}
-              </option>
-            ))}
-            <option value="custom">自定义</option>
-          </select>
-        </label>
+        <div className={FIELD}>
+          <span>画布尺寸</span>
+          <NgxSelect
+            size="sm"
+            searchable={false}
+            value={choice}
+            options={[
+              ...CANVAS_PRESETS.map((preset) => ({
+                value: `${preset.width}x${preset.height}`,
+                label: `${preset.label} · ${preset.width}×${preset.height}`,
+              })),
+              { value: "custom", label: "自定义" },
+            ]}
+            onChange={(val) => {
+              setCustomPicked(val === "custom");
+              const preset = CANVAS_PRESETS.find((p) => `${p.width}x${p.height}` === val);
+              if (preset) applySize(preset);
+            }}
+          />
+        </div>
 
         {/* Keyed by the size, exactly like the live caller, so a preset pick or a
             confirm re-seeds the 宽度/高度 drafts without an effect. */}

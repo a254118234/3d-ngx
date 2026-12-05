@@ -25,11 +25,24 @@ interface AuthContextValue extends AuthSnapshot {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function readEngineSessionFallback(): { active: boolean; role: SessionRole; customerId?: string; username?: string } {
+export function readEngineSessionFallback(): {
+  active: boolean;
+  role: SessionRole;
+  customerId?: string;
+  username?: string;
+  displayName?: string;
+} {
   try {
     const raw = sessionStorage.getItem("3dngx_session");
     if (!raw) return { active: false, role: "anonymous" };
-    const parsed = JSON.parse(raw) as { token?: string; role?: string; authority?: string; customer_id?: string; username?: string };
+    const parsed = JSON.parse(raw) as {
+      token?: string;
+      role?: string;
+      authority?: string;
+      customer_id?: string;
+      username?: string;
+      display_name?: string;
+    };
     if (!parsed?.token) return { active: false, role: "anonymous" };
     const auth = parsed.authority || parsed.role || "TENANT_ADMIN";
     return {
@@ -37,6 +50,7 @@ function readEngineSessionFallback(): { active: boolean; role: SessionRole; cust
       role: auth === "CUSTOMER_USER" ? "customer" : "tenant",
       customerId: parsed.customer_id || undefined,
       username: parsed.username || undefined,
+      displayName: parsed.display_name || undefined,
     };
   } catch {
     return { active: false, role: "anonymous" };
@@ -46,19 +60,37 @@ function readEngineSessionFallback(): { active: boolean; role: SessionRole; cust
 export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const bootReady = useAppStore((s) => s.ready);
   const [snapshot, setSnapshot] = useState<AuthSnapshot>(() => getAuthSnapshot());
-  const [, setTick] = useState(0);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     const sync = () => {
       setSnapshot(getAuthSnapshot());
       setTick((n) => n + 1);
     };
+    const onMessage = (ev: MessageEvent) => {
+      const msg = ev.data;
+      if (!msg || typeof msg !== "object") return;
+      if (
+        msg.type === "3d-visual-session-ready" ||
+        msg.type === "3d-visual-login-success" ||
+        msg.type === "3d-visual-logout"
+      ) {
+        sync();
+      }
+    };
     sync();
     window.addEventListener("idt-provider-changed", sync);
-    return () => window.removeEventListener("idt-provider-changed", sync);
+    window.addEventListener("storage", sync);
+    window.addEventListener("message", onMessage);
+    return () => {
+      window.removeEventListener("idt-provider-changed", sync);
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("message", onMessage);
+    };
   }, [bootReady]);
 
   const value = useMemo<AuthContextValue>(() => {
+    void tick;
     const engineSess = readEngineSessionFallback();
     const effectiveConnected = snapshot.connected || engineSess.active;
     const effectiveRole = snapshot.connected ? snapshot.role : engineSess.role;
@@ -78,6 +110,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
         });
         const next = getAuthSnapshot();
         setSnapshot(next);
+        setTick((n) => n + 1);
         return next;
       },
       async logout() {
@@ -89,9 +122,10 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
         await disconnectGuard();
         const next = getAuthSnapshot();
         setSnapshot(next);
+        setTick((n) => n + 1);
       },
     };
-  }, [snapshot, bootReady]);
+  }, [snapshot, bootReady, tick]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -123,7 +157,7 @@ function BootPlaceholder() {
     <div className={entryStyles.stage} style={{ minHeight: "100vh" }}>
       <div className={entryStyles.top}>
         <a className={entryStyles.brand} href={customersHref} data-testid="app-logo">
-          3D-NGX
+          智慧能源管理平台 · 数据分析可视化大屏
         </a>
         <div className={entryStyles.crumb}>
           <a href={customersHref} className={entryStyles.link} style={{ marginRight: 0 }}>
@@ -161,7 +195,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const { ready, connected } = useAuthSession();
   const location = useLocation();
   if (!ready) return <BootPlaceholder />;
-  if (!connected) {
+  const engineSess = readEngineSessionFallback();
+  if (!connected && !engineSess.active) {
     return <Navigate to={routes.login} replace state={{ from: location.pathname }} />;
   }
   return children;
@@ -170,20 +205,29 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 export function GuestOnly({ children }: { children: ReactNode }) {
   const { ready, connected, role, customerId } = useAuthSession();
   if (!ready) return <BootPlaceholder />;
-  if (connected) return <Navigate to={homePath(role, customerId)} replace />;
+  const engineSess = readEngineSessionFallback();
+  const effConnected = connected || engineSess.active;
+  const effRole = connected ? role : engineSess.role;
+  const effCid = customerId ?? engineSess.customerId;
+  if (effConnected) return <Navigate to={homePath(effRole, effCid)} replace />;
   return children;
 }
 
 export function RequireTenant({ children }: { children: ReactNode }) {
-  const { role } = useAuthSession();
-  if (role === "customer") return <CustomerAccessBlocked />;
+  const { connected, role } = useAuthSession();
+  const engineSess = readEngineSessionFallback();
+  const effRole = connected ? role : engineSess.active ? engineSess.role : role;
+  if (effRole === "customer") return <CustomerAccessBlocked />;
   return children;
 }
 
 export function HomeRedirect() {
-  const { ready, role, customerId } = useAuthSession();
+  const { ready, connected, role, customerId } = useAuthSession();
   if (!ready) return <BootPlaceholder />;
-  return <Navigate to={homePath(role, customerId)} replace />;
+  const engineSess = readEngineSessionFallback();
+  const effRole = connected ? role : engineSess.active ? engineSess.role : role;
+  const effCid = customerId ?? engineSess.customerId;
+  return <Navigate to={homePath(effRole, effCid)} replace />;
 }
 
 export type { SessionRole };

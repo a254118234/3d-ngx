@@ -99,7 +99,16 @@ function headers(auth: AuthHeadersConfig, json = false): Record<string, string> 
     "X-TB-Actor": auth.actor,
   };
   if (json) out["Content-Type"] = "application/json";
-  if (auth.token) out["X-Authorization"] = `Bearer ${auth.token}`;
+  let effToken = auth.token;
+  if (!effToken) {
+    try {
+      const s = JSON.parse(sessionStorage.getItem("3dngx_session") || "{}");
+      if (s?.token && s.token !== "local-seed-session" && s.token !== "local-preview-session") {
+        effToken = s.token;
+      }
+    } catch { /* ignore */ }
+  }
+  if (effToken) out["X-Authorization"] = `Bearer ${effToken}`;
   if (auth.customerId) out["X-TB-Customer-Id"] = auth.customerId;
   return out;
 }
@@ -216,22 +225,49 @@ export async function listHmiProjects(auth: AuthHeadersConfig): Promise<HmiProje
 }
 
 /** 读一张图的工程 JSON。返回 `unknown` 由调用方的 `parseProject` 校验。 */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
+export const TIANJIAO_BASELINE_2D_ID = "hmi-tianjiao-heatpump-2d";
+
+async function fetchSeedJsonSafe(relPath: string): Promise<unknown | null> {
+  try {
+    const base = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
+    const res = await fetch(`${base}${relPath}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    return (await res.json()) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadHmiProject(auth: AuthHeadersConfig, assetId: string): Promise<unknown> {
   const localHit = readLocalHmiStore()[assetId];
+  if (!UUID_RE.test(assetId)) {
+    if (localHit?.project) return localHit.project;
+    if (assetId === TIANJIAO_BASELINE_2D_ID) {
+      const seedProj = await fetchSeedJsonSafe("/seed/tianjiao-heatpump-2d.json");
+      if (seedProj) return seedProj;
+    }
+    return { version: "1.0.0", canvas: { width: 1920, height: 1080, presetId: "1920x1080" }, devices: [], pipes: [], effects: [], texts: [], groups: [], layerOrder: [] };
+  }
   try {
     const rows = await call<{ key: string; value: unknown }[]>(
-    `/api/plugins/telemetry/ASSET/${assetId}/values/attributes/SERVER_SCOPE?keys=${PROJECT_ATTR}`,
-    { method: "GET" },
-    auth,
-  );
+      `/api/plugins/telemetry/ASSET/${assetId}/values/attributes/SERVER_SCOPE?keys=${PROJECT_ATTR}`,
+      { method: "GET" },
+      auth,
+    );
     const found = rows.find((r) => r.key === PROJECT_ATTR);
-    if (found) return found.value;
+    if (found && found.value !== undefined && found.value !== null) {
+      if (typeof found.value === "string") {
+        try { return JSON.parse(found.value); } catch { return found.value; }
+      }
+      return found.value;
+    }
   } catch (err) {
     if (localHit?.project) return localHit.project;
     throw err;
   }
   if (localHit?.project) return localHit.project;
-  throw new Error("这张图纸还没有保存过内容（缺少 hmiProject 属性）");
+  return { version: "1.0.0", canvas: { width: 1920, height: 1080, presetId: "1920x1080" }, devices: [], pipes: [], effects: [], texts: [], groups: [], layerOrder: [] };
 }
 
 /**
@@ -250,6 +286,20 @@ export async function loadHmiProjectBinding(
   auth: AuthHeadersConfig,
   assetId: string,
 ): Promise<NonNullable<HmiProjectSummary["binding"]> | null> {
+  if (!UUID_RE.test(assetId)) {
+    const hit = readLocalHmiStore()[assetId]?.binding ?? null;
+    if (hit) return hit;
+    if (assetId === TIANJIAO_BASELINE_2D_ID) {
+      return {
+        siteId: "asset-park-001",
+        siteName: "天骄科技园",
+        groupId: "asset-hvac-001",
+        groupName: "风冷热泵冷热机柜组",
+        viewType: "space",
+      };
+    }
+    return null;
+  }
   try {
     const asset = await call<TbAsset>(`/api/asset/${assetId}`, { method: "GET" }, auth);
     const ai = asset.additionalInfo;
@@ -271,6 +321,15 @@ export async function loadHmiProjectBindingDocument(
   auth: AuthHeadersConfig,
   assetId: string,
 ): Promise<TbHmiBindingDocument> {
+  if (!UUID_RE.test(assetId)) {
+    const localDoc = readLocalHmiStore()[assetId]?.bindingDocument;
+    if (localDoc) return parseTbHmiBindingDocument(localDoc);
+    if (assetId === TIANJIAO_BASELINE_2D_ID) {
+      const seedDoc = await fetchSeedJsonSafe("/seed/tianjiao-heatpump-2d-bindings.json");
+      if (seedDoc) return parseTbHmiBindingDocument(seedDoc);
+    }
+    return EMPTY_TB_HMI_BINDING_DOC;
+  }
   try {
     const rows = await call<{ key: string; value: unknown }[]>(
       `/api/plugins/telemetry/ASSET/${assetId}/values/attributes/SERVER_SCOPE?keys=${BINDINGS_ATTR}`,
@@ -300,6 +359,7 @@ export async function loadHmiProjectBindingDocument(
 export interface SaveHmiProjectInput {
   /** 已有资产 id；为空时新建。 */
   assetId?: string | null;
+  customerId?: string | null;
   /** 用户可见的图纸名。 */
   name: string;
   description?: string;
@@ -345,7 +405,7 @@ export async function saveHmiProject(
     localMap[finalId] = {
       id: finalId,
       name: input.name,
-      customerId: prev?.customerId ?? auth.customerId ?? null,
+      customerId: input.customerId ?? prev?.customerId ?? auth.customerId ?? null,
       description: input.description ?? prev?.description ?? "",
       updatedTs: Date.now(),
       canvas: input.canvas,
@@ -365,8 +425,9 @@ export async function saveHmiProject(
     } catch { /* ignore */ }
   };
 
+  const originalLocalId = assetId && !UUID_RE.test(assetId) ? assetId : "";
   try {
-  if (!assetId || assetId.startsWith("hmi-")) {
+  if (!assetId || originalLocalId) {
     const asset = await call<TbAsset>(
       "/api/asset",
       {
@@ -417,6 +478,7 @@ export async function saveHmiProject(
           label: input.name,
           additionalInfo: {
             ...(current.additionalInfo ?? {}),
+            ...(input.customerId ? { customerId: input.customerId } : {}),
             canvas: input.canvas,
             description: input.description ?? current.additionalInfo?.description ?? "",
             updatedTs: Date.now(),
@@ -439,6 +501,9 @@ export async function saveHmiProject(
     /* 见上：不影响「工程已保存」这个结论 */
   }
 
+  if (originalLocalId && originalLocalId !== assetId && localMap[originalLocalId]) {
+    delete localMap[originalLocalId];
+  }
   saveLocalCopy(assetId);
   return { id: assetId, created };
   } catch {

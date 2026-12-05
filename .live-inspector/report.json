@@ -1,40 +1,114 @@
 {
-  "seq": 2,
-  "shotName": "diag_stack_trace",
+  "seq": 8415045,
+  "shotName": "check_tj_devs_8415045",
   "action": "eval",
   "actionResult": {
-    "stacks": [],
-    "alarmsType": "object",
-    "isArrayAlarms": true,
-    "alarmsVal": [],
-    "cfgWidgets": []
+    "ea4d_count": 15,
+    "ea4d_sample": [
+      "模块机 1#",
+      "模块机 2#",
+      "模块机 3#",
+      "模块机 4#",
+      "模块机 5#"
+    ],
+    "s5b52_count": 6,
+    "s5b52_sample": [
+      "三相质量-01 正常",
+      "三相质量-02 谐波超标",
+      "三相质量-03 三相不平衡",
+      "三相质量-04 功率因数低",
+      "三相质量-05 重载过载"
+    ],
+    "cust_count": 42,
+    "cust_sample": [
+      {
+        "id": "000886e0-ef35-11f1-ab10-4ba0b32640cd",
+        "name": "三相园-生产蒸汽表·天骄科技园区",
+        "label": "生产蒸汽表"
+      },
+      {
+        "id": "00807600-ef35-11f1-ab10-4ba0b32640cd",
+        "name": "三相园-锅炉燃气表·天骄科技园区",
+        "label": "锅炉燃气表"
+      },
+      {
+        "id": "00d573d0-ef35-11f1-ab10-4ba0b32640cd",
+        "name": "三相园-温湿度-车间·天骄科技园区",
+        "label": "温湿度-车间"
+      },
+      {
+        "id": "5b550640-ef35-11f1-ab10-4ba0b32640cd",
+        "name": "三相质量-01 正常·天骄科技园区",
+        "label": "三相质量-01 正常"
+      },
+      {
+        "id": "5b5b95f0-ef35-11f1-ab10-4ba0b32640cd",
+        "name": "三相质量-02 谐波超标·天骄科技园区",
+        "label": "三相质量-02 谐波超标"
+      },
+      {
+        "id": "5b6b7470-ef35-11f1-ab10-4ba0b32640cd",
+        "name": "三相质量-03 三相不平衡·天骄科技园区",
+        "label": "三相质量-03 三相不平衡"
+      },
+      {
+        "id": "5b7ab6b0-ef35-11f1-ab10-4ba0b32640cd",
+        "name": "三相质量-04 功率因数低·天骄科技园区",
+        "label": "三相质量-04 功率因数低"
+      },
+      {
+        "id": "5b8209b0-ef35-11f1-ab10-4ba0b32640cd",
+        "name": "三相质量-05 重载过载·天骄科技园区",
+        "label": "三相质量-05 重载过载"
+      },
+      {
+        "id": "5b91c120-ef35-11f1-ab10-4ba0b32640cd",
+        "name": "三相质量-06 电压偏差·天骄科技园区",
+        "label": "三相质量-06 电压偏差"
+      },
+      {
+        "id": "f3af8eb0-ef35-11f1-ab10-4ba0b32640cd",
+        "name": "mig-dev-chiller-001",
+        "label": "模块机 1#"
+      },
+      {
+        "id": "f3c894f0-ef35-11f1-ab10-4ba0b32640cd",
+        "name": "mig-dev-chiller-002",
+        "label": "模块机 2#"
+      },
+      {
+        "id": "f3e21060-ef35-11f1-ab10-4ba0b32640cd",
+        "name": "mig-dev-chiller-003",
+        "label": "模块机 3#"
+      }
+    ]
   },
   "diag": {
-    "topUrl": "http://localhost:5174/customers",
-    "frameUrl": "http://localhost:5174/twin-visual-v3.html?embedMode=console&consoleView=customers&_v=20261205v3",
-    "loginVisible": false,
-    "consoleVisible": true,
-    "consoleView": "customers",
-    "dashboardId": null,
-    "dashboardTitle": null,
-    "activeSceneId": null,
-    "splatBadge": "3D: --",
-    "wsBadge": "连接中",
-    "buildingsCount": 0,
-    "sampleBuildings": [],
-    "gtCampusLoaderClass": "",
-    "gtCampusPct": "0%",
-    "gtPlantLoaderClass": "",
-    "studioOpen": false,
-    "canvasTheme": "industrial-dark",
-    "cam": {
-      "yaw": 0.48,
-      "pitch": 0.42,
-      "dist": 6.9
+    "surface": "2d-hmi",
+    "topUrl": "http://localhost:5173/studio/hmi/hmi-mxagjb0i",
+    "pathname": "/studio/hmi/hmi-mxagjb0i",
+    "isRuntimeMode": false,
+    "canvasRect": {
+      "x": 0,
+      "y": 62,
+      "w": 2102,
+      "h": 1197
     },
-    "leftCards": [],
-    "rightCards": [],
-    "errors": []
+    "svgRect": {
+      "x": 22,
+      "y": 123,
+      "w": 2058,
+      "h": 1114
+    },
+    "inspectorRect": {
+      "x": 2102,
+      "y": 62,
+      "w": 368,
+      "h": 1197
+    },
+    "railRect": null,
+    "svgObjectCount": 64,
+    "hasLaunchpad": false
   },
-  "receivedAt": 1796447800652
+  "receivedAt": 1796484151296
 }

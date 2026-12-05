@@ -62,7 +62,7 @@
  *
  *  · INFERRED (not in the capture): placing `.layer-actions` at `col-start-2
  *    col-span-2` (derived from the measured x=102 left edge) and the heading icon
- *    `<Layers size={16} />` (derived from `.layer-heading span{gap:7px}` plus the
+ *    `<Layers size={18} />` (derived from `.layer-heading span{gap:7px}` plus the
  *    16px icon measured at x=73..89).
  *
  *  · Selection is two-way: clicking a row writes `store.select`, and a row is
@@ -73,21 +73,21 @@
  */
 
 import {
-  ChevronDown,
-  ChevronUp,
-  ChevronsDown,
-  ChevronsUp,
-  Download,
-  Eye,
-  EyeOff,
-  GripVertical,
-  Group,
-  Layers,
-  Lock,
-  LockOpen,
-  Trash2,
-  Ungroup,
-} from "lucide-react";
+  EgChevronDown as ChevronDown,
+  EgChevronUp as ChevronUp,
+  EgChevronsDown as ChevronsDown,
+  EgChevronsUp as ChevronsUp,
+  EgDownload as Download,
+  EgEye as Eye,
+  EgEyeOff as EyeOff,
+  EgGripVertical as GripVertical,
+  EgGroupObjects as Group,
+  EgLayers as Layers,
+  EgLock as Lock,
+  EgTrash as Trash2,
+  EgUngroupObjects as Ungroup,
+  EgUnlock as LockOpen,
+} from "@/icons/energy-glyph";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
 
 import {
@@ -333,13 +333,13 @@ function actionsFor(
     actions.push({
       key: "lock",
       label: object.locked ? "解锁" : "锁定",
-      icon: object.locked ? <Lock size={13} /> : <LockOpen size={13} />,
+      icon: object.locked ? <Lock size={15} /> : <LockOpen size={15} />,
       onSelect: handlers.toggleLocked,
     });
     actions.push({
       key: "hide",
       label: object.hidden ? "显示" : "隐藏",
-      icon: object.hidden ? <EyeOff size={13} /> : <Eye size={13} />,
+      icon: object.hidden ? <EyeOff size={15} /> : <Eye size={15} />,
       onSelect: handlers.toggleHidden,
     });
   }
@@ -362,7 +362,7 @@ function actionsFor(
         : template === "device"
           ? "下载透明 PNG"
           : "下载透明 GIF",
-    icon: <Download size={14} />,
+    icon: <Download size={16} />,
     busy: handlers.busy,
     disabled: handlers.exportDisabled,
     onSelect: handlers.export,
@@ -370,31 +370,31 @@ function actionsFor(
   actions.push({
     key: "top",
     label: "置顶",
-    icon: <ChevronsUp size={14} />,
+    icon: <ChevronsUp size={16} />,
     onSelect: () => handlers.reorder("top"),
   });
   actions.push({
     key: "up",
     label: "上移",
-    icon: <ChevronUp size={14} />,
+    icon: <ChevronUp size={16} />,
     onSelect: () => handlers.reorder("up"),
   });
   actions.push({
     key: "down",
     label: "下移",
-    icon: <ChevronDown size={14} />,
+    icon: <ChevronDown size={16} />,
     onSelect: () => handlers.reorder("down"),
   });
   actions.push({
     key: "bottom",
     label: "置底",
-    icon: <ChevronsDown size={14} />,
+    icon: <ChevronsDown size={16} />,
     onSelect: () => handlers.reorder("bottom"),
   });
   actions.push({
     key: "delete",
     label: "删除图层",
-    icon: <Trash2 size={14} />,
+    icon: <Trash2 size={16} />,
     danger: true,
     onSelect: handlers.remove,
   });
@@ -597,7 +597,7 @@ export function LayerLibrary({ hidden, onExportLayer }: LayerLibraryProps) {
           <p className={`${EYEBROW} layer-heading block`}>
             <span className="inline-flex items-center gap-[7px]">
               {/* INFERRED: the span measures 16px icon + 7px gap + label. */}
-              <Layers size={16} />
+              <Layers size={18} />
               图层排列
             </span>
             <small className="mt-[7px] block text-[11px] font-medium text-[#718aa0]">上方优先显示</small>
@@ -611,7 +611,7 @@ export function LayerLibrary({ hidden, onExportLayer }: LayerLibraryProps) {
               disabled={!canGroup}
               onClick={handleGroup}
             >
-              <Group size={14} />
+              <Group size={16} />
               编组
             </button>
             <button
@@ -621,7 +621,7 @@ export function LayerLibrary({ hidden, onExportLayer }: LayerLibraryProps) {
               disabled={!canUngroup}
               onClick={handleUngroup}
             >
-              <Ungroup size={14} />
+              <Ungroup size={16} />
               解组
             </button>
           </div>
@@ -690,7 +690,7 @@ export function LayerLibrary({ hidden, onExportLayer }: LayerLibraryProps) {
                       `dragging` class — reproduced here. A synthetic DragEvent can
                       never reorder (the browser requires a real drag gesture), which
                       is why this stayed a TODO until a real-mouse pass confirmed it. */}
-                  <GripVertical size={16} className="layer-grip cursor-grab text-[#7890a8]" aria-hidden />
+                  <GripVertical size={18} className="layer-grip cursor-grab text-[#7890a8]" aria-hidden />
 
                   <span className={`${KIND_BADGE} ${kind} ${KIND_TONES[kind]}`}>{badgeLabel(object)}</span>
 

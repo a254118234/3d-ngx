@@ -331,8 +331,28 @@ const StudioContext = createContext<StudioContextValue | null>(null);
 
 const DEFAULT_SELECTION: SgueSelection = { kind: "pipe", id: 0 };
 
-export function StudioProvider({ children }: { children: ReactNode }) {
-  const store = useSgueStore();
+const EMPTY_BOOT_PROJECT = {
+  version: 1,
+  canvas: { width: 1920, height: 1080, presetId: "1920x1080" },
+  objects: [],
+} as const;
+
+export function StudioProvider({
+  children,
+  startEmpty = false,
+}: {
+  children: ReactNode;
+  startEmpty?: boolean;
+}) {
+  const store = useSgueStore(
+    startEmpty
+      ? {
+          version: EMPTY_BOOT_PROJECT.version,
+          canvas: { ...EMPTY_BOOT_PROJECT.canvas },
+          objects: [],
+        }
+      : undefined,
+  );
   const [tool, setTool] = useState<SgueTool>("select");
   /** `we='liquid'` — 液面波动 is the type the live page opens with. */
   const [effect, setEffect] = useState<string>("液面波动");
@@ -488,7 +508,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const KIND_TAG: Record<string, string> = {
     pipe: "管线",
     device: "对象",
-    ui: "UI",
+    ui: "组件",
     animation: "动画",
     text: "文本",
   };
@@ -521,7 +541,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (selection.kind === "device") {
       return { title: "设备", subtitle: "工艺图元", tag: "设备" };
     }
-    return { title: "液体铺设", subtitle: "管线对象", tag: "管线" };
+    return { title: "未选元素", subtitle: "画布对象", tag: "画布" };
   }, [store.project.objects, store.primaryId, store.selection, selection]);
 
   const value = useMemo<StudioContextValue>(

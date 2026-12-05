@@ -1,32 +1,28 @@
 {
-  "topUrl": "http://localhost:5174/customers",
-  "frameUrl": "http://localhost:5174/twin-visual-v3.html?embedMode=console&consoleView=customer-dashboards&customerId=fd8adcb0-ef34-11f1-ab10-4ba0b32640cd&_v=20261205v5",
-  "loginVisible": false,
-  "consoleVisible": true,
-  "consoleView": "customers",
-  "dashboardId": null,
-  "dashboardTitle": null,
-  "activeSceneId": null,
-  "splatBadge": "3D: --",
-  "wsBadge": "连接中",
-  "buildingsCount": 0,
-  "sampleBuildings": [],
-  "gtCampusLoaderClass": "",
-  "gtCampusPct": "0%",
-  "gtPlantLoaderClass": "",
-  "studioOpen": false,
-  "canvasTheme": "industrial-dark",
-  "cam": {
-    "yaw": 0.48,
-    "pitch": 0.42,
-    "dist": 6.9
+  "surface": "2d-hmi",
+  "topUrl": "http://localhost:5173/studio/hmi/hmi-tianjiao-heatpump-2d",
+  "pathname": "/studio/hmi/hmi-tianjiao-heatpump-2d",
+  "isRuntimeMode": false,
+  "canvasRect": {
+    "x": 0,
+    "y": 62,
+    "w": 2102,
+    "h": 1197
   },
-  "leftCards": [],
-  "rightCards": [],
-  "geoBtnText": "晴 ▾",
-  "peerBtnText": "同组 ▾",
-  "labels3dCount": 0,
-  "floorPanelOpen": false,
-  "errors": [],
-  "receivedAt": 1796456636743
+  "svgRect": {
+    "x": 22,
+    "y": 123,
+    "w": 2058,
+    "h": 1114
+  },
+  "inspectorRect": {
+    "x": 2102,
+    "y": 62,
+    "w": 368,
+    "h": 1197
+  },
+  "railRect": null,
+  "svgObjectCount": 64,
+  "hasLaunchpad": false,
+  "receivedAt": 1796485933355
 }

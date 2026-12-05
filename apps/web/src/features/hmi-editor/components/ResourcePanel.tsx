@@ -1,7 +1,12 @@
 "use client";
 
 
-import { LayoutGrid, Search, Star, Upload } from "lucide-react";
+import {
+  EgLayoutGrid as LayoutGrid,
+  EgSearch as Search,
+  EgStar as Star,
+  EgUpload as Upload,
+} from "@/icons/energy-glyph";
 import { useCallback, useRef, useSyncExternalStore, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
 

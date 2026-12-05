@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
 import { brandPath, workbenchChrome } from "../../auth/access";
 import { readLastCustomerId } from "../../auth/customer-scope";
+import { EnergyGlyph } from "../../components/EnergyGlyph";
 import { routes } from "../../constants/routes";
 import { PresetWidgetLibraryDrawer } from "../../features/scene-widgets/PresetWidgetLibraryDrawer";
 import { ThemeToggle } from "../../theme/ThemeToggle";
@@ -23,7 +24,7 @@ export function EntryChrome(props: {
     <div className={styles.stage}>
       <div className={styles.top}>
         <Link className={styles.brand} to={brandTo} data-testid="app-logo">
-          3D-NGX
+          智慧能源管理平台 · 数据分析可视化大屏
         </Link>
         <div className={styles.crumb}>{props.crumbs}</div>
         <div className={styles.spacer} />
@@ -34,6 +35,7 @@ export function EntryChrome(props: {
             data-testid="open-hmi-studio"
             style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
           >
+            <EnergyGlyph name="scada" size={18} style={{ color: "#38bdf8" }} />
             工艺组态
           </Link>
         ) : null}
@@ -44,16 +46,19 @@ export function EntryChrome(props: {
             data-testid="open-tenant-widget-library"
             onClick={() => setWidgetLibOpen(true)}
           >
-            📚 微件库
+            <EnergyGlyph name="kpi-card" size={18} style={{ color: "#38bdf8" }} />
+            微件库
           </button>
         ) : null}
         {chrome.showPlatformSettings ? (
           <Link className={styles.ghost} to={routes.templates} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+            <EnergyGlyph name="asset-model" size={18} style={{ color: "#818cf8" }} />
             模板库
           </Link>
         ) : null}
         {chrome.showPlatformSettings ? (
           <Link className={styles.ghost} to={routes.settings} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+            <EnergyGlyph name="sliders" size={18} style={{ color: "#94a3b8" }} />
             设置
           </Link>
         ) : null}

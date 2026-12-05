@@ -2,14 +2,14 @@
 
 
 import {
-  Cable,
-  MousePointer2,
-  Redo2,
-  Type,
-  Undo2,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+  EgCable as Cable,
+  EgCursorSelect as MousePointer2,
+  EgRedo as Redo2,
+  EgTextTool as Type,
+  EgUndo as Undo2,
+  EgZoomIn as ZoomIn,
+  EgZoomOut as ZoomOut,
+} from "@/icons/energy-glyph";
 import type { ComponentType } from "react";
 
 import { WavesHorizontalIcon } from "./icons";
@@ -91,7 +91,7 @@ export function StudioToolbar() {
               }}
               className={active ? `${BUTTON_ACTIVE} active` : BUTTON_IDLE}
             >
-              <Icon size={16} />
+              <Icon size={18} />
               <span>{label}</span>
             </button>
           );
@@ -105,7 +105,7 @@ export function StudioToolbar() {
           onClick={() => dispatchCanvasCommand({ type: "undo" })}
           className={BUTTON_IDLE}
         >
-          <Undo2 size={16} />
+          <Undo2 size={18} />
         </button>
         <button
           type="button"
@@ -113,7 +113,7 @@ export function StudioToolbar() {
           onClick={() => dispatchCanvasCommand({ type: "redo" })}
           className={BUTTON_IDLE}
         >
-          <Redo2 size={16} />
+          <Redo2 size={18} />
         </button>
         <button
           type="button"
@@ -148,7 +148,7 @@ export function StudioToolbar() {
           onClick={() => setZoom(Math.max(ZOOM_MIN, zoom - ZOOM_STEP))}
           className={BUTTON_IDLE}
         >
-          <ZoomOut size={16} />
+          <ZoomOut size={18} />
         </button>
         {/* 适应画布 — snaps back to 100%. */}
         <button type="button" title="适应画布" onClick={() => setZoom(100)} className={BUTTON_IDLE}>
@@ -161,7 +161,7 @@ export function StudioToolbar() {
           onClick={() => setZoom(Math.min(ZOOM_MAX, zoom + ZOOM_STEP))}
           className={BUTTON_IDLE}
         >
-          <ZoomIn size={16} />
+          <ZoomIn size={18} />
         </button>
       </div>
     </div>

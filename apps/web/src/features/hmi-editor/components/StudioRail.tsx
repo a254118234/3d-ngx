@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelLeftClose } from "lucide-react";
+import { EgPanelLeftClose as PanelLeftClose } from "@/icons/energy-glyph";
 import { EnergyGlyph, type EnergyGlyphName } from "@/components/EnergyGlyph";
 import { useStudio, type SgueModule } from "./StudioContext";
 
@@ -44,7 +44,7 @@ export function StudioRail() {
                 : `${ITEM_BASE} ${ITEM_IDLE}`
             }
           >
-            <EnergyGlyph name={glyph} size={20} />
+            <EnergyGlyph name={glyph} size={22} />
             <span>{label}</span>
           </button>
         );
@@ -56,7 +56,7 @@ export function StudioRail() {
         aria-label="收起资源面板"
         onClick={() => setLibraryOpen(!libraryOpen)}
       >
-        <PanelLeftClose size={18} />
+        <PanelLeftClose size={20} />
       </button>
     </nav>
   );

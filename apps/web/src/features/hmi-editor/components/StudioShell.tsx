@@ -1,9 +1,6 @@
 "use client";
 
-import { PanelRightOpen } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link, useInRouterContext, useParams } from "react-router-dom";
-
+import { disconnectGuard, getAuthSnapshot } from "@idt/data-adapter";
 import type { SgueObject } from "@idt/hmi-core/model";
 import {
   DRAFT_DISCARD_LABEL,
@@ -11,8 +8,11 @@ import {
   DRAFT_RESTORE_LABEL,
   useDraftPersistence,
 } from "@idt/hmi-core/draft";
+import { EgPanelRightOpen as PanelRightOpen } from "@/icons/energy-glyph";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, useInRouterContext, useNavigate, useParams } from "react-router-dom";
 
-import { useAuthSession } from "@/auth/AuthSession";
+import { readEngineSessionFallback } from "@/auth/AuthSession";
 import { customerScopePath } from "@/auth/access";
 import { readLastCustomerId, usableCustomerId } from "@/auth/customer-scope";
 import { EnergyGlyph } from "@/components/EnergyGlyph";
@@ -20,10 +20,13 @@ import { routes, withBasePath } from "@/constants/routes";
 
 import { is2dCanvasDesignEnabled } from "../api/platform";
 import { useHmiBindingStore } from "../stores/binding.store";
-import { AiPanel } from "./ai/AiPanel";
 import { CanvasShell } from "./CanvasShell";
 import { EntityAliasManagerModal } from "./EntityAliasManagerModal";
 import { SgueExportHost } from "./ExportMenu";
+import {
+  HmiBootTransitionOverlay,
+  resolveCachedHmiScreenTitle,
+} from "./HmiBootTransitionOverlay";
 import { HmiRuntimeActionHost } from "./HmiRuntimeActionHost";
 import { InspectorPanel } from "./InspectorPanel";
 import { LayerLibrary } from "./LayerLibrary";
@@ -39,6 +42,8 @@ import { TopBar } from "./TopBar";
 
 type ExportRun = (key: string, override?: SgueObject[]) => Promise<unknown>;
 
+
+
 function LibraryPanel({
   run,
   forceHidden = false,
@@ -52,6 +57,7 @@ function LibraryPanel({
     <aside
       className="resource-panel sgue-scroll w-[258px] shrink-0 overflow-auto border-r border-sgue-line-2 bg-sgue-panel"
       hidden={forceHidden || !libraryOpen}
+      style={forceHidden || !libraryOpen ? { display: "none" } : undefined}
     >
       <ResourcePanel hidden={activeModule !== "ui"} />
       <ProcessLibrary hidden={activeModule !== "process"} />
@@ -102,7 +108,6 @@ function Workspace({
         render={({ run }) => (
           <>
             {!runtimeOnly && designEnabled ? <StudioRail /> : null}
-            {/* 始终挂载 LibraryPanel（隐藏态）以确保 ProjectLibrary 的 :hmiId 自动加载与文件导入 Portal 100% 正常工作 */}
             <LibraryPanel run={run} forceHidden={runtimeOnly || !designEnabled} />
             <CanvasShell runtimeOnly={runtimeOnly} designEnabled={designEnabled} />
             {!runtimeOnly ? (
@@ -118,8 +123,8 @@ function Workspace({
                     <button
                       type="button"
                       onClick={() => setInspectorOpen(true)}
-                      title="展开配置面板"
-                      aria-label="展开属性面板"
+                      title="展开"
+                      aria-label="展开面板"
                       className="inspector-collapse-button mx-auto mt-2 grid h-8 w-[30px] place-items-center rounded-sgue border border-sgue-line-3 bg-[#182333] text-sgue-fg-btn hover:bg-sgue-hover hover:border-sgue-hover-line"
                     >
                       <PanelRightOpen size={18} />
@@ -128,7 +133,6 @@ function Workspace({
                 )}
               </div>
             ) : null}
-            {!runtimeOnly && designEnabled ? <AiPanel /> : null}
           </>
         )}
       />
@@ -158,28 +162,52 @@ function DraftRecoveryBar({
   );
 }
 
+function OptionalRouterNavigate() {
+  const inRouter = useInRouterContext();
+  return inRouter ? useNavigate() : null;
+}
+
 function RuntimeFloatingHud() {
   const inRouter = useInRouterContext();
+  const navigate = OptionalRouterNavigate();
   const { hmiId } = useParams<{ hmiId?: string }>();
-  const { role } = useAuthSession();
+  const snap = getAuthSnapshot();
+  const engineSess = readEngineSessionFallback();
+  const effRole = snap.connected ? snap.role : engineSess.active ? engineSess.role : "tenant";
   const screenMeta = useHmiBindingStore((s) => s.screenMeta);
   const wsStatus = useHmiBindingStore((s) => s.wsStatus);
 
-  const isTenant = role !== "customer";
+  const isTenant = effRole !== "customer";
   const targetCid =
     usableCustomerId(screenMeta.customerId) ?? usableCustomerId(readLastCustomerId());
   const backPath = isTenant ? customerScopePath(targetCid) : routes.runtime;
   const editPath = hmiId ? routes.studioHmiProject(hmiId) : routes.studioHmi;
 
+  const handleLogout = async () => {
+    try {
+      sessionStorage.removeItem("3dngx_session");
+    } catch {
+      // ignore
+    }
+    try {
+      await disconnectGuard();
+    } catch {
+      // ignore
+    }
+    window.dispatchEvent(new Event("idt-provider-changed"));
+    if (navigate) navigate(routes.login);
+    else window.location.href = withBasePath(routes.login);
+  };
+
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-40 flex items-center justify-between px-4 py-3">
-      <div className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-slate-700/80 bg-[#081120]/90 px-3.5 py-1.5 shadow-lg backdrop-blur">
+      <div className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-slate-700/85 bg-[#081120]/92 px-3.5 py-1.5 shadow-lg backdrop-blur">
         <EnergyGlyph name="scada" size={16} className="text-sky-400" />
-        <strong className="text-xs font-semibold text-slate-100">
-          {screenMeta.title || "二维工艺组态监控大屏"}
+        <strong className="max-w-[360px] truncate text-[12.5px] font-semibold text-slate-100">
+          智慧能源管理平台 · {screenMeta.title || "数据分析可视化大屏"}
         </strong>
         <span
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] ${
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] ${
             wsStatus === "open"
               ? "bg-emerald-500/15 text-emerald-300"
               : "bg-sky-500/15 text-sky-300"
@@ -190,7 +218,7 @@ function RuntimeFloatingHud() {
               wsStatus === "open" ? "bg-emerald-400" : "bg-sky-400"
             }`}
           />
-          {wsStatus === "open" ? "实时遥测在线" : "就绪"}
+          {wsStatus === "open" ? "在线" : "就绪"}
         </span>
       </div>
 
@@ -198,27 +226,38 @@ function RuntimeFloatingHud() {
         {isTenant && inRouter ? (
           <Link
             to={editPath}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-sky-400/50 bg-[#0b182d]/90 px-3.5 text-xs font-medium text-sky-200 no-underline shadow-lg backdrop-blur hover:border-sky-300 hover:bg-sky-500/20"
+            className="inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-full border border-sky-400/50 bg-[#0b182d]/92 px-3.5 text-xs font-medium text-sky-200 no-underline shadow-lg backdrop-blur hover:border-sky-300 hover:bg-sky-500/20"
           >
-            <EnergyGlyph name="gateway" size={14} className="text-sky-400" />
-            数据绑定与配置
+            <EnergyGlyph name="scada-editor" size={14} className="text-sky-400" />
+            设计
           </Link>
         ) : null}
-        {inRouter ? (
-          <Link
-            to={backPath}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-700/90 bg-[#081120]/90 px-3.5 text-xs font-medium text-slate-200 no-underline shadow-lg backdrop-blur hover:border-slate-500 hover:text-white"
-          >
-            <EnergyGlyph name="dashboard" size={14} className="text-slate-300" />
-            返回大屏列表
-          </Link>
+        {isTenant ? (
+          inRouter ? (
+            <Link
+              to={backPath}
+              className="inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-700/90 bg-[#081120]/92 px-3.5 text-xs font-medium text-slate-200 no-underline shadow-lg backdrop-blur hover:border-slate-500 hover:text-white"
+            >
+              <EnergyGlyph name="dashboard-kpi" size={14} className="text-slate-300" />
+              返回
+            </Link>
+          ) : (
+            <a
+              href={withBasePath(backPath)}
+              className="inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-700/90 bg-[#081120]/92 px-3.5 text-xs font-medium text-slate-200 no-underline shadow-lg backdrop-blur"
+            >
+              返回
+            </a>
+          )
         ) : (
-          <a
-            href={withBasePath(backPath)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-700/90 bg-[#081120]/90 px-3.5 text-xs font-medium text-slate-200 no-underline shadow-lg backdrop-blur"
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-700/90 bg-[#081120]/92 px-3.5 text-xs font-medium text-slate-200 shadow-lg backdrop-blur hover:border-rose-400/50 hover:text-rose-200"
           >
-            返回大屏列表
-          </a>
+            <EnergyGlyph name="sso" size={14} className="text-rose-400" />
+            退出
+          </button>
         )}
       </div>
     </div>
@@ -228,8 +267,71 @@ function RuntimeFloatingHud() {
 function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
   const { store, setStatusMessage } = useStudio();
   const { hmiId } = useParams<{ hmiId?: string }>();
+  const screenBooting = useHmiBindingStore((s) => s.screenBooting);
+  const setScreenBooting = useHmiBindingStore((s) => s.setScreenBooting);
+  const screenMeta = useHmiBindingStore((s) => s.screenMeta);
   const [designEnabled, setDesignEnabled] = useState<boolean>(() => is2dCanvasDesignEnabled());
+  const [initialHold, setInitialHold] = useState<boolean>(true);
+  useEffect(() => {
+    setInitialHold(true);
+    const holdMs = import.meta.env.MODE === "test" ? 200 : 480;
+    const t = window.setTimeout(() => setInitialHold(false), holdMs);
+    return () => window.clearTimeout(t);
+  }, [hmiId]);
   const [aliasModalOpen, setAliasModalOpen] = useState(false);
+  const clearedForRouteRef = useRef<string | null>(null);
+
+  const setBinding = useHmiBindingStore((s) => s.setBinding);
+  const setScreenMeta = useHmiBindingStore((s) => s.setScreenMeta);
+
+  // 在浏览器绘制首帧前同步恢复大屏锁定的场站/分组范围、清空画布并开启全息进度条过渡页
+  useLayoutEffect(() => {
+    const routeKey = `${hmiId || "__root__"}:${designEnabled ? "design" : "bind"}`;
+    if (clearedForRouteRef.current === routeKey) return;
+    clearedForRouteRef.current = routeKey;
+    if (hmiId) {
+      try {
+        const raw = localStorage.getItem("3dvisual.hmiScreens.v1");
+        const rec = raw
+          ? (JSON.parse(raw) as Record<
+              string,
+              {
+                name?: string;
+                customerId?: string;
+                binding?: {
+                  siteId: string;
+                  siteName: string;
+                  groupId: string;
+                  groupName: string;
+                  viewType: string;
+                } | null;
+              }
+            >)[hmiId]
+          : undefined;
+        if (rec?.name) {
+          setScreenMeta({ id: hmiId, title: rec.name, customerId: rec.customerId || "" });
+        }
+        if (rec?.binding?.siteId) {
+          setBinding(rec.binding);
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    if (hmiId || !designEnabled) {
+      setScreenBooting(true);
+      store.setProject(
+        {
+          version: 1,
+          canvas: { width: 1920, height: 1080, presetId: "1920x1080" },
+          objects: [],
+        },
+        { resetHistory: true },
+      );
+      store.clearSelection();
+      store.setPrimary(null);
+    }
+  }, [hmiId, designEnabled, store, setScreenBooting, setBinding, setScreenMeta]);
 
   useEffect(() => {
     const syncSwitch = () => setDesignEnabled(is2dCanvasDesignEnabled());
@@ -254,8 +356,16 @@ function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
     setStatusMessage,
   });
 
+  const bootTitle = screenMeta.title || resolveCachedHmiScreenTitle(hmiId);
+
   return (
-    <main className="studio integrated-studio sgue-studio flex h-screen w-full flex-col overflow-hidden bg-sgue-app text-sgue-fg max-[1180px]:h-auto max-[1180px]:min-h-screen max-[1180px]:overflow-visible">
+    <main className="studio integrated-studio sgue-studio relative flex h-screen w-full flex-col overflow-hidden bg-sgue-app text-sgue-fg max-[1180px]:h-auto max-[1180px]:min-h-screen max-[1180px]:overflow-visible">
+      <HmiBootTransitionOverlay
+        booting={initialHold || screenBooting}
+        screenTitle={bootTitle}
+        routeKey={hmiId || "__root__"}
+      />
+
       {runtimeOnly ? (
         <RuntimeFloatingHud />
       ) : (
@@ -291,7 +401,7 @@ function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
 
 export function StudioShell({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
   return (
-    <StudioProvider>
+    <StudioProvider startEmpty>
       <StudioShellInner runtimeOnly={runtimeOnly} />
     </StudioProvider>
   );

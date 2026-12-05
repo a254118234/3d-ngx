@@ -73,6 +73,7 @@
  *    否则那部分样式会静默不生成（不报错，页面上就是没样式）。
  */
 @source "./**/*.{ts,tsx}";
+@source "../../components/ngx-inspector-ui.tsx";
 
 /* 排除自动扫描会撞上的两个大目录（相对本文件：../..=src，../../..=apps/web）：
  *   node_modules —— pnpm 的符号链接迷宫，oxide 会跟着走进去扫几万个文件
@@ -264,10 +265,20 @@ main.studio {
 }
 
 .sgue-workspace[data-design-locked="true"] {
-  grid-template-columns: minmax(0, 1fr) 312px !important;
+  grid-template-columns: minmax(0, 1fr) 368px !important;
 }
 .sgue-workspace[data-design-locked="true"][data-inspector="closed"] {
   grid-template-columns: minmax(0, 1fr) 42px !important;
+}
+
+.sgue-studio select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%237dd3fc' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 30px;
+  border-radius: 8px;
 }
 .sgue-workspace[data-runtime-only="true"] {
   grid-template-columns: minmax(0, 1fr) !important;

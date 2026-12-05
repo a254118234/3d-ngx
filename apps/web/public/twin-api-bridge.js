@@ -91,18 +91,6 @@
   const nativeFetch = window.fetch.bind(window);
   let seedPromise = null;
   let seedData = null;
-  let liveCache = {
-    loadedAt: 0,
-    customers: null,
-    topologies: null,
-    customerDevices: {},
-    customerIdMap: {
-      "customer-001": "customer-001",
-      "customer-002": "customer-002",
-    },
-    reverseCustomerMap: {},
-  };
-
   function loadJsonLS(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
@@ -117,6 +105,29 @@
     } catch (_) {}
   }
 
+  const persistedCustMaps = loadJsonLS("3dvisual.customerIdMap.v1", {});
+  let liveCache = {
+    loadedAt: 0,
+    customers: null,
+    topologies: null,
+    customerDevices: {},
+    customerIdMap: {
+      "customer-001": "customer-001",
+      "customer-002": "customer-002",
+      ...(persistedCustMaps.forward || {}),
+    },
+    reverseCustomerMap: {
+      ...(persistedCustMaps.reverse || {}),
+    },
+  };
+
+  function persistCustomerAliasMaps() {
+    saveJsonLS("3dvisual.customerIdMap.v1", {
+      forward: liveCache.customerIdMap,
+      reverse: liveCache.reverseCustomerMap,
+    });
+  }
+
   function resolveSeedCustomerAlias(cid) {
     if (!cid) return cid;
     return liveCache.reverseCustomerMap[cid] || cid;
@@ -124,7 +135,36 @@
 
   function resolveEffectiveCustomerId(cid) {
     if (!cid) return cid;
-    return liveCache.customerIdMap[cid] || cid;
+    const seedAlias = liveCache.reverseCustomerMap[cid] || cid;
+    return liveCache.customerIdMap[seedAlias] || liveCache.customerIdMap[cid] || cid;
+  }
+
+  function isSameCustomerBridge(a, b) {
+    if (!a || !b) return false;
+    if (a === b) return true;
+    if (resolveSeedCustomerAlias(a) === resolveSeedCustomerAlias(b)) return true;
+    if (resolveEffectiveCustomerId(a) === resolveEffectiveCustomerId(b)) return true;
+    return false;
+  }
+
+  function resolveCustomerDefaultDashboard(cid) {
+    const lsDefs = loadJsonLS("3dvisual.defaultScenes.v1", {});
+    const hmiMap = loadJsonLS("3dvisual.hmiScreens.v1", {});
+    const deletedSet = new Set(loadJsonLS("3dvisual.deletedDashIds.v1", []));
+    const seedAlias = resolveSeedCustomerAlias(cid);
+    const effCid = resolveEffectiveCustomerId(cid);
+    let savedId = lsDefs[cid] || lsDefs[effCid] || lsDefs[seedAlias] || null;
+    if (savedId && deletedSet.has(savedId)) savedId = null;
+    if (!savedId) {
+      savedId = seedAlias === "customer-001" ? TIANJIAO_CHILLER_ID : SX5H_HOSPITAL_ID;
+    }
+    const row2d = savedId ? hmiMap[savedId] : null;
+    const row3d = savedId && seedData ? seedData.dashboards?.[savedId] : null;
+    return {
+      id: savedId,
+      screenKind: row2d ? "2d" : "3d",
+      title: row2d?.name || row3d?.title || null,
+    };
   }
 
   async function ensureSeedLoaded() {
@@ -219,9 +259,10 @@
       return liveCache;
     }
 
-    const [custRes, topoRes] = await Promise.all([
+    const [custRes, topoRes, hmiAssetRes] = await Promise.all([
       tryGuardJson("/api/customers?pageSize=100&page=0").then((r) => r || tryGuardJson("/api/tenant/customers?pageSize=100&page=0")),
       tryGuardJson("/api/energy/topologies?page=0&pageSize=100"),
+      tryGuardJson("/api/tenant/assets?type=hmi_project&pageSize=100&page=0"),
     ]);
     const custRows = Array.isArray(custRes?.data) ? custRes.data : Array.isArray(custRes) ? custRes : [];
     const topoRows = Array.isArray(topoRes?.data) ? topoRes.data : Array.isArray(topoRes?.items) ? topoRes.items : [];
@@ -312,6 +353,48 @@
         title: rc.title || rc.name || "未命名客户",
         additionalInfo: rc.additionalInfo || { industry: "智慧冷热源与建筑节能" },
       });
+    }
+    persistCustomerAliasMaps();
+    // Merge cloud-saved hmi_project assets into local 3dvisual.hmiScreens.v1 index if missing
+    const remoteHmiRows = Array.isArray(hmiAssetRes?.data) ? hmiAssetRes.data : [];
+    if (remoteHmiRows.length > 0) {
+      const deletedSet = new Set(loadJsonLS("3dvisual.deletedDashIds.v1", []));
+      const hmiMap = loadJsonLS("3dvisual.hmiScreens.v1", {});
+      let dirtyHmi = false;
+      for (const ra of remoteHmiRows) {
+        const aid = typeof ra?.id === "string" ? ra.id : ra?.id?.id;
+        if (!aid || deletedSet.has(aid)) continue;
+        const info = ra.additionalInfo && typeof ra.additionalInfo === "object" ? ra.additionalInfo : {};
+        const rawTitle = String(ra.label || ra.name || "二维工艺组态大屏").replace(/__[a-z0-9]+$/i, "");
+        const recCid = info.customerId
+          ? resolveEffectiveCustomerId(info.customerId)
+          : (typeof ra.customerId === "object" && ra.customerId?.id && !String(ra.customerId.id).startsWith("13814000-"))
+            ? resolveEffectiveCustomerId(ra.customerId.id)
+            : /天骄/.test(rawTitle + (info.siteName || ""))
+              ? resolveEffectiveCustomerId("customer-001")
+              : resolveEffectiveCustomerId("customer-002");
+        if (!hmiMap[aid]) {
+          hmiMap[aid] = {
+            id: aid,
+            name: rawTitle,
+            customerId: recCid,
+            updatedTs: Number(info.updatedTs || ra.createdTime || Date.now()),
+            canvas: info.canvas || { width: 1920, height: 1080 },
+            binding: {
+              siteId: info.siteId || "",
+              siteName: info.siteName || "",
+              groupId: info.groupId || "",
+              groupName: info.groupName || "",
+              viewType: info.viewType || "area",
+            },
+          };
+          dirtyHmi = true;
+        } else if (!hmiMap[aid].customerId && recCid) {
+          hmiMap[aid].customerId = recCid;
+          dirtyHmi = true;
+        }
+      }
+      if (dirtyHmi) saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
     }
     liveCache.customers = normCusts;
     return liveCache;
@@ -761,6 +844,429 @@
     return "heat_pump_units";
   }
 
+  function collectSeedSubtreeDeviceIds(seed, rootAssetId) {
+    if (!rootAssetId) return [];
+    const childrenMap = {};
+    for (const rel of seed.relations || []) {
+      if (rel.relation_type === "Contains" && rel.from_type === "ASSET") {
+        (childrenMap[rel.from_id] ||= []).push([rel.to_type, rel.to_id]);
+      }
+    }
+    const out = [];
+    const seenDevs = new Set();
+    const visitedAssets = new Set();
+    const queue = [rootAssetId];
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      if (!cur || visitedAssets.has(cur)) continue;
+      visitedAssets.add(cur);
+      for (const [toType, toId] of childrenMap[cur] || []) {
+        if (toType === "DEVICE" && toId && !seenDevs.has(toId)) {
+          seenDevs.add(toId);
+          out.push(toId);
+        } else if (toType === "ASSET" && toId && !visitedAssets.has(toId)) {
+          queue.push(toId);
+        }
+      }
+    }
+    return out;
+  }
+
+  function collectSeedSubtreeAssets(seed, rootAssetId, siteId) {
+    const assetById = {};
+    for (const a of seed.assets || []) {
+      if (a && a.id) assetById[a.id] = a;
+    }
+    const startId = rootAssetId || siteId;
+    if (!startId) return [];
+    const childrenMap = {};
+    for (const rel of seed.relations || []) {
+      if (rel.relation_type === "Contains" && rel.from_type === "ASSET") {
+        (childrenMap[rel.from_id] ||= []).push([rel.to_type, rel.to_id]);
+      }
+    }
+    const out = [];
+    const visited = new Set();
+    const queue = [startId];
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      if (!cur || visited.has(cur)) continue;
+      visited.add(cur);
+      const row = assetById[cur];
+      if (row) {
+        out.push({
+          id: row.id,
+          name: row.name || row.id,
+          label: row.label || row.name || row.id,
+          displayName: displayNameOf(row.label, row.name, row.id),
+          type: row.type || "ASSET",
+          entityType: "ASSET",
+        });
+      }
+      for (const [toType, toId] of childrenMap[cur] || []) {
+        if (toType === "ASSET" && toId && !visited.has(toId)) {
+          queue.push(toId);
+        }
+      }
+    }
+    return out;
+  }
+
+  async function resolveScopedAssetsForScope(seed, opts = {}) {
+    const seedAliasHint = String(opts.siteId || opts.rootAssetId || "").includes("002") || String(opts.rootAssetId || "").includes("sx5h")
+      ? "customer-002"
+      : "customer-001";
+    const effCid = resolveEffectiveCustomerId(opts.customerId || seedAliasHint);
+    const seedCustId = resolveSeedCustomerAlias(effCid) || seedAliasHint;
+    const defaultSiteId = seedCustId === "customer-002" ? "asset-park-002" : "asset-park-001";
+    const effSiteId = opts.siteId || defaultSiteId;
+    const effRootId = opts.rootAssetId || effSiteId;
+    const vk = opts.groupKind || "space";
+
+    const guardSiteId = resolveGuardSiteIdForScope(seed, effSiteId, effCid);
+    if (guardSiteId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(effSiteId)) {
+      const remoteScope = await tryGuardJson(
+        `/api/energy/topologies/scope-options?siteId=${encodeURIComponent(guardSiteId)}&viewType=${encodeURIComponent(vk)}`
+      );
+      if (remoteScope && Array.isArray(remoteScope.options) && remoteScope.options.length > 0) {
+        const allOpts = remoteScope.options;
+        if (effRootId && effRootId !== effSiteId && effRootId !== guardSiteId) {
+          const rootOpt = allOpts.find((o) => o.id === effRootId);
+          const scopedOpts = rootOpt
+            ? allOpts.filter(
+                (o) =>
+                  o.id === rootOpt.id ||
+                  (rootOpt.path && o.path && String(o.path).startsWith(`${rootOpt.path} / `))
+              )
+            : [{ id: effRootId, name: opts.regionLabel || "当前分组", type: "ASSET" }];
+          return scopedOpts.map((o) => ({
+            id: o.id,
+            name: o.name || o.id,
+            label: o.label || o.name || o.id,
+            displayName: displayNameOf(o.label, o.name, o.id),
+            type: o.type || "ASSET",
+            entityType: "ASSET",
+          }));
+        }
+        const siteAssetEntry = {
+          id: guardSiteId,
+          name: remoteScope.siteName || opts.siteName || "当前场站",
+          label: remoteScope.siteName || opts.siteName || "当前场站",
+          displayName: remoteScope.siteName || opts.siteName || "当前场站",
+          type: "综合能源园区",
+          entityType: "ASSET",
+        };
+        return [
+          siteAssetEntry,
+          ...allOpts.map((o) => ({
+            id: o.id,
+            name: o.name || o.id,
+            label: o.label || o.name || o.id,
+            displayName: displayNameOf(o.label, o.name, o.id),
+            type: o.type || "ASSET",
+            entityType: "ASSET",
+          })),
+        ];
+      }
+    }
+
+    const seedAssets = collectSeedSubtreeAssets(seed, effRootId, effSiteId);
+    if (seedAssets.length > 0) return seedAssets;
+    if (effRootId) {
+      return [
+        {
+          id: effRootId,
+          name: opts.regionLabel || opts.siteName || effRootId,
+          label: opts.regionLabel || opts.siteName || effRootId,
+          displayName: opts.regionLabel || opts.siteName || effRootId,
+          type: "ASSET",
+          entityType: "ASSET",
+        },
+      ];
+    }
+    return [];
+  }
+
+  async function resolveScopedAlarmsForScope(seed, rawList, opts = {}) {
+    let scopeOpts = { ...opts };
+    if (opts.topologyId) {
+      const did = canonicalDashId(opts.topologyId);
+      const drow = seed.dashboards?.[did];
+      if (drow) {
+        const dsc = drow.configuration?.scope || {};
+        scopeOpts = {
+          customerId: drow.customer_id,
+          siteId: dsc.siteId || (did === TIANJIAO_CHILLER_ID ? "asset-park-001" : "asset-park-002"),
+          groupKind: dsc.groupKind || "space",
+          rootAssetId: dsc.rootAssetId || dsc.siteId || (did === TIANJIAO_CHILLER_ID ? "asset-park-001" : "asset-park-002"),
+        };
+      } else {
+        const hmiMap = loadJsonLS("3dvisual.hmiScreens.v1", {});
+        const hmiRec = hmiMap?.[opts.topologyId];
+        if (hmiRec?.binding?.siteId) {
+          scopeOpts = {
+            customerId: hmiRec.customerId,
+            siteId: hmiRec.binding.siteId,
+            groupKind: hmiRec.binding.viewType || "space",
+            rootAssetId: hmiRec.binding.groupId || hmiRec.binding.siteId,
+          };
+        }
+      }
+    }
+    const [scopedDevs, scopedAssets] = await Promise.all([
+      resolveScopedDevicesForScope(seed, scopeOpts),
+      resolveScopedAssetsForScope(seed, scopeOpts),
+    ]);
+    const devById = new Map();
+    const devByFallback = new Map();
+    for (const d of scopedDevs) {
+      if (d?.id) devById.set(d.id, d);
+      if (d?.seedFallbackKey && !devByFallback.has(d.seedFallbackKey)) {
+        devByFallback.set(d.seedFallbackKey, d);
+      }
+    }
+    const assetById = new Map();
+    for (const a of scopedAssets) {
+      if (a?.id) assetById.set(a.id, a);
+    }
+    const normalized = normalizeAlarmList(rawList, seed);
+    const filtered = [];
+    for (const alm of normalized) {
+      const origId = alm.originator?.id || alm.originator_id;
+      if (!origId) continue;
+      if (devById.has(origId)) {
+        const dv = devById.get(origId);
+        filtered.push({
+          ...alm,
+          originator: { entityType: "DEVICE", id: dv.id },
+          originator_id: dv.id,
+          originatorName: dv.displayName || dv.label || dv.name || alm.originatorName,
+        });
+      } else if (devByFallback.has(origId)) {
+        const dv = devByFallback.get(origId);
+        filtered.push({
+          ...alm,
+          originator: { entityType: "DEVICE", id: dv.id },
+          originator_id: dv.id,
+          originatorName: dv.displayName || dv.label || dv.name || alm.originatorName,
+        });
+      } else if (assetById.has(origId)) {
+        const as = assetById.get(origId);
+        filtered.push({
+          ...alm,
+          originator: { entityType: "ASSET", id: as.id },
+          originator_id: as.id,
+          originatorName: as.displayName || as.label || as.name || alm.originatorName,
+        });
+      }
+    }
+    return { alarms: filtered, scopedDevices: scopedDevs, scopedAssets };
+  }
+
+  function resolveGuardSiteIdForScope(seed, siteId, customerId) {
+    if (siteId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(siteId)) return siteId;
+    const effCid = resolveEffectiveCustomerId(customerId || (String(siteId || "").includes("002") ? "customer-002" : "customer-001"));
+    if (siteId === "asset-park-001") {
+      const saved = seed.dashboards?.[TIANJIAO_CHILLER_ID]?.configuration?.scope?.guardSiteId;
+      if (saved && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(saved)) return saved;
+    }
+    const topoHit = (liveCache.topologies || []).find((t) => t && t.customerId === effCid && t.siteId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(t.siteId));
+    return topoHit?.siteId || null;
+  }
+
+  async function collectGuardSubtreeDeviceIds(rootAssetUuid) {
+    if (!rootAssetUuid || !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(rootAssetUuid)) return null;
+    liveCache.groupRelCache = liveCache.groupRelCache || {};
+    const cached = liveCache.groupRelCache[rootAssetUuid];
+    if (cached && Date.now() - cached.ts < 20000) return cached.ids;
+    const devIds = new Set();
+    const visited = new Set();
+    let frontier = [rootAssetUuid];
+    let depth = 0;
+    let anyResponse = false;
+    while (frontier.length > 0 && depth < 8) {
+      depth += 1;
+      const batch = frontier.filter((id) => !visited.has(id));
+      frontier = [];
+      if (!batch.length) break;
+      batch.forEach((id) => visited.add(id));
+      const results = await Promise.all(
+        batch.map((aid) => tryGuardJson(`/api/relations/info/from/ASSET/${encodeURIComponent(aid)}`))
+      );
+      for (const rels of results) {
+        if (!Array.isArray(rels)) continue;
+        anyResponse = true;
+        for (const r of rels) {
+          const et = r?.to?.entityType;
+          const eid = r?.to?.id;
+          if (!eid) continue;
+          if (et === "DEVICE") devIds.add(eid);
+          else if (et === "ASSET" && !visited.has(eid)) frontier.push(eid);
+        }
+      }
+    }
+    if (!anyResponse) return null;
+    const arr = Array.from(devIds);
+    liveCache.groupRelCache[rootAssetUuid] = { ts: Date.now(), ids: arr };
+    return arr;
+  }
+
+  function extractUnitIndexNumber(dev) {
+    const txt = `${dev?.label || ""} ${dev?.name || ""}`;
+    const m = txt.match(/(?:^|\D)0?([1-9]\d*)(?:\s*#|号|台|\b)/);
+    return m ? Number(m[1]) : null;
+  }
+
+  function roleToDeviceType(rk) {
+    if (rk === "circulation_pumps") return "HVAC_PUMP";
+    if (rk === "cooling_towers") return "HVAC_COOLING_TOWER";
+    if (rk === "gas_boilers") return "HVAC_BOILER";
+    if (rk === "inlet_meter") return "POWER_QUALITY_ANALYZER";
+    if (rk === "motorized_valves") return "MOTORIZED_VALVE";
+    if (rk === "plc_controllers") return "PLC_CONTROLLER";
+    if (rk === "edge_gateways") return "EDGE_GATEWAY";
+    if (rk === "env_sensor") return "ENV_SENSOR";
+    return "HVAC_HEAT_PUMP";
+  }
+
+  async function resolveScopedDevicesForScope(seed, opts = {}) {
+    const seedAliasHint = String(opts.siteId || "").includes("002") ? "customer-002" : "customer-001";
+    const effCid = resolveEffectiveCustomerId(opts.customerId || seedAliasHint);
+    const seedCustId = resolveSeedCustomerAlias(effCid) || seedAliasHint;
+    const defaultSiteId = seedCustId === "customer-002" ? "asset-park-002" : "asset-park-001";
+    const effSiteId = opts.siteId || defaultSiteId;
+    const effRootId = opts.rootAssetId || effSiteId;
+
+    const seedSubtreeIds = collectSeedSubtreeDeviceIds(seed, effRootId);
+    const seedSiteIds = collectSeedSubtreeDeviceIds(seed, effSiteId);
+
+    const guardSiteId = resolveGuardSiteIdForScope(seed, effSiteId, effCid);
+    let liveDevs = Array.isArray(liveCache.customerDevices?.[effCid]) ? [...liveCache.customerDevices[effCid]] : [];
+    if (guardSiteId) {
+      liveCache.siteDevicesCache = liveCache.siteDevicesCache || {};
+      let siteCached = liveCache.siteDevicesCache[guardSiteId];
+      if (!siteCached || Date.now() - siteCached.ts > 20000) {
+        const sPage = await tryGuardJson(`/api/energy/site-devices?siteId=${encodeURIComponent(guardSiteId)}&pageSize=500&page=0`);
+        if (Array.isArray(sPage?.data) && sPage.data.length > 0) {
+          siteCached = { ts: Date.now(), data: sPage.data };
+          liveCache.siteDevicesCache[guardSiteId] = siteCached;
+        }
+      }
+      if (siteCached?.data?.length) {
+        liveDevs = [...siteCached.data];
+      }
+    }
+
+    const isSubGroup = Boolean(effRootId && effRootId !== effSiteId && effRootId !== guardSiteId);
+
+    if (liveDevs.length > 0) {
+      let filteredLive = liveDevs;
+      if (isSubGroup) {
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(effRootId)) {
+          const guardSubIds = await collectGuardSubtreeDeviceIds(effRootId);
+          if (Array.isArray(guardSubIds)) {
+            const allowSet = new Set(guardSubIds);
+            filteredLive = liveDevs.filter((d) => {
+              const id = typeof d.id === "string" ? d.id : d.id?.id;
+              return id && allowSet.has(id);
+            });
+          }
+        } else if (seedSubtreeIds.length > 0) {
+          const allowedRoles = new Set();
+          const allowedHpNums = new Set();
+          for (const sid of seedSubtreeIds) {
+            const sd = seed.devices?.[sid];
+            if (!sd) continue;
+            const rk = classifyGuardDeviceRole(sd);
+            allowedRoles.add(rk);
+            if (rk === "heat_pump_units" || /^dev-chiller-00(\d+)$/.test(sid)) {
+              const m = sid.match(/00(\d+)$/);
+              if (m) allowedHpNums.add(Number(m[1]));
+            }
+          }
+          // Sort heat pumps consistently so index fallback matches unit number
+          const hpSorted = liveDevs
+            .filter((d) => classifyGuardDeviceRole(d) === "heat_pump_units")
+            .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "zh-Hans-CN", { numeric: true }));
+          const hpOrderMap = new Map();
+          hpSorted.forEach((d, i) => {
+            const id = typeof d.id === "string" ? d.id : d.id?.id;
+            if (id) hpOrderMap.set(id, extractUnitIndexNumber(d) || (i + 1));
+          });
+
+          filteredLive = liveDevs.filter((d) => {
+            const id = typeof d.id === "string" ? d.id : d.id?.id;
+            const rk = classifyGuardDeviceRole(d);
+            if (rk === "edge_gateways" && allowedRoles.has("plc_controllers")) return true;
+            if (!allowedRoles.has(rk)) return false;
+            if (rk === "heat_pump_units" && allowedHpNums.size > 0 && allowedHpNums.size < 9) {
+              const uNum = hpOrderMap.get(id);
+              return uNum ? allowedHpNums.has(uNum) : false;
+            }
+            return true;
+          });
+        }
+      }
+
+      if (filteredLive.length > 0) {
+        return filteredLive
+          .map((rd, idx) => {
+            const rid = typeof rd.id === "string" ? rd.id : rd.id?.id;
+            if (!rid) return null;
+            const rk = classifyGuardDeviceRole(rd);
+            const devType = roleToDeviceType(rk);
+            const uNum = extractUnitIndexNumber(rd) || (idx + 1);
+            const seedFallbackKey =
+              rk === "heat_pump_units"
+                ? `dev-chiller-00${Math.min(9, Math.max(1, uNum))}`
+                : rk === "circulation_pumps" || rk === "motorized_valves"
+                  ? "dev-pump-001"
+                  : rk === "inlet_meter"
+                    ? "dev-meter-001"
+                    : rk === "edge_gateways" || rk === "plc_controllers"
+                      ? "dev-plc-001"
+                      : "dev-chiller-001";
+            const lbl = rd.label || rd.name || `${idx + 1}# 设备`;
+            return {
+              id: rid,
+              name: rd.name || lbl,
+              label: lbl,
+              displayName: displayNameOf(rd.label, rd.name, rid),
+              type: devType,
+              roleKey: rk,
+              customer_id: effCid,
+              controllable: true,
+              guardEntity: true,
+              seedFallbackKey,
+              attributes: { ...(rd.additionalInfo || {}) },
+            };
+          })
+          .filter(Boolean);
+      }
+    }
+
+    // Seed subtree fallback (strictly scoped to effRootId when isSubGroup, or effSiteId otherwise)
+    const targetSeedIds = isSubGroup ? seedSubtreeIds : (seedSiteIds.length ? seedSiteIds : Object.keys(seed.devices || {}).filter((k) => seed.devices[k]?.customer_id === seedCustId));
+    return targetSeedIds
+      .map((did) => {
+        const sd = seed.devices?.[did];
+        if (!sd) return null;
+        const rk = classifyGuardDeviceRole(sd);
+        return {
+          ...sd,
+          id: did,
+          name: sd.name || did,
+          label: sd.label || sd.name || did,
+          displayName: displayNameOf(sd.label, sd.name, did),
+          type: sd.type || roleToDeviceType(rk),
+          roleKey: rk,
+          customer_id: effCid,
+          seedFallbackKey: did,
+        };
+      })
+      .filter(Boolean);
+  }
+
   async function buildRuntimeContextForDashboard(seed, rawDashId) {
     const dashId = canonicalDashId(rawDashId);
     await ensureLivePlatformTopologySynced(seed);
@@ -808,7 +1314,39 @@
     const devicesMap = { ...seed.devices };
     const seedTelemetryForDash = {};
 
-    // Reconcile Guard-server real devices for this customer (Tianjiao 1 gateway + 9 Carrier 30RQ130VHS units + future pumps/meters/valves!)
+    const [scopedDevs, scopedAssets] = await Promise.all([
+      resolveScopedDevicesForScope(seed, {
+        customerId: row.customer_id,
+        siteId,
+        groupKind: scope.groupKind || "space",
+        rootAssetId,
+      }),
+      resolveScopedAssetsForScope(seed, {
+        customerId: row.customer_id,
+        siteId,
+        siteName: scope.siteName,
+        groupKind: scope.groupKind || "space",
+        rootAssetId,
+        regionLabel: scope.regionLabel,
+      }),
+    ]);
+    scopedDevs.forEach((sd, idx) => {
+      if (!sd?.id) return;
+      const tplDev = seed.devices[sd.seedFallbackKey] || seed.devices[sd.id] || {};
+      if (!seedTelemetryForDash[sd.id]) {
+        seedTelemetryForDash[sd.id] = { ...(seed.tsLatest[sd.seedFallbackKey] || seed.tsLatest[sd.id] || {}) };
+      }
+      if (!devicesMap[sd.id]) {
+        devicesMap[sd.id] = {
+          ...tplDev,
+          ...sd,
+          capabilities: DEVICE_CAPABILITIES_BY_TYPE[sd.type]?.capabilities || tplDev.capabilities || [],
+          attributes: { ...(tplDev.attributes || {}), ...(sd.attributes || {}) },
+        };
+      }
+    });
+
+    // Reconcile Guard-server real devices for baseline dashboards
     const custDevs = row.customer_id ? liveCache.customerDevices[row.customer_id] || [] : [];
     if (row.kind === "instance" && dashId !== TIANJIAO_CHILLER_ID && custDevs.length > 0) {
       custDevs.forEach((rd, idx) => {
@@ -935,14 +1473,42 @@
       }
     }
 
-    const allIds = [];
-    for (const ids of Object.values(roleBindings)) {
-      for (const eid of ids || []) {
-        if (eid && devicesMap[eid] && !allIds.includes(eid)) allIds.push(eid);
+    const isScopedInstance = Boolean(
+      row.kind === "instance" &&
+      (cfg.ngxTopologyMeta?.scopedStrict || dashId.startsWith("inst-"))
+    );
+    if (isScopedInstance) {
+      for (const k of Object.keys(roleBindings)) delete roleBindings[k];
+      for (const sd of scopedDevs) {
+        const rk = sd.roleKey || classifyGuardDeviceRole(sd);
+        (roleBindings[rk] ||= []).push(sd.id);
       }
     }
-    for (const eid of boundIds) {
-      if (eid && devicesMap[eid] && !allIds.includes(eid)) allIds.push(eid);
+
+    const allIds = [];
+    if (isScopedInstance) {
+      for (const sd of scopedDevs) {
+        if (sd.id && devicesMap[sd.id] && !allIds.includes(sd.id)) allIds.push(sd.id);
+      }
+      for (const ob of cfg.objectBindings || []) {
+        if (ob?.entityId && devicesMap[ob.entityId] && !allIds.includes(ob.entityId)) {
+          allIds.push(ob.entityId);
+        }
+      }
+    } else {
+      for (const ids of Object.values(roleBindings)) {
+        for (const eid of ids || []) {
+          if (eid && devicesMap[eid] && !allIds.includes(eid)) allIds.push(eid);
+        }
+      }
+      for (const eid of boundIds) {
+        if (eid && devicesMap[eid] && !allIds.includes(eid)) allIds.push(eid);
+      }
+      if (row.kind === "instance" && allIds.length === 0) {
+        for (const sd of scopedDevs) {
+          if (sd.id && devicesMap[sd.id] && !allIds.includes(sd.id)) allIds.push(sd.id);
+        }
+      }
     }
 
     const devicesOut = {};
@@ -988,6 +1554,15 @@
     window.__TB_SEED_TELEMETRY_BY_DASH = window.__TB_SEED_TELEMETRY_BY_DASH || {};
     window.__TB_SEED_TELEMETRY_BY_DASH[dashId] = seedTelemetryForDash;
 
+    const assetsOut = {};
+    for (const sa of scopedAssets) {
+      if (!sa?.id) continue;
+      assetsOut[sa.id] = {
+        ...sa,
+        attributes: { ...(seed.assetAttrs?.[sa.id] || {}) },
+      };
+    }
+
     return {
       dashboardId: dashId,
       kind: row.kind,
@@ -998,11 +1573,39 @@
       geoWeather: computeSiteGeoWeatherSync(siteAttrs),
       roles: rolesOut,
       devices: devicesOut,
-      guardPlatformDevices: custDevs.map((d) => ({
-        id: typeof d.id === "string" ? d.id : d.id?.id,
+      assets: assetsOut,
+      scopedDevices: scopedDevs.map((d) => ({
+        id: d.id,
         name: d.name,
         label: d.label || d.name,
+        displayName: d.displayName || d.label || d.name,
         type: d.type || "DEVICE",
+        entityType: "DEVICE",
+      })),
+      scopedAssets: scopedAssets.map((a) => ({
+        id: a.id,
+        name: a.name,
+        label: a.label || a.name,
+        displayName: a.displayName || a.label || a.name,
+        type: a.type || "ASSET",
+        entityType: "ASSET",
+      })),
+      scopeSummary: {
+        siteId,
+        siteName: scope.siteName || siteAttrs.label || (siteId.includes("002") ? "山西省第五人民医院" : "天骄科技园"),
+        groupKind: scope.groupKind || "space",
+        rootAssetId,
+        regionLabel: scope.regionLabel || "",
+        deviceCount: scopedDevs.length,
+        assetCount: scopedAssets.length,
+      },
+      guardPlatformDevices: scopedDevs.map((d) => ({
+        id: d.id,
+        name: d.name,
+        label: d.label || d.name,
+        displayName: d.displayName || d.label || d.name,
+        type: d.type || "DEVICE",
+        entityType: "DEVICE",
       })),
       telemetryDict: seed.telemetryDict || {},
       standardKeys: seed.standardKeys || [],
@@ -1468,6 +2071,9 @@
             }, "*");
           }
           liveCache.loadedAt = 0; // force fresh sync with real token
+          const defScene = authority === "CUSTOMER_USER" && usableCid
+            ? resolveCustomerDefaultDashboard(usableCid)
+            : { id: SX5H_HOSPITAL_ID, screenKind: "3d" };
           return jsonResponse({
             ...data,
             role: authority,
@@ -1476,7 +2082,8 @@
             display_name: authority === "CUSTOMER_USER" ? "客户运维员" : "租户管理员",
             tenant_id: "tenant-001",
             customer_id: usableCid,
-            default_dashboard_id: authority === "CUSTOMER_USER" && usableCid ? TIANJIAO_CHILLER_ID : SX5H_HOSPITAL_ID,
+            default_dashboard_id: defScene.id,
+            default_screen_kind: defScene.screenKind,
           });
         }
       } catch (_) {}
@@ -1595,25 +2202,47 @@
       await ensureLivePlatformTopologySynced(seed);
       const reqCid = decodeURIComponent(defSceneMatch[1]);
       const seedAlias = resolveSeedCustomerAlias(reqCid);
+      const effCid = resolveEffectiveCustomerId(reqCid);
       const lsDefs = loadJsonLS("3dvisual.defaultScenes.v1", {});
+      const hmiMap = loadJsonLS("3dvisual.hmiScreens.v1", {});
       if (method === "GET") {
-        const savedId = lsDefs[reqCid] || lsDefs[seedAlias] || (seedAlias === "customer-001" ? TIANJIAO_CHILLER_ID : seedAlias === "customer-002" ? SX5H_HOSPITAL_ID : null);
-        const row = savedId ? seed.dashboards[savedId] : null;
-        return jsonResponse({ customerId: reqCid, topologyId: savedId, name: row?.title || null });
+        const deletedSet = new Set(loadJsonLS("3dvisual.deletedDashIds.v1", []));
+        let savedId = lsDefs[reqCid] || lsDefs[effCid] || lsDefs[seedAlias] || null;
+        if (savedId && deletedSet.has(savedId)) savedId = null;
+        if (!savedId) {
+          savedId = seedAlias === "customer-001" ? TIANJIAO_CHILLER_ID : seedAlias === "customer-002" ? SX5H_HOSPITAL_ID : null;
+        }
+        const row3d = savedId ? seed.dashboards[savedId] : null;
+        const row2d = savedId ? hmiMap[savedId] : null;
+        const title = row2d?.name || row3d?.title || null;
+        const screenKind = row2d ? "2d" : "3d";
+        return jsonResponse({ customerId: reqCid, topologyId: savedId, name: title, screenKind });
       }
       if (method === "PUT" || method === "POST") {
         const body = parseBody();
-        const tid = canonicalDashId(body.topologyId || body.id);
+        const rawTid = String(body.topologyId || body.id || "").trim();
+        const is2d = Boolean(hmiMap[rawTid] || rawTid.startsWith("hmi-") || body.screenKind === "2d");
+        const tid = is2d ? rawTid : canonicalDashId(rawTid);
         lsDefs[reqCid] = tid;
+        if (seedAlias) lsDefs[seedAlias] = tid;
+        if (effCid) lsDefs[effCid] = tid;
         saveJsonLS("3dvisual.defaultScenes.v1", lsDefs);
-        if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(reqCid) && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(tid)) {
-          void tryGuardJson(`/api/energy/customers/${encodeURIComponent(reqCid)}/default-scene`, {
+        if (!is2d && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(effCid) && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(tid)) {
+          void tryGuardJson(`/api/energy/customers/${encodeURIComponent(effCid)}/default-scene`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ topologyId: tid }),
           });
         }
-        return jsonResponse({ ok: true, customerId: reqCid, topologyId: tid });
+        const row3d = seed.dashboards[tid];
+        const row2d = hmiMap[tid];
+        return jsonResponse({
+          ok: true,
+          customerId: reqCid,
+          topologyId: tid,
+          screenKind: is2d ? "2d" : "3d",
+          name: row2d?.name || row3d?.title || null,
+        });
       }
     }
 
@@ -1866,18 +2495,131 @@
       });
     }
 
-    // 6. Scope Options, Topologies List, Create & Delete
+    // 6. Visible Sites, Site Devices, Asset Relations, Scope Options, Topologies List, Create & Delete
+    if (p === "/api/energy/visible-sites" && method === "GET") {
+      await ensureLivePlatformTopologySynced(seed);
+      const remote = await tryGuardJson("/api/energy/visible-sites");
+      if (remote && Array.isArray(remote.assets) && remote.assets.length > 0) {
+        return jsonResponse(remote);
+      }
+      const siteAssets = (seed.assets || [])
+        .filter((a) => a.type === "综合能源园区" || a.type === "site")
+        .map((a) => ({
+          id: { entityType: "ASSET", id: a.id },
+          name: a.name,
+          label: a.label || a.name,
+          type: a.type,
+          energyIsSite: true,
+        }));
+      return jsonResponse({ restricted: false, assets: siteAssets });
+    }
+
+    if (p === "/api/energy/site-devices" && method === "GET") {
+      await ensureLivePlatformTopologySynced(seed);
+      const sid = u.searchParams.get("siteId") || "asset-park-001";
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(sid)) {
+        const remote = await tryGuardJson(`${p}${u.search}`);
+        if (remote && Array.isArray(remote.data)) return jsonResponse(remote);
+      }
+      const scoped = await resolveScopedDevicesForScope(seed, { siteId: sid, rootAssetId: sid });
+      const data = scoped.map((d) => ({
+        id: d.id,
+        name: d.name,
+        label: d.label || d.name,
+        type: d.type || "DEVICE",
+      }));
+      return jsonResponse({
+        siteId: sid,
+        data,
+        totalElements: data.length,
+        hasNext: false,
+        truncated: false,
+      });
+    }
+
+    if (p === "/api/energy/scoped-assets" && method === "GET") {
+      await ensureLivePlatformTopologySynced(seed);
+      const sid = u.searchParams.get("siteId") || "asset-park-001";
+      const gid = u.searchParams.get("groupId") || sid;
+      const vk = u.searchParams.get("viewType") || "space";
+      const assets = await resolveScopedAssetsForScope(seed, {
+        siteId: sid,
+        groupKind: vk,
+        rootAssetId: gid,
+      });
+      return jsonResponse({
+        siteId: sid,
+        groupId: gid,
+        data: assets,
+      });
+    }
+
+    const relFromAssetMatch = /^\/api\/relations\/info\/from\/ASSET\/([^/]+)$/.exec(p);
+    if (relFromAssetMatch && method === "GET") {
+      const aid = decodeURIComponent(relFromAssetMatch[1]);
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(aid)) {
+        const remote = await tryGuardJson(p);
+        if (Array.isArray(remote)) return jsonResponse(remote);
+      }
+      await ensureLivePlatformTopologySynced(seed);
+      const seedCustId = aid.includes("002") || aid.includes("sx5h") ? "customer-002" : "customer-001";
+      const defaultSid = seedCustId === "customer-002" ? "asset-park-002" : "asset-park-001";
+      const childAssetEdges = (seed.relations || [])
+        .filter((r) => r.relation_type === "Contains" && r.from_type === "ASSET" && r.from_id === aid && r.to_type === "ASSET")
+        .map((r) => ({
+          type: "Contains",
+          to: { entityType: "ASSET", id: r.to_id },
+        }));
+      const scoped = await resolveScopedDevicesForScope(seed, {
+        customerId: seedCustId,
+        siteId: defaultSid,
+        rootAssetId: aid,
+      });
+      const devEdges = scoped.map((d) => ({
+        type: "Contains",
+        to: { entityType: "DEVICE", id: d.id },
+      }));
+      return jsonResponse([...childAssetEdges, ...devEdges]);
+    }
+
     if (p === "/api/energy/topologies/scope-options" && method === "GET") {
+      await ensureLivePlatformTopologySynced(seed);
       const sid = u.searchParams.get("siteId") || "asset-park-001";
       const vk = u.searchParams.get("viewType") || "space";
-      const isSx = sid.includes("002");
-      const options = vk === "area"
-        ? [{ id: sid, name: isSx ? "山西省第五人民医院 · 全院区总览" : "天骄科技园 · 园区总览", label: "全区", recommendedTemplateId: "tpl-sx5h-campus" }]
-        : [
-            { id: isSx ? "asset-hvac-002" : "asset-hvac-001", name: isSx ? "10号楼地下冷热源机房" : "风冷热泵冷热机柜组 (9台开利30RQ)", label: "冷热源机房", recommendedTemplateId: "tpl-chiller-unit" },
-            { id: isSx ? "asset-ess-002" : "asset-ess-001", name: "板式换热与水力输配站", label: "水力输配站", recommendedTemplateId: "tpl-chiller-unit" },
-          ];
-      return jsonResponse({ siteId: sid, viewType: vk, options });
+      const guardSid = resolveGuardSiteIdForScope(seed, sid);
+      if (guardSid && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(sid)) {
+        const remote = await tryGuardJson(`/api/energy/topologies/scope-options?siteId=${encodeURIComponent(guardSid)}&viewType=${encodeURIComponent(vk)}`);
+        if (remote && Array.isArray(remote.options) && remote.options.length > 0) {
+          return jsonResponse({
+            ...remote,
+            options: remote.options.map((o) => ({
+              ...o,
+              label: o.label || o.name,
+              recommendedTemplateId: vk === "area" ? "tpl-sx5h-campus" : "tpl-chiller-unit",
+            })),
+          });
+        }
+      }
+      const idx = buildSiteAssetSceneIndex(seed, sid, null);
+      const bucket = idx.groupsByKind?.[vk] || idx.groupsByKind?.space || { groups: [] };
+      const options = await Promise.all(
+        (bucket.groups || []).map(async (g) => {
+          const gDevs = await resolveScopedDevicesForScope(seed, {
+            siteId: idx.siteId,
+            groupKind: vk,
+            rootAssetId: g.assetId,
+          });
+          const cnt = gDevs.length;
+          return {
+            id: g.assetId,
+            name: cnt > 0 ? `${g.label}（${cnt}台）` : g.label,
+            label: g.label,
+            deviceCount: cnt,
+            recommendedTemplateId: g.recommendedTemplateId || (vk === "area" ? "tpl-sx5h-campus" : "tpl-chiller-unit"),
+          };
+        })
+      );
+      return jsonResponse({ siteId: sid, siteName: idx.siteLabel, viewType: vk, dimension: true, options });
     }
 
     if (p === "/api/energy/topologies" && method === "GET") {
@@ -1886,7 +2628,7 @@
       const deletedSet = new Set(loadJsonLS("3dvisual.deletedDashIds.v1", []));
       const items3d = Object.values(seed.dashboards)
         .filter((d) => d.kind === "instance" && d.id !== TIANJIAO_OBSOLETE_CAMPUS_ID && !deletedSet.has(d.id) && d.screenKind !== "2d")
-        .filter((d) => !qCust || d.customer_id === qCust || resolveSeedCustomerAlias(d.customer_id) === resolveSeedCustomerAlias(qCust))
+        .filter((d) => !qCust || isSameCustomerBridge(d.customer_id, qCust))
         .map((d) => {
           const effCid = resolveEffectiveCustomerId(d.customer_id);
           d.customer_id = effCid;
@@ -1909,6 +2651,61 @@
         });
 
       const hmiMap = loadJsonLS("3dvisual.hmiScreens.v1", {});
+      const TIANJIAO_2D_ID = "hmi-tianjiao-heatpump-2d";
+      if (!deletedSet.has(TIANJIAO_2D_ID)) {
+        const effTjCid = resolveEffectiveCustomerId("customer-001");
+        if (!hmiMap[TIANJIAO_2D_ID]) {
+          try {
+            const [pRes, bRes] = await Promise.all([
+              nativeFetch(assetUrl("/seed/tianjiao-heatpump-2d.json")),
+              nativeFetch(assetUrl("/seed/tianjiao-heatpump-2d-bindings.json")),
+            ]);
+            if (pRes.ok) {
+              const tjProj = await pRes.json();
+              const tjBindDoc = bRes.ok
+                ? await bRes.json()
+                : { schemaVersion: "tb-scada/1.0", entityAliases: {}, symbolBindings: {} };
+              const liveTjDevs = liveCache.customerDevices[effTjCid] || [];
+              if (liveTjDevs.length > 0 && tjBindDoc?.entityAliases) {
+                for (let uIdx = 1; uIdx <= 9; uIdx++) {
+                  const aid = `alias_tj_hp_${uIdx}`;
+                  const hit = liveTjDevs.find((dv) => {
+                    const nm = `${dv.label || ""} ${dv.name || ""}`;
+                    return new RegExp(`(^|\\D)0?${uIdx}(#|号|台|\\b)`).test(nm) && /热泵|模块|30R|机组|chiller/i.test(nm);
+                  }) || liveTjDevs[uIdx - 1];
+                  if (hit?.id && tjBindDoc.entityAliases[aid]) {
+                    tjBindDoc.entityAliases[aid].filter = {
+                      type: "singleEntity",
+                      resolveMultiple: false,
+                      singleEntity: { entityType: "DEVICE", id: hit.id },
+                    };
+                  }
+                }
+              }
+              hmiMap[TIANJIAO_2D_ID] = {
+                id: TIANJIAO_2D_ID,
+                name: "天骄科技园 · 风冷热泵冷热机柜组（二维组态）",
+                customerId: effTjCid,
+                updatedTs: Date.now(),
+                canvas: { width: 1920, height: 1080 },
+                binding: {
+                  siteId: "asset-park-001",
+                  siteName: "天骄科技园",
+                  groupId: "asset-hvac-001",
+                  groupName: "风冷热泵冷热机柜组",
+                  viewType: "space",
+                },
+                project: tjProj,
+                bindingDocument: tjBindDoc,
+              };
+              saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
+            }
+          } catch (_) {}
+        } else if (hmiMap[TIANJIAO_2D_ID].customerId !== effTjCid) {
+          hmiMap[TIANJIAO_2D_ID].customerId = effTjCid;
+          saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
+        }
+      }
       const items2d = Object.values(hmiMap)
         .filter((rec) => rec && rec.id && !deletedSet.has(rec.id))
         .map((rec) => {
@@ -1931,7 +2728,7 @@
             boundElementCount: boundCnt,
             aliasCount: aliasCnt,
             sceneInstance: true,
-            templateId: "2D · JSON 组态工程",
+            templateId: "二维组态",
             sourceTemplateRevision: 1,
             latestTemplateRevision: 1,
             templateUpgradeAvailable: false,
@@ -1939,7 +2736,7 @@
             updatedTime: rec.updatedTs || Date.now(),
           };
         })
-        .filter((item) => !qCust || item.customerId === qCust || resolveSeedCustomerAlias(item.customerId) === resolveSeedCustomerAlias(qCust));
+        .filter((item) => !qCust || isSameCustomerBridge(item.customerId, qCust));
 
       const items = [...items3d, ...items2d];
       return jsonResponse({ items, data: items });
@@ -1954,7 +2751,7 @@
       if (body.screenKind === "2d") {
         const title = String(body.name || body.title || "新建二维工艺组态大屏").trim();
         let newId = body.id || `hmi-${Date.now().toString(36)}`;
-        const blank2dProject = {
+        const starter2dProject = {
           version: "1.0.0",
           canvas: { width: 1920, height: 1080, presetId: "1920x1080" },
           devices: [],
@@ -1964,7 +2761,7 @@
           groups: [],
           layerOrder: [],
         };
-        const rawProj = body.hmiProject && typeof body.hmiProject === "object" ? body.hmiProject : blank2dProject;
+        const rawProj = body.hmiProject && typeof body.hmiProject === "object" ? body.hmiProject : starter2dProject;
         const canvasDim = rawProj.canvas && Number(rawProj.canvas.width) > 0
           ? { width: Number(rawProj.canvas.width), height: Number(rawProj.canvas.height || 1080) }
           : { width: 1920, height: 1080 };
@@ -1976,17 +2773,23 @@
           viewType: body.viewType || body.groupKind || "area",
         };
 
-        // 自动从该客户/场站真实 Guard 设备生成初始 EntityAliases 别名池
-        const custDevs = liveCache.customerDevices[effCid] || [];
+        // 严格按所选「场站 + 分组类型 + 具体分组」生成初始实体别名池
+        const scoped2dDevs = await resolveScopedDevicesForScope(seed, {
+          customerId: effCid,
+          siteId: bindingMeta.siteId,
+          groupKind: bindingMeta.viewType,
+          rootAssetId: bindingMeta.groupId || bindingMeta.siteId,
+        });
         const autoAliases = {};
-        custDevs.forEach((dv, idx) => {
+        scoped2dDevs.forEach((dv, idx) => {
           if (!dv || !dv.id) return;
           const aid = `alias_${idx + 1}`;
           autoAliases[aid] = {
             id: aid,
-            alias: dv.label || dv.name || `设备 #${idx + 1}`,
+            alias: dv.displayName || dv.label || dv.name || `${idx + 1}# 设备`,
             filter: {
               type: "singleEntity",
+              resolveMultiple: false,
               singleEntity: { entityType: "DEVICE", id: dv.id },
             },
           };
@@ -2051,7 +2854,7 @@
         });
       }
 
-      // === 分支 B：新建 3D 数字孪生大屏 ===
+      // === 分支 B：新建 3D 数字孪生大屏（严格限定在所选场站+分组类型+具体分组设备范围） ===
       const tplId = body.templateId || "tpl-chiller-unit";
       const tpl = seed.dashboards[tplId] || seed.dashboards["tpl-chiller-unit"];
       const clonedCfg = JSON.parse(JSON.stringify(tpl.configuration));
@@ -2065,15 +2868,86 @@
         clonedCfg.scene3d.scenes[0].modelUrl = pickedScene.modelUrl;
         clonedCfg.scene3d.scenes[0].modelType = pickedScene.modelType || "glb";
       }
-      clonedCfg.meta = { ...(clonedCfg.meta || {}), id: newId, name: title, kind: "instance", screenKind: "3d", readonly: false, customerId: effCid, sourceTemplateId: tplId };
+      const chosenSiteId = body.siteId || "asset-park-001";
+      const chosenGroupKind = body.groupKind || "space";
+      const chosenRootId = (Array.isArray(body.roots) && body.roots[0]) || body.rootAssetId || chosenSiteId;
+      const chosenRegionLabel = body.regionLabel || "";
+
+      const scoped3dDevs = await resolveScopedDevicesForScope(seed, {
+        customerId: effCid,
+        siteId: chosenSiteId,
+        groupKind: chosenGroupKind,
+        rootAssetId: chosenRootId,
+      });
+
+      const scopedRoleBindings = {};
+      const scopedAliases = {};
+      scoped3dDevs.forEach((dv, idx) => {
+        const rk = dv.roleKey || classifyGuardDeviceRole(dv);
+        (scopedRoleBindings[rk] ||= []).push(dv.id);
+        const aid = `alias_${idx + 1}`;
+        scopedAliases[aid] = {
+          id: aid,
+          alias: dv.displayName || dv.label || dv.name || `${idx + 1}# 设备`,
+          filter: {
+            type: "singleEntity",
+            singleEntity: { entityType: "DEVICE", id: dv.id },
+          },
+        };
+      });
+
+      clonedCfg.meta = {
+        ...(clonedCfg.meta || {}),
+        id: newId,
+        name: title,
+        kind: "instance",
+        screenKind: "3d",
+        readonly: false,
+        customerId: effCid,
+        sourceTemplateId: tplId,
+      };
       clonedCfg.scope = {
         ...(clonedCfg.scope || {}),
-        siteId: body.siteId || "asset-park-001",
+        siteId: chosenSiteId,
         siteName: body.siteName || "",
-        rootAssetId: (Array.isArray(body.roots) && body.roots[0]) || body.rootAssetId || body.siteId || "asset-hvac-001",
-        groupKind: body.groupKind || "space",
-        regionLabel: body.regionLabel || "冷热源机房",
+        rootAssetId: chosenRootId,
+        groupKind: chosenGroupKind,
+        regionLabel: chosenRegionLabel,
       };
+      clonedCfg.ngxTopologyMeta = {
+        ...(clonedCfg.ngxTopologyMeta || {}),
+        siteId: chosenSiteId,
+        siteName: body.siteName || "",
+        groupKind: chosenGroupKind,
+        viewType: chosenGroupKind,
+        roots: [chosenRootId],
+        regionLabel: chosenRegionLabel,
+        sourceTemplateRevision: Number(tpl.revision || 1),
+        scopedStrict: true,
+      };
+      clonedCfg.entityAliases = scopedAliases;
+      clonedCfg.dataSources = {
+        ...(clonedCfg.dataSources || {}),
+        roleBindings: scopedRoleBindings,
+        realBindings: scoped3dDevs.map((dv) => ({
+          entityType: "DEVICE",
+          entityId: dv.id,
+          keys: Object.keys(seed.tsLatest?.[dv.seedFallbackKey] || seed.tsLatest?.[dv.id] || {}),
+        })),
+      };
+      const hpList = scoped3dDevs.filter((d) => (d.roleKey || classifyGuardDeviceRole(d)) === "heat_pump_units");
+      clonedCfg.objectBindings = (hpList.length ? hpList : scoped3dDevs).slice(0, 9).map((dv, idx) => ({
+        nodeName: String(idx + 1),
+        label: dv.displayName || dv.label || dv.name,
+        action: "role_drawer",
+        hmiRole: dv.roleKey || classifyGuardDeviceRole(dv),
+        hmiIndex: idx,
+        entityAliasId: `alias_${scoped3dDevs.findIndex((x) => x.id === dv.id) + 1}`,
+        entityType: "DEVICE",
+        entityId: dv.id,
+        hex: "#38bdf8",
+      }));
+
       seed.dashboards[newId] = {
         id: newId,
         tenant_id: "tenant-001",
@@ -2088,8 +2962,15 @@
         configuration: clonedCfg,
       };
       persistDashRow(seed, newId);
-      const boundCount = (liveCache.customerDevices[effCid] || []).length || 9;
-      return jsonResponse({ id: newId, name: title, title, screenKind: "3d", customerId: effCid, auto_bind_report: { boundDeviceCount: boundCount } });
+      const boundCount = scoped3dDevs.length;
+      return jsonResponse({
+        id: newId,
+        name: title,
+        title,
+        screenKind: "3d",
+        customerId: effCid,
+        auto_bind_report: { boundDeviceCount: boundCount, aliasCount: boundCount },
+      });
     }
 
     const updTopoMatch = /^\/api\/energy\/topologies\/([^/]+)$/.exec(p);
@@ -2134,8 +3015,10 @@
       const rawDid = decodeURIComponent(delTopoMatch[1]);
       const did = canonicalDashId(rawDid);
       delete seed.dashboards[did];
+      delete seed.dashboards[rawDid];
       const map = loadJsonLS("3dvisual.savedConfigs.v1", {});
       delete map[did];
+      delete map[rawDid];
       saveJsonLS("3dvisual.savedConfigs.v1", map);
       const hmiMap = loadJsonLS("3dvisual.hmiScreens.v1", {});
       const had2d = Boolean(hmiMap[rawDid] || hmiMap[did]);
@@ -2145,10 +3028,20 @@
       if (had2d && liveCache.ready && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(rawDid)) {
         void tryGuardJson(`/api/asset/${encodeURIComponent(rawDid)}`, { method: "DELETE" });
       }
+      const lsDefs = loadJsonLS("3dvisual.defaultScenes.v1", {});
+      let defsDirty = false;
+      for (const [ck, cv] of Object.entries(lsDefs)) {
+        if (cv === rawDid || cv === did) {
+          delete lsDefs[ck];
+          defsDirty = true;
+        }
+      }
+      if (defsDirty) saveJsonLS("3dvisual.defaultScenes.v1", lsDefs);
       const delList = loadJsonLS("3dvisual.deletedDashIds.v1", []);
       if (!delList.includes(did)) delList.push(did);
+      if (!delList.includes(rawDid)) delList.push(rawDid);
       saveJsonLS("3dvisual.deletedDashIds.v1", delList);
-      return jsonResponse({ ok: true, id: did });
+      return jsonResponse({ ok: true, id: rawDid });
     }
 
     // 7. Topology Config, Runtime Context, Upgrade Check & Sync Template
@@ -2289,7 +3182,7 @@
         const hmiMapForPeers = loadJsonLS("3dvisual.hmiScreens.v1", {});
         const peers2d = Object.values(hmiMapForPeers)
           .filter((rec) => rec && rec.id && (!row.customer_id || !rec.customerId || resolveEffectiveCustomerId(rec.customerId) === resolveEffectiveCustomerId(row.customer_id)))
-          .map((rec) => ({ id: rec.id, title: `[2D 组态] ${rec.name || rec.id}`, screenKind: "2d" }));
+          .map((rec) => ({ id: rec.id, title: `【二维】${rec.name || rec.id}`, screenKind: "2d" }));
         const peers = [...peers3d, ...peers2d];
         return jsonResponse({
           topologyId: did,
@@ -2299,14 +3192,16 @@
           entityAliases: cfg.entityAliases || {},
           bindings: cfg.objectBindings || [],
           availableTargets: peers,
-          availableDevices: ctx?.guardPlatformDevices || [],
+          availableDevices: ctx?.scopedDevices || ctx?.guardPlatformDevices || [],
+          availableAssets: ctx?.scopedAssets || [],
+          scopeSummary: ctx?.scopeSummary || null,
           availableRoles: [
-            { role: "heat_pump_units", label: "风冷热泵主机群 (heat_pump_units)" },
-            { role: "circulation_pumps", label: "冷冻/采暖循环水泵 (circulation_pumps)" },
-            { role: "inlet_meter", label: "总进线电能表 (inlet_meter)" },
-            { role: "motorized_valves", label: "电动调节水阀 (motorized_valves)" },
-            { role: "plc_controllers", label: "群控 PLC 控制柜 (plc_controllers)" },
-            { role: "edge_gateways", label: "边缘采集网关 (edge_gateways)" },
+            { role: "heat_pump_units", label: "风冷热泵主机" },
+            { role: "circulation_pumps", label: "循环水泵" },
+            { role: "inlet_meter", label: "进线电能表" },
+            { role: "motorized_valves", label: "电动调节阀" },
+            { role: "plc_controllers", label: "群控控制柜" },
+            { role: "edge_gateways", label: "边缘网关" },
           ],
           inspection: seed.assetManifests?.[modelKey] || null,
         });
@@ -3070,24 +3965,74 @@
       });
     }
 
-    // 12. Alarms, Manual §18 Fault Simulation (query params + body!) & Guard RPC
+    // 12. Alarms (strictly scoped by topologyId or siteId+groupId), Manual §18 Fault Simulation & Guard RPC
     if (p === "/api/alarms" && method === "GET") {
-      const realAlarms = await tryGuardJson("/api/alarms?pageSize=12&page=0");
+      await ensureLivePlatformTopologySynced(seed);
+      const limit = Math.max(1, Math.min(50, Number(u.searchParams.get("limit") || 12)));
+      const topologyId = (u.searchParams.get("topologyId") || "").trim();
+      const siteIdParam = (u.searchParams.get("siteId") || "").trim();
+      const groupIdParam = (u.searchParams.get("groupId") || "").trim();
+      const viewTypeParam = (u.searchParams.get("viewType") || "space").trim();
+
+      const realAlarms = await tryGuardJson("/api/alarms?pageSize=20&page=0");
       const simAlarms = loadJsonLS("3dvisual.simAlarms.v1", null);
-      if (Array.isArray(simAlarms) && simAlarms.length > 0) return jsonResponse(normalizeAlarmList(simAlarms, seed));
-      if (Array.isArray(realAlarms?.data) && realAlarms.data.length > 0) return jsonResponse(normalizeAlarmList(realAlarms.data, seed));
-      return jsonResponse(normalizeAlarmList(seed.alarms || [], seed));
+      const rawMerged = [
+        ...(Array.isArray(simAlarms) ? simAlarms : []),
+        ...(Array.isArray(realAlarms?.data) ? realAlarms.data : []),
+        ...(Array.isArray(seed.alarms) ? seed.alarms : []),
+      ];
+      const deduped = [];
+      const seenIds = new Set();
+      for (const item of rawMerged) {
+        const idKey = typeof item?.id === "string" ? item.id : item?.id?.id;
+        if (idKey && seenIds.has(idKey)) continue;
+        if (idKey) seenIds.add(idKey);
+        deduped.push(item);
+      }
+
+      if (topologyId || siteIdParam) {
+        const scopedRes = await resolveScopedAlarmsForScope(seed, deduped, {
+          topologyId,
+          siteId: siteIdParam || undefined,
+          groupKind: viewTypeParam,
+          rootAssetId: groupIdParam || siteIdParam || undefined,
+        });
+        return jsonResponse(scopedRes.alarms.slice(0, limit));
+      }
+      return jsonResponse(normalizeAlarmList(deduped, seed).slice(0, limit));
     }
 
     if (p === "/api/alarm/simulate" && method === "POST") {
-      const body = parseBody();
+      await ensureLivePlatformTopologySynced(seed);
+      const body = parseBody() || {};
       const code = String(u.searchParams.get("code") || body.fault_code || body.code || "SW754").toUpperCase();
-      const devId = u.searchParams.get("deviceId") || body.device_id || body.deviceId || "dev-chiller-001";
+      const topologyId = String(u.searchParams.get("topologyId") || body.topologyId || "").trim();
+      const siteIdParam = String(u.searchParams.get("siteId") || body.siteId || "").trim();
+      const groupIdParam = String(u.searchParams.get("groupId") || body.groupId || "").trim();
+      let devId = u.searchParams.get("deviceId") || body.device_id || body.deviceId || "";
+      let devLabel = "";
+
+      if (topologyId || siteIdParam) {
+        const scopedRes = await resolveScopedAlarmsForScope(seed, [], {
+          topologyId: topologyId || undefined,
+          siteId: siteIdParam || undefined,
+          rootAssetId: groupIdParam || siteIdParam || undefined,
+        });
+        const scopedDevs = scopedRes.scopedDevices || [];
+        if (!devId || !scopedDevs.some((d) => d.id === devId)) {
+          devId = scopedDevs[0]?.id || devId || "dev-chiller-001";
+        }
+        const matched = scopedDevs.find((d) => d.id === devId);
+        if (matched) devLabel = matched.displayName || matched.label || matched.name || "";
+      }
+      if (!devId) devId = "dev-chiller-001";
+
       const fc = seed.alarmCatalog?.[code] || { code, name: `手册故障 ${code}`, severity: "CRITICAL", category: "保护跳闸" };
       const msg = [fc.cause, fc.reset].filter(Boolean).join(" · ") || `${code} 机组保护告警`;
       const newAlarm = normalizeAlarmList([{
         id: `alm-sim-${Date.now()}`,
         originator_id: devId,
+        originatorName: devLabel || undefined,
         originator: { entityType: "DEVICE", id: devId },
         type: `${code} · ${fc.name || "机组故障告警"}`,
         severity: fc.severity || "CRITICAL",
@@ -3096,10 +4041,16 @@
         details: { faultCode: code, description: msg, message: msg },
       }], seed)[0];
       const cur = normalizeAlarmList(loadJsonLS("3dvisual.simAlarms.v1", seed.alarms || []), seed);
-      const next = [newAlarm, ...cur.slice(0, 10)];
+      const next = [newAlarm, ...cur.slice(0, 12)];
       saveJsonLS("3dvisual.simAlarms.v1", next);
       if (window.__TB_APPLY_SIM_FAULT) window.__TB_APPLY_SIM_FAULT(code, devId);
-      return jsonResponse({ ok: true, alarm: newAlarm });
+      return jsonResponse({
+        ok: true,
+        code,
+        originatorId: devId,
+        originatorName: newAlarm.originatorName || devLabel || devId,
+        alarm: newAlarm,
+      });
     }
 
     const alarmActionMatch = /^\/api\/alarm\/([^/]+)\/(ack|clear)$/.exec(p);

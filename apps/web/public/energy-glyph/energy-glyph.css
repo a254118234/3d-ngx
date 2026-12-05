@@ -1,13 +1,13 @@
 /* EnergyGlyph 1.0 — mask-based, font-like usage */
 .eg {
   display: inline-block;
-  width: 1em;
-  height: 1em;
+  width: 1.32em;
+  height: 1.32em;
   flex: none;
   background-color: currentColor;
   -webkit-mask: var(--eg-icon) center / contain no-repeat;
   mask: var(--eg-icon) center / contain no-repeat;
-  vertical-align: -0.125em;
+  vertical-align: -0.24em;
 }
 .eg-centrifugal-chiller { --eg-icon: url("./icons/eg-centrifugal-chiller.svg"); }
 .eg-screw-chiller { --eg-icon: url("./icons/eg-screw-chiller.svg"); }

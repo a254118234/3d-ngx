@@ -9,6 +9,7 @@ import { LoginPage } from "../pages/login/LoginPage";
 import { SelectCustomerPage } from "../pages/entry/SelectCustomerPage";
 import { CustomerScenesPage } from "../pages/entry/CustomerScenesPage";
 import { TemplatesPage } from "../pages/templates/TemplatesPage";
+import { HmiBootTransitionOverlay } from "../features/hmi-editor/components/HmiBootTransitionOverlay";
 import { DefaultRuntimePage } from "../pages/entry/DefaultRuntimePage";
 import { AppErrorPage } from "./AppErrorPage";
 
@@ -83,7 +84,7 @@ export const appRouteObjects: RouteObject[] = [
         /* 2D 工艺组态纯净运行态大屏（支持租户管理员与客户运维员访问） */
         path: "digital-twin/hmi/:hmiId",
         element: (
-          <Suspense fallback={null}>
+          <Suspense fallback={<HmiBootTransitionOverlay booting />}>
             <HmiEditorPage forceRuntime />
           </Suspense>
         ),
@@ -101,7 +102,7 @@ export const appRouteObjects: RouteObject[] = [
         path: "studio/hmi/:hmiId?",
         element: (
           <RequireTenant>
-            <Suspense fallback={null}>
+            <Suspense fallback={<HmiBootTransitionOverlay booting />}>
               <HmiEditorPage />
             </Suspense>
           </RequireTenant>
