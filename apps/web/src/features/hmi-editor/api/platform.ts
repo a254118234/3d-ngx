@@ -275,3 +275,155 @@ export async function filterDevicesByGroup(
   );
   return candidates.filter((device) => ids.has(device.id));
 }
+
+export interface TbMeasurePoint {
+  deviceField: string;
+  standardField?: string;
+  standardName?: string;
+  unit?: string;
+  code?: string;
+}
+
+/**
+ * 动态发现目标实体的可选 DataKeys（严格对齐 ThingsBoard DataKey 候选发现逻辑）：
+ *   1) 设备 `SERVER_SCOPE` 的 `measurePoints` 快照（来自厂商型号 `vendorKeys` 与标准字典，含中文名与单位）；
+ *   2) 实体已上报的实时时序键 `/keys/timeseries`；
+ *   3) 实体服务端属性键 `/keys/attributes/SERVER_SCOPE`（如场站装机容量）。
+ */
+export async function fetchEntityAvailableDataKeys(
+  auth: AuthHeadersConfig,
+  entityType: "DEVICE" | "ASSET",
+  entityId: string,
+): Promise<Array<{ name: string; label: string; units?: string; type: "timeseries" | "attribute" }>> {
+  const out = new Map<string, { name: string; label: string; units?: string; type: "timeseries" | "attribute" }>();
+
+  try {
+    const attrs = await getJson<Array<{ key: string; value: unknown }>>(
+      `/api/plugins/telemetry/${entityType}/${entityId}/values/attributes/SERVER_SCOPE?keys=measurePoints`,
+      auth,
+    );
+    const mpRow = attrs.find((r) => r.key === "measurePoints");
+    let rawMp = mpRow?.value;
+    if (typeof rawMp === "string") {
+      try {
+        rawMp = JSON.parse(rawMp);
+      } catch {
+        rawMp = null;
+      }
+    }
+    if (Array.isArray(rawMp)) {
+      for (const item of rawMp as TbMeasurePoint[]) {
+        const key = (item.deviceField || item.standardField || "").trim();
+        if (!key) continue;
+        out.set(`ts:${key}`, {
+          name: key,
+          label: item.standardName || key,
+          ...(item.unit ? { units: item.unit } : {}),
+          type: "timeseries",
+        });
+      }
+    }
+  } catch {
+    /* 无 measurePoints 时继续探测实时键 */
+  }
+
+  try {
+    const tsKeys = await getJson<string[]>(
+      `/api/plugins/telemetry/${entityType}/${entityId}/keys/timeseries`,
+      auth,
+    );
+    for (const key of tsKeys ?? []) {
+      if (!key || out.has(`ts:${key}`)) continue;
+      out.set(`ts:${key}`, { name: key, label: key, type: "timeseries" });
+    }
+  } catch {
+    /* ignore */
+  }
+
+  if (entityType === "ASSET") {
+    try {
+      const attrKeys = await getJson<string[]>(
+        `/api/plugins/telemetry/ASSET/${entityId}/keys/attributes/SERVER_SCOPE`,
+        auth,
+      );
+      for (const key of attrKeys ?? []) {
+        if (!key || key === "hmiProject" || key === "hmiBindings") continue;
+        out.set(`attr:${key}`, { name: key, label: key, type: "attribute" });
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  return Array.from(out.values());
+}
+
+/** 拉取一批实体最新的 timeseries 与 SERVER_SCOPE attribute 快照（供 WS 初值兜底与属性读取） */
+export async function fetchEntitiesLatestSnapshot(
+  auth: AuthHeadersConfig,
+  targets: Array<{ entityType: "DEVICE" | "ASSET"; id: string; tsKeys: string[]; attrKeys: string[] }>,
+): Promise<Record<string, Record<string, string | number | boolean>>> {
+  const result: Record<string, Record<string, string | number | boolean>> = {};
+  await Promise.all(
+    targets.map(async (target) => {
+      const bucket: Record<string, string | number | boolean> = {};
+      if (target.tsKeys.length > 0) {
+        try {
+          const q = `?keys=${encodeURIComponent(Array.from(new Set(target.tsKeys)).join(","))}`;
+          const rows = await getJson<Record<string, Array<{ ts: number; value: string | number | boolean }>>>(
+            `/api/plugins/telemetry/${target.entityType}/${target.id}/values/timeseries${q}`,
+            auth,
+          );
+          for (const [k, arr] of Object.entries(rows ?? {})) {
+            const latest = Array.isArray(arr) ? arr[0]?.value : undefined;
+            if (latest !== undefined && latest !== null) bucket[k] = latest;
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+      if (target.attrKeys.length > 0) {
+        try {
+          const q = `?keys=${encodeURIComponent(Array.from(new Set(target.attrKeys)).join(","))}`;
+          const rows = await getJson<Array<{ key: string; value: unknown }>>(
+            `/api/plugins/telemetry/${target.entityType}/${target.id}/values/attributes/SERVER_SCOPE${q}`,
+            auth,
+          );
+          for (const row of rows ?? []) {
+            if (
+              typeof row.value === "string" ||
+              typeof row.value === "number" ||
+              typeof row.value === "boolean"
+            ) {
+              bucket[row.key] = row.value;
+            }
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+      result[target.id] = bucket;
+    }),
+  );
+  return result;
+}
+
+/** 按 ThingsBoard 标准 RPC 通道向目标设备（含网关代理子设备）下发控制指令 */
+export async function executeTbDeviceRpc(
+  auth: AuthHeadersConfig,
+  deviceId: string,
+  method: string,
+  params: Record<string, unknown> = {},
+  timeout = 5000,
+): Promise<void> {
+  const res = await fetch(`/api/plugins/rpc/oneway/${deviceId}`, {
+    method: "POST",
+    headers: headers(auth),
+    body: JSON.stringify({ method, params, timeout }),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`RPC 下发失败 HTTP ${res.status}${text ? `: ${text.slice(0, 160)}` : ""}`);
+  }
+}
+

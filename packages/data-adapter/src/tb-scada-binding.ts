@@ -1,0 +1,472 @@
+/**
+ * ThingsBoard 4.4 标准 SCADA / Widget 实体别名与测点行为绑定契约（2D 工艺组态 & 3D 数字孪生共用）。
+ *
+ * 严格对齐 `iot-rule-engine/ui-ngx` 原生模型：
+ *   - `alias.models.ts`：`EntityAlias` + `AliasFilterType`（singleEntity / entityList / relationsQuery / deviceType）
+ *   - `widget.models.ts`：`TargetDevice`（type: 'device' | 'entity', deviceId, entityAliasId）+ `DataKey`
+ *   - `action-widget-settings.models.ts`：`GetValueAction` / `GetValueSettings` / `SetValueAction` / `SetValueSettings`
+ *   - `scada-symbol.models.ts`：`ScadaSymbolBehavior`（state / warning / critical / controlAction）
+ *
+ * 设计目标：
+ *   1) 避免自造私有绑定轮子：2D 图元与 3D 节点统一通过 `TargetDevice`（直指设备或引用 `EntityAlias`）+ `DataKey[]` + `Behavior` 取数与控车；
+ *   2) 模板可迁移：换场站或换硬件 UUID 时，只需改顶层 `entityAliases`，无需逐个修改画布图元；
+ *   3) 零侵入工程线格式：2D 侧持久化在 `hmi_project` 资产的 `SERVER_SCOPE` 属性 `hmiBindings`，不污染 `hmiProject` 导出 JSON。
+ */
+
+import type {
+  ActionMapping,
+  AttributeScope,
+  DeviceBinding,
+  SceneDataSource,
+  TelemetryMapping,
+} from "@idt/shared-types";
+
+export type TbEntityType = "DEVICE" | "ASSET" | "CUSTOMER" | "TENANT";
+
+export type TbAliasFilterType =
+  | "singleEntity"
+  | "entityList"
+  | "relationsQuery"
+  | "deviceType";
+
+export interface TbEntityRef {
+  entityType: TbEntityType;
+  id: string;
+}
+
+export interface TbRelationFilter {
+  relationType?: string;
+  entityTypes?: TbEntityType[];
+}
+
+export interface TbEntityAliasFilter {
+  type: TbAliasFilterType;
+  resolveMultiple?: boolean;
+  /** type === 'singleEntity' */
+  singleEntity?: TbEntityRef;
+  /** type === 'entityList' */
+  entityType?: TbEntityType;
+  entityList?: string[];
+  /** type === 'relationsQuery' */
+  rootEntity?: TbEntityRef;
+  direction?: "FROM" | "TO";
+  maxLevel?: number;
+  filters?: TbRelationFilter[];
+  /** type === 'deviceType' */
+  deviceTypes?: string[];
+  deviceNameFilter?: string;
+}
+
+export interface TbEntityAlias {
+  id: string;
+  alias: string;
+  filter: TbEntityAliasFilter;
+  description?: string;
+}
+
+/** 对齐 ThingsBoard `TargetDevice` (`widget.models.ts:478`) */
+export type TbTargetDeviceType = "device" | "entity";
+
+export interface TbTargetDevice {
+  type: TbTargetDeviceType;
+  /** type === 'device' 时直接绑定设备 UUID */
+  deviceId?: string;
+  /** type === 'entity' 时引用顶层 EntityAlias ID */
+  entityAliasId?: string;
+  /** 缓存展示名称（离线/未解析时回显，不参与运行时寻址） */
+  label?: string;
+}
+
+/** 对齐 ThingsBoard `DataKeyType` & `DataKey` */
+export type TbDataKeyType = "timeseries" | "attribute" | "alarm" | "entityField";
+
+export type TbAggregationType = "NONE" | "AVG" | "SUM" | "MIN" | "MAX" | "COUNT";
+
+export interface TbDataKey {
+  /** 标准点位 key（如 water_out_temp / power_total / rated_cooling_capacity） */
+  name: string;
+  type: TbDataKeyType;
+  label: string;
+  units?: string;
+  decimals?: number;
+  scope?: AttributeScope;
+  aggregationType?: TbAggregationType;
+}
+
+/** 对齐 ThingsBoard `GetValueAction` (`action-widget-settings.models.ts`) */
+export type TbGetValueAction =
+  | "DO_NOTHING"
+  | "GET_TIME_SERIES"
+  | "GET_ATTRIBUTE"
+  | "GET_ALARM_STATUS"
+  | "EXECUTE_RPC";
+
+export interface TbGetValueSettings {
+  action: TbGetValueAction;
+  defaultValue?: string | number | boolean;
+  getTimeSeries?: { key: string };
+  getAttribute?: { key: string; scope?: AttributeScope | null };
+  executeRpc?: { method: string; requestTimeout?: number };
+  /** 匹配为激活/告警态的目标值或比较规则（缺省按开利/标准工业枚举自动判定） */
+  compareValue?: string | number | boolean;
+  operator?: "eq" | "ne" | "gt" | "gte" | "lt" | "lte";
+}
+
+/** 对齐 ThingsBoard `SetValueAction` (`action-widget-settings.models.ts`) */
+export type TbSetValueAction = "EXECUTE_RPC" | "SET_ATTRIBUTE" | "ADD_TIME_SERIES";
+
+export interface TbSetValueSettings {
+  action: TbSetValueAction;
+  actionLabel?: string;
+  executeRpc?: {
+    method: string;
+    requestTimeout?: number;
+    params?: Record<string, unknown>;
+  };
+  setAttribute?: {
+    key: string;
+    scope: "SERVER_SCOPE" | "SHARED_SCOPE";
+    value?: unknown;
+  };
+  putTimeSeries?: {
+    key: string;
+    value?: unknown;
+  };
+}
+
+/** 对齐 ThingsBoard SCADA Symbol 的 Behavior 四要素 */
+export interface TbScadaBehaviorConfig {
+  /** 运行状态来源（如 GET_TIME_SERIES sys_run_state） */
+  runningState?: TbGetValueSettings;
+  /** 警告状态来源（如 GET_TIME_SERIES sys_fault_level == 1） */
+  warningState?: TbGetValueSettings;
+  /** 严重故障状态来源（如 GET_TIME_SERIES sys_fault_level >= 2 或 alarm_code） */
+  criticalState?: TbGetValueSettings;
+  /** 控制下发动作（如 EXECUTE_RPC setSystemPower / resetAlarm） */
+  controlAction?: TbSetValueSettings;
+}
+
+export interface TbScadaSymbolBinding {
+  targetDevice: TbTargetDevice;
+  dataKeys: TbDataKey[];
+  behavior?: TbScadaBehaviorConfig;
+}
+
+export interface TbHmiBindingDocument {
+  schemaVersion: "tb-scada/1.0";
+  entityAliases: Record<string, TbEntityAlias>;
+  symbolBindings: Record<string, TbScadaSymbolBinding>;
+}
+
+export const EMPTY_TB_HMI_BINDING_DOC: TbHmiBindingDocument = {
+  schemaVersion: "tb-scada/1.0",
+  entityAliases: {},
+  symbolBindings: {},
+};
+
+export interface CandidatePlatformEntity {
+  id: string;
+  entityType: TbEntityType;
+  name: string;
+  label?: string;
+  type?: string;
+}
+
+export function isTargetDeviceValid(target?: TbTargetDevice | null): boolean {
+  if (!target || !target.type) return false;
+  if (target.type === "device") return Boolean(target.deviceId?.trim());
+  if (target.type === "entity") return Boolean(target.entityAliasId?.trim());
+  return false;
+}
+
+/** 解析 ThingsBoard EntityAlias 为匹配的平台实体列表 */
+export function resolveTbEntityAlias(
+  alias: TbEntityAlias | undefined,
+  candidates: CandidatePlatformEntity[],
+): CandidatePlatformEntity[] {
+  if (!alias?.filter) return [];
+  const f = alias.filter;
+  switch (f.type) {
+    case "singleEntity": {
+      const ref = f.singleEntity;
+      if (!ref?.id) return [];
+      const hit = candidates.find((c) => c.id === ref.id);
+      return hit
+        ? [hit]
+        : [{ id: ref.id, entityType: ref.entityType, name: alias.alias, label: alias.alias }];
+    }
+    case "entityList": {
+      const ids = new Set(f.entityList ?? []);
+      const hits = candidates.filter((c) => ids.has(c.id));
+      if (hits.length > 0) return hits;
+      return (f.entityList ?? []).map((id) => ({
+        id,
+        entityType: f.entityType ?? "DEVICE",
+        name: id,
+      }));
+    }
+    case "deviceType": {
+      const types = new Set((f.deviceTypes ?? []).map((t) => t.toLowerCase()));
+      const kw = (f.deviceNameFilter ?? "").trim().toLowerCase();
+      return candidates.filter((c) => {
+        if (c.entityType !== "DEVICE") return false;
+        if (types.size > 0 && !types.has((c.type ?? "").toLowerCase())) return false;
+        if (kw && !`${c.name} ${c.label ?? ""}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+    }
+    case "relationsQuery": {
+      const allowedTypes = new Set(
+        (f.filters ?? []).flatMap((flt) => flt.entityTypes ?? []),
+      );
+      return candidates.filter(
+        (c) => allowedTypes.size === 0 || allowedTypes.has(c.entityType),
+      );
+    }
+    default:
+      return [];
+  }
+}
+
+/** 解析图元的 TargetDevice → 唯一主实体（Device 或 Asset） */
+export function resolveTbTargetEntity(
+  target: TbTargetDevice | undefined,
+  aliases: Record<string, TbEntityAlias>,
+  candidates: CandidatePlatformEntity[] = [],
+): CandidatePlatformEntity | null {
+  if (!isTargetDeviceValid(target) || !target) return null;
+  if (target.type === "device" && target.deviceId) {
+    const id = target.deviceId.trim();
+    const hit = candidates.find((c) => c.id === id);
+    return (
+      hit ?? {
+        id,
+        entityType: "DEVICE",
+        name: target.label || id,
+        ...(target.label ? { label: target.label } : {}),
+      }
+    );
+  }
+  if (target.type === "entity" && target.entityAliasId) {
+    const alias = aliases[target.entityAliasId];
+    const resolved = resolveTbEntityAlias(alias, candidates);
+    return resolved[0] ?? null;
+  }
+  return null;
+}
+
+/** 校验并归一化从平台读取的 `hmiBindings` 文档（兼容早期扁平结构自动升级） */
+export function parseTbHmiBindingDocument(raw: unknown): TbHmiBindingDocument {
+  if (!raw || typeof raw !== "object") {
+    return { schemaVersion: "tb-scada/1.0", entityAliases: {}, symbolBindings: {} };
+  }
+  const obj = raw as Record<string, unknown>;
+  if (obj.schemaVersion === "tb-scada/1.0") {
+    const entityAliases =
+      obj.entityAliases && typeof obj.entityAliases === "object"
+        ? (obj.entityAliases as Record<string, TbEntityAlias>)
+        : {};
+    const symbolBindings =
+      obj.symbolBindings && typeof obj.symbolBindings === "object"
+        ? (obj.symbolBindings as Record<string, TbScadaSymbolBinding>)
+        : {};
+    return { schemaVersion: "tb-scada/1.0", entityAliases, symbolBindings };
+  }
+
+  // 兼容扁平 objectId -> { deviceId, deviceName, telemetryKey, ... } 自动迁移为 TB 标准结构
+  const symbolBindings: Record<string, TbScadaSymbolBinding> = {};
+  for (const [objectId, item] of Object.entries(obj)) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const deviceId = typeof rec.deviceId === "string" ? rec.deviceId.trim() : "";
+    if (!deviceId) continue;
+    const dataKeys: TbDataKey[] = [];
+    if (typeof rec.telemetryKey === "string" && rec.telemetryKey) {
+      dataKeys.push({
+        name: rec.telemetryKey,
+        type: "timeseries",
+        label: typeof rec.label === "string" ? rec.label : rec.telemetryKey,
+        ...(typeof rec.unit === "string" && rec.unit ? { units: rec.unit } : {}),
+        decimals: 1,
+      });
+    }
+    if (typeof rec.secondaryKey === "string" && rec.secondaryKey) {
+      dataKeys.push({
+        name: rec.secondaryKey,
+        type: "timeseries",
+        label: typeof rec.secondaryLabel === "string" ? rec.secondaryLabel : rec.secondaryKey,
+        ...(typeof rec.secondaryUnit === "string" && rec.secondaryUnit
+          ? { units: rec.secondaryUnit }
+          : {}),
+        decimals: 1,
+      });
+    }
+    const statusKey =
+      typeof rec.statusKey === "string" && rec.statusKey ? rec.statusKey : "sys_run_state";
+    symbolBindings[objectId] = {
+      targetDevice: {
+        type: "device",
+        deviceId,
+        ...(typeof rec.deviceName === "string" ? { label: rec.deviceName } : {}),
+      },
+      dataKeys,
+      behavior: {
+        runningState: { action: "GET_TIME_SERIES", getTimeSeries: { key: statusKey } },
+        warningState: {
+          action: "GET_TIME_SERIES",
+          getTimeSeries: { key: "sys_fault_level" },
+          operator: "eq",
+          compareValue: 1,
+        },
+        criticalState: {
+          action: "GET_TIME_SERIES",
+          getTimeSeries: { key: "sys_fault_level" },
+          operator: "gte",
+          compareValue: 2,
+        },
+      },
+    };
+  }
+  return { schemaVersion: "tb-scada/1.0", entityAliases: {}, symbolBindings };
+}
+
+/** 3D `SceneDataSource` ↔ ThingsBoard `TbEntityAlias` 双向无损桥接 */
+export function sceneDataSourceToTbAlias(ds: SceneDataSource): TbEntityAlias {
+  if (ds.kind === "device" && ds.deviceId) {
+    return {
+      id: ds.id,
+      alias: ds.name,
+      ...(ds.note ? { description: ds.note } : {}),
+      filter: {
+        type: "singleEntity",
+        resolveMultiple: false,
+        singleEntity: { entityType: "DEVICE", id: ds.deviceId },
+      },
+    };
+  }
+  if (ds.kind === "asset" && ds.assetId) {
+    return {
+      id: ds.id,
+      alias: ds.name,
+      ...(ds.note ? { description: ds.note } : {}),
+      filter: {
+        type: "singleEntity",
+        resolveMultiple: false,
+        singleEntity: { entityType: "ASSET", id: ds.assetId },
+      },
+    };
+  }
+  const rootId = ds.scope?.topologyId || ds.scope?.siteId || "";
+  return {
+    id: ds.id,
+    alias: ds.name,
+    ...(ds.note ? { description: ds.note } : {}),
+    filter: {
+      type: "relationsQuery",
+      resolveMultiple: true,
+      rootEntity: { entityType: "ASSET", id: rootId },
+      direction: "FROM",
+      maxLevel: 3,
+      filters: [{ relationType: "Contains", entityTypes: ["DEVICE"] }],
+    },
+  };
+}
+
+/** 3D `DeviceBinding` ↔ ThingsBoard `TbScadaSymbolBinding` 转换桥接 */
+export function deviceBindingToTbScada(binding: DeviceBinding): TbScadaSymbolBinding {
+  const targetId = binding.target?.entityId || binding.deviceId || "";
+  const isAsset = binding.target?.entityType === "ASSET";
+  const dataKeys: TbDataKey[] =
+    binding.points && binding.points.length > 0
+      ? binding.points
+          .filter((p) => p.source !== "derived")
+          .map((p) => ({
+            name: p.key,
+            type: p.source === "attribute" ? "attribute" : "timeseries",
+            label: p.slot,
+            ...(p.unit ? { units: p.unit } : {}),
+            ...(p.scope ? { scope: p.scope } : {}),
+            decimals: 1,
+          }))
+      : binding.telemetryMappings.map((m) => ({
+          name: m.telemetryKey,
+          type: isAsset ? "attribute" : "timeseries",
+          label: m.label || m.field,
+          ...(m.unit ? { units: m.unit } : {}),
+          decimals: 1,
+        }));
+
+  const stateKey = binding.statusMapping?.telemetryKey || "sys_run_state";
+  const rpcAction = binding.actionMappings.find((a) => a.commandId);
+  return {
+    targetDevice: {
+      type: "device",
+      deviceId: targetId,
+      label: binding.deviceName,
+    },
+    dataKeys,
+    behavior: {
+      runningState: {
+        action: isAsset ? "DO_NOTHING" : "GET_TIME_SERIES",
+        ...(isAsset ? {} : { getTimeSeries: { key: stateKey } }),
+      },
+      ...(rpcAction?.commandId
+        ? {
+            controlAction: {
+              action: "EXECUTE_RPC",
+              actionLabel: rpcAction.label,
+              executeRpc: {
+                method: rpcAction.commandId,
+                ...(rpcAction.commandParams ? { params: rpcAction.commandParams } : {}),
+              },
+            },
+          }
+        : {}),
+    },
+  };
+}
+
+export function tbScadaToDeviceBinding(
+  id: string,
+  sceneEntityId: string,
+  scada: TbScadaSymbolBinding,
+  aliases: Record<string, TbEntityAlias>,
+  candidates: CandidatePlatformEntity[] = [],
+  defaultActions: ActionMapping[] = [],
+): DeviceBinding | null {
+  const resolved = resolveTbTargetEntity(scada.targetDevice, aliases, candidates);
+  if (!resolved) return null;
+  const telemetryMappings: TelemetryMapping[] = scada.dataKeys
+    .filter((k) => k.type === "timeseries")
+    .map((k) => ({
+      field: k.name,
+      telemetryKey: k.name,
+      label: k.label || k.name,
+      ...(k.units ? { unit: k.units } : {}),
+      displayType: "number",
+    }));
+
+  const stateKey = scada.behavior?.runningState?.getTimeSeries?.key || "sys_run_state";
+  return {
+    id,
+    sceneEntityId,
+    ...(resolved.entityType === "DEVICE" ? { deviceId: resolved.id } : {}),
+    deviceName: resolved.label || resolved.name,
+    target: {
+      entityType: resolved.entityType === "ASSET" ? "ASSET" : "DEVICE",
+      entityId: resolved.id,
+      name: resolved.label || resolved.name,
+    },
+    telemetryMappings,
+    actionMappings: defaultActions,
+    statusMapping: {
+      telemetryKey: stateKey,
+      rules: [
+        { operator: "eq", value: 5, state: "normal" },
+        { operator: "eq", value: 1, state: "normal" },
+        { operator: "eq", value: 0, state: "offline" },
+        { operator: "eq", value: 8, state: "alarm" },
+      ],
+    },
+  };
+}

@@ -27,6 +27,12 @@ function inferBuiltinPublicModelUrl(objectKey: string, rawName: string, explicit
     if (url.startsWith("/models/") || isAbsoluteUrl(url)) return url;
   }
   const hay = `${objectKey} ${rawName}`.toLowerCase();
+  if (hay.includes("sx5h_basement_plant") || hay.includes("basement_plant")) {
+    return "/models/sx5h_basement_plant.glb";
+  }
+  if (hay.includes("sx5h_real_campus")) {
+    return "/models/sx5h_real_campus.glb";
+  }
   if (hay.includes("shanxi_5th_hospital") || hay.includes("sx5h-campus")) {
     return "/models/shanxi_5th_hospital.glb";
   }
@@ -49,12 +55,32 @@ export async function hydrateRootModelFromPlatform(doc: SceneDocument): Promise<
     let buffer: ArrayBuffer | null = null;
     let rawName = doc.platform?.glb?.fileName?.trim() || "";
 
+    const directPublicUrl = inferBuiltinPublicModelUrl(
+      objectKey,
+      rawName,
+      doc.platform?.glb?.url,
+    );
+
     if (objectKey.startsWith("builtin-model:")) {
       const publicUrl = objectKey.slice("builtin-model:".length).trim();
       const res = await fetch(assetUrl(publicUrl));
       if (!res.ok) throw new Error(SCENE_MODEL_LOAD_FAILED_MESSAGE);
       buffer = await res.arrayBuffer();
       if (!rawName) rawName = publicUrl.split("/").pop() || "model.glb";
+    } else if (directPublicUrl) {
+      /*
+       * 平台 `inbox` 种子场景与显式 `/models/*.glb` 引用直接从 `energy-static` 静态服务拉取，
+       * 避免先打未挂载对象存储的 `/api/energy/topology-assets` 白等超时后再回退。
+       */
+      const res = await fetch(assetUrl(directPublicUrl));
+      if (res.ok) {
+        buffer = await res.arrayBuffer();
+        if (!rawName) rawName = directPublicUrl.split("/").pop() || "model.glb";
+      } else {
+        const api = getTopologyApi();
+        buffer = await api.downloadAsset(objectKey);
+        if (!rawName) rawName = objectKey.split("/").pop() || "model.glb";
+      }
     } else {
       try {
         const api = getTopologyApi();
@@ -74,6 +100,9 @@ export async function hydrateRootModelFromPlatform(doc: SceneDocument): Promise<
           throw err;
         }
       }
+    }
+    if (!buffer) {
+      throw new Error(SCENE_MODEL_LOAD_FAILED_MESSAGE);
     }
 
     const isGsplat = isGsplatPathOrName(rawName) || isGsplatPathOrName(objectKey);

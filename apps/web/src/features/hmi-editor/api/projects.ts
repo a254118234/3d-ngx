@@ -23,6 +23,11 @@
  * 但仍在这里显式挡一道，避免超大工程悄悄写坏。
  */
 
+import {
+  EMPTY_TB_HMI_BINDING_DOC,
+  parseTbHmiBindingDocument,
+  type TbHmiBindingDocument,
+} from "@idt/data-adapter";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 
 /** 工程资产类型。与 guard-server 里其它自研资产用同一种命名风格。 */
@@ -30,6 +35,9 @@ export const HMI_PROJECT_ASSET_TYPE = "hmi_project";
 
 /** 存工程 JSON 的属性键（SERVER_SCOPE）。 */
 const PROJECT_ATTR = "hmiProject";
+
+/** 存 ThingsBoard 标准 EntityAlias + ScadaSymbolBinding 的属性键（SERVER_SCOPE，零侵入工程 JSON）。 */
+const BINDINGS_ATTR = "hmiBindings";
 
 /** 单工程上限，与平台属性上限一致。 */
 const MAX_PROJECT_BYTES = 10 * 1024 * 1024;
@@ -196,6 +204,33 @@ export async function loadHmiProjectBinding(
   }
 }
 
+/** 读取图纸关联的 ThingsBoard 标准 EntityAlias + ScadaSymbolBinding 配置文档。 */
+export async function loadHmiProjectBindingDocument(
+  auth: AuthHeadersConfig,
+  assetId: string,
+): Promise<TbHmiBindingDocument> {
+  try {
+    const rows = await call<{ key: string; value: unknown }[]>(
+      `/api/plugins/telemetry/ASSET/${assetId}/values/attributes/SERVER_SCOPE?keys=${BINDINGS_ATTR}`,
+      { method: "GET" },
+      auth,
+    );
+    const found = rows.find((r) => r.key === BINDINGS_ATTR);
+    if (!found) return EMPTY_TB_HMI_BINDING_DOC;
+    let raw = found.value;
+    if (typeof raw === "string") {
+      try {
+        raw = JSON.parse(raw);
+      } catch {
+        raw = null;
+      }
+    }
+    return parseTbHmiBindingDocument(raw);
+  } catch {
+    return EMPTY_TB_HMI_BINDING_DOC;
+  }
+}
+
 export interface SaveHmiProjectInput {
   /** 已有资产 id；为空时新建。 */
   assetId?: string | null;
@@ -213,6 +248,8 @@ export interface SaveHmiProjectInput {
     groupName: string;
     viewType: string;
   };
+  /** ThingsBoard 标准图元绑定与实体别名池。 */
+  bindingDocument?: TbHmiBindingDocument;
 }
 
 export interface SaveHmiProjectResult {
@@ -223,9 +260,6 @@ export interface SaveHmiProjectResult {
 
 /**
  * 保存工程。先写属性，再回填元信息（canvas / updatedTs）到 additionalInfo。
- *
- * <p>顺序有讲究：**属性先成功**才算保存成功。若反过来先写 additionalInfo、
- * 属性失败，列表里就会出现一张「有名字、点开没内容」的空图 —— 比直接报错更糟。
  */
 export async function saveHmiProject(
   auth: AuthHeadersConfig,
@@ -257,10 +291,16 @@ export async function saveHmiProject(
     created = true;
   }
 
-  /* ① 工程本体 —— 这是「保存成功」的判据 */
+  /* ① 工程本体 + ThingsBoard 标准绑定文档同批写入 SERVER_SCOPE */
   await call<unknown>(
     `/api/plugins/telemetry/ASSET/${assetId}/attributes/SERVER_SCOPE`,
-    { method: "POST", body: JSON.stringify({ [PROJECT_ATTR]: input.project }) },
+    {
+      method: "POST",
+      body: JSON.stringify({
+        [PROJECT_ATTR]: input.project,
+        ...(input.bindingDocument ? { [BINDINGS_ATTR]: input.bindingDocument } : {}),
+      }),
+    },
     auth,
   );
 

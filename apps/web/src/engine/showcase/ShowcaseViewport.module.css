@@ -1,0 +1,716 @@
+.root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0b1728;
+  user-select: none;
+}
+
+.glCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+}
+
+.hudCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.labelLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  overflow: hidden;
+}
+
+/* Plant / Equipment compact tag */
+.lblTag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2.5px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #e8f4ff;
+  background: rgba(8, 15, 28, 0.84);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+  transition: border-color 0.15s, transform 0.15s, background 0.15s;
+}
+
+.lblTag:hover,
+.lblTagSelected {
+  border-color: #22d3ee;
+  background: rgba(14, 116, 144, 0.9);
+  color: #ffffff;
+  z-index: 9;
+}
+
+/* Authentic 3d-api borderless floating campus typography + glowing anchor dot (.lbl3d-tag.campus-bl) */
+.lblTagCampus {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 2px 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #f8fafc;
+  text-shadow:
+    0 1px 3px rgba(2, 6, 23, 0.96),
+    0 0 8px rgba(2, 6, 23, 0.92),
+    0 0 16px rgba(15, 23, 42, 0.82);
+}
+
+.lblTagCampus::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  transform: translateX(-50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow:
+    0 0 6px rgba(56, 189, 248, 0.95),
+    0 0 12px rgba(56, 189, 248, 0.55);
+}
+
+.lblTagCampus:hover,
+.lblTagCampusSelected {
+  background: transparent;
+  border: none;
+  color: #38bdf8;
+  transform: translate(-50%, -105%) scale(1.05);
+  z-index: 10;
+}
+
+.lblTagCampusKey {
+  color: #6ee7b7;
+  font-size: 12.5px;
+  text-shadow:
+    0 1px 3px rgba(2, 6, 23, 0.98),
+    0 0 10px rgba(6, 78, 59, 0.95),
+    0 0 18px rgba(16, 185, 129, 0.55);
+}
+
+.lblTagCampusKey::after {
+  width: 6px;
+  height: 6px;
+  background: #34d399;
+  box-shadow:
+    0 0 8px rgba(52, 211, 153, 1),
+    0 0 16px rgba(52, 211, 153, 0.75);
+}
+
+.eqDot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 6px currentColor;
+}
+
+.eqMeta {
+  font-size: 10px;
+  color: #7dd3fc;
+  padding-left: 4px;
+  border-left: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.lblFloor {
+  position: absolute;
+  transform: translate(0, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  white-space: nowrap;
+}
+
+.lblFloorActive {
+  background: rgba(2, 132, 199, 0.92);
+  border-color: #38bdf8;
+  color: #fff;
+}
+
+.lblFloorPortal {
+  border-color: #34d399;
+  color: #6ee7b7;
+  background: rgba(6, 78, 59, 0.92);
+}
+
+/*
+ * Top-center floating control bar:
+ * - Pure scene mode: top 12px full width
+ * - HUD-framed mode (with WidgetOverlay title + left/right glass columns):
+ *   sits cleanly at top 66px (beneath the glowing HUD title!) and constrained to
+ *   max-width 53vw inside the center 3D stage — ZERO collision with any card!
+ */
+.topFloatingBar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: min(92vw, 1340px);
+  pointer-events: none;
+  transition: top 0.22s ease, max-width 0.22s ease;
+}
+
+.hudFramed .topFloatingBar {
+  top: 66px;
+  max-width: min(53vw, 960px);
+}
+
+.studioMode.hudFramed .topFloatingBar {
+  top: 62px;
+  max-width: min(52vw, 920px);
+}
+
+.pillRow {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(8, 15, 28, 0.84);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.44);
+}
+
+.rowLabel {
+  font-size: 10px;
+  color: #94a3b8;
+  padding: 0 3px;
+  font-weight: 600;
+}
+
+.divider {
+  width: 1px;
+  height: 14px;
+  background: rgba(148, 163, 184, 0.24);
+  margin: 0 2px;
+}
+
+.vpPill {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(30, 41, 59, 0.62);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2.5px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  line-height: 1.35;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+
+.vpPill:hover {
+  border-color: rgba(56, 189, 248, 0.62);
+  color: #f8fafc;
+}
+
+.vpPillActive {
+  background: linear-gradient(135deg, #0284c7, #0d9488);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.32);
+}
+
+.wxTriggerBtn {
+  appearance: none;
+  border: 1px solid rgba(56, 189, 248, 0.52);
+  background: rgba(12, 26, 48, 0.92);
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2.5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.wxTriggerBtn:hover {
+  border-color: #38bdf8;
+  background: rgba(14, 116, 144, 0.45);
+}
+
+/* Weather & Day/Noon/Night Popover */
+.wxPopover {
+  pointer-events: auto;
+  width: min(440px, 90vw);
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(8, 15, 28, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.46);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.68);
+  color: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wxHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.wxSubRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: #7dd3fc;
+}
+
+.wxSectionBox {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+}
+
+.wxSectionTitle {
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-bottom: 5px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.wxChipGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.wxChip {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgba(30, 41, 59, 0.72);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.wxChip:hover {
+  border-color: #38bdf8;
+  color: #fff;
+}
+
+.wxChipActive {
+  background: rgba(2, 132, 199, 0.44);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+/* Directory Drawer (Left — docks inside safe 3D margin when HUD columns are visible) */
+.directoryPanel {
+  position: absolute;
+  top: 58px;
+  left: 16px;
+  bottom: 62px;
+  width: 282px;
+  z-index: 17;
+  border-radius: 12px;
+  background: rgba(8, 15, 28, 0.93);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.56);
+  display: flex;
+  flex-direction: column;
+  padding: 11px 12px;
+  color: #e2e8f0;
+  transition: left 0.22s ease, top 0.22s ease, bottom 0.22s ease;
+}
+
+.hudFramed .directoryPanel {
+  top: 108px;
+  left: calc(22.8% + 10px);
+  bottom: 24px;
+}
+
+.hudFramed.hasBottomCards .directoryPanel {
+  bottom: calc(27% + 12px);
+}
+
+.dirHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.dirSearch {
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(2, 6, 23, 0.78);
+  color: #f8fafc;
+  font-size: 11.5px;
+  margin-bottom: 8px;
+  outline: none;
+}
+
+.dirSearch:focus {
+  border-color: #38bdf8;
+}
+
+.dirList {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-right: 2px;
+}
+
+.dirRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.76);
+  border: 1px solid rgba(51, 65, 85, 0.65);
+  cursor: pointer;
+  text-align: left;
+}
+
+.dirRow:hover,
+.dirRowActive {
+  border-color: #38bdf8;
+  background: rgba(14, 116, 144, 0.26);
+}
+
+/* Floor Slice Panel (Right — docks inside safe 3D margin when HUD columns are visible) */
+.floorPanel {
+  position: absolute;
+  top: 60px;
+  right: 18px;
+  width: 264px;
+  z-index: 17;
+  border-radius: 12px;
+  background: rgba(8, 15, 28, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.44);
+  backdrop-filter: blur(16px);
+  padding: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.58);
+  color: #e2e8f0;
+  transition: right 0.22s ease, top 0.22s ease;
+}
+
+.hudFramed .floorPanel {
+  top: 108px;
+  right: calc(22.8% + 10px);
+}
+
+.floorList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 250px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+
+.floorBtn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(51, 65, 85, 0.72);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.floorBtn:hover,
+.floorBtnActive {
+  border-color: #38bdf8;
+  background: rgba(2, 132, 199, 0.34);
+  color: #fff;
+}
+
+.floorPortalBtn {
+  margin-top: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #34d399;
+  background: linear-gradient(90deg, #059669, #0284c7);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Equipment TechSpec & Control Detail Card */
+.equipDetailCard {
+  position: absolute;
+  right: 18px;
+  bottom: 64px;
+  width: min(338px, 88vw);
+  max-height: calc(100% - 140px);
+  overflow-y: auto;
+  z-index: 18;
+  border-radius: 12px;
+  background: rgba(8, 15, 28, 0.95);
+  border: 1px solid rgba(56, 189, 248, 0.46);
+  backdrop-filter: blur(16px);
+  padding: 12px 14px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.62);
+  color: #e2e8f0;
+  transition: right 0.22s ease, bottom 0.22s ease;
+}
+
+.hudFramed .equipDetailCard {
+  right: calc(22.8% + 10px);
+  top: 108px;
+  bottom: auto;
+  max-height: calc(100% - 136px);
+}
+
+.hudFramed.hasBottomCards .equipDetailCard {
+  max-height: calc(73% - 116px);
+}
+
+.paramRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 1px dashed rgba(51, 65, 85, 0.7);
+  font-size: 11.5px;
+}
+
+/* Legend / Guide Popover */
+.sidePopover {
+  position: absolute;
+  bottom: 64px;
+  right: 18px;
+  width: min(348px, 90vw);
+  max-height: calc(100% - 140px);
+  overflow-y: auto;
+  z-index: 18;
+  border-radius: 12px;
+  background: rgba(8, 15, 28, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.44);
+  backdrop-filter: blur(16px);
+  padding: 12px 14px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.64);
+  color: #e2e8f0;
+  transition: right 0.22s ease, bottom 0.22s ease;
+}
+
+.hudFramed .sidePopover {
+  right: calc(22.8% + 10px);
+  top: 108px;
+  bottom: auto;
+}
+
+/* Bottom Plant Status Dock — floats cleanly ABOVE bottom ECharts cards when hasBottomCards is true */
+.bottomDock {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 14;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: min(90vw, 1100px);
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(8, 15, 28, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.46);
+  transition: bottom 0.22s ease;
+}
+
+.hudFramed.hasBottomCards .bottomDock {
+  bottom: calc(26.8% + 8px);
+  max-width: min(52vw, 880px);
+}
+
+/* Authentic 3d-api 18px Breathing Edge Grips (.pk-grip) for Pure Scene Mode */
+@keyframes gripBreath {
+  0%, 100% {
+    opacity: 0.55;
+    box-shadow: 0 0 10px rgba(34, 211, 238, 0.28);
+  }
+  50% {
+    opacity: 0.96;
+    box-shadow: 0 0 20px rgba(34, 211, 238, 0.62);
+  }
+}
+
+.edgeGripLeft,
+.edgeGripRight {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 136px;
+  z-index: 19;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 18, 36, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  color: #7dd3fc;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  animation: gripBreath 2.8s ease-in-out infinite;
+}
+
+.edgeGripLeft {
+  left: 0;
+  border-left: none;
+  border-radius: 0 10px 10px 0;
+}
+
+.edgeGripRight {
+  right: 0;
+  border-right: none;
+  border-radius: 10px 0 0 10px;
+}
+
+.edgeGripLeft:hover,
+.edgeGripRight:hover {
+  background: rgba(2, 132, 199, 0.65);
+  color: #ffffff;
+}
+
+/* Authentic 150 Loaders */
+.campusLoader {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  width: min(430px, 86vw);
+  z-index: 21;
+  padding: 13px 18px;
+  border-radius: 12px;
+  background: rgba(5, 11, 24, 0.88);
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.62);
+  color: #e0f2fe;
+  pointer-events: none;
+}
+
+@keyframes ringSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.plantLoader {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, rgba(12, 30, 56, 0.94), rgba(4, 9, 20, 0.98));
+  color: #e8f4ff;
+  pointer-events: none;
+}
+
+.plantRingWrap {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.plantRing {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg, #06b6d4 140deg, #38bdf8 260deg, #34d399 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  animation: ringSpin 1.5s linear infinite;
+}
+
+.loaderTrack {
+  width: min(320px, 76vw);
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.9);
+  overflow: hidden;
+  margin-top: 10px;
+}
+
+.loaderFill {
+  height: 100%;
+  background: linear-gradient(90deg, #06b6d4, #38bdf8, #34d399);
+  transition: width 0.12s linear;
+}

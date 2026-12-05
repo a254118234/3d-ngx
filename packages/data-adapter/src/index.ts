@@ -426,3 +426,36 @@ export type {
   NormalRange,
   WorkingMode,
 } from "./metric-diagnosis";
+
+export {
+  EMPTY_TB_HMI_BINDING_DOC,
+  isTargetDeviceValid,
+  resolveTbEntityAlias,
+  resolveTbTargetEntity,
+  parseTbHmiBindingDocument,
+  sceneDataSourceToTbAlias,
+  deviceBindingToTbScada,
+  tbScadaToDeviceBinding,
+} from "./tb-scada-binding";
+export type {
+  TbEntityType,
+  TbAliasFilterType,
+  TbEntityRef,
+  TbRelationFilter,
+  TbEntityAliasFilter,
+  TbEntityAlias,
+  TbTargetDeviceType,
+  TbTargetDevice,
+  TbDataKeyType,
+  TbAggregationType,
+  TbDataKey,
+  TbGetValueAction,
+  TbGetValueSettings,
+  TbSetValueAction,
+  TbSetValueSettings,
+  TbScadaBehaviorConfig,
+  TbScadaSymbolBinding,
+  TbHmiBindingDocument,
+  CandidatePlatformEntity,
+} from "./tb-scada-binding";
+

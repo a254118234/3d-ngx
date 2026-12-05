@@ -10,6 +10,7 @@ import {
   UiObjectControls,
   useInspectorTarget,
 } from "./InspectorControls";
+import { PlatformDataBindingSection } from "./PlatformDataBindingSection";
 import { useStudio } from "./StudioContext";
 
 export interface InspectorPanelProps {
@@ -68,6 +69,8 @@ export function InspectorPanel({ onExport }: InspectorPanelProps) {
       {uiObject ? <AssetDownloadButton object={uiObject} /> : null}
 
       {uiObject ? <UiObjectControls object={uiObject} /> : null}
+
+      {target.object ? <PlatformDataBindingSection object={target.object} /> : null}
 
       <SelectionSection onExport={onExport} />
 

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M3 14h1.8"/>
+  <path d="M3 12.8v2.4" stroke-width="1.15" stroke-opacity=".55"/>
+  <circle cx="9.2" cy="14" r="4.3"/>
+  <g transform="translate(9.2 14)"><circle r="2.2"/><path d="M0 0Q0.70 -0.92 1.36 -1.72" transform="rotate(0)" stroke-width="0.95"/><path d="M0 0Q0.70 -0.92 1.36 -1.72" transform="rotate(120)" stroke-width="0.95"/><path d="M0 0Q0.70 -0.92 1.36 -1.72" transform="rotate(240)" stroke-width="0.95"/><circle r="0.55" fill="currentColor" stroke="none"/></g>
+  <path d="M9.2 9.7V6.4h3.6"/>
+  <path d="M12.8 5.3v2.2" stroke-width="1.2"/>
+  <rect x="13.6" y="9.7" width="6.1" height="6.9" rx="1.2"/>
+  <rect x="15.1" y="8.5" width="3.1" height="1.2" rx="0.35"/>
+  <path d="M15.2 11.3v4.1M16.5 11.3v4.1M17.8 11.3v4.1" stroke-width="1.15" stroke-opacity=".55"/>
+  <path d="M13.6 13.2h-.4" stroke-width="1.2"/>
+  <path d="M3.4 20.5h16.9"/>
+  <path d="M6.8 18.2v2.3M17.4 16.6v3.9"/>
+  
+      <circle cx="18.8" cy="4.8" r="2.6"/>
+      <g transform="translate(18.8 4.6) scale(0.45)">
+    <path d="M0-6.4C.6-4.2 2.9-2.9 3.7-.3 4.6 2.5 2.7 4.6 0 4.6-2.7 4.6-4.6 2.5-3.7-.3-3.1-2.1-1.8-3.2-.9-4.6-.8-3.7-.5-3.1.1-2.6.5-3.9.6-5.2 0-6.4Z" fill="currentColor" fill-opacity=".12"/>
+    <path d="M0-1.3C.5.1 1.7.9 1.7 2.4A1.7 1.7 0 0 1-1.7 2.4C-1.7 1.4-1.1.6-.4-.1-.3.7 0 1.2.5 1.5.6.6.5-.4 0-1.3Z" fill="currentColor" fill-opacity=".16"/>
+  </g>
+</svg>

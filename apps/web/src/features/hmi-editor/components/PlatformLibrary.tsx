@@ -35,6 +35,7 @@ import { listHmiProjects, type HmiProjectSummary } from "../api/projects";
 import { useHmiBindingStore } from "../stores/binding.store";
 import { nextObjectId, type SgueDeviceObject } from "@idt/hmi-core/model";
 
+import { EnergyGlyph, buildHmiDeviceGlyphDataUri, resolveEquipmentGlyphName } from "@/components/EnergyGlyph";
 import { useStudio } from "./StudioContext";
 
 /**
@@ -44,19 +45,6 @@ import { useStudio } from "./StudioContext";
  * 没有一套内置的设备图形库可以按 `type` 映射。这里给一个中性的深色 HMI 框，
  * 作图的人接着用属性面板换图即可 —— 比自造几十个假图标更诚实。
  */
-const DEVICE_PLACEHOLDER_SRC = `data:image/svg+xml;utf8,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100" viewBox="0 0 160 100">
-    <defs><filter id="g" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="2.5" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter></defs>
-    <g fill="rgba(10,37,58,.34)" stroke="#20d7ff" stroke-width="3" filter="url(#g)">
-      <rect x="7" y="7" width="146" height="86" rx="9"/>
-      <path d="M7 34h146"/>
-    </g>
-  </svg>`,
-)}`;
-
 const DEVICE_BOX = { width: 160, height: 100 } as const;
 
 const PANEL = "px-[13px] py-4";
@@ -446,16 +434,16 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
   const placeDevice = useCallback(
     (device: TbSiteDevice) => {
       const { width: canvasW, height: canvasH } = store.project.canvas;
-      // 依次错开，避免连续放置时像素级叠住（与资源面板的落位语言一致）。
       const offset = store.project.objects.length * 24;
       const x = Math.round(canvasW / 2 - DEVICE_BOX.width / 2 + offset);
       const y = Math.round(canvasH / 2 - DEVICE_BOX.height / 2 + offset);
+      const displayName = device.label || device.name;
       const object: SgueDeviceObject = {
         id: nextObjectId("device"),
         kind: "device",
         role: "process",
-        name: device.label || device.name,
-        src: DEVICE_PLACEHOLDER_SRC,
+        name: displayName,
+        src: buildHmiDeviceGlyphDataUri(`${device.type} ${displayName}`, displayName),
         x,
         y,
         width: DEVICE_BOX.width,
@@ -467,8 +455,47 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
         status: "original",
       };
       store.commit((project) => ({ ...project, objects: [...project.objects, object] }));
+      // 按 ThingsBoard 标准自动注册 EntityAlias + ScadaSymbolBinding
+      const aliasId = `alias_${device.id.slice(0, 8)}`;
+      const isGw = /网关|gateway/i.test(displayName);
+      useHmiBindingStore.getState().upsertEntityAlias({
+        id: aliasId,
+        alias: displayName,
+        filter: {
+          type: "singleEntity",
+          resolveMultiple: false,
+          singleEntity: { entityType: "DEVICE", id: device.id },
+        },
+      });
+      useHmiBindingStore.getState().upsertSymbolBinding(object.id, {
+        targetDevice: { type: "entity", entityAliasId: aliasId, label: displayName },
+        dataKeys: isGw
+          ? [
+              { name: "power_total", type: "timeseries", label: "总功率", units: "kW", decimals: 1 },
+              { name: "load_rate", type: "timeseries", label: "加载", units: "%", decimals: 1 },
+            ]
+          : [
+              { name: "water_out_temp", type: "timeseries", label: "出水", units: "℃", decimals: 1 },
+              { name: "water_in_temp", type: "timeseries", label: "进水", units: "℃", decimals: 1 },
+            ],
+        behavior: {
+          runningState: { action: "GET_TIME_SERIES", getTimeSeries: { key: "sys_run_state" } },
+          warningState: {
+            action: "GET_TIME_SERIES",
+            getTimeSeries: { key: "sys_fault_level" },
+            operator: "eq",
+            compareValue: 1,
+          },
+          criticalState: {
+            action: "GET_TIME_SERIES",
+            getTimeSeries: { key: "sys_fault_level" },
+            operator: "gte",
+            compareValue: 2,
+          },
+        },
+      });
       store.select([object.id]);
-      setNotice(`已放置「${object.name}」`);
+      setNotice(`已放置并绑定「${object.name}」`);
     },
     [store],
   );
@@ -639,6 +666,7 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
               title={`${device.label || device.name}（${device.type}）`}
               onClick={() => placeDevice(device)}
             >
+              <EnergyGlyph name={resolveEquipmentGlyphName(`${device.type} ${device.label} ${device.name}`)} size={18} className="shrink-0 text-[#38bdf8]" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[#e0e9f4]">{device.label || device.name}</span>
                 <span className="block truncate text-[11px] text-sgue-small">{device.type}</span>

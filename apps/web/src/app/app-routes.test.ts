@@ -3,7 +3,7 @@ import { type RouteObject } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { HomeRedirect, RequireTenant } from "../auth/AuthSession";
 import { APP_NAV_ITEMS } from "../constants/nav";
-import { RETIRED_APP_PATHS, routes } from "../constants/routes";
+import { RETIRED_APP_PATHS, routerBasename, routes, withBasePath } from "../constants/routes";
 import { appRouteObjects } from "./app-routes";
 
 function flatten(routes: RouteObject[], prefix = ""): { path?: string; route: RouteObject; index?: boolean }[] {
@@ -27,7 +27,7 @@ function elementType(route?: RouteObject): unknown {
 describe("entry routes for login split", () => {
   const rows = flatten(appRouteObjects);
 
-  it("adds /login, /customers, /customers/:customerId/scenes, and /runtime without a /3d-ngx prefix", () => {
+  it("adds /login, /customers, /customers/:customerId/scenes, /studio/hmi, and /runtime without a /3d-ngx prefix", () => {
     const paths = rows.map((row) => row.path);
     expect(paths).toContain("/login");
     expect(paths).toContain("/customers");
@@ -36,10 +36,23 @@ describe("entry routes for login split", () => {
     expect(paths).toContain("/settings");
     expect(paths).toContain("/studio/scenes");
     expect(paths).toContain("/studio/editor/:sceneId");
+    expect(paths).toContain("/studio/hmi/:hmiId?");
     expect(paths).toContain("/digital-twin/runtime/:sceneId");
     expect(paths.every((path) => path && !path.startsWith("/3d-ngx"))).toBe(true);
     expect(routes.login).toBe("/login");
     expect(routes.runtime).toBe("/runtime");
+    expect(routes.studioHmi).toBe("/studio/hmi");
+  });
+
+  it("normalizes subpath basename and anchors for /ngx/ deployment", () => {
+    expect(routerBasename("/")).toBe("/");
+    expect(routerBasename("")).toBe("/");
+    expect(routerBasename("/ngx/")).toBe("/ngx");
+    expect(routerBasename("/ngx")).toBe("/ngx");
+    expect(withBasePath("/customers", "/")).toBe("/customers");
+    expect(withBasePath("/customers", "/ngx/")).toBe("/ngx/customers");
+    expect(withBasePath("/login", "/ngx/")).toBe("/ngx/login");
+    expect(withBasePath("/", "/ngx/")).toBe("/ngx/");
   });
 
   it("keeps settings and the existing scene runtime address", () => {

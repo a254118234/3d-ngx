@@ -1,0 +1,40 @@
+{
+  "seq": 2,
+  "shotName": "diag_stack_trace",
+  "action": "eval",
+  "actionResult": {
+    "stacks": [],
+    "alarmsType": "object",
+    "isArrayAlarms": true,
+    "alarmsVal": [],
+    "cfgWidgets": []
+  },
+  "diag": {
+    "topUrl": "http://localhost:5174/customers",
+    "frameUrl": "http://localhost:5174/twin-visual-v3.html?embedMode=console&consoleView=customers&_v=20261205v3",
+    "loginVisible": false,
+    "consoleVisible": true,
+    "consoleView": "customers",
+    "dashboardId": null,
+    "dashboardTitle": null,
+    "activeSceneId": null,
+    "splatBadge": "3D: --",
+    "wsBadge": "连接中",
+    "buildingsCount": 0,
+    "sampleBuildings": [],
+    "gtCampusLoaderClass": "",
+    "gtCampusPct": "0%",
+    "gtPlantLoaderClass": "",
+    "studioOpen": false,
+    "canvasTheme": "industrial-dark",
+    "cam": {
+      "yaw": 0.48,
+      "pitch": 0.42,
+      "dist": 6.9
+    },
+    "leftCards": [],
+    "rightCards": [],
+    "errors": []
+  },
+  "receivedAt": 1796447800652
+}

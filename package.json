@@ -6,13 +6,20 @@
   "packageManager": "pnpm@10.32.1",
   "scripts": {
     "dev": "pnpm --filter @idt/web dev",
+    "dev:local": "bash scripts/dev-local.sh",
     "build": "pnpm --filter @idt/web build",
     "preview": "pnpm --filter @idt/web preview",
     "test": "pnpm --filter @idt/web test",
     "typecheck": "pnpm --filter @idt/hmi-core build:types && pnpm --filter @idt/web typecheck",
     "build:types": "pnpm --filter @idt/hmi-core build:types",
     "sync:static": "node scripts/sync-static-assets.mjs",
-    "sync:static:apply": "node scripts/sync-static-assets.mjs --apply"
+    "sync:static:apply": "node scripts/sync-static-assets.mjs --apply",
+    "deploy:ngx": "node scripts/deploy-ngx.mjs",
+    "deploy:ngx:apply": "node scripts/deploy-ngx.mjs --apply",
+    "cutover:cloud": "NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/cutover-cloud-ngx.mjs",
+    "cutover:cloud:apply": "NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/cutover-cloud-ngx.mjs --apply",
+    "verify:cloud": "NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/verify-cloud-ngx-browser.mjs",
+    "setup:tianjiao": "bash scripts/run-tianjiao-setup.sh"
   },
   "engines": {
     "node": ">=20"
