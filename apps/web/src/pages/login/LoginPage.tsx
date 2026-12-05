@@ -45,13 +45,13 @@ export function LoginPage() {
       <div className={styles.grid} />
       <header className={styles.top}>
         <span className={styles.brand} data-testid="app-logo">
-          3D-NGX
+          智慧能源管理平台 · 数据分析可视化大屏
         </span>
         <ThemeToggle />
       </header>
       <main className={styles.main}>
         <form className={styles.card} onSubmit={onSubmit} noValidate>
-          <h1 className={styles.cardTitle}>平台登录</h1>
+          <h1 className={styles.cardTitle}>智慧能源管理平台</h1>
           <label className={styles.field}>
             <span>账号</span>
             <input

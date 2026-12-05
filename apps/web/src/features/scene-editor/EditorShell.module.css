@@ -43,11 +43,11 @@
 
 .bodyEditing,
 .bodyConfig {
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: minmax(0, 1fr) 372px;
 }
 
 .side, .props {
-  background: var(--ngx-color-surface);
+  background: var(--ngx-insp-bg, #0c1626);
   border-right: 1px solid var(--ngx-color-border);
   min-height: 0;
   overflow: hidden;
@@ -78,7 +78,7 @@
 
 .props {
   border-right: none;
-  border-left: 1px solid var(--ngx-color-border);
+  border-left: 1px solid var(--ngx-insp-border, #1f324d);
 }
 
 .viewport {
@@ -213,7 +213,7 @@
   gap: 6px;
   min-width: 0;
   padding-left: 10px;
-  border-left: 1px solid var(--ngx-color-border);
+  border-left: 1px solid var(--ngx-insp-border, #1f324d);
 }
 
 /*

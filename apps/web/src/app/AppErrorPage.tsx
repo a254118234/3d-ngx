@@ -15,7 +15,7 @@ export function AppErrorPage() {
     <div className={entryStyles.stage} style={{ minHeight: "100vh" }}>
       <div className={entryStyles.top}>
         <a className={entryStyles.brand} href={customersHref} data-testid="app-logo">
-          3D-NGX
+          智慧能源管理平台 · 数据分析可视化大屏
         </a>
         <div className={entryStyles.crumb}>
           <a href={customersHref} className={entryStyles.link} style={{ marginRight: 0 }}>

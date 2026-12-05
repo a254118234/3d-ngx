@@ -360,7 +360,13 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
     [canMutateGeometry, effect, store, liquidArmed, armLiquidRegion, setTool],
   );
 
-  const editing = useCanvasEditing(store, svgRef, canMutateGeometry ? tool : "select", handleAnimateRegion);
+  const editing = useCanvasEditing(
+    store,
+    svgRef,
+    canMutateGeometry ? tool : "select",
+    handleAnimateRegion,
+    canMutateGeometry,
+  );
 
   useEffect(() => {
     if (!liquidArmed || !canMutateGeometry) return;

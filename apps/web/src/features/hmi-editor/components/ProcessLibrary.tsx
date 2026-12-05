@@ -27,7 +27,11 @@
  *   · 导入设备图片 lays the files out on the canvas in the live 5-column grid.
  */
 
-import { Cable, ImagePlus, SquareDashed } from "lucide-react";
+import {
+  EgCable as Cable,
+  EgImagePlus as ImagePlus,
+  EgMarqueeSelect as SquareDashed,
+} from "@/icons/energy-glyph";
 import {
   Fragment,
   useCallback,

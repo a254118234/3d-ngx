@@ -4,6 +4,7 @@ import type { PropsWithChildren } from "react";
 import { useEffect } from "react";
 import { restoreGuardConnection } from "@idt/data-adapter";
 import { adoptSessionFromUrl } from "../../auth/adopt-session-from-url";
+import { readEngineSessionFallback } from "../../auth/AuthSession";
 import { listDevices } from "../../services/device/deviceService";
 import { useAppStore } from "../../stores/app.store";
 import { useDeviceStore } from "../../stores/device.store";
@@ -11,6 +12,21 @@ import { AuthSessionProvider } from "../../auth/AuthSession";
 import { AppThemeProvider } from "../../theme/AppThemeProvider";
 
 const client = new QueryClient();
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => resolve(null), ms);
+    promise
+      .then((val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      })
+      .catch(() => {
+        window.clearTimeout(timer);
+        resolve(null);
+      });
+  });
+}
 
 export function AppProviders({ children }: PropsWithChildren) {
   const setReady = useAppStore((s) => s.setReady);
@@ -22,38 +38,37 @@ export function AppProviders({ children }: PropsWithChildren) {
       settled = true;
       setReady(true);
     };
+
+    // 若当前已有 3dngx_session 会话（如从控制台点击进入 2D 大屏或刷新页面），立即解除加载遮罩，后台异步恢复连接与设备缓存
+    if (readEngineSessionFallback().active) {
+      finish();
+    }
+
     void (async () => {
-      /*
-       * ★ 先看 URL 里有没有平台带过来的凭证（guard-server 菜单跳转）。
-       *
-       * 必须在 restoreGuardConnection 之前：后者只从 storage 恢复，
-       * 不知道这次是「从平台菜单进来的」，而 URL 是跨标签页传递身份的
-       * 唯一方式。接管成功后会话已在内存建立，跳过 storage 恢复即可。
-       *
-       * 没有参数时它是空操作（幂等），所以本地直接打开页面不受影响。
-       */
       let adoptedFromUrl = false;
       try {
-        adoptedFromUrl = (await adoptSessionFromUrl()).adopted;
+        const adopted = await withTimeout(adoptSessionFromUrl(), 1800);
+        adoptedFromUrl = Boolean(adopted?.adopted);
       } catch {
         /* 接管失败不能挡住登录页 */
       }
       try {
         if (!adoptedFromUrl) {
-          await restoreGuardConnection();
+          await withTimeout(restoreGuardConnection(), 1800);
         }
       } catch {
-        /* 恢复失败保持未登录，由登录页承接，不在整页拉警报 */
+        /* 恢复失败保持未登录，由登录页承接 */
       }
+      // 鉴权快照就绪后立即挂载路由视图（2D / 3D / 控制台），绝不因远端设备列表慢请求卡在「加载中」
+      finish();
+
       try {
         const { ensureBaselineModelAssets } = await import("../../services/asset/assetService");
         await ensureBaselineModelAssets();
         await listDevices();
         await useDeviceStore.getState().refresh();
       } catch {
-        /* 本地数据失败不挡住登录入口 */
-      } finally {
-        finish();
+        /* 后台预热失败不阻塞主界面 */
       }
     })();
     return () => {

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>3D-NGX 工业三维数字孪生</title>
+    <title>智慧能源管理平台 · 数据分析可视化大屏</title>
     <!--
       首屏防闪白（2026-12-03）。
 
@@ -35,6 +35,13 @@
     <script>
       (function () {
         try {
+          /* 首次切回 5173 时自动清理早期旧版残留在 5173 源下的脏缓存，确保与最新代码完全一致 */
+          if (location.port === "5173" && localStorage.getItem("__ngx_5173_clean_v2") !== "1") {
+            var keepTheme = localStorage.getItem("ngx-theme");
+            localStorage.clear();
+            if (keepTheme) localStorage.setItem("ngx-theme", keepTheme);
+            localStorage.setItem("__ngx_5173_clean_v2", "1");
+          }
           var t = localStorage.getItem("ngx-theme");
           /* 只有明确存过 "light" 才用亮色；未存过 / 存了 system / 脏数据一律深色 */
           document.documentElement.setAttribute("data-theme", t === "light" ? "light" : "dark");

@@ -31,7 +31,7 @@ function syncEngineSessionToSessionStorage(params: {
       writeLastCustomerId(resolvedCustomerId);
     }
 
-    let existingSession: { token?: string; role?: string; customer_id?: string | null; username?: string } | null = null;
+    let existingSession: { token?: string; role?: string; customer_id?: string | null; username?: string; display_name?: string } | null = null;
     try {
       const raw = sessionStorage.getItem("3dngx_session");
       if (raw) existingSession = JSON.parse(raw);
@@ -54,7 +54,7 @@ function syncEngineSessionToSessionStorage(params: {
       token,
       refreshToken: guardState?.refreshToken || "",
       username: guardState?.username || existingSession?.username || params.username || "tenant@126.com",
-      display_name: effRole === "CUSTOMER_USER" ? "客户运维员" : "租户管理员",
+      display_name: existingSession?.display_name || (effRole === "CUSTOMER_USER" ? "客户运维员" : "租户管理员"),
       role: effRole,
       authority: effRole,
       tenant_id: "tenant-001",
@@ -86,7 +86,7 @@ export function Original3dVisualHost({
 
   syncEngineSessionToSessionStorage({ mode, role, authority, username, customerId: customerIdParam || customerId });
 
-  const engineRev = "20261205v8";
+  const engineRev = "20261205v20";
   const iframeSrc = useMemo(() => {
     const initCfg = initialConfigRef.current;
     const qs = new URLSearchParams({ embedMode: initCfg.mode });
@@ -132,6 +132,7 @@ export function Original3dVisualHost({
         const targetId = typeof msg.hmiId === "string" ? msg.hmiId.trim() : "";
         const targetCid = usableCustomerId(typeof msg.customerId === "string" ? msg.customerId : undefined);
         if (targetCid) writeLastCustomerId(targetCid);
+        window.dispatchEvent(new Event("idt-provider-changed"));
         if (msg.mode === "runtime" && targetId) {
           nav(routes.twinHmiRuntime(targetId));
         } else if (targetId) {
@@ -139,12 +140,17 @@ export function Original3dVisualHost({
         } else {
           nav(routes.studioHmi);
         }
+      } else if (msg.type === "3d-visual-session-ready") {
+        const cid = usableCustomerId(msg.session?.customer_id);
+        if (cid) writeLastCustomerId(cid);
+        window.dispatchEvent(new Event("idt-provider-changed"));
       } else if (msg.type === "3d-visual-tenant-attrs-updated") {
         window.dispatchEvent(new Event("3dvisual-tenant-attrs-changed"));
       } else if (msg.type === "3d-visual-back-scenes") {
         const cid = usableCustomerId(customerIdParam || customerId) ?? usableCustomerId(readLastCustomerId());
         nav(customerScopePath(cid));
       } else if (msg.type === "3d-visual-login-success" && typeof msg.username === "string" && typeof msg.password === "string") {
+        window.dispatchEvent(new Event("idt-provider-changed"));
         void login(msg.username, msg.password).catch(() => {
           window.dispatchEvent(new Event("idt-provider-changed"));
         });
@@ -162,6 +168,10 @@ export function Original3dVisualHost({
       } else if (msg.type === "3d-visual-route-changed" && typeof msg.path === "string") {
         if (typeof msg.sceneId === "string") {
           lastLoadedSceneRef.current = msg.sceneId;
+        }
+        const routeCid = usableCustomerId(typeof msg.customerId === "string" ? msg.customerId : undefined);
+        if (routeCid) {
+          writeLastCustomerId(routeCid);
         }
         const nextHref = withBasePath(msg.path);
         if (window.location.pathname !== nextHref) {
@@ -188,6 +198,7 @@ export function Original3dVisualHost({
       }}
     >
       <iframe
+        key={engineRev}
         ref={iframeRef}
         title="3D Digital Twin Engine"
         src={iframeSrc}

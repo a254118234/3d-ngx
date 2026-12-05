@@ -18,7 +18,11 @@ import {
 } from "@idt/data-adapter";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 import { useStudioBusStore } from "@/stores/useStudioBusStore";
-import { fetchEntitiesLatestSnapshot } from "../api/platform";
+import {
+  ALARM_SEVERITY_CN,
+  fetchEntitiesLatestSnapshot,
+  fetchScopedPlatformAlarms,
+} from "../api/platform";
 import { useHmiBindingStore, type HmiLiveValueMap } from "../stores/binding.store";
 
 const WS_OPEN_HEAL_MS = 20_000;
@@ -28,6 +32,7 @@ const DEFAULT_STATUS_KEYS = ["sys_run_state", "sys_fault_level", "alarm_code"];
 
 export function useHmiLiveTelemetry(): HmiLiveValueMap {
   const auth = useStudioBusStore((s) => s.auth as AuthHeadersConfig);
+  const binding = useHmiBindingStore((s) => s.binding);
   const entityAliases = useHmiBindingStore((s) => s.entityAliases);
   const symbolBindings = useHmiBindingStore((s) => s.symbolBindings);
   const liveValues = useHmiBindingStore((s) => s.liveValues);
@@ -117,12 +122,37 @@ export function useHmiLiveTelemetry(): HmiLiveValueMap {
 
     const pullSnapshot = async () => {
       try {
-        const snap = await fetchEntitiesLatestSnapshot(auth, targets);
+        const [snap, scopedAlarms] = await Promise.all([
+          fetchEntitiesLatestSnapshot(auth, targets),
+          binding.siteId
+            ? fetchScopedPlatformAlarms(
+                auth,
+                binding.siteId,
+                binding.groupId,
+                binding.viewType || "space",
+              )
+            : Promise.resolve([]),
+        ]);
         if (!cancelled) {
           const prev = useHmiBindingStore.getState().liveValues;
           const merged: HmiLiveValueMap = { ...prev };
           for (const [eid, kv] of Object.entries(snap)) {
             merged[eid] = { ...(merged[eid] ?? {}), ...kv };
+          }
+          for (const target of targets) {
+            const entityAlarms =
+              target.entityType === "ASSET"
+                ? scopedAlarms
+                : scopedAlarms.filter((a) => a.originatorId === target.id);
+            const topAlarm = entityAlarms[0];
+            merged[target.id] = {
+              ...(merged[target.id] ?? {}),
+              active_alarm_count: entityAlarms.length,
+              latest_alarm_severity: topAlarm
+                ? ALARM_SEVERITY_CN[topAlarm.severity] || topAlarm.severity
+                : "正常",
+              latest_alarm_title: topAlarm ? topAlarm.type : "无告警",
+            };
           }
           setLiveValues(merged);
         }
@@ -176,7 +206,17 @@ export function useHmiLiveTelemetry(): HmiLiveValueMap {
       if (pollTimer !== null) window.clearTimeout(pollTimer);
       channel?.close();
     };
-  }, [auth, entityAliases, symbolBindings, setLiveValues, patchLiveValue, setWsStatus]);
+  }, [
+    auth,
+    binding.siteId,
+    binding.groupId,
+    binding.viewType,
+    entityAliases,
+    symbolBindings,
+    setLiveValues,
+    patchLiveValue,
+    setWsStatus,
+  ]);
 
   return liveValues;
 }

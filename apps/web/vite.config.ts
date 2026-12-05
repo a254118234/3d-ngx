@@ -123,8 +123,12 @@ export default defineConfig(({ mode, command }) => {
     server: {
       host: true,
       port: 5173,
-      strictPort: false,
+      strictPort: true,
       proxy: apiProxy,
+      watch: {
+        usePolling: true,
+        interval: 300,
+      },
     },
     preview: {
       host: true,

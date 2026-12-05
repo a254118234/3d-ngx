@@ -10,7 +10,7 @@ export function CustomerAccessBlocked() {
   return (
     <div className={entryStyles.stage}>
       <div className={entryStyles.top}>
-        <span className={entryStyles.brand}>3D-NGX</span>
+        <span className={entryStyles.brand}>智慧能源管理平台 · 数据分析可视化大屏</span>
         <div className={entryStyles.crumb}><b>无法进入</b></div>
         <div className={entryStyles.spacer} />
         <ThemeToggle />

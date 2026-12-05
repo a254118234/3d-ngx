@@ -1,6 +1,5 @@
 "use client";
 
-import { ExternalLink, Play, Power, RotateCcw, Sliders, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -10,14 +9,28 @@ import {
   type TbEntityAlias,
   type TbScadaSymbolBinding,
 } from "@idt/data-adapter";
-import { EnergyGlyph, resolveEquipmentGlyphName } from "@/components/EnergyGlyph";
+import {
+  EgAlarm,
+  EgClose as X,
+  EgExternalLink as ExternalLink,
+  EgPlay as Play,
+  EgPowerSwitch as Power,
+  EgSliders as Sliders,
+  EgUndo as RotateCcw,
+  EnergyGlyph,
+  resolveEquipmentGlyphName,
+} from "@/components/EnergyGlyph";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 import { routes } from "@/constants/routes";
 import { useStudioBusStore } from "@/stores/useStudioBusStore";
 import {
+  ALARM_SEVERITY_CN,
   executeTbDeviceRpc,
-  fetchAllPlatformDevices,
+  fetchScopedPlatformAlarms,
+  fetchScopedPlatformAssets,
+  fetchScopedPlatformDevices,
   writeTbEntityAttributes,
+  type TbPlatformAlarm,
 } from "../api/platform";
 import { useHmiBindingStore } from "../stores/binding.store";
 
@@ -64,12 +77,15 @@ export function HmiRuntimeActionHost() {
   const nav = useNavigate();
   const auth = useStudioBusStore((s) => s.auth as AuthHeadersConfig);
   const siteId = useHmiBindingStore((s) => s.binding.siteId);
+  const groupId = useHmiBindingStore((s) => s.binding.groupId);
+  const viewType = useHmiBindingStore((s) => s.binding.viewType);
   const entityAliases = useHmiBindingStore((s) => s.entityAliases);
   const symbolBindings = useHmiBindingStore((s) => s.symbolBindings);
   const liveValues = useHmiBindingStore((s) => s.liveValues);
   const patchLiveValue = useHmiBindingStore((s) => s.patchLiveValue);
 
   const [candidates, setCandidates] = useState<CandidatePlatformEntity[]>([]);
+  const [scopedAlarms, setScopedAlarms] = useState<TbPlatformAlarm[]>([]);
   const [drawer, setDrawer] = useState<ActiveDrawerState | null>(null);
   const [promptModal, setPromptModal] = useState<ActivePromptModalState | null>(null);
   const [urlModal, setUrlModal] = useState<ActiveUrlModalState | null>(null);
@@ -86,25 +102,44 @@ export function HmiRuntimeActionHost() {
   useEffect(() => {
     if (!auth.token || !siteId) return;
     let cancelled = false;
-    void fetchAllPlatformDevices(auth, siteId, { pageSize: 200 })
-      .then((res) => {
-        if (!cancelled) {
-          setCandidates(
-            res.data.map((d) => ({
-              id: d.id,
-              entityType: "DEVICE",
-              name: d.name,
-              label: d.label || d.name,
-              type: d.type,
-            })),
-          );
-        }
+    void Promise.all([
+      fetchScopedPlatformDevices(auth, siteId, groupId),
+      fetchScopedPlatformAssets(auth, siteId, groupId, viewType || "space"),
+    ])
+      .then(async ([devList, assetList]) => {
+        if (cancelled) return;
+        const nextCandidates: CandidatePlatformEntity[] = [
+          ...devList.map((d) => ({
+            id: d.id,
+            entityType: "DEVICE" as const,
+            name: d.name,
+            label: d.label || d.name,
+            type: d.type,
+          })),
+          ...assetList.map((a) => ({
+            id: a.id,
+            entityType: "ASSET" as const,
+            name: a.name,
+            label: a.label || a.name,
+            type: a.type,
+          })),
+        ];
+        setCandidates(nextCandidates);
+        const allowIds = new Set(nextCandidates.map((c) => c.id));
+        const alms = await fetchScopedPlatformAlarms(
+          auth,
+          siteId,
+          groupId,
+          viewType || "space",
+          allowIds,
+        );
+        if (!cancelled) setScopedAlarms(alms);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [auth, siteId]);
+  }, [auth, siteId, groupId, viewType]);
 
   const executeInteraction = useCallback(
     async (
@@ -249,7 +284,7 @@ export function HmiRuntimeActionHost() {
         const val = Number.isFinite(num) && String(raw).trim() !== "" ? num : raw;
         await writeTbEntityAttributes(auth, entType, resolved.id, scope, { [attrKey]: val });
         patchLiveValue(resolved.id, attrKey, val);
-        showToast(`✓ 已写入 ${scope} 属性 ${attrKey} = ${val}`);
+        showToast(`已写入属性 ${attrKey} = ${val}`);
       }
     },
     [auth, candidates, liveValues, nav, patchLiveValue, showToast],
@@ -312,7 +347,7 @@ export function HmiRuntimeActionHost() {
           >
             <div className="mb-3 flex items-center justify-between">
               <strong className="flex items-center gap-2 text-sm font-semibold text-white">
-                <Sliders size={16} className="text-[#38bdf8]" />
+                <Sliders size={18} className="text-[#38bdf8]" />
                 {promptModal.title}
               </strong>
               <button
@@ -320,7 +355,7 @@ export function HmiRuntimeActionHost() {
                 onClick={() => setPromptModal(null)}
                 className="cursor-pointer text-[#94a3b8] hover:text-white"
               >
-                <X size={15} />
+                <X size={17} />
               </button>
             </div>
 
@@ -387,7 +422,7 @@ export function HmiRuntimeActionHost() {
             <div className="flex items-center gap-2.5">
               <EnergyGlyph
                 name={resolveEquipmentGlyphName(drawer.entityLabel)}
-                size={22}
+                size={24}
                 className="text-[#38bdf8]"
               />
               <div>
@@ -395,7 +430,7 @@ export function HmiRuntimeActionHost() {
                   {drawer.objectLabel}
                 </strong>
                 <span className="text-[11px] text-[#7dd3fc]">
-                  绑定实体：{drawer.entityLabel}
+                  {drawer.entityType === "ASSET" ? "资产" : "设备"}：{drawer.entityLabel}
                 </span>
               </div>
             </div>
@@ -404,11 +439,11 @@ export function HmiRuntimeActionHost() {
               onClick={() => setDrawer(null)}
               className="grid h-7 w-7 cursor-pointer place-items-center rounded border border-[#30425b] bg-[#162336] text-[#98adca] hover:text-white"
             >
-              <X size={14} />
+              <X size={16} />
             </button>
           </div>
 
-          <div className="mb-2 text-xs font-semibold text-[#98adca]">实时测点与属性快照</div>
+          <div className="mb-2 text-xs font-semibold text-[#98adca]">实时测点</div>
           <div className="mb-4 flex-1 space-y-1.5 overflow-y-auto pr-1">
             {(drawer.binding.dataKeys.length > 0
               ? drawer.binding.dataKeys
@@ -444,10 +479,49 @@ export function HmiRuntimeActionHost() {
             })}
           </div>
 
+          {(() => {
+            const entityAlarms =
+              drawer.entityType === "ASSET"
+                ? scopedAlarms
+                : scopedAlarms.filter((a) => a.originatorId === drawer.entityId);
+            return (
+              <div className="mb-3 border-t border-[#1e3148] pt-3">
+                <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#98adca]">
+                  <span className="flex items-center gap-1">
+                    <EgAlarm size={13} className="text-rose-400" />
+                    范围告警
+                  </span>
+                  <span className="text-[11px] text-rose-300">{entityAlarms.length} 条</span>
+                </div>
+                {entityAlarms.length === 0 ? (
+                  <div className="rounded border border-[#1f3249] bg-[#0e1a2b] px-2.5 py-1.5 text-[11px] text-[#7c95b6]">
+                    当前无活动告警
+                  </div>
+                ) : (
+                  <div className="max-h-28 space-y-1.5 overflow-y-auto pr-0.5">
+                    {entityAlarms.slice(0, 4).map((alm) => (
+                      <div
+                        key={alm.id}
+                        className="rounded border border-rose-500/35 bg-rose-950/30 px-2.5 py-1.5 text-[11px]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <strong className="truncate text-rose-200">{alm.type}</strong>
+                          <span className="shrink-0 text-[10px] text-rose-300">
+                            {ALARM_SEVERITY_CN[alm.severity] || "告警"}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {drawer.entityType === "DEVICE" ? (
             <div className="border-t border-[#1e3148] pt-3">
               <div className="mb-2 text-xs font-semibold text-[#98adca]">
-                远程 RPC 快捷控制（Guard 平台直连）
+                远程控制
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <button
@@ -462,7 +536,7 @@ export function HmiRuntimeActionHost() {
                   }}
                   className="inline-flex h-8 cursor-pointer items-center justify-center gap-1 rounded bg-[#16a34a] text-xs font-semibold text-white hover:bg-[#15803d]"
                 >
-                  <Play size={12} /> 启动
+                  <Play size={15} /> 启动
                 </button>
                 <button
                   type="button"
@@ -476,7 +550,7 @@ export function HmiRuntimeActionHost() {
                   }}
                   className="inline-flex h-8 cursor-pointer items-center justify-center gap-1 rounded bg-[#dc2626] text-xs font-semibold text-white hover:bg-[#b91c1c]"
                 >
-                  <Power size={12} /> 停机
+                  <Power size={15} /> 停机
                 </button>
                 <button
                   type="button"
@@ -490,7 +564,7 @@ export function HmiRuntimeActionHost() {
                   }}
                   className="inline-flex h-8 cursor-pointer items-center justify-center gap-1 rounded border border-[#f59e0b] bg-[#78350f]/50 text-xs font-semibold text-[#fde68a]"
                 >
-                  <RotateCcw size={12} /> 复位
+                  <RotateCcw size={15} /> 复位
                 </button>
               </div>
             </div>
@@ -517,14 +591,14 @@ export function HmiRuntimeActionHost() {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-[#7dd3fc] hover:underline"
                 >
-                  新窗口打开 <ExternalLink size={12} />
+                  新窗口打开 <ExternalLink size={15} />
                 </a>
                 <button
                   type="button"
                   onClick={() => setUrlModal(null)}
                   className="grid h-7 w-7 cursor-pointer place-items-center rounded bg-[#162336] text-[#cbd5e1]"
                 >
-                  <X size={14} />
+                  <X size={16} />
                 </button>
               </div>
             </div>

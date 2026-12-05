@@ -264,16 +264,258 @@ export async function filterDevicesByGroup(
   groupId: string,
   candidates: TbSiteDevice[],
 ): Promise<TbSiteDevice[]> {
-  const relations = await getJson<TbRelationInfo[]>(
-    `/api/relations/info/from/ASSET/${groupId}`,
-    auth,
-  );
-  const ids = new Set(
-    relations
-      .filter((r) => (r.to?.entityType ?? "") === "DEVICE" && r.to?.id)
-      .map((r) => r.to!.id!),
-  );
-  return candidates.filter((device) => ids.has(device.id));
+  if (!groupId) return candidates;
+  const deviceIds = new Set<string>();
+  const visitedAssets = new Set<string>();
+  let frontier = [groupId];
+  let depth = 0;
+
+  while (frontier.length > 0 && depth < 8) {
+    depth += 1;
+    const batch = frontier.filter((id) => Boolean(id) && !visitedAssets.has(id));
+    frontier = [];
+    if (batch.length === 0) break;
+    batch.forEach((id) => visitedAssets.add(id));
+
+    const batchRels = await Promise.all(
+      batch.map((aid) =>
+        getJson<TbRelationInfo[]>(`/api/relations/info/from/ASSET/${encodeURIComponent(aid)}`, auth),
+      ),
+    );
+    for (const relations of batchRels) {
+      for (const r of relations ?? []) {
+        const toType = r.to?.entityType ?? "";
+        const toId = r.to?.id;
+        if (!toId) continue;
+        if (toType === "DEVICE") {
+          deviceIds.add(toId);
+        } else if (toType === "ASSET" && !visitedAssets.has(toId)) {
+          frontier.push(toId);
+        }
+      }
+    }
+  }
+
+  return candidates.filter((device) => deviceIds.has(device.id));
+}
+
+const UUID_CHECK_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
+const resolvedSiteUuidCache = new Map<string, string>();
+
+/** 将种子场站别名（如 asset-park-001）自动解析为 Guard 平台真实场站 UUID（如 mig-asset-park-001 -> ea4dfa00-...） */
+export async function resolvePlatformSiteUuid(
+  auth: AuthHeadersConfig,
+  siteId: string,
+  siteName?: string,
+): Promise<string> {
+  if (!siteId || UUID_CHECK_RE.test(siteId)) return siteId;
+  const cached = resolvedSiteUuidCache.get(siteId);
+  if (cached) return cached;
+  try {
+    const visible = await fetchPlatformSites(auth);
+    const onlySites = (visible.assets ?? []).filter((a) => a.energyIsSite === true);
+    const byMig = onlySites.find((s) => s.name === `mig-${siteId}` || s.id.id === siteId);
+    const byLabel =
+      !byMig && siteName
+        ? onlySites.find((s) => {
+            const lbl = (s.label || s.name || "").trim();
+            return lbl === siteName.trim();
+          })
+        : undefined;
+    const hit = byMig ?? byLabel;
+    if (hit?.id?.id) {
+      resolvedSiteUuidCache.set(siteId, hit.id.id);
+      return hit.id.id;
+    }
+  } catch {
+    /* ignore */
+  }
+  return siteId;
+}
+
+/** 按大屏创建时选定的「场站 + 具体分组」严格拉取该范围内的现场设备列表。 */
+export async function fetchScopedPlatformDevices(
+  auth: AuthHeadersConfig,
+  siteId: string,
+  groupId?: string,
+  siteName?: string,
+): Promise<TbSiteDevice[]> {
+  if (!siteId) return [];
+  const realSiteId = await resolvePlatformSiteUuid(auth, siteId, siteName);
+  const effectiveGroupId = !groupId || groupId === siteId ? "" : groupId;
+  const res = await fetchAllPlatformDevices(auth, realSiteId, { pageSize: 200 });
+  if (effectiveGroupId && effectiveGroupId !== realSiteId) {
+    try {
+      return await filterDevicesByGroup(auth, effectiveGroupId, res.data);
+    } catch {
+      return res.data;
+    }
+  }
+  return res.data;
+}
+
+export interface TbScopedAsset {
+  id: string;
+  name: string;
+  label: string;
+  type: string;
+  entityType: "ASSET";
+}
+
+/** 按大屏创建时选定的「场站 + 具体分组」严格拉取该范围内的资产列表（含该分组/场站资产及子资产）。 */
+export async function fetchScopedPlatformAssets(
+  auth: AuthHeadersConfig,
+  siteId: string,
+  groupId?: string,
+  viewType = "space",
+  siteName?: string,
+): Promise<TbScopedAsset[]> {
+  if (!siteId) return [];
+  const realSiteId = await resolvePlatformSiteUuid(auth, siteId, siteName);
+  const effectiveGroupId = !groupId || groupId === siteId ? "" : groupId;
+  try {
+    const qs = new URLSearchParams({
+      siteId: realSiteId,
+      ...(effectiveGroupId ? { groupId: effectiveGroupId } : {}),
+      viewType: viewType || "space",
+    });
+    const res = await getJson<{ data?: Array<{ id: string; name?: string; label?: string; type?: string }> }>(
+      `/api/energy/scoped-assets?${qs.toString()}`,
+      auth,
+    );
+    if (Array.isArray(res.data) && res.data.length > 0) {
+      return res.data.map((a) => ({
+        id: a.id,
+        name: a.name || a.id,
+        label: a.label || a.name || a.id,
+        type: a.type || "ASSET",
+        entityType: "ASSET",
+      }));
+    }
+  } catch {
+    /* 回退标准 scope-options 树筛选 */
+  }
+
+  try {
+    const scope = await fetchPlatformScopeOptions(auth, realSiteId, viewType || "space");
+    const opts = scope.options ?? [];
+    if (effectiveGroupId && effectiveGroupId !== realSiteId) {
+      const rootOpt = opts.find((o) => o.id === effectiveGroupId);
+      const matched = rootOpt
+        ? opts.filter(
+            (o) =>
+              o.id === rootOpt.id ||
+              Boolean(rootOpt.path && o.path && o.path.startsWith(`${rootOpt.path} / `)),
+          )
+        : [{ id: effectiveGroupId, name: "当前分组", type: "ASSET" }];
+      return matched.map((o) => ({
+        id: o.id,
+        name: o.name,
+        label: o.name,
+        type: o.type || "ASSET",
+        entityType: "ASSET",
+      }));
+    }
+    return [
+      {
+        id: realSiteId,
+        name: siteName || scope.siteName || realSiteId,
+        label: siteName || scope.siteName || realSiteId,
+        type: "场站资产",
+        entityType: "ASSET",
+      },
+      ...opts.map((o) => ({
+        id: o.id,
+        name: o.name,
+        label: o.name,
+        type: o.type || "ASSET",
+        entityType: "ASSET" as const,
+      })),
+    ];
+  } catch {
+    const targetId = effectiveGroupId || realSiteId;
+    return [
+      {
+        id: targetId,
+        name: siteName || targetId,
+        label: siteName || targetId,
+        type: "ASSET",
+        entityType: "ASSET",
+      },
+    ];
+  }
+}
+
+export interface TbPlatformAlarm {
+  id: string;
+  originatorId: string;
+  originatorEntityType: "DEVICE" | "ASSET";
+  originatorName: string;
+  type: string;
+  severity: string;
+  status: string;
+  startTs: number;
+  message: string;
+}
+
+export const ALARM_SEVERITY_CN: Record<string, string> = {
+  CRITICAL: "严重",
+  MAJOR: "重要",
+  MINOR: "次要",
+  WARNING: "警告",
+  INDETERMINATE: "提示",
+};
+
+/** 按大屏创建时选定的「场站 + 具体分组」严格拉取该范围内的活动告警列表。 */
+export async function fetchScopedPlatformAlarms(
+  auth: AuthHeadersConfig,
+  siteId: string,
+  groupId?: string,
+  viewType = "space",
+  candidateIds?: ReadonlySet<string>,
+): Promise<TbPlatformAlarm[]> {
+  if (!siteId) return [];
+  try {
+    const qs = new URLSearchParams({
+      limit: "20",
+      siteId,
+      ...(groupId ? { groupId } : {}),
+      viewType: viewType || "space",
+    });
+    const raw = await getJson<
+      | Array<Record<string, unknown>>
+      | { data?: Array<Record<string, unknown>> }
+    >(`/api/alarms?${qs.toString()}`, auth);
+    const list = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
+    const normalized: TbPlatformAlarm[] = [];
+    for (const item of list) {
+      const rawId = item.id as string | { id?: string } | undefined;
+      const id = typeof rawId === "string" ? rawId : rawId?.id || "";
+      const origObj = item.originator as { entityType?: string; id?: string } | undefined;
+      const origId = String(origObj?.id || item.originator_id || "");
+      if (!origId) continue;
+      if (candidateIds && candidateIds.size > 0 && !candidateIds.has(origId)) {
+        continue;
+      }
+      const details = (item.details as Record<string, unknown> | undefined) ?? {};
+      const typeStr = String(item.type || "运行告警");
+      const msg = String(details.message || details.description || typeStr);
+      normalized.push({
+        id: id || `alm-${origId}-${normalized.length}`,
+        originatorId: origId,
+        originatorEntityType: origObj?.entityType === "ASSET" ? "ASSET" : "DEVICE",
+        originatorName: String(item.originatorName || origId),
+        type: typeStr,
+        severity: String(item.severity || "MAJOR").toUpperCase(),
+        status: String(item.status || "ACTIVE_UNACK"),
+        startTs: Number(item.start_ts || item.startTs || item.createdTime || Date.now()),
+        message: msg,
+      });
+    }
+    return normalized;
+  } catch {
+    return [];
+  }
 }
 
 export interface TbMeasurePoint {
@@ -519,15 +761,36 @@ export async function listJumpableScreens(auth: AuthHeadersConfig): Promise<Jump
   return out;
 }
 
-/** 读取系统管理员配置的「开放 2D 组态画布设计」开关（默认 false = 仅导入 JSON 与右侧数据/动作绑定） */
+/** 读取系统管理员配置的「开放 2D 组态画布设计」统一总开关（默认 false = 仅导入 JSON 直渲与右侧样式/数据/动作配置） */
 export function is2dCanvasDesignEnabled(): boolean {
   try {
     const raw = localStorage.getItem("3dvisual.tenantAttrs.v1");
     if (!raw) return false;
     const kv = JSON.parse(raw) as Record<string, unknown>;
+    // 一次性清理早期调试遗留的默认开启态，确保升级后默认严格关闭隐藏拖拽组件，后续在系统全局设置开启则持久生效
+    if (kv._ngx2dDefaultCleanV2 !== true) {
+      kv.enable_2d_canvas_design = false;
+      kv._ngx2dDefaultCleanV2 = true;
+      localStorage.setItem("3dvisual.tenantAttrs.v1", JSON.stringify(kv));
+      return false;
+    }
     const v = kv.enable_2d_canvas_design;
     return v === true || v === "true" || v === 1 || v === "1";
   } catch {
     return false;
+  }
+}
+
+/** 切换「开放 2D 组态画布自由设计」统一总开关，并广播全局状态同步事件 */
+export function set2dCanvasDesignEnabled(enabled: boolean): void {
+  try {
+    const raw = localStorage.getItem("3dvisual.tenantAttrs.v1");
+    const kv = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    kv.enable_2d_canvas_design = enabled;
+    kv._ngx2dDefaultCleanV2 = true;
+    localStorage.setItem("3dvisual.tenantAttrs.v1", JSON.stringify(kv));
+    window.dispatchEvent(new Event("3dvisual-tenant-attrs-changed"));
+  } catch {
+    /* ignore */
   }
 }

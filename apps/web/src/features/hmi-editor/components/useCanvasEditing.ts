@@ -1212,6 +1212,8 @@ export function useCanvasEditing(
   tool: string = "select",
   /** Called with the dragged rectangle when a 绘制动画 drag finishes. */
   onAnimateRegion?: (rect: CanvasRect) => void,
+  /** false = JSON 渲染与数据绑定模式（允许点选任意元素，禁止拖拽移位/缩放/改节点） */
+  allowGeometryMutation: boolean = true,
 ): CanvasEditingApi {
   const {
     project,
@@ -1570,7 +1572,7 @@ export function useCanvasEditing(
    */
   const onDoubleClick = useCallback(
     (event: React.MouseEvent<SVGSVGElement>) => {
-      if (getPreviewSnapshot()) return;
+      if (getPreviewSnapshot() || !allowGeometryMutation) return;
       const target = event.target as Element | null;
       const targetHitId =
         target?.closest<SVGElement>("[data-object-id]")?.getAttribute("data-object-id") ?? null;
@@ -1610,7 +1612,7 @@ export function useCanvasEditing(
         selectForHit(hit);
       }
     },
-    [selectForHit],
+    [allowGeometryMutation, selectForHit],
   );
 
   /**
@@ -1845,7 +1847,7 @@ export function useCanvasEditing(
       }
 
       // 1) resize handle
-      const handleElement = target?.closest<SVGElement>("[data-resize-handle]");
+      const handleElement = allowGeometryMutation ? target?.closest<SVGElement>("[data-resize-handle]") : null;
       if (handleElement) {
         const id = handleElement.getAttribute("data-object-id");
         const corner = handleElement.getAttribute("data-resize-handle") as ResizeCorner | null;
@@ -1869,7 +1871,7 @@ export function useCanvasEditing(
       }
 
       // 2) pipe edit node
-      const nodeElement = target?.closest<SVGElement>("[data-pipe-node]");
+      const nodeElement = allowGeometryMutation ? target?.closest<SVGElement>("[data-pipe-node]") : null;
       if (nodeElement) {
         const id = nodeElement.getAttribute("data-object-id");
         const index = Number(nodeElement.getAttribute("data-pipe-node"));
@@ -1901,7 +1903,7 @@ export function useCanvasEditing(
       // by `selectForHit` + `beginMove` (⇒ `applyPatch(id,{x,y})` dragged the
       // object); only ⑤ drew. The `!raw.locked` half-condition inside the
       // object-body branch cannot produce the live behaviour by itself.
-      if (tool === "animate" && onAnimateRegion) {
+      if (allowGeometryMutation && tool === "animate" && onAnimateRegion) {
         event.preventDefault();
         gestureRef.current = {
           kind: "animate-region",
@@ -1918,9 +1920,7 @@ export function useCanvasEditing(
       const hitElement = target?.closest<SVGElement>("[data-object-id]");
       const hitId = hitElement?.getAttribute("data-object-id") ?? null;
       const raw = hitId ? (objectsRef.current.find((o) => o.id === hitId) ?? null) : null;
-      // A locked object renders but is never picked (its hit rect is
-      // `pointer-events:none` on the live page); the click falls through to a marquee.
-      const hit = raw && !raw.locked ? raw : null;
+      const hit = allowGeometryMutation ? (raw && !raw.locked ? raw : null) : raw;
 
       if (hit) {
         event.stopPropagation();
@@ -1948,7 +1948,9 @@ export function useCanvasEditing(
         }
         // Ctrl+click REPLACES (measured); it is not additive.
         selectForHit(hit);
-        beginMove(event, hit, start);
+        if (allowGeometryMutation) {
+          beginMove(event, hit, start);
+        }
         return;
       }
 
@@ -1971,7 +1973,7 @@ export function useCanvasEditing(
       setInteracting(true);
       capture(event);
     },
-    [clearSelection, commitInlineText, groupByMember, selectForHit, toCanvas, toggleSelect, tool, onAnimateRegion, setPrimary],
+    [allowGeometryMutation, clearSelection, commitInlineText, groupByMember, selectForHit, toCanvas, toggleSelect, tool, onAnimateRegion, setPrimary],
   );
 
   const onPointerMove = useCallback(

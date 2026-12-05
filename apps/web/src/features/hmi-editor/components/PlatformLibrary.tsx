@@ -14,7 +14,6 @@
  *    绑定属于第二阶段（B），这一阶段只保证「数据能读到、能落到画布上」。
  */
 
-import { PlugZap, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -35,7 +34,15 @@ import { listHmiProjects, type HmiProjectSummary } from "../api/projects";
 import { useHmiBindingStore } from "../stores/binding.store";
 import { nextObjectId, type SgueDeviceObject } from "@idt/hmi-core/model";
 
-import { EnergyGlyph, buildHmiDeviceGlyphDataUri, resolveEquipmentGlyphName } from "@/components/EnergyGlyph";
+import {
+  EgPlugConnect as PlugZap,
+  EgRefresh as RefreshCw,
+  EgSearch as Search,
+  EnergyGlyph,
+  buildHmiDeviceGlyphDataUri,
+  resolveEquipmentGlyphName,
+} from "@/components/EnergyGlyph";
+import { NgxSelect } from "./NgxSelect";
 import { useStudio } from "./StudioContext";
 
 /**
@@ -54,8 +61,6 @@ const FIELD =
   "flex h-[34px] w-full items-center gap-2 rounded-sgue border border-sgue-line-5 bg-sgue-search px-[9px] text-[#7190b5]";
 const NATIVE_INPUT =
   "w-full border-0 bg-transparent p-0 text-xs text-[#e0e9f4] outline-none";
-const NATIVE_SELECT =
-  "h-[32px] w-full rounded-sgue border border-sgue-line-5 bg-sgue-search px-[7px] text-xs text-[#e0e9f4] outline-none";
 const ROW =
   "flex w-full items-center justify-between gap-2 rounded-sgue border border-sgue-line-3 bg-[#182333] px-[9px] py-[7px] text-left text-xs transition-[background,border-color] duration-[120ms] hover:border-sgue-hover-line hover:bg-sgue-hover";
 
@@ -147,27 +152,37 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
        * 优先用绑定里已指定的场站（从 URL 打开图纸的情形），否则取第一个。
        * 但绑定的场站必须在本用户可见范围内 —— 否则会选一个下拉里根本不存在的值。
        */
-      const bound = useHmiBindingStore.getState().binding.siteId;
-      const boundVisible = bound && onlySites.some((s) => s.id.id === bound) ? bound : "";
-      const preferred = boundVisible || (onlySites[0]?.id.id ?? "");
-      setSiteId((current) => current || preferred);
-      /*
-       * 场站显示名在这里就写进绑定。
-       *
-       * 为什么不在选场站 effect 里写：那里 `sites` 是闭包旧值（实测恒为空数组），
-       * 而 effect 依赖数组又故意不含 `sites`（否则会多拉设备），结果 siteName 永远是空串。
-       * 此处 `onlySites` 刚拿到，是最可靠的时机。
-       */
-      if (preferred) {
-        const picked = onlySites.find((s) => s.id.id === preferred);
-        const label = picked?.label || picked?.name || "";
-        const current = useHmiBindingStore.getState().binding;
-        if (current.siteId === preferred) {
-          /* 同场站：只补名字，保住 groupId */
-          if (label && current.siteName !== label) setBinding({ siteId: preferred, siteName: label });
+      const current = useHmiBindingStore.getState().binding;
+      const bound = current.siteId;
+      const matchedById = bound ? onlySites.find((s) => s.id.id === bound) : undefined;
+      const matchedByName =
+        !matchedById && current.siteName
+          ? onlySites.find((s) => {
+              const lbl = (s.label || s.name || "").trim();
+              const target = current.siteName.trim();
+              return Boolean(lbl && target && (lbl === target || lbl.includes(target) || target.includes(lbl)));
+            })
+          : undefined;
+      const resolvedBoundSite = matchedById ?? matchedByName;
+      if (bound) {
+        if (resolvedBoundSite) {
+          const resolvedId = resolvedBoundSite.id.id;
+          const resolvedLabel = current.siteName || resolvedBoundSite.label || resolvedBoundSite.name || "";
+          setSiteId(resolvedId);
+          setBinding({
+            siteId: resolvedId,
+            siteName: resolvedLabel,
+            ...(current.groupId === bound ? { groupId: resolvedId } : {}),
+          });
         } else {
-          selectSite(preferred, label);
+          /* 已在创建时锁定场站，严禁被 fallback 第一个场站覆盖！ */
+          setSiteId(bound);
         }
+      } else if (onlySites[0]) {
+        const fallbackId = onlySites[0].id.id;
+        const fallbackLabel = onlySites[0].label || onlySites[0].name || "";
+        setSiteId((cur) => cur || fallbackId);
+        selectSite(fallbackId, fallbackLabel);
       }
     } catch (caught) {
       if (seq !== loadSeq.current) return;
@@ -308,16 +323,8 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
    * 选「整个场站」时直接用全量候选，不发关系请求。
    */
   useEffect(() => {
-    if (!groupId) {
+    if (!groupId || groupId === siteId) {
       setDevices(siteDevices);
-      /*
-       * ★ 清空分组也要回写绑定。
-       * 原来这里直接 return，导致「界面显示整个场站、binding 里却还挂着旧分组」，
-       * 一保存就把用户以为已取消的分组写回去（审查发现的真实缺陷）。
-       * 先比较再写：值没变就不 set，避免 zustand 每次产生新对象引发循环渲染。
-       */
-      const current = useHmiBindingStore.getState().binding;
-      if (current.groupId) selectGroup("", "");
       return;
     }
     let cancelled = false;
@@ -328,15 +335,15 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
         if (cancelled) return;
         setDevices(scoped);
         const group = groups.find((g) => g.id === groupId);
-        selectGroup(groupId, group?.name ?? "");
+        const preservedName = group?.name || useHmiBindingStore.getState().binding.groupName || "";
+        selectGroup(groupId, preservedName);
       } catch (caught) {
         if (cancelled) return;
         setError(`按分组筛选设备失败：${caught instanceof Error ? caught.message : String(caught)}`);
-        /* 失败时退回场站全量，别让用户在空列表里以为「这分组没设备」。
-           绑定**保持用户所选的分组** —— 是查询失败，不是用户取消选择。 */
         setDevices(siteDevices);
         const group = groups.find((g) => g.id === groupId);
-        selectGroup(groupId, group?.name ?? "");
+        const preservedName = group?.name || useHmiBindingStore.getState().binding.groupName || "";
+        selectGroup(groupId, preservedName);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -520,70 +527,79 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
       <div className={PANEL}>
         <div className="resource-heading mb-[17px] flex h-[46px] items-center justify-between">
           <div>
-            <span className={KICKER}>PLATFORM LIBRARY</span>
+            <span className={KICKER}>平台资源</span>
             <h2 className={HEADING}>平台设备</h2>
           </div>
           <button
             type="button"
             className="flex h-7 w-7 items-center justify-center rounded-sgue border border-sgue-line-3 bg-[#182333] text-sgue-fg-btn hover:border-sgue-hover-line hover:bg-sgue-hover"
-            title="重新连接平台"
-            aria-label="重新连接平台"
+            title="刷新"
+            aria-label="刷新"
             onClick={() => void loadSites()}
           >
             <RefreshCw size={14} />
           </button>
         </div>
 
-        {/* 连接状态：直接反映真实取数结果，不另设一个“自检”请求。 */}
         <div className="mb-3.5 rounded-sgue border border-sgue-line-3 bg-[#182333] px-[9px] py-[7px] text-[11px] leading-[1.5]">
           {statusError ? (
             <span className="text-[#ff7a7a]">{statusError}</span>
           ) : (
             <span className="flex items-center gap-1.5 text-[#4ade80]">
               <PlugZap size={12} />
-              已连接 · {auth.role}
-              {auth.customerId ? ` · 客户 ${auth.customerId.slice(0, 8)}` : " · 全租户视野"}
+              已连接 · {auth.role === "CUSTOMER_USER" ? "客户视角" : "租户视角"}
             </span>
           )}
         </div>
 
-        <label className="mb-2 block">
-          <span className="mb-1 block text-[11px] text-sgue-small">场站</span>
-          <select
-            className={NATIVE_SELECT}
-            value={siteId}
-            onChange={(event) => setSiteId(event.target.value)}
-            aria-label="选择场站"
-          >
-            {sites.length === 0 ? <option value="">（无可见场站）</option> : null}
-            {sites.map((site) => (
-              <option key={site.id.id} value={site.id.id}>
-                {site.label || site.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {/* 分组：场站里的资产子树（用能分项 / 区域 / 用能性质 / 空间位置）。
-            物理结构视图没有这一层，`groupDimension` 为 false 时整块隐藏。 */}
-        {groupDimension ? (
-          <label className="mb-2 block">
-            <span className="mb-1 block text-[11px] text-sgue-small">分组</span>
-            <select
-              className={NATIVE_SELECT}
-              value={groupId}
-              onChange={(event) => setGroupId(event.target.value)}
-              aria-label="选择分组"
-            >
-              <option value="">（整个场站）</option>
-              {groups.map((group) => (
-                <option key={group.id} value={group.id}>
-                  {groupLabel(group)}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+        {boundSiteId ? (
+          <div className="mb-2.5 rounded-sgue border border-sky-400/35 bg-[#102036] px-2.5 py-2 text-[11.5px] text-sky-200">
+            <div className="font-semibold text-white">
+              范围：{currentSite?.label || currentSite?.name || useHmiBindingStore.getState().binding.siteName || "已绑场站"}
+            </div>
+            <div className="mt-0.5 text-[11px] text-sky-300">
+              分组：{groups.find((g) => g.id === groupId)?.name || useHmiBindingStore.getState().binding.groupName || "全站范围"}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="mb-2 block">
+              <span className="mb-1 block text-[11px] text-sgue-small">场站</span>
+              <NgxSelect
+                size="sm"
+                value={siteId}
+                options={
+                  sites.length === 0
+                    ? [{ value: "", label: "无可见场站" }]
+                    : sites.map((site) => ({
+                        value: site.id.id,
+                        label: site.label || site.name,
+                        badge: "场站",
+                      }))
+                }
+                onChange={(val) => setSiteId(val)}
+              />
+            </div>
+            {groupDimension ? (
+              <div className="mb-2 block">
+                <span className="mb-1 block text-[11px] text-sgue-small">分组</span>
+                <NgxSelect
+                  size="sm"
+                  value={groupId}
+                  options={[
+                    { value: "", label: "全站范围" },
+                    ...groups.map((group) => ({
+                      value: group.id,
+                      label: groupLabel(group),
+                      badge: "分组",
+                    })),
+                  ]}
+                  onChange={(val) => setGroupId(val)}
+                />
+              </div>
+            ) : null}
+          </>
+        )}
 
         {/*
           子分组大屏：选了某个分组时，列出它**下层**已经建好图纸的分组。

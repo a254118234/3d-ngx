@@ -67,20 +67,20 @@
  */
 
 import {
-  ArrowDownToLine,
-  Download,
-  FileImage,
-  FolderOpen,
-  Play,
-  RotateCcw,
-  Save,
-  Sparkles,
-  Trash2,
-  Type,
-  Video,
-  WandSparkles,
-  type LucideIcon,
-} from "lucide-react";
+  EgDownload as ArrowDownToLine,
+  EgDownload as Download,
+  EgFileImage as FileImage,
+  EgFolderOpen as FolderOpen,
+  EgPlay as Play,
+  EgSave as Save,
+  EgSparkles as Sparkles,
+  EgSparkles as WandSparkles,
+  EgTextTool as Type,
+  EgTrash as Trash2,
+  EgUndo as RotateCcw,
+  EgVideoMonitor as Video,
+  type EnergyGlyphComponent as LucideIcon,
+} from "@/icons/energy-glyph";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -115,6 +115,7 @@ import {
   type SgueTextObject,
   type SgueUiStyle,
 } from "@idt/hmi-core/model";
+import { NgxSelect } from "./NgxSelect";
 import { useStudio } from "./StudioContext";
 /*
  * ALL THREE import entrances share this ONE routine — the rail
@@ -154,8 +155,6 @@ const EYEBROW = "eyebrow mb-3 text-xs font-medium tracking-[0.4px] text-sgue-eye
 const CHECK_ROW =
   "check-row mb-[14px] flex h-[19px] items-center gap-2 text-[13px] text-[#a9c0d4]";
 /** select: 40px tall, 7px radius, 1px #7bafd747 over #131f32eb, 12px/36px padding. */
-const SELECT =
-  "h-10 w-full rounded-[7px] border border-[rgba(123,175,215,0.28)] bg-[rgba(19,31,50,0.92)] py-0 pr-9 pl-3 text-[13px] text-[#e8f8ff] disabled:cursor-not-allowed disabled:opacity-[0.42]";
 /** input[type=color]: 40px tall, 7px radius, 3px inner padding. */
 const COLOR_INPUT =
   "h-10 w-full rounded-[7px] border border-[rgba(123,175,215,0.25)] bg-[rgba(19,31,50,0.8)] p-[3px] disabled:cursor-not-allowed disabled:opacity-[0.42]";
@@ -785,22 +784,17 @@ interface SelectFieldProps {
 
 function SelectField({ label, value, options, disabled, onChange }: SelectFieldProps) {
   return (
-    <label className={FIELD}>
+    <div className={FIELD}>
       <span>{label}</span>
-      <select
-        className={SELECT}
-        aria-label={label}
+      <NgxSelect
+        size="sm"
+        ariaLabel={label}
         value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
+        disabled={Boolean(disabled)}
+        options={options}
+        onChange={onChange}
+      />
+    </div>
   );
 }
 

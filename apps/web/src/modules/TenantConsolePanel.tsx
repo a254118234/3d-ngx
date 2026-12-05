@@ -62,9 +62,9 @@ export function StudioLoginGate({ onAuthenticated }: StudioLoginGateProps) {
         }}
       >
         <div>
-          <div style={{ fontSize: 20, fontWeight: 700 }}>3D-NGX 数字孪生大屏平台</div>
-          <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 4, lineHeight: 1.5 }}>
-            声明式基线模板 + 语义角色拓扑绑定 + AI 双轨构建（L1 JSON Patch &amp; L2 隔离沙箱微件）。
+          <div style={{ fontSize: 20, fontWeight: 700 }}>智慧能源管理平台</div>
+          <div style={{ fontSize: 13, color: "#7dd3fc", marginTop: 4, lineHeight: 1.5 }}>
+            数据分析可视化大屏
           </div>
         </div>
 
@@ -335,7 +335,7 @@ export function TenantConsolePanel({
           gap: 6,
         }}
       >
-        <div style={{ fontSize: 16, fontWeight: 700, color: "#38bdf8", marginBottom: 14 }}>3D-NGX 租户控制台</div>
+        <div style={{ fontSize: 16, fontWeight: 700, color: "#38bdf8", marginBottom: 14 }}>智慧能源管理平台 · 数据分析可视化大屏</div>
         {[
           { key: "customers" as const, label: "🏢 客户管理", active: tab === "customers" || tab === "customer-dashboards" },
           { key: "templates" as const, label: "📦 模板库", active: tab === "templates" },

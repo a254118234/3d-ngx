@@ -14,7 +14,7 @@
  * name 12px #bdcce0 centred, star button 23×23 at 7/7 over rgba(23,38,56,.85).
  */
 
-import { Star } from "lucide-react";
+import { EgStar as Star } from "@/icons/energy-glyph";
 
 import type { SgueAsset } from "@idt/hmi-core/assets";
 import { assetDragPayload } from "@idt/hmi-core/asset-object";

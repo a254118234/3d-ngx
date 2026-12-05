@@ -1,0 +1,1629 @@
+{
+  "schemaVersion": "tb-scada/1.0",
+  "entityAliases": {
+    "alias_tj_hp_1": {
+      "id": "alias_tj_hp_1",
+      "alias": "模块机 1#",
+      "filter": {
+        "type": "deviceType",
+        "resolveMultiple": false,
+        "deviceNameFilter": "1#",
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-chiller-001"
+        }
+      }
+    },
+    "alias_tj_hp_2": {
+      "id": "alias_tj_hp_2",
+      "alias": "模块机 2#",
+      "filter": {
+        "type": "deviceType",
+        "resolveMultiple": false,
+        "deviceNameFilter": "2#",
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-chiller-002"
+        }
+      }
+    },
+    "alias_tj_hp_3": {
+      "id": "alias_tj_hp_3",
+      "alias": "模块机 3#",
+      "filter": {
+        "type": "deviceType",
+        "resolveMultiple": false,
+        "deviceNameFilter": "3#",
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-chiller-003"
+        }
+      }
+    },
+    "alias_tj_hp_4": {
+      "id": "alias_tj_hp_4",
+      "alias": "模块机 4#",
+      "filter": {
+        "type": "deviceType",
+        "resolveMultiple": false,
+        "deviceNameFilter": "4#",
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-chiller-004"
+        }
+      }
+    },
+    "alias_tj_hp_5": {
+      "id": "alias_tj_hp_5",
+      "alias": "模块机 5#",
+      "filter": {
+        "type": "deviceType",
+        "resolveMultiple": false,
+        "deviceNameFilter": "5#",
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-chiller-005"
+        }
+      }
+    },
+    "alias_tj_hp_6": {
+      "id": "alias_tj_hp_6",
+      "alias": "模块机 6#",
+      "filter": {
+        "type": "deviceType",
+        "resolveMultiple": false,
+        "deviceNameFilter": "6#",
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-chiller-006"
+        }
+      }
+    },
+    "alias_tj_hp_7": {
+      "id": "alias_tj_hp_7",
+      "alias": "模块机 7#",
+      "filter": {
+        "type": "deviceType",
+        "resolveMultiple": false,
+        "deviceNameFilter": "7#",
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-chiller-007"
+        }
+      }
+    },
+    "alias_tj_hp_8": {
+      "id": "alias_tj_hp_8",
+      "alias": "模块机 8#",
+      "filter": {
+        "type": "deviceType",
+        "resolveMultiple": false,
+        "deviceNameFilter": "8#",
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-chiller-008"
+        }
+      }
+    },
+    "alias_tj_hp_9": {
+      "id": "alias_tj_hp_9",
+      "alias": "模块机 9#",
+      "filter": {
+        "type": "deviceType",
+        "resolveMultiple": false,
+        "deviceNameFilter": "9#",
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-chiller-009"
+        }
+      }
+    },
+    "alias_tj_pump_1": {
+      "id": "alias_tj_pump_1",
+      "alias": "1# 立式管道离心泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-inv-001"
+        }
+      }
+    },
+    "alias_tj_pump_2": {
+      "id": "alias_tj_pump_2",
+      "alias": "2# 立式管道离心泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-inv-002"
+        }
+      }
+    },
+    "alias_tj_plc_1": {
+      "id": "alias_tj_plc_1",
+      "alias": "1# 群控主站 PLC 控制柜",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-plc-001"
+        }
+      }
+    },
+    "alias_tj_plc_2": {
+      "id": "alias_tj_plc_2",
+      "alias": "2# 水力联锁 PLC 控制柜",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-plc-002"
+        }
+      }
+    },
+    "alias_tj_meter": {
+      "id": "alias_tj_meter",
+      "alias": "冷热源中心总进线电表",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-meter-001"
+        }
+      }
+    },
+    "alias_tj_env": {
+      "id": "alias_tj_env",
+      "alias": "院区屋顶室外气象站",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-env-001"
+        }
+      }
+    }
+  },
+  "symbolBindings": {
+    "tj-hp-01": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_1",
+        "label": "模块机 1#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "system_power_kw",
+          "label": "功率",
+          "type": "timeseries",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "alarm_active"
+          },
+          "operator": "gte",
+          "compareValue": 1
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPower",
+          "paramMode": "toggle",
+          "toggleKey": "running",
+          "confirmText": "确认向 模块机 1# 下发远程启停切换指令吗？"
+        }
+      }
+    },
+    "txt-hp-01": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_1",
+        "label": "模块机 1#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "1#出水",
+          "prefix": "1#出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "L-109": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_1",
+        "label": "模块机 1#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "L-120": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_1",
+        "label": "模块机 1#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "tj-hp-02": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_2",
+        "label": "模块机 2#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "system_power_kw",
+          "label": "功率",
+          "type": "timeseries",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "alarm_active"
+          },
+          "operator": "gte",
+          "compareValue": 1
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPower",
+          "paramMode": "toggle",
+          "toggleKey": "running",
+          "confirmText": "确认向 模块机 2# 下发远程启停切换指令吗？"
+        }
+      }
+    },
+    "txt-hp-02": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_2",
+        "label": "模块机 2#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "2#出水",
+          "prefix": "2#出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "L-108": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_2",
+        "label": "模块机 2#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "L-112": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_2",
+        "label": "模块机 2#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "tj-hp-03": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_3",
+        "label": "模块机 3#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "system_power_kw",
+          "label": "功率",
+          "type": "timeseries",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "alarm_active"
+          },
+          "operator": "gte",
+          "compareValue": 1
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPower",
+          "paramMode": "toggle",
+          "toggleKey": "running",
+          "confirmText": "确认向 模块机 3# 下发远程启停切换指令吗？"
+        }
+      }
+    },
+    "txt-hp-03": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_3",
+        "label": "模块机 3#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "3#出水",
+          "prefix": "3#出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "L-107": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_3",
+        "label": "模块机 3#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "L-113": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_3",
+        "label": "模块机 3#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "tj-hp-04": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_4",
+        "label": "模块机 4#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "system_power_kw",
+          "label": "功率",
+          "type": "timeseries",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "alarm_active"
+          },
+          "operator": "gte",
+          "compareValue": 1
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPower",
+          "paramMode": "toggle",
+          "toggleKey": "running",
+          "confirmText": "确认向 模块机 4# 下发远程启停切换指令吗？"
+        }
+      }
+    },
+    "txt-hp-04": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_4",
+        "label": "模块机 4#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "4#出水",
+          "prefix": "4#出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "L-106": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_4",
+        "label": "模块机 4#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "L-114": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_4",
+        "label": "模块机 4#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "tj-hp-05": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_5",
+        "label": "模块机 5#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "system_power_kw",
+          "label": "功率",
+          "type": "timeseries",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "alarm_active"
+          },
+          "operator": "gte",
+          "compareValue": 1
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPower",
+          "paramMode": "toggle",
+          "toggleKey": "running",
+          "confirmText": "确认向 模块机 5# 下发远程启停切换指令吗？"
+        }
+      }
+    },
+    "txt-hp-05": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_5",
+        "label": "模块机 5#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "5#出水",
+          "prefix": "5#出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "L-110": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_5",
+        "label": "模块机 5#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "L-115": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_5",
+        "label": "模块机 5#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "tj-hp-06": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_6",
+        "label": "模块机 6#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "system_power_kw",
+          "label": "功率",
+          "type": "timeseries",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "alarm_active"
+          },
+          "operator": "gte",
+          "compareValue": 1
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPower",
+          "paramMode": "toggle",
+          "toggleKey": "running",
+          "confirmText": "确认向 模块机 6# 下发远程启停切换指令吗？"
+        }
+      }
+    },
+    "txt-hp-06": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_6",
+        "label": "模块机 6#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "6#出水",
+          "prefix": "6#出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "L-104": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_6",
+        "label": "模块机 6#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "L-116": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_6",
+        "label": "模块机 6#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "tj-hp-07": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_7",
+        "label": "模块机 7#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "system_power_kw",
+          "label": "功率",
+          "type": "timeseries",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "alarm_active"
+          },
+          "operator": "gte",
+          "compareValue": 1
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPower",
+          "paramMode": "toggle",
+          "toggleKey": "running",
+          "confirmText": "确认向 模块机 7# 下发远程启停切换指令吗？"
+        }
+      }
+    },
+    "txt-hp-07": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_7",
+        "label": "模块机 7#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "7#出水",
+          "prefix": "7#出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "L-103": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_7",
+        "label": "模块机 7#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "L-117": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_7",
+        "label": "模块机 7#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "tj-hp-08": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_8",
+        "label": "模块机 8#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "system_power_kw",
+          "label": "功率",
+          "type": "timeseries",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "alarm_active"
+          },
+          "operator": "gte",
+          "compareValue": 1
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPower",
+          "paramMode": "toggle",
+          "toggleKey": "running",
+          "confirmText": "确认向 模块机 8# 下发远程启停切换指令吗？"
+        }
+      }
+    },
+    "txt-hp-08": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_8",
+        "label": "模块机 8#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "8#出水",
+          "prefix": "8#出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "L-102": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_8",
+        "label": "模块机 8#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "L-118": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_8",
+        "label": "模块机 8#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "tj-hp-09": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_9",
+        "label": "模块机 9#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "system_power_kw",
+          "label": "功率",
+          "type": "timeseries",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "alarm_active"
+          },
+          "operator": "gte",
+          "compareValue": 1
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPower",
+          "paramMode": "toggle",
+          "toggleKey": "running",
+          "confirmText": "确认向 模块机 9# 下发远程启停切换指令吗？"
+        }
+      }
+    },
+    "txt-hp-09": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_9",
+        "label": "模块机 9#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "9#出水",
+          "prefix": "9#出水",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "L-101-4": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_9",
+        "label": "模块机 9#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "L-119": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_9",
+        "label": "模块机 9#"
+      },
+      "dataKeys": [],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "tj-pump-01": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_pump_1",
+        "label": "1# 立式管道离心泵"
+      },
+      "dataKeys": [
+        {
+          "name": "pump_freq",
+          "label": "频率",
+          "type": "timeseries",
+          "units": "Hz",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "tj-pump-02": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_pump_2",
+        "label": "2# 立式管道离心泵"
+      },
+      "dataKeys": [
+        {
+          "name": "pump_freq",
+          "label": "频率",
+          "type": "timeseries",
+          "units": "Hz",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "tj-plc-01": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_plc_1",
+        "label": "1# 群控主站 PLC 控制柜"
+      },
+      "dataKeys": [
+        {
+          "name": "online_slaves",
+          "label": "从站",
+          "type": "timeseries",
+          "units": "台",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "tj-plc-02": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_plc_2",
+        "label": "2# 水力联锁 PLC 控制柜"
+      },
+      "dataKeys": [
+        {
+          "name": "online_slaves",
+          "label": "从站",
+          "type": "timeseries",
+          "units": "台",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "tj-meter-01": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_meter",
+        "label": "冷热源中心总进线电表"
+      },
+      "dataKeys": [
+        {
+          "name": "active_power_kw",
+          "label": "功率",
+          "type": "timeseries",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "tj-env-01": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_env",
+        "label": "院区屋顶室外气象站"
+      },
+      "dataKeys": [
+        {
+          "name": "ambient_temp_c",
+          "label": "室温",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "running"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "kpi-total-power": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_meter",
+        "label": "冷热源中心总进线电表"
+      },
+      "dataKeys": [
+        {
+          "name": "active_power_kw",
+          "label": "总有功功率",
+          "prefix": "总有功功率",
+          "type": "timeseries",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "kpi-ambient-temp": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_env",
+        "label": "院区屋顶室外气象站"
+      },
+      "dataKeys": [
+        {
+          "name": "ambient_temp_c",
+          "label": "室外环境温度",
+          "prefix": "室外环境温度",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "kpi-supply-temp": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_1",
+        "label": "模块机 1#"
+      },
+      "dataKeys": [
+        {
+          "name": "outlet_water_temp_c",
+          "label": "供水总管温度",
+          "prefix": "供水总管温度",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "kpi-return-temp": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_1",
+        "label": "模块机 1#"
+      },
+      "dataKeys": [
+        {
+          "name": "inlet_water_temp_c",
+          "label": "回水总管温度",
+          "prefix": "回水总管温度",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "kpi-delta-t": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_1",
+        "label": "模块机 1#"
+      },
+      "dataKeys": [
+        {
+          "name": "water_delta_t_c",
+          "label": "板换温差 ΔT",
+          "prefix": "板换温差 ΔT",
+          "type": "timeseries",
+          "units": "℃",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "kpi-delta-p": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_1",
+        "label": "模块机 1#"
+      },
+      "dataKeys": [
+        {
+          "name": "water_pressure_drop_kpa",
+          "label": "水侧压降 ΔP",
+          "prefix": "水侧压降 ΔP",
+          "type": "timeseries",
+          "units": "kPa",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "ui-header-banner": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_1",
+        "label": "天骄科技园 3D 孪生"
+      },
+      "dataKeys": [],
+      "styleConfig": {
+        "displayMode": "status_only",
+        "badgePosition": "hidden"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "NAVIGATE_SCREEN",
+          "targetScreenId": "7ab70310-ef37-11f1-ab10-4ba0b32640cd",
+          "targetScreenKind": "3d",
+          "targetScreenTitle": "天骄科技园 · 风冷热泵冷热机柜组 (3D孪生)"
+        }
+      }
+    }
+  }
+}

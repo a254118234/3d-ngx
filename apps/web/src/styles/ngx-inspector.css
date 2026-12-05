@@ -1,0 +1,285 @@
+/* ────────────────────────────────────────────────────────────────
+   ngx-inspector.css — 3d-ngx 全局统一的右侧检查器、表单控件与图标比例标准样式
+   基准：2D 工艺组态设计器 (/studio/hmi) InspectorPanel + NgxSelect 设计语言
+   作用范围：不依赖 Tailwind，供所有 3D / 2D / 控制台 / 抽屉 / 弹窗共享复用
+   ──────────────────────────────────────────────────────────────── */
+
+:root {
+  --ngx-insp-bg: #0c1626;
+  --ngx-insp-border: #1f324d;
+  --ngx-insp-card-bg: linear-gradient(180deg, rgba(17, 31, 51, 0.96) 0%, rgba(12, 23, 39, 0.96) 100%);
+  --ngx-insp-card-border: #21354f;
+  --ngx-insp-ctl-bg: linear-gradient(180deg, #0e1a2c 0%, #0a1322 100%);
+  --ngx-insp-ctl-border: #283d59;
+  --ngx-insp-ctl-hover-border: #3b5a82;
+  --ngx-insp-focus: #38bdf8;
+  --ngx-insp-focus-ring: rgba(56, 189, 248, 0.20);
+  --ngx-insp-label: #9fb5d1;
+  --ngx-insp-text: #e6f0fc;
+  --ngx-insp-heading: #eaf2fd;
+}
+
+/* Ant Design 图标在中文旁边的光学补偿（默认 1em 对中文偏小约 25%） */
+.anticon {
+  font-size: 1.28em;
+  vertical-align: -0.18em;
+}
+
+/* 右侧停靠式配置面板容器 */
+.ngx-insp-panel {
+  width: 372px;
+  flex: 0 0 372px;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--ngx-insp-bg);
+  border-left: 1px solid var(--ngx-insp-border);
+  padding: 0 14px 24px;
+  color: var(--ngx-insp-text);
+}
+
+.ngx-insp-header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--ngx-insp-bg);
+  border-bottom: 1px solid var(--ngx-insp-border);
+  margin-bottom: 12px;
+}
+
+.ngx-insp-header-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ngx-insp-badge {
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: rgba(14, 165, 233, 0.14);
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #7dd3fc;
+}
+
+.ngx-insp-close-btn {
+  width: 30px;
+  height: 32px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  border: 1px solid #283d59;
+  background: #162336;
+  color: #cbd9ec;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ngx-insp-close-btn:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: #1e314b;
+  color: #ffffff;
+}
+
+/* 三段式胶囊选项卡（样式 / 数据 / 动作） */
+.ngx-insp-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid #233752;
+  background: #0a1424;
+  margin-bottom: 14px;
+}
+
+.ngx-insp-tab {
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: #98adca;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ngx-insp-tab:hover:not(.is-active) {
+  background: #132238;
+  color: #ffffff;
+}
+
+.ngx-insp-tab.is-active {
+  background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.30);
+}
+
+/* 深海玻璃卡片容器（对齐 NGX_CARD_CLS） */
+.ngx-insp-card {
+  margin-bottom: 14px;
+  border-radius: 11px;
+  border: 1px solid var(--ngx-insp-card-border);
+  background: var(--ngx-insp-card-bg);
+  padding: 14px;
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.32);
+}
+
+.ngx-insp-card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ngx-insp-heading);
+}
+
+/* 标准字段标签（对齐 NGX_LABEL_CLS） */
+.ngx-insp-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ngx-insp-label);
+}
+
+/* 标准 38px 输入框与原生下拉兜底（对齐 NGX_INPUT_CLS） */
+.ngx-insp-input,
+.ngx-insp-select {
+  height: 38px;
+  width: 100%;
+  border-radius: 9px;
+  border: 1px solid var(--ngx-insp-ctl-border);
+  background: var(--ngx-insp-ctl-bg);
+  padding: 0 12px;
+  font-size: 12.5px;
+  color: var(--ngx-insp-text);
+  box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.45);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ngx-insp-input::placeholder {
+  color: #5c7494;
+}
+
+.ngx-insp-input:hover,
+.ngx-insp-select:hover {
+  border-color: var(--ngx-insp-ctl-hover-border);
+}
+
+.ngx-insp-input:focus,
+.ngx-insp-select:focus {
+  border-color: var(--ngx-insp-focus);
+  box-shadow: 0 0 0 2px var(--ngx-insp-focus-ring);
+}
+
+.ngx-insp-input-sm {
+  height: 32px;
+  width: 100%;
+  border-radius: 7px;
+  border: 1px solid var(--ngx-insp-ctl-border);
+  background: #0b1525;
+  padding: 0 10px;
+  font-size: 12px;
+  color: var(--ngx-insp-text);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ngx-insp-input-sm:focus {
+  border-color: var(--ngx-insp-focus);
+  box-shadow: 0 0 0 2px var(--ngx-insp-focus-ring);
+}
+
+.ngx-insp-color {
+  height: 38px;
+  width: 100%;
+  cursor: pointer;
+  border-radius: 9px;
+  border: 1px solid var(--ngx-insp-ctl-border);
+  background: #0b1525;
+  padding: 4px;
+}
+
+/* NgxSelect 跨路由无 Tailwind 独立保障样式 */
+.ngx-ui-select-wrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.ngx-ui-select-trigger {
+  display: flex;
+  width: 100%;
+  cursor: pointer;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid #2a405e;
+  background: linear-gradient(180deg, #101e33 0%, #0a1424 100%);
+  color: #e8f1fd;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.04), 0 2px 6px rgba(2, 6, 23, 0.3);
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.ngx-ui-select-trigger.is-sm {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+
+.ngx-ui-select-trigger:hover:not(:disabled) {
+  border-color: #476b99;
+  background: linear-gradient(180deg, #13243d 0%, #0d192d 100%);
+}
+
+.ngx-ui-select-trigger.is-open {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22);
+}
+
+.ngx-ui-select-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.ngx-ui-select-menu {
+  overflow: hidden;
+  border-radius: 11px;
+  border: 1px solid #2f4b6e;
+  background: rgba(11, 22, 40, 0.98);
+  padding: 6px;
+  color: #e6f0fc;
+  box-shadow: 0 20px 50px rgba(2, 6, 23, 0.85), 0 0 0 1px rgba(56, 189, 248, 0.12);
+  backdrop-filter: blur(16px);
+}

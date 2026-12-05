@@ -23,7 +23,14 @@
  * on the shell instead is a two-line change and drops this `<style>` block.
  */
 
-import { Download, Eye, FolderOpen, Save, X } from "lucide-react";
+import {
+  EgClose as X,
+  EgDownload as Download,
+  EgEye as Eye,
+  EgFolderOpen as FolderOpen,
+  EgSave as Save,
+} from "@/icons/energy-glyph";
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 
 import type { SgueObject, SgueProject } from "@idt/hmi-core/model";
@@ -201,7 +208,7 @@ export function SguePanoramaModal({ url, width, height, onClose }: SguePanoramaM
             title="关闭预览"
             onClick={onClose}
           >
-            <X size={18} />
+            <X size={20} />
           </button>
         </header>
         <video src={url} controls autoPlay loop playsInline className="block w-full" />
@@ -218,7 +225,7 @@ export function SguePanoramaModal({ url, width, height, onClose }: SguePanoramaM
               a.remove();
             }}
           >
-            <Download size={16} /> 下载 MP4
+            <Download size={18} /> 下载 MP4
           </button>
         </footer>
       </div>
@@ -295,7 +302,7 @@ export function SgueTopActions({
 
   return (
     <div className="top-actions flex h-8 shrink-0 items-center gap-2 max-[1180px]:basis-full max-[1180px]:justify-start">
-      <SguePreviewStyle />
+      {typeof document !== "undefined" ? createPortal(<SguePreviewStyle />, document.head) : <SguePreviewStyle />}
 
       <button
         type="button"
@@ -303,7 +310,7 @@ export function SgueTopActions({
         title="导入工程 JSON"
         onClick={() => void openProject()}
       >
-        <FolderOpen size={16} />
+        <FolderOpen size={18} />
         <span className="max-[1180px]:hidden">导入工程</span>
       </button>
 
@@ -312,12 +319,12 @@ export function SgueTopActions({
         className={preview ? `${ACTION_PRIMARY} primary` : ACTION}
         onClick={enterOrLeavePreview}
       >
-        <Eye size={16} />
+        <Eye size={18} />
         {preview ? "返回设计" : "预览"}
       </button>
 
       <button type="button" className={ACTION} onClick={() => void run("save-json")}>
-        <Save size={16} />
+        <Save size={18} />
         <span className="max-[1180px]:hidden">保存工程</span>
       </button>
 
@@ -330,7 +337,7 @@ export function SgueTopActions({
           if (preview) toggle();
         }}
       >
-        <Download size={16} />
+        <Download size={18} />
         导出
       </button>
 

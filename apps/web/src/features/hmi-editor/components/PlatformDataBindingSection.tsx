@@ -9,7 +9,13 @@
  *   3) Behavior：遵循 TB `GetValueSettings`（`GET_TIME_SERIES` 运行态与故障态判定）与 `SetValueSettings`（`EXECUTE_RPC` 远程控车）。
  */
 
-import { Link2, Play, Plus, Radio, Unlink } from "lucide-react";
+import {
+  EgLink as Link2,
+  EgLiveSignal as Radio,
+  EgPlay as Play,
+  EgPlus as Plus,
+  EgUnlink as Unlink,
+} from "@/icons/energy-glyph";
 import { useEffect, useMemo, useState } from "react";
 import {
   resolveTbTargetEntity,

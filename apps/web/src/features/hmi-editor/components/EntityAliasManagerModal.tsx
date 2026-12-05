@@ -1,33 +1,69 @@
 "use client";
 
-import { Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   resolveTbEntityAlias,
   type CandidatePlatformEntity,
-  type TbAliasFilterType,
   type TbEntityAlias,
 } from "@idt/data-adapter";
-import { EnergyGlyph, resolveEquipmentGlyphName } from "@/components/EnergyGlyph";
+import {
+  EgClose as X,
+  EgPlus as Plus,
+  EgSparkles as Sparkles,
+  EgTrash as Trash2,
+  EnergyGlyph,
+  resolveEquipmentGlyphName,
+} from "@/components/EnergyGlyph";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 import { useStudioBusStore } from "@/stores/useStudioBusStore";
 import {
-  fetchAllPlatformDevices,
   fetchPlatformSites,
+  fetchScopedPlatformAssets,
+  fetchScopedPlatformDevices,
+  type TbScopedAsset,
   type TbSiteAsset,
   type TbSiteDevice,
 } from "../api/platform";
 import { useHmiBindingStore } from "../stores/binding.store";
+import { NGX_INPUT_CLS, NGX_LABEL_CLS, NgxSelect, type NgxSelectOption } from "./NgxSelect";
 
 export interface EntityAliasManagerModalProps {
   open: boolean;
   onClose: () => void;
 }
 
-const INPUT_CLS =
-  "h-8 w-full rounded-[5px] border border-[#30425b] bg-[#0c1624] px-2.5 text-xs text-[#e2ecf9] outline-none focus:border-[#38bdf8]";
-const BTN_CLS =
-  "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[5px] border border-[#30425b] bg-[#162336] px-3 text-xs font-medium text-[#d6e3f4] transition-colors hover:border-[#38bdf8] hover:bg-[#1d3049]";
+type UiAliasFilterMode = "singleEntity" | "singleAsset" | "entityList" | "deviceType";
+
+const ALIAS_FILTER_OPTIONS: readonly NgxSelectOption[] = [
+  {
+    value: "singleEntity",
+    label: "单台设备",
+    badge: "设备",
+  },
+  {
+    value: "singleAsset",
+    label: "单个资产",
+    badge: "资产",
+  },
+  {
+    value: "entityList",
+    label: "多台设备",
+    badge: "集合",
+  },
+  {
+    value: "deviceType",
+    label: "类型匹配",
+    badge: "动态",
+  },
+];
+
+const VIEW_KIND_CN: Record<string, string> = {
+  area: "用能区域",
+  space: "空间位置",
+  item: "用能分项",
+  nature: "用能性质",
+  physical: "物理结构",
+};
 
 export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerModalProps) {
   const auth = useStudioBusStore((s) => s.auth as AuthHeadersConfig);
@@ -39,14 +75,15 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
 
   const [sites, setSites] = useState<TbSiteAsset[]>([]);
   const [devices, setDevices] = useState<TbSiteDevice[]>([]);
+  const [assets, setAssets] = useState<TbScopedAsset[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [aliasName, setAliasName] = useState("");
-  const [filterType, setFilterType] = useState<TbAliasFilterType>("singleEntity");
+  const [filterMode, setFilterMode] = useState<UiAliasFilterMode>("singleEntity");
   const [singleDeviceId, setSingleDeviceId] = useState("");
+  const [singleAssetId, setSingleAssetId] = useState("");
   const [multiDeviceIds, setMultiDeviceIds] = useState<string[]>([]);
   const [deviceTypeKw, setDeviceTypeKw] = useState("");
   const [deviceNameKw, setDeviceNameKw] = useState("");
-  const [searchKw, setSearchKw] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -72,55 +109,123 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
   useEffect(() => {
     if (!open || !binding.siteId) {
       setDevices([]);
+      setAssets([]);
       return;
     }
     let cancelled = false;
-    void fetchAllPlatformDevices(auth, binding.siteId, { pageSize: 200 })
-      .then((res) => {
-        if (!cancelled) {
-          setDevices(res.data);
-          if (!singleDeviceId && res.data[0]) setSingleDeviceId(res.data[0].id);
+    void Promise.all([
+      fetchScopedPlatformDevices(auth, binding.siteId, binding.groupId),
+      fetchScopedPlatformAssets(auth, binding.siteId, binding.groupId, binding.viewType || "space"),
+    ])
+      .then(([devList, assetList]) => {
+        if (cancelled) return;
+        setDevices(devList);
+        setAssets(assetList);
+        if (devList.length > 0 && !devList.some((d) => d.id === singleDeviceId)) {
+          setSingleDeviceId(devList[0]!.id);
+        } else if (devList.length === 0) {
+          setSingleDeviceId("");
+        }
+        if (assetList.length > 0 && !assetList.some((a) => a.id === singleAssetId)) {
+          setSingleAssetId(assetList[0]!.id);
+        } else if (assetList.length === 0) {
+          setSingleAssetId("");
         }
       })
       .catch(() => {
-        if (!cancelled) setDevices([]);
+        if (!cancelled) {
+          setDevices([]);
+          setAssets([]);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [open, auth, binding.siteId, singleDeviceId]);
+  }, [open, auth, binding.siteId, binding.groupId, binding.viewType]);
 
   const candidates = useMemo<CandidatePlatformEntity[]>(
-    () =>
-      devices.map((d) => ({
+    () => [
+      ...devices.map((d) => ({
         id: d.id,
-        entityType: "DEVICE",
+        entityType: "DEVICE" as const,
         name: d.name,
         label: d.label || d.name,
         type: d.type,
       })),
+      ...assets.map((a) => ({
+        id: a.id,
+        entityType: "ASSET" as const,
+        name: a.name,
+        label: a.label || a.name,
+        type: a.type,
+      })),
+    ],
+    [devices, assets],
+  );
+
+  const siteOptions = useMemo<NgxSelectOption[]>(
+    () => [
+      { value: "", label: "选择场站..." },
+      ...sites.map((s) => ({
+        value: s.id.id,
+        label: s.label || s.name,
+        badge: "场站",
+      })),
+    ],
+    [sites],
+  );
+
+  const deviceOptions = useMemo<NgxSelectOption[]>(
+    () => [
+      { value: "", label: "选择设备..." },
+      ...devices.map((d) => ({
+        value: d.id,
+        label: d.label || d.name,
+        badge: "设备",
+      })),
+    ],
     [devices],
   );
 
-  const filteredDevices = useMemo(() => {
-    const q = searchKw.trim().toLowerCase();
-    if (!q) return devices;
-    return devices.filter((d) => `${d.label} ${d.name} ${d.type}`.toLowerCase().includes(q));
-  }, [devices, searchKw]);
+  const assetOptions = useMemo<NgxSelectOption[]>(
+    () => [
+      { value: "", label: "选择资产..." },
+      ...assets.map((a) => ({
+        value: a.id,
+        label: a.label || a.name,
+        badge: "资产",
+      })),
+    ],
+    [assets],
+  );
 
   if (!open) return null;
 
   const aliasList = Object.values(entityAliases);
+  const currentSiteLabel =
+    binding.siteName ||
+    sites.find((s) => s.id.id === binding.siteId)?.label ||
+    sites.find((s) => s.id.id === binding.siteId)?.name ||
+    "未选场站";
+  const currentGroupLabel = binding.groupName || "全站范围";
+  const currentKindLabel = VIEW_KIND_CN[binding.viewType || "space"] || "空间位置";
 
   const startEdit = (item: TbEntityAlias) => {
     setEditingId(item.id);
     setAliasName(item.alias);
-    setFilterType(item.filter.type);
     if (item.filter.type === "singleEntity") {
-      setSingleDeviceId(item.filter.singleEntity?.id ?? "");
+      if (item.filter.singleEntity?.entityType === "ASSET") {
+        setFilterMode("singleAsset");
+        setSingleAssetId(item.filter.singleEntity.id ?? "");
+      } else {
+        setFilterMode("singleEntity");
+        setSingleDeviceId(item.filter.singleEntity?.id ?? "");
+      }
     } else if (item.filter.type === "entityList") {
+      setFilterMode("entityList");
       setMultiDeviceIds(item.filter.entityList ?? []);
     } else if (item.filter.type === "deviceType") {
+      setFilterMode("deviceType");
       setDeviceTypeKw((item.filter.deviceTypes ?? [])[0] ?? "");
       setDeviceNameKw(item.filter.deviceNameFilter ?? "");
     }
@@ -129,7 +234,7 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
   const resetForm = () => {
     setEditingId(null);
     setAliasName("");
-    setFilterType("singleEntity");
+    setFilterMode("singleEntity");
     setMultiDeviceIds([]);
     setDeviceTypeKw("");
     setDeviceNameKw("");
@@ -138,14 +243,14 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
   const handleSaveAlias = () => {
     const cleanName = aliasName.trim();
     if (!cleanName) {
-      setNotice("请填写别名名称（例如：1#冷水机组、总进线电表）");
+      setNotice("请填写别名");
       return;
     }
     const id = editingId || `alias_${Date.now().toString(36)}`;
     let entry: TbEntityAlias;
-    if (filterType === "singleEntity") {
+    if (filterMode === "singleEntity") {
       if (!singleDeviceId) {
-        setNotice("请选择一台目标现场设备");
+        setNotice("请选择目标设备");
         return;
       }
       entry = {
@@ -157,7 +262,21 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
           singleEntity: { entityType: "DEVICE", id: singleDeviceId },
         },
       };
-    } else if (filterType === "entityList") {
+    } else if (filterMode === "singleAsset") {
+      if (!singleAssetId) {
+        setNotice("请选择目标资产");
+        return;
+      }
+      entry = {
+        id,
+        alias: cleanName,
+        filter: {
+          type: "singleEntity",
+          resolveMultiple: false,
+          singleEntity: { entityType: "ASSET", id: singleAssetId },
+        },
+      };
+    } else if (filterMode === "entityList") {
       if (multiDeviceIds.length === 0) {
         setNotice("请至少勾选一台设备");
         return;
@@ -185,13 +304,13 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
       };
     }
     upsertAlias(entry);
-    setNotice(`已保存实体别名「${cleanName}」`);
+    setNotice(`已保存别名「${cleanName}」`);
     resetForm();
   };
 
-  const handleAutoGenerateFromSite = () => {
-    if (devices.length === 0) {
-      setNotice("当前场站暂无可用现场设备，请先确认上方场站选择");
+  const handleAutoGenerateFromScope = () => {
+    if (devices.length === 0 && assets.length === 0) {
+      setNotice("当前范围暂无设备或资产");
       return;
     }
     let added = 0;
@@ -209,114 +328,138 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
       });
       added += 1;
     }
-    setNotice(`已从当前场站自动生成/同步 ${added} 个设备实体别名`);
+    for (const ast of assets) {
+      const aid = `alias_asset_${ast.id.slice(0, 8)}`;
+      const label = (ast.label || ast.name).trim();
+      upsertAlias({
+        id: aid,
+        alias: label,
+        filter: {
+          type: "singleEntity",
+          resolveMultiple: false,
+          singleEntity: { entityType: "ASSET", id: ast.id },
+        },
+      });
+      added += 1;
+    }
+    setNotice(`已按锁定范围生成 ${added} 个别名（${devices.length} 设备 · ${assets.length} 资产）`);
   };
 
   return (
     <div
-      className="fixed inset-0 z-[10020] flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[10020] flex items-center justify-center bg-black/72 p-4 backdrop-blur-[3px]"
       role="dialog"
-      aria-label="实体别名管理器"
+      aria-label="别名管理"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[86vh] w-[820px] max-w-[96vw] flex-col overflow-hidden rounded-[12px] border border-[#2a4365] bg-[#0b1524] text-[#e2ecf9] shadow-2xl"
+        className="flex max-h-[86vh] w-[880px] max-w-[96vw] flex-col overflow-hidden rounded-[14px] border border-[#2a4365] bg-[#0b1525] text-[#e6f0fc] shadow-[0_24px_64px_rgba(2,6,23,0.85)]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#1e3148] px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <EnergyGlyph name="asset-model" size={20} className="text-[#38bdf8]" />
+        <div className="flex items-center justify-between border-b border-[#1e3148] bg-gradient-to-r from-[#0d192c] to-[#0a1424] px-5 py-4">
+          <div className="flex items-center gap-3">
+            <div className="grid h-9 w-9 place-items-center rounded-[10px] border border-sky-400/35 bg-sky-500/15 text-sky-300">
+              <EnergyGlyph name="asset-model" size={22} />
+            </div>
             <div>
-              <strong className="block text-[15px] font-semibold text-white">
-                实体别名管理器（ThingsBoard Entity Aliases）
-              </strong>
-              <span className="text-[11px] text-[#8ba3c4]">
-                所有画布图元的「数据」与「动作」均通过别名解耦绑定；更换场站或硬件时只需在此改一次映射
+              <strong className="block text-[15.5px] font-semibold text-white">别名管理</strong>
+              <span className="text-[12px] text-[#8ba3c4]">
+                已锁定创建时选定的「场站与分组」范围，仅关联范围内的设备与资产
               </span>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid h-7 w-7 cursor-pointer place-items-center rounded border border-[#30425b] bg-[#162336] text-[#98adca] hover:text-white"
+            aria-label="关闭"
+            className="grid h-8 w-8 cursor-pointer place-items-center rounded-[8px] border border-[#2c4362] bg-[#142338] text-[#98adca] transition hover:border-sky-400/50 hover:text-white"
           >
-            <X size={15} />
+            <X size={18} />
           </button>
         </div>
 
-        {/* Site selector + 1-click batch generator */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1e3148] bg-[#0f1c2f] px-5 py-2.5">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-medium text-[#98adca]">当前大屏归属场站：</span>
-            <select
-              className="h-8 min-w-[220px] rounded-[5px] border border-[#30425b] bg-[#0b1524] px-2 text-xs text-[#e2ecf9] outline-none"
-              value={binding.siteId}
-              onChange={(e) => {
-                const picked = sites.find((s) => s.id.id === e.target.value);
-                selectSite(e.target.value, picked?.label || picked?.name || "");
-              }}
-            >
-              <option value="">-- 选择 Guard 平台场站 --</option>
-              {sites.map((s) => (
-                <option key={s.id.id} value={s.id.id}>
-                  {s.label || s.name}
-                </option>
-              ))}
-            </select>
-            <span className="text-[11px] text-[#64748b]">
-              已发现 {devices.length} 台现场设备
-            </span>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#1e3148] bg-[#0f1c2f] px-5 py-3">
+          {binding.siteId ? (
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
+              <span className="rounded-md border border-sky-400/35 bg-sky-500/14 px-2 py-0.5 text-[11px] font-semibold text-sky-200">
+                锁定范围
+              </span>
+              <span className="font-semibold text-white">{currentSiteLabel}</span>
+              <span className="text-[#5c7899]">·</span>
+              <span className="text-[#9fb5d1]">{currentKindLabel}</span>
+              <span className="text-[#5c7899]">·</span>
+              <span className="font-medium text-sky-300">{currentGroupLabel}</span>
+              <span className="rounded-full bg-slate-800/90 px-2.5 py-0.5 text-[11.5px] text-sky-300">
+                {devices.length} 设备 · {assets.length} 资产
+              </span>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
+              <span className="font-medium text-[#9fb5d1]">场站</span>
+              <div className="w-[210px]">
+                <NgxSelect
+                  size="sm"
+                  value={binding.siteId}
+                  options={siteOptions}
+                  placeholder="选择场站..."
+                  onChange={(val) => {
+                    const picked = sites.find((s) => s.id.id === val);
+                    selectSite(val, picked?.label || picked?.name || "");
+                  }}
+                />
+              </div>
+            </div>
+          )}
 
           <button
             type="button"
-            onClick={handleAutoGenerateFromSite}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[5px] border border-[#0ea5e9] bg-[#0284c7]/25 px-3 text-xs font-semibold text-[#7dd3fc] hover:bg-[#0284c7]/40"
+            onClick={handleAutoGenerateFromScope}
+            className="inline-flex h-[34px] cursor-pointer items-center gap-1.5 rounded-[8px] border border-sky-400/55 bg-gradient-to-b from-sky-500/28 to-blue-600/20 px-3 text-[12px] font-semibold text-sky-100 shadow-sm transition hover:border-sky-300 hover:from-sky-500/38 hover:to-blue-600/30"
           >
-            <Sparkles size={13} />
-            一键从场站设备生成全部别名
+            <Sparkles size={16} className="text-sky-300" />
+            一键生成
           </button>
         </div>
 
         {notice ? (
-          <div className="border-b border-[#1e3148] bg-[#064e3b]/35 px-5 py-1.5 text-xs text-[#6ee7b7]">
+          <div className="border-b border-[#1e3148] bg-emerald-950/45 px-5 py-2 text-[12px] font-medium text-emerald-300">
             {notice}
           </div>
         ) : null}
 
-        {/* Body: Left = Existing Aliases, Right = Add/Edit Form */}
         <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-[#1e3148] overflow-hidden md:grid-cols-[1.15fr_1fr] md:divide-x md:divide-y-0">
-          {/* Left list */}
-          <div className="flex flex-col gap-2 overflow-y-auto p-4">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#98adca]">
-              <span>已声明实体别名（{aliasList.length}）</span>
+          <div className="sgue-scroll flex flex-col gap-2 overflow-y-auto p-4">
+            <div className="flex items-center justify-between text-[12.5px] font-semibold text-[#9fb5d1]">
+              <span>别名列表（{aliasList.length}）</span>
               {editingId ? (
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="cursor-pointer text-[11px] text-[#38bdf8] hover:underline"
+                  className="cursor-pointer text-[12px] text-sky-400 hover:underline"
                 >
-                  + 切回新建别名
+                  + 新建
                 </button>
               ) : null}
             </div>
 
             {aliasList.length === 0 ? (
-              <div className="rounded-[8px] border border-dashed border-[#30425b] p-6 text-center text-xs text-[#718aa8]">
-                暂无实体别名。可点击右上角「一键从场站设备生成全部别名」，或在右侧手动新建。
+              <div className="rounded-[10px] border border-dashed border-[#2c4362] bg-[#0d1829]/60 p-7 text-center text-[12.5px] leading-relaxed text-[#7892b5]">
+                暂无别名，点击右上角「一键生成」按创建范围导入设备与资产。
               </div>
             ) : (
               aliasList.map((al) => {
                 const resolved = resolveTbEntityAlias(al, candidates);
                 const first = resolved[0];
+                const isAsset =
+                  al.filter.type === "singleEntity" &&
+                  al.filter.singleEntity?.entityType === "ASSET";
                 return (
                   <div
                     key={al.id}
-                    className={`flex items-center justify-between gap-2 rounded-[7px] border px-3 py-2 text-xs transition-colors ${
+                    className={`flex items-center justify-between gap-2 rounded-[9px] border px-3 py-2.5 text-[12.5px] transition-colors ${
                       editingId === al.id
-                        ? "border-[#38bdf8] bg-[#0c253d]"
-                        : "border-[#22344a] bg-[#111e30] hover:border-[#365375]"
+                        ? "border-sky-400 bg-[#0d2642]"
+                        : "border-[#22364f] bg-[#101d30] hover:border-[#395980]"
                     }`}
                   >
                     <div
@@ -324,37 +467,41 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
                       onClick={() => startEdit(al)}
                     >
                       <EnergyGlyph
-                        name={resolveEquipmentGlyphName(
-                          `${first?.type ?? ""} ${first?.label ?? al.alias}`,
-                        )}
-                        size={18}
-                        className="shrink-0 text-[#38bdf8]"
+                        name={
+                          isAsset
+                            ? "asset-model"
+                            : resolveEquipmentGlyphName(`${first?.type ?? ""} ${first?.label ?? al.alias}`)
+                        }
+                        size={21}
+                        className="shrink-0 text-sky-400"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           <strong className="truncate font-semibold text-white">{al.alias}</strong>
-                          <span className="rounded bg-[#1e3148] px-1.5 py-0.5 text-[10px] text-[#93c5fd]">
+                          <span className="shrink-0 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10.5px] font-medium text-sky-300">
                             {al.filter.type === "singleEntity"
-                              ? "单实体"
+                              ? isAsset
+                                ? "资产"
+                                : "设备"
                               : al.filter.type === "entityList"
-                                ? `多设备(${resolved.length})`
-                                : `动态规则(${resolved.length})`}
+                                ? `多台(${resolved.length})`
+                                : `类型(${resolved.length})`}
                           </span>
                         </div>
-                        <div className="mt-0.5 truncate text-[11px] text-[#7f95b2]">
+                        <div className="mt-0.5 truncate text-[11.5px] text-[#7f95b2]">
                           {first
-                            ? `映射实体：${first.label || first.name}${resolved.length > 1 ? ` 等 ${resolved.length} 台` : ""}`
-                            : "待匹配平台实体"}
+                            ? `${isAsset ? "资产" : "设备"}：${first.label || first.name}${resolved.length > 1 ? ` 等 ${resolved.length} 项` : ""}`
+                            : "待匹配实体"}
                         </div>
                       </div>
                     </div>
                     <button
                       type="button"
-                      title="删除该别名"
+                      title="删除"
                       onClick={() => removeAlias(al.id)}
-                      className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded text-[#94a3b8] hover:bg-[#3b1822] hover:text-[#f87171]"
+                      className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-[7px] text-[#94a3b8] transition hover:bg-rose-500/15 hover:text-rose-300"
                     >
-                      <Trash2 size={13} />
+                      <Trash2 size={16} />
                     </button>
                   </div>
                 );
@@ -362,84 +509,87 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
             )}
           </div>
 
-          {/* Right editor */}
-          <div className="flex flex-col gap-3 overflow-y-auto p-4">
-            <div className="text-xs font-semibold text-[#7dd3fc]">
-              {editingId ? "编辑实体别名" : "新建实体别名"}
+          <div className="sgue-scroll flex flex-col gap-3 overflow-y-auto p-4">
+            <div className="text-[13px] font-semibold text-sky-300">
+              {editingId ? "编辑别名" : "新建别名"}
             </div>
 
-            <label className="flex flex-col gap-1 text-xs text-[#98adca]">
-              别名名称（画面与测点引用名）
+            <label className={NGX_LABEL_CLS}>
+              <span>别名</span>
               <input
-                className={INPUT_CLS}
-                placeholder="例如：1#开利热泵 / 冷冻循环泵A / 总进线表"
+                className={NGX_INPUT_CLS}
+                placeholder="如：模块机 1#、风冷热泵机组资产"
                 value={aliasName}
                 onChange={(e) => setAliasName(e.target.value)}
               />
             </label>
 
-            <label className="flex flex-col gap-1 text-xs text-[#98adca]">
-              实体筛选器类型（对齐 ThingsBoard Alias Filter）
-              <select
-                className={INPUT_CLS}
-                value={filterType}
-                onChange={(e) => setFilterType(e.target.value as TbAliasFilterType)}
-              >
-                <option value="singleEntity">指定单台设备 / 资产 (Single Entity)</option>
-                <option value="entityList">多台设备集合 (Entity List)</option>
-                <option value="deviceType">按设备类型 / 名称前缀动态匹配 (Device Type)</option>
-              </select>
-            </label>
+            <div className={NGX_LABEL_CLS}>
+              <span>筛选方式</span>
+              <NgxSelect
+                value={filterMode}
+                options={ALIAS_FILTER_OPTIONS}
+                searchable={false}
+                onChange={(val) => setFilterMode(val as UiAliasFilterMode)}
+              />
+            </div>
 
-            {filterType === "singleEntity" ? (
-              <div className="flex flex-col gap-1.5 text-xs text-[#98adca]">
-                <span>选择 Guard 平台现场设备</span>
-                <input
-                  className={INPUT_CLS}
-                  placeholder="搜索设备名称、位号或型号..."
-                  value={searchKw}
-                  onChange={(e) => setSearchKw(e.target.value)}
-                />
-                <select
-                  className={INPUT_CLS}
+            {filterMode === "singleEntity" ? (
+              <div className={NGX_LABEL_CLS}>
+                <span>目标设备（{devices.length} 台）</span>
+                <NgxSelect
                   value={singleDeviceId}
-                  onChange={(e) => {
-                    setSingleDeviceId(e.target.value);
-                    const hit = devices.find((d) => d.id === e.target.value);
+                  options={deviceOptions}
+                  searchable
+                  searchPlaceholder="输入设备名称筛选..."
+                  onChange={(val) => {
+                    setSingleDeviceId(val);
+                    const hit = devices.find((d) => d.id === val);
                     if (hit && !aliasName.trim()) setAliasName(hit.label || hit.name);
                   }}
-                >
-                  <option value="">-- 请选择现场设备 --</option>
-                  {filteredDevices.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.label || d.name} ({d.type})
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
             ) : null}
 
-            {filterType === "entityList" ? (
-              <div className="flex flex-col gap-1.5 text-xs text-[#98adca]">
-                <span>勾选多台设备（已选 {multiDeviceIds.length} 台）</span>
-                <div className="max-h-40 overflow-y-auto rounded border border-[#30425b] bg-[#0c1624] p-2">
+            {filterMode === "singleAsset" ? (
+              <div className={NGX_LABEL_CLS}>
+                <span>目标资产（{assets.length} 项）</span>
+                <NgxSelect
+                  value={singleAssetId}
+                  options={assetOptions}
+                  searchable
+                  searchPlaceholder="输入资产名称筛选..."
+                  onChange={(val) => {
+                    setSingleAssetId(val);
+                    const hit = assets.find((a) => a.id === val);
+                    if (hit && !aliasName.trim()) setAliasName(hit.label || hit.name);
+                  }}
+                />
+              </div>
+            ) : null}
+
+            {filterMode === "entityList" ? (
+              <div className="flex flex-col gap-1.5 text-[12px] font-medium text-[#9fb5d1]">
+                <span>勾选设备（已选 {multiDeviceIds.length} 台）</span>
+                <div className="sgue-scroll max-h-44 space-y-1.5 overflow-y-auto rounded-[9px] border border-[#243954] bg-[#091220] p-2.5">
                   {devices.map((d) => {
                     const checked = multiDeviceIds.includes(d.id);
                     return (
                       <label
                         key={d.id}
-                        className="flex cursor-pointer items-center gap-2 py-1 text-xs text-[#d6e3f4]"
+                        className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-[12px] text-[#dce8f8] hover:bg-[#122238]"
                       >
                         <input
                           type="checkbox"
+                          className="h-4 w-4 accent-sky-500"
                           checked={checked}
-                          onChange={(e) =>
-                            setMultiDeviceIds((prev) =>
-                              e.target.checked
-                                ? [...prev, d.id]
-                                : prev.filter((x) => x !== d.id),
-                            )
-                          }
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setMultiDeviceIds([...multiDeviceIds, d.id]);
+                            } else {
+                              setMultiDeviceIds(multiDeviceIds.filter((x) => x !== d.id));
+                            }
+                          }}
                         />
                         <span className="truncate">{d.label || d.name}</span>
                       </label>
@@ -449,42 +599,37 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
               </div>
             ) : null}
 
-            {filterType === "deviceType" ? (
-              <div className="flex flex-col gap-2 text-xs text-[#98adca]">
-                <label className="flex flex-col gap-1">
-                  设备类型精确匹配（可选）
+            {filterMode === "deviceType" ? (
+              <>
+                <label className={NGX_LABEL_CLS}>
+                  <span>设备类型</span>
                   <input
-                    className={INPUT_CLS}
-                    placeholder="如：HVAC_HEAT_PUMP 或留空匹配全部类型"
+                    className={NGX_INPUT_CLS}
+                    placeholder="如：风冷热泵、离心水泵"
                     value={deviceTypeKw}
                     onChange={(e) => setDeviceTypeKw(e.target.value)}
                   />
                 </label>
-                <label className="flex flex-col gap-1">
-                  设备名称包含关键字（可选）
+                <label className={NGX_LABEL_CLS}>
+                  <span>名称过滤</span>
                   <input
-                    className={INPUT_CLS}
-                    placeholder="如：热泵 或 水泵"
+                    className={NGX_INPUT_CLS}
+                    placeholder="可选：按设备名称关键字匹配"
                     value={deviceNameKw}
                     onChange={(e) => setDeviceNameKw(e.target.value)}
                   />
                 </label>
-              </div>
+              </>
             ) : null}
 
-            <div className="mt-auto flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={handleSaveAlias}
-                className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[5px] border border-[#0284c7] bg-[#0284c7] px-3 text-xs font-semibold text-white hover:bg-[#0369a1]"
-              >
-                <Plus size={14} />
-                {editingId ? "保存别名修改" : "添加至别名池"}
-              </button>
-              <button type="button" onClick={onClose} className={BTN_CLS}>
-                完成
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleSaveAlias}
+              className="mt-1 inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-sky-400/60 bg-gradient-to-b from-sky-500 to-sky-600 text-[13px] font-semibold text-white shadow-[0_4px_14px_rgba(14,165,233,0.3)] transition hover:from-sky-400 hover:to-sky-500"
+            >
+              <Plus size={17} />
+              {editingId ? "保存修改" : "保存别名"}
+            </button>
           </div>
         </div>
       </div>
