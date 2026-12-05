@@ -13,11 +13,7 @@ import { DefaultRuntimePage } from "../pages/entry/DefaultRuntimePage";
 import { AppErrorPage } from "./AppErrorPage";
 
 /**
- * 2D 工艺组态编辑器**懒加载**。
- *
- * 这不只是性能优化：`HmiEditorPage` 会 `import "./hmi.css"`（959 行含 Tailwind
- * preflight）。若静态 import，那份样式会进主 bundle，3D 大屏首屏也要下载并
- * 解析它。懒加载后，只有真正进入 /studio/hmi 时才拉取。
+ * 2D 工艺组态编辑器与运行态**懒加载**。
  */
 const HmiEditorPage = lazy(() =>
   import("../features/hmi-editor/HmiEditorPage").then((m) => ({ default: m.HmiEditorPage })),
@@ -84,6 +80,15 @@ export const appRouteObjects: RouteObject[] = [
       { path: "runtime", element: <DefaultRuntimePage /> },
       { path: "digital-twin/runtime/:sceneId", element: <TwinRuntimePage /> },
       {
+        /* 2D 工艺组态纯净运行态大屏（支持租户管理员与客户运维员访问） */
+        path: "digital-twin/hmi/:hmiId",
+        element: (
+          <Suspense fallback={null}>
+            <HmiEditorPage forceRuntime />
+          </Suspense>
+        ),
+      },
+      {
         path: "studio/editor/:sceneId",
         element: (
           <RequireTenant>
@@ -92,13 +97,7 @@ export const appRouteObjects: RouteObject[] = [
         ),
       },
       {
-        /*
-         * 2D 工艺组态编辑器。
-         *
-         * `:hmiId` 目前只占位 —— 工程存档属于下一阶段（后端还没有承接
-         * 2d 工程 JSON 的端点，见 docs/guard-server-对接方案.md 第 6 节）。
-         * 现在进入即打开编辑器（默认工程 + 本机草稿恢复）。
-         */
+        /* 2D 工艺组态绑定与设计工作台 */
         path: "studio/hmi/:hmiId?",
         element: (
           <RequireTenant>

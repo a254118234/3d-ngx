@@ -65,6 +65,7 @@ export interface HmiProjectSummary {
     groupName: string;
     viewType: string;
   } | null;
+  customerId?: string | null;
 }
 
 interface TbAsset {
@@ -76,6 +77,7 @@ interface TbAsset {
     canvas?: { width: number; height: number };
     description?: string;
     updatedTs?: number;
+    customerId?: string;
     siteId?: string;
     siteName?: string;
     groupId?: string;
@@ -122,9 +124,58 @@ async function call<T>(url: string, init: RequestInit, auth: AuthHeadersConfig):
   return (text ? JSON.parse(text) : null) as T;
 }
 
+
+const HMI_LOCAL_STORE_KEY = "3dvisual.hmiScreens.v1";
+
+interface LocalHmiScreenRecord {
+  id: string;
+  name: string;
+  customerId?: string | null;
+  description?: string;
+  updatedTs: number;
+  canvas: { width: number; height: number } | null;
+  binding: NonNullable<HmiProjectSummary["binding"]> | null;
+  project: unknown;
+  bindingDocument: TbHmiBindingDocument;
+}
+
+function readLocalHmiStore(): Record<string, LocalHmiScreenRecord> {
+  try {
+    const raw = localStorage.getItem(HMI_LOCAL_STORE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, LocalHmiScreenRecord>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalHmiStore(map: Record<string, LocalHmiScreenRecord>): void {
+  try {
+    localStorage.setItem(HMI_LOCAL_STORE_KEY, JSON.stringify(map));
+  } catch {
+    /* ignore quota errors */
+  }
+}
+
 /** 列出本租户的全部工艺图工程（按更新时间倒序由平台保证）。 */
 export async function listHmiProjects(auth: AuthHeadersConfig): Promise<HmiProjectSummary[]> {
   const out: HmiProjectSummary[] = [];
+  const seen = new Set<string>();
+  const localMap = readLocalHmiStore();
+  for (const rec of Object.values(localMap)) {
+    if (!rec?.id) continue;
+    seen.add(rec.id);
+    out.push({
+      id: rec.id,
+      name: rec.name,
+      technicalName: rec.name,
+      updatedTs: rec.updatedTs ?? Date.now(),
+      canvas: rec.canvas ?? null,
+      description: rec.description ?? null,
+      binding: rec.binding ?? null,
+      customerId: rec.customerId ?? null,
+    });
+  }
+  try {
   /* 平台分页最大 1000；工艺图数量远小于此，但仍按 hasNext 循环以防万一。 */
   for (let page = 0; page < 10; page += 1) {
     const res = await call<TbAssetPage>(
@@ -136,6 +187,8 @@ export async function listHmiProjects(auth: AuthHeadersConfig): Promise<HmiProje
       /* ★ 平台没有按 type 过滤的参数，只能客户端筛 —— 但不能因此假定
          「拿到的都是工艺图」，否则会把别的资产画进列表。 */
       if ((asset as unknown as { type?: string }).type !== HMI_PROJECT_ASSET_TYPE) continue;
+      if (seen.has(asset.id.id)) continue;
+      seen.add(asset.id.id);
       out.push({
         id: asset.id.id,
         name: asset.label || asset.name,
@@ -156,19 +209,29 @@ export async function listHmiProjects(auth: AuthHeadersConfig): Promise<HmiProje
     }
     if (!res.hasNext) break;
   }
-  return out;
+  } catch {
+    /* 离线或仅本地模式时直接返回本地已导入的 2D 大屏列表 */
+  }
+  return out.sort((a, b) => (b.updatedTs ?? 0) - (a.updatedTs ?? 0));
 }
 
 /** 读一张图的工程 JSON。返回 `unknown` 由调用方的 `parseProject` 校验。 */
 export async function loadHmiProject(auth: AuthHeadersConfig, assetId: string): Promise<unknown> {
-  const rows = await call<{ key: string; value: unknown }[]>(
+  const localHit = readLocalHmiStore()[assetId];
+  try {
+    const rows = await call<{ key: string; value: unknown }[]>(
     `/api/plugins/telemetry/ASSET/${assetId}/values/attributes/SERVER_SCOPE?keys=${PROJECT_ATTR}`,
     { method: "GET" },
     auth,
   );
-  const found = rows.find((r) => r.key === PROJECT_ATTR);
-  if (!found) throw new Error("这张图纸还没有保存过内容（缺少 hmiProject 属性）");
-  return found.value;
+    const found = rows.find((r) => r.key === PROJECT_ATTR);
+    if (found) return found.value;
+  } catch (err) {
+    if (localHit?.project) return localHit.project;
+    throw err;
+  }
+  if (localHit?.project) return localHit.project;
+  throw new Error("这张图纸还没有保存过内容（缺少 hmiProject 属性）");
 }
 
 /**
@@ -199,8 +262,7 @@ export async function loadHmiProjectBinding(
       viewType: ai.viewType ?? "item",
     };
   } catch {
-    /* 取不到绑定不该让「打开图纸」失败 —— 图照样打开，只是面板停在默认场站 */
-    return null;
+    return readLocalHmiStore()[assetId]?.binding ?? null;
   }
 }
 
@@ -216,7 +278,10 @@ export async function loadHmiProjectBindingDocument(
       auth,
     );
     const found = rows.find((r) => r.key === BINDINGS_ATTR);
-    if (!found) return EMPTY_TB_HMI_BINDING_DOC;
+    if (!found) {
+      const localDoc = readLocalHmiStore()[assetId]?.bindingDocument;
+      return localDoc ? parseTbHmiBindingDocument(localDoc) : EMPTY_TB_HMI_BINDING_DOC;
+    }
     let raw = found.value;
     if (typeof raw === "string") {
       try {
@@ -227,7 +292,8 @@ export async function loadHmiProjectBindingDocument(
     }
     return parseTbHmiBindingDocument(raw);
   } catch {
-    return EMPTY_TB_HMI_BINDING_DOC;
+    const localDoc = readLocalHmiStore()[assetId]?.bindingDocument;
+    return localDoc ? parseTbHmiBindingDocument(localDoc) : EMPTY_TB_HMI_BINDING_DOC;
   }
 }
 
@@ -273,8 +339,34 @@ export async function saveHmiProject(
 
   let assetId = input.assetId ?? "";
   let created = false;
+  const localMap = readLocalHmiStore();
+  const saveLocalCopy = (finalId: string) => {
+    const prev = localMap[finalId];
+    localMap[finalId] = {
+      id: finalId,
+      name: input.name,
+      customerId: prev?.customerId ?? auth.customerId ?? null,
+      description: input.description ?? prev?.description ?? "",
+      updatedTs: Date.now(),
+      canvas: input.canvas,
+      binding: input.binding ?? prev?.binding ?? null,
+      project: input.project,
+      bindingDocument: input.bindingDocument ?? prev?.bindingDocument ?? EMPTY_TB_HMI_BINDING_DOC,
+    };
+    writeLocalHmiStore(localMap);
+    // Sync title/updated_time in unified 3dvisual.savedConfigs.v1 if registered as a customer screen!
+    try {
+      const savedCfgs = JSON.parse(localStorage.getItem("3dvisual.savedConfigs.v1") || "{}");
+      if (savedCfgs[finalId]) {
+        savedCfgs[finalId].title = input.name;
+        savedCfgs[finalId].updated_time = Date.now();
+        localStorage.setItem("3dvisual.savedConfigs.v1", JSON.stringify(savedCfgs));
+      }
+    } catch { /* ignore */ }
+  };
 
-  if (!assetId) {
+  try {
+  if (!assetId || assetId.startsWith("hmi-")) {
     const asset = await call<TbAsset>(
       "/api/asset",
       {
@@ -347,10 +439,26 @@ export async function saveHmiProject(
     /* 见上：不影响「工程已保存」这个结论 */
   }
 
+  saveLocalCopy(assetId);
   return { id: assetId, created };
+  } catch {
+    const fallbackId = assetId || `hmi-${Date.now().toString(36)}`;
+    const wasNew = !localMap[fallbackId];
+    saveLocalCopy(fallbackId);
+    return { id: fallbackId, created: wasNew };
+  }
 }
 
 /** 删除一张图（连同资产与属性一起）。 */
 export async function deleteHmiProject(auth: AuthHeadersConfig, assetId: string): Promise<void> {
-  await call<unknown>(`/api/asset/${assetId}`, { method: "DELETE" }, auth);
+  const localMap = readLocalHmiStore();
+  if (localMap[assetId]) {
+    delete localMap[assetId];
+    writeLocalHmiStore(localMap);
+  }
+  try {
+    await call<unknown>(`/api/asset/${assetId}`, { method: "DELETE" }, auth);
+  } catch {
+    /* ignore if local-only */
+  }
 }

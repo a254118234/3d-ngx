@@ -533,6 +533,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
    */
   const binding = useHmiBindingStore((st) => st.binding);
   const setBinding = useHmiBindingStore((st) => st.setBinding);
+  const setScreenMeta = useHmiBindingStore((st) => st.setScreenMeta);
   const setBindingDocument = useHmiBindingStore((st) => st.setBindingDocument);
   const resetBinding = useHmiBindingStore((st) => st.reset);
   const [platformProjects, setPlatformProjects] = useState<HmiProjectSummary[]>([]);
@@ -561,28 +562,38 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
   const { hmiId } = useParams<{ hmiId?: string }>();
   const autoLoadedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!busAuth.token) return;
     if (hmiId) {
       if (autoLoadedRef.current === hmiId) return;
       autoLoadedRef.current = hmiId;
       setPlatformBusy(true);
       void (async () => {
         try {
-          const [raw, bindingInfo, bindingDoc] = await Promise.all([
+          const [rows, raw, bindingInfo, bindingDoc] = await Promise.all([
+            listHmiProjects(busAuth).catch(() => [] as HmiProjectSummary[]),
             loadHmiProject(busAuth, hmiId),
             loadHmiProjectBinding(busAuth, hmiId),
             loadHmiProjectBindingDocument(busAuth, hmiId),
           ]);
+          setPlatformProjects(rows);
+          const matchedSummary = rows.find((item) => item.id === hmiId);
           const parsed = parseProjectDetailed(raw);
           store.setProject(parsed.project, { resetHistory: true });
           setPlatformAssetId(hmiId);
+          setPlatformSelected(hmiId);
+          const resolvedTitle = matchedSummary?.name || "二维工艺组态大屏";
+          setPlatformName(resolvedTitle);
           if (bindingInfo) setBinding(bindingInfo);
           else resetBinding();
+          setScreenMeta({
+            id: hmiId,
+            title: resolvedTitle,
+            customerId: matchedSummary?.customerId || "",
+          });
           setBindingDocument(bindingDoc);
           setPlatformMsg(
             parsed.repairs.length > 0
-              ? `已从平台打开该图纸，并修复了 ${parsed.repairs.length} 处旧格式`
-              : "已从平台打开该图纸",
+              ? `已打开「${resolvedTitle}」，并修复了 ${parsed.repairs.length} 处旧格式`
+              : `已载入大屏「${resolvedTitle}」`,
           );
         } catch (error) {
           setPlatformMsg(`自动打开失败：${error instanceof Error ? error.message : String(error)}`);
@@ -593,7 +604,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
       return;
     }
 
-    // 未指定 hmiId 且画布未发生人工编辑时：自动加载平台首张已归档工艺图（避免默认展示静态示例储罐）
+    // 未指定 hmiId 且画布未发生人工编辑时：自动加载首张已归档 2D 大屏
     if (autoLoadedRef.current === "__default__" || store.canUndo) return;
     autoLoadedRef.current = "__default__";
     void (async () => {
@@ -612,13 +623,18 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
         setPlatformName(target.name);
         if (target.binding) setBinding(target.binding);
         else resetBinding();
+        setScreenMeta({
+          id: target.id,
+          title: target.name,
+          customerId: target.customerId || "",
+        });
         setBindingDocument(bindingDoc);
         setPlatformMsg(`已自动载入「${target.name}」`);
       } catch {
         /* 首张图读取失败时静默保留内置画布 */
       }
     })();
-  }, [hmiId, busAuth, store, refreshPlatformProjects, setBinding, resetBinding, setBindingDocument]);
+  }, [hmiId, busAuth, store, refreshPlatformProjects, setBinding, setScreenMeta, resetBinding, setBindingDocument]);
 
   const handleSaveToPlatform = useCallback(async () => {
     const name = platformName.trim() || "未命名工艺图";

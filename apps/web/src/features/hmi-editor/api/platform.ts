@@ -427,3 +427,107 @@ export async function executeTbDeviceRpc(
   }
 }
 
+
+/** 向 Guard 平台指定设备或资产写入服务端/共享属性（用于设定点、工艺参数下发） */
+export async function writeTbEntityAttributes(
+  auth: AuthHeadersConfig,
+  entityType: "DEVICE" | "ASSET",
+  entityId: string,
+  scope: "SERVER_SCOPE" | "SHARED_SCOPE",
+  payload: Record<string, unknown>,
+): Promise<void> {
+  const res = await fetch(`/api/plugins/telemetry/${entityType}/${entityId}/attributes/${scope}`, {
+    method: "POST",
+    headers: headers(auth),
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`属性写入失败 HTTP ${res.status}${text ? `: ${text.slice(0, 140)}` : ""}`);
+  }
+}
+
+export interface JumpableScreenOption {
+  id: string;
+  title: string;
+  screenKind: "2d" | "3d";
+  customerId?: string | null;
+  siteName?: string;
+}
+
+/** 获取当前租户/客户下所有可跳转的 2D 工艺组态与 3D 数字孪生大屏列表 */
+export async function listJumpableScreens(auth: AuthHeadersConfig): Promise<JumpableScreenOption[]> {
+  const out: JumpableScreenOption[] = [];
+  const seen = new Set<string>();
+  try {
+    const localHmiRaw = localStorage.getItem("3dvisual.hmiScreens.v1");
+    if (localHmiRaw) {
+      const map = JSON.parse(localHmiRaw) as Record<string, { id: string; name: string; customerId?: string; binding?: { siteName?: string } }>;
+      for (const item of Object.values(map)) {
+        if (item?.id && !seen.has(item.id)) {
+          seen.add(item.id);
+          out.push({ id: item.id, title: item.name || item.id, screenKind: "2d", customerId: item.customerId ?? null, siteName: item.binding?.siteName || "" });
+        }
+      }
+    }
+  } catch { /* ignore */ }
+  try {
+    const saved3dRaw = localStorage.getItem("3dvisual.savedConfigs.v1");
+    if (saved3dRaw) {
+      const map = JSON.parse(saved3dRaw) as Record<string, { id: string; title: string; kind?: string; screenKind?: string; customer_id?: string }>;
+      for (const d of Object.values(map)) {
+        if (!d?.id || d.kind === "template" || seen.has(d.id)) continue;
+        seen.add(d.id);
+        out.push({
+          id: d.id,
+          title: d.title || d.id,
+          screenKind: d.screenKind === "2d" ? "2d" : "3d",
+          customerId: d.customer_id ?? null,
+        });
+      }
+    }
+  } catch { /* ignore */ }
+  // Always ensure the 3 baseline 3D scenes are available for cross-dimensional jump
+  const builtins: JumpableScreenOption[] = [
+    { id: "7ab70310-ef37-11f1-ab10-4ba0b32640cd", title: "天骄科技园 · 9台开利风冷热泵群三维孪生", screenKind: "3d" },
+    { id: "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd", title: "山西省第五人民医院 · 全院区三维总览", screenKind: "3d" },
+    { id: "7b24b900-ef37-11f1-ab10-4ba0b32640cd", title: "山西省第五人民医院 · 10号楼地下冷热源机房", screenKind: "3d" },
+  ];
+  for (const b of builtins) {
+    if (!seen.has(b.id)) {
+      seen.add(b.id);
+      out.push(b);
+    }
+  }
+  try {
+    const topoRes = await getJson<{ data?: Array<{ id: string; label?: string; name?: string; customerId?: string; siteName?: string }>; items?: Array<{ id: string; title?: string; name?: string; customerId?: string; siteName?: string }> }>(
+      "/api/energy/topologies?page=0&pageSize=100",
+      auth,
+    );
+    for (const r of topoRes.data ?? topoRes.items ?? []) {
+      if (!r?.id || seen.has(r.id) || r.id === "7a46dc20-ef37-11f1-ab10-4ba0b32640cd") continue;
+      seen.add(r.id);
+      out.push({
+        id: r.id,
+        title: (r as { label?: string; title?: string }).label || (r as { title?: string }).title || r.name || r.id,
+        screenKind: "3d",
+        customerId: r.customerId ?? null,
+        siteName: r.siteName ?? "",
+      });
+    }
+  } catch { /* ignore */ }
+  return out;
+}
+
+/** 读取系统管理员配置的「开放 2D 组态画布设计」开关（默认 false = 仅导入 JSON 与右侧数据/动作绑定） */
+export function is2dCanvasDesignEnabled(): boolean {
+  try {
+    const raw = localStorage.getItem("3dvisual.tenantAttrs.v1");
+    if (!raw) return false;
+    const kv = JSON.parse(raw) as Record<string, unknown>;
+    const v = kv.enable_2d_canvas_design;
+    return v === true || v === "true" || v === 1 || v === "1";
+  } catch {
+    return false;
+  }
+}

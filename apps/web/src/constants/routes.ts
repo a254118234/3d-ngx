@@ -15,6 +15,7 @@ export const routes = {
   studioAssets: "/studio/assets",
   twinScenes: "/digital-twin/scenes",
   twinRuntime: (id: string) => `/digital-twin/runtime/${id}`,
+  twinHmiRuntime: (id: string) => `/digital-twin/hmi/${id}`,
   devices: "/devices/list",
   deviceDetail: (id: string) => `/devices/${id}`,
   settings: "/settings",

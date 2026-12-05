@@ -1,6 +1,7 @@
 "use client";
 
-import { PanelRightClose, Settings2 } from "lucide-react";
+import { Database, Lock, Palette, PanelRightClose, Zap } from "lucide-react";
+import { useState } from "react";
 import {
   AssetDownloadButton,
   InspectorControls,
@@ -10,73 +11,116 @@ import {
   UiObjectControls,
   useInspectorTarget,
 } from "./InspectorControls";
-import { PlatformDataBindingSection } from "./PlatformDataBindingSection";
+import { ElementDataAndActionTabs } from "./ElementDataAndActionTabs";
 import { useStudio } from "./StudioContext";
 
 export interface InspectorPanelProps {
-  /**
-   * Raised for every export / file action in the panel. The encoders and the
-   * project file IO live in the export module (task-8) — this panel only reports
-   * which button was pressed.
-   */
   onExport?: (key: string) => void;
+  designEnabled?: boolean;
+  onOpenAliasModal?: () => void;
 }
 
-export function InspectorPanel({ onExport }: InspectorPanelProps) {
-  const { setInspectorOpen } = useStudio();
+export function InspectorPanel({
+  onExport,
+  designEnabled = false,
+  onOpenAliasModal,
+}: InspectorPanelProps) {
+  const { store, setInspectorOpen } = useStudio();
   const target = useInspectorTarget();
   const uiObject = target.object && target.object.kind === "ui" ? target.object : undefined;
 
+  // 默认在「仅导入 JSON 绑定模式」下直接落在「数据」选项卡，提高绑定效率；开启自由设计时默认落在「样式」选项卡
+  const [activeTab, setActiveTab] = useState<"style" | "data" | "action">(
+    designEnabled ? "style" : "data",
+  );
+
   return (
-    <aside className="panel inspector-panel relative h-full w-[292px] shrink-0 overflow-y-auto sgue-scroll border-l border-sgue-line-2 bg-sgue-panel px-3.5 pb-5">
+    <aside className="panel inspector-panel relative h-full w-[312px] shrink-0 overflow-y-auto sgue-scroll border-l border-sgue-line-2 bg-sgue-panel px-3.5 pb-5">
       <button
         type="button"
         className="inspector-collapse-button sticky top-2 z-[4] ml-auto grid h-8 w-[30px] place-items-center rounded-sgue border border-sgue-line-3 bg-[#182333] text-sgue-fg-btn hover:bg-sgue-hover hover:border-sgue-hover-line"
-        title="收起属性面板"
+        title="收起配置面板"
         aria-label="收起属性面板"
         onClick={() => setInspectorOpen(false)}
       >
         <PanelRightClose size={18} />
       </button>
 
-      {/* -mt-8: the 32px collapse button above is in flow, so without it the
-          heading would start at y138 instead of the panel top (y106) — the
-          reference screenshot has the heading at 106..153 with the button
-          overlaid at 114..146.
-
-          `mr-[30px]` + `pr-[38px]` = the live box, measured. The live heading's
-          previous sibling is the collapse button, which the live stylesheet
-          floats (`float:right; width:30px; height:30px`), so the block-level
-          flex heading's own BOX shrinks by 30px to clear it: live heading width
-          is 233px on a 263px content row, with `padding-right:38px`, which puts
-          the badge's right edge at 1163 + 233 − 38 = 1358. Our button is in flow
-          with `ml-auto` and the heading is pulled up over it, so the 30px is
-          taken as a right MARGIN (box 233) and the 38px as padding — padding
-          alone (`pr-[68px]`) moved the badge correctly but left the heading's
-          bordered strip 30px too wide. Four numbers that must hold: heading
-          width 233, padding-right 38px, badge right edge 1358, collapse button
-          [1396,114,30,32]. */}
-      <div className="inspector-heading -mt-8 sticky top-0 z-[2] mb-[15px] mr-[30px] flex h-12 items-center gap-2 border-b border-sgue-line-2 bg-sgue-panel pt-3.5 pr-[38px] pb-3.5 pl-0">
-        <Settings2 size={17} className="text-sgue-fg" />
-        <strong className="text-sm font-medium text-sgue-fg">属性与外观</strong>
-        <span className="ml-auto text-[11px] text-[#8bb2ee]">{target.tag}</span>
+      <div className="inspector-heading -mt-8 sticky top-0 z-[2] mr-[30px] flex h-12 items-center gap-2 border-b border-sgue-line-2 bg-sgue-panel pt-3.5 pr-2 pb-3.5 pl-0">
+        <strong className="truncate text-sm font-semibold text-sgue-fg">
+          {target.object ? target.object.name || target.object.id : "大屏元素配置"}
+        </strong>
+        <span className="ml-auto shrink-0 rounded bg-[#18263a] px-1.5 py-0.5 text-[10.5px] text-[#8bb2ee]">
+          {target.tag}
+        </span>
       </div>
 
-      <OverallExportSection onExport={onExport} />
+      {/* 三大核心选项卡：样式 | 数据 | 动作 */}
+      <div className="sticky top-12 z-[3] mb-3 grid grid-cols-3 gap-1 border-b border-sgue-line-2 bg-sgue-panel py-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab("style")}
+          className={`flex h-8 cursor-pointer items-center justify-center gap-1 rounded-[5px] text-xs font-semibold transition-colors ${
+            activeTab === "style"
+              ? "bg-[#0284c7] text-white"
+              : "bg-[#142030] text-[#98adca] hover:text-white"
+          }`}
+        >
+          <Palette size={13} />
+          样式
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("data")}
+          className={`flex h-8 cursor-pointer items-center justify-center gap-1 rounded-[5px] text-xs font-semibold transition-colors ${
+            activeTab === "data"
+              ? "bg-[#0284c7] text-white"
+              : "bg-[#142030] text-[#98adca] hover:text-white"
+          }`}
+        >
+          <Database size={13} />
+          数据
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("action")}
+          className={`flex h-8 cursor-pointer items-center justify-center gap-1 rounded-[5px] text-xs font-semibold transition-colors ${
+            activeTab === "action"
+              ? "bg-[#0284c7] text-white"
+              : "bg-[#142030] text-[#98adca] hover:text-white"
+          }`}
+        >
+          <Zap size={13} />
+          动作
+        </button>
+      </div>
 
-      {/* Sits between the export section and the UI property block, gated on the
-          ui object's own `src` (bundle @503855) — see AssetDownloadButton. */}
-      {uiObject ? <AssetDownloadButton object={uiObject} /> : null}
+      {activeTab === "style" ? (
+        <div>
+          {!designEnabled ? (
+            <div className="mb-3 flex items-start gap-2 rounded-[6px] border border-[#38bdf8]/35 bg-[#0c2238] p-2.5 text-[11px] leading-relaxed text-[#bae6fd]">
+              <Lock size={14} className="mt-0.5 shrink-0 text-[#38bdf8]" />
+              <span>
+                当前为 <strong>JSON 导入绑定模式</strong>（画布拖拽移位已锁定保护，可在「系统设置」开启 2D 自由设计）。外观颜色与流向参数仍可微调。
+              </span>
+            </div>
+          ) : null}
 
-      {uiObject ? <UiObjectControls object={uiObject} /> : null}
-
-      {target.object ? <PlatformDataBindingSection object={target.object} /> : null}
-
-      <SelectionSection onExport={onExport} />
-
-      <InspectorControls />
-
-      <ProjectFileSection onExport={onExport} />
+          <OverallExportSection onExport={onExport} />
+          {designEnabled && uiObject ? <AssetDownloadButton object={uiObject} /> : null}
+          {uiObject ? <UiObjectControls object={uiObject} /> : null}
+          {designEnabled ? <SelectionSection onExport={onExport} /> : null}
+          <InspectorControls />
+          {designEnabled ? <ProjectFileSection onExport={onExport} /> : null}
+        </div>
+      ) : (
+        <ElementDataAndActionTabs
+          object={target.object}
+          tab={activeTab}
+          onOpenAliasModal={() => onOpenAliasModal?.()}
+          onSelectObjectId={(id) => store.select([id])}
+        />
+      )}
     </aside>
   );
 }

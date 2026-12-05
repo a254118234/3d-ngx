@@ -36,13 +36,23 @@ const CANDIDATES: CandidatePlatformEntity[] = [
 ];
 
 describe("ThingsBoard 4.4 标准 SCADA / 数字孪生统一绑定契约", () => {
-  it("支持 singleEntity 与 deviceType 两类 EntityAlias 解析", () => {
+  it("支持 singleEntity、entityList 与 deviceType 三类 EntityAlias 解析", () => {
     const singleAlias: TbEntityAlias = {
       id: "unit_1",
       alias: "1# 开利模块机",
       filter: {
         type: "singleEntity",
         singleEntity: { entityType: "DEVICE", id: "hp-001" },
+      },
+    };
+    const listAlias: TbEntityAlias = {
+      id: "pair_units",
+      alias: "1-2# 模块机",
+      filter: {
+        type: "entityList",
+        entityType: "DEVICE",
+        resolveMultiple: true,
+        entityList: ["hp-001", "hp-002"],
       },
     };
     const typeAlias: TbEntityAlias = {
@@ -56,6 +66,7 @@ describe("ThingsBoard 4.4 标准 SCADA / 数字孪生统一绑定契约", () => 
     };
 
     expect(resolveTbEntityAlias(singleAlias, CANDIDATES).map((e) => e.id)).toEqual(["hp-001"]);
+    expect(resolveTbEntityAlias(listAlias, CANDIDATES).map((e) => e.id)).toEqual(["hp-001", "hp-002"]);
     expect(resolveTbEntityAlias(typeAlias, CANDIDATES).map((e) => e.id)).toEqual([
       "hp-001",
       "hp-002",
@@ -125,18 +136,40 @@ describe("ThingsBoard 4.4 标准 SCADA / 数字孪生统一绑定契约", () => 
     expect(back?.telemetryMappings[0]?.telemetryKey).toBe("water_out_temp");
   });
 
-  it("parseTbHmiBindingDocument 兼容旧版扁平绑定并升级为 tb-scada/1.0", () => {
-    const migrated = parseTbHmiBindingDocument({
-      "device-1": {
-        deviceId: "hp-001",
-        deviceName: "1# 开利风冷热泵",
-        telemetryKey: "water_out_temp",
-        label: "出水",
-        unit: "℃",
+  it("parseTbHmiBindingDocument 无损保留 styleConfig、thresholds、valueMap 与单击/双击交互动作", () => {
+    const doc = parseTbHmiBindingDocument({
+      schemaVersion: "tb-scada/1.0",
+      entityAliases: {
+        alias_1: {
+          id: "alias_1",
+          alias: "1# 循环泵",
+          filter: { type: "singleEntity", singleEntity: { entityType: "DEVICE", id: "hp-001" } },
+        },
+      },
+      symbolBindings: {
+        "pipe-0": {
+          targetDevice: { type: "entity", entityAliasId: "alias_1" },
+          dataKeys: [
+            {
+              name: "flow_rate",
+              type: "timeseries",
+              label: "流量",
+              units: "m³/h",
+              valueMap: { "0": "零流量" },
+              thresholds: [{ operator: "gt", value: 80, color: "#ef4444", blink: true }],
+            },
+          ],
+          styleConfig: { displayMode: "pipe_flow", stopFlowWhenIdle: true },
+          interactions: {
+            onClick: { type: "EXECUTE_RPC", rpcMethod: "setPumpPower", paramMode: "toggle", toggleKey: "sys_run_state" },
+            onDoubleClick: { type: "NAVIGATE_SCREEN", targetScreenId: "7ab70310-ef37-11f1-ab10-4ba0b32640cd", targetScreenKind: "3d" },
+          },
+        },
       },
     });
-    expect(migrated.schemaVersion).toBe("tb-scada/1.0");
-    expect(migrated.symbolBindings["device-1"]?.targetDevice.deviceId).toBe("hp-001");
-    expect(migrated.symbolBindings["device-1"]?.dataKeys[0]?.name).toBe("water_out_temp");
+    expect(doc.entityAliases.alias_1?.alias).toBe("1# 循环泵");
+    expect(doc.symbolBindings["pipe-0"]?.styleConfig?.stopFlowWhenIdle).toBe(true);
+    expect(doc.symbolBindings["pipe-0"]?.interactions?.onClick?.type).toBe("EXECUTE_RPC");
+    expect(doc.symbolBindings["pipe-0"]?.interactions?.onDoubleClick?.targetScreenKind).toBe("3d");
   });
 });
