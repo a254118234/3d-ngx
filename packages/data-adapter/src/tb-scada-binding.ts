@@ -82,6 +82,14 @@ export type TbDataKeyType = "timeseries" | "attribute" | "alarm" | "entityField"
 
 export type TbAggregationType = "NONE" | "AVG" | "SUM" | "MIN" | "MAX" | "COUNT";
 
+export interface TbValueThresholdRule {
+  operator: "gte" | "gt" | "lte" | "lt" | "eq" | "ne";
+  value: string | number;
+  color: string;
+  blink?: boolean;
+  badgeText?: string;
+}
+
 export interface TbDataKey {
   /** 标准点位 key（如 water_out_temp / power_total / rated_cooling_capacity） */
   name: string;
@@ -89,8 +97,17 @@ export interface TbDataKey {
   label: string;
   units?: string;
   decimals?: number;
+  color?: string;
   scope?: AttributeScope;
   aggregationType?: TbAggregationType;
+  /** 动态文本前缀（如 "供水温度："） */
+  prefix?: string;
+  /** 动态文本后缀 */
+  suffix?: string;
+  /** 离散枚举文本映射（如 {"0":"停机","1":"运行","2":"故障"}） */
+  valueMap?: Record<string, string>;
+  /** 阈值变色/闪烁规则 */
+  thresholds?: TbValueThresholdRule[];
 }
 
 /** 对齐 ThingsBoard `GetValueAction` (`action-widget-settings.models.ts`) */
@@ -146,10 +163,72 @@ export interface TbScadaBehaviorConfig {
   controlAction?: TbSetValueSettings;
 }
 
+export type TbElementDisplayMode =
+  | "auto"
+  | "hud_card"
+  | "replace_text"
+  | "value_badge"
+  | "pipe_flow"
+  | "status_only";
+
+export interface TbElementStyleBinding {
+  displayMode?: TbElementDisplayMode;
+  badgePosition?: "top" | "bottom" | "inside" | "right" | "hidden";
+  fontSize?: number;
+  accentColor?: string;
+  blinkOnAlarm?: boolean;
+  stopFlowWhenIdle?: boolean;
+  hideWhenIdle?: boolean;
+}
+
+export type TbElementActionType =
+  | "NONE"
+  | "OPEN_DEVICE_DRAWER"
+  | "EXECUTE_RPC"
+  | "WRITE_ATTRIBUTE"
+  | "NAVIGATE_SCREEN"
+  | "OPEN_URL";
+
+export interface TbElementInteraction {
+  type: TbElementActionType;
+  /** 可选独立动作目标别名（未填时默认复用元素数据区的 targetDevice） */
+  targetDevice?: TbTargetDevice;
+  /** EXECUTE_RPC 配置 */
+  rpcMethod?: string;
+  paramMode?: "fixed" | "toggle" | "prompt_input";
+  rpcParamsJson?: string;
+  toggleKey?: string;
+  promptLabel?: string;
+  promptUnit?: string;
+  promptMin?: number;
+  promptMax?: number;
+  promptStep?: number;
+  defaultValue?: string | number;
+  /** WRITE_ATTRIBUTE 配置 */
+  attributeScope?: "SERVER_SCOPE" | "SHARED_SCOPE";
+  attributeKey?: string;
+  attributeValue?: string;
+  /** NAVIGATE_SCREEN 配置（支持 2D ↔ 3D 跨形态跳转） */
+  targetScreenId?: string;
+  targetScreenKind?: "2d" | "3d";
+  targetScreenTitle?: string;
+  openInNewTab?: boolean;
+  /** OPEN_URL 配置 */
+  url?: string;
+  openUrlMode?: "modal" | "new_tab";
+  /** 防误触二次确认提示语（留空则直接执行） */
+  confirmText?: string;
+}
+
 export interface TbScadaSymbolBinding {
   targetDevice: TbTargetDevice;
   dataKeys: TbDataKey[];
   behavior?: TbScadaBehaviorConfig;
+  styleConfig?: TbElementStyleBinding;
+  interactions?: {
+    onClick?: TbElementInteraction;
+    onDoubleClick?: TbElementInteraction;
+  };
 }
 
 export interface TbHmiBindingDocument {

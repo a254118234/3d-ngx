@@ -1517,11 +1517,26 @@
         .map(([key, value]) => ({ key, value, lastUpdateTs: Date.now() }));
       return jsonResponse(arr);
     }
-    if (/^\/api\/plugins\/telemetry\/TENANT\/([^/]+)\/(?:attributes\/)?SERVER_SCOPE$/.exec(p) && method === "POST") {
+    const tenantAttrPostMatch = /^\/api\/plugins\/telemetry\/TENANT\/([^/]+)\/(?:attributes\/)?SERVER_SCOPE$/.exec(p);
+    if (tenantAttrPostMatch && method === "POST") {
       const cur = loadJsonLS("3dvisual.tenantAttrs.v1", {});
-      Object.assign(cur, parseBody());
+      const patch = parseBody() || {};
+      Object.assign(cur, patch);
       saveJsonLS("3dvisual.tenantAttrs.v1", cur);
-      return jsonResponse({ ok: true });
+      if (liveCache.ready && liveCache.tenantId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(liveCache.tenantId)) {
+        void tryGuardJson(`/api/plugins/telemetry/TENANT/${encodeURIComponent(liveCache.tenantId)}/attributes/SERVER_SCOPE`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        });
+      }
+      try {
+        window.dispatchEvent(new Event("3dvisual-tenant-attrs-changed"));
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "3d-visual-tenant-attrs-updated", patch }, "*");
+        }
+      } catch (_) {}
+      return jsonResponse({ ok: true, attrs: cur });
     }
 
     // 3. Asset SERVER_SCOPE attributes (instanceKnowledgeFiles, etc.)
@@ -1868,8 +1883,9 @@
     if (p === "/api/energy/topologies" && method === "GET") {
       await ensureLivePlatformTopologySynced(seed);
       const qCust = u.searchParams.get("customerId");
-      const items = Object.values(seed.dashboards)
-        .filter((d) => d.kind === "instance" && d.id !== TIANJIAO_OBSOLETE_CAMPUS_ID)
+      const deletedSet = new Set(loadJsonLS("3dvisual.deletedDashIds.v1", []));
+      const items3d = Object.values(seed.dashboards)
+        .filter((d) => d.kind === "instance" && d.id !== TIANJIAO_OBSOLETE_CAMPUS_ID && !deletedSet.has(d.id) && d.screenKind !== "2d")
         .filter((d) => !qCust || d.customer_id === qCust || resolveSeedCustomerAlias(d.customer_id) === resolveSeedCustomerAlias(qCust))
         .map((d) => {
           const effCid = resolveEffectiveCustomerId(d.customer_id);
@@ -1878,6 +1894,7 @@
             id: d.id,
             name: d.title,
             title: d.title,
+            screenKind: "3d",
             customerId: effCid,
             siteName: d.configuration?.scope?.siteName || (d.id === TIANJIAO_CHILLER_ID ? "天骄科技园" : "山西省第五人民医院"),
             sceneInstance: true,
@@ -1890,31 +1907,170 @@
             revision: d.revision || 1,
           };
         });
+
+      const hmiMap = loadJsonLS("3dvisual.hmiScreens.v1", {});
+      const items2d = Object.values(hmiMap)
+        .filter((rec) => rec && rec.id && !deletedSet.has(rec.id))
+        .map((rec) => {
+          const fallbackCid = (rec.binding?.siteName || rec.name || "").includes("天骄")
+            ? resolveEffectiveCustomerId("customer-001")
+            : resolveEffectiveCustomerId(rec.customerId || "customer-002");
+          const effCid = rec.customerId ? resolveEffectiveCustomerId(rec.customerId) : fallbackCid;
+          const bDoc = rec.bindingDocument || {};
+          const boundCnt = Object.keys(bDoc.symbolBindings || {}).length;
+          const aliasCnt = Object.keys(bDoc.entityAliases || {}).length;
+          return {
+            id: rec.id,
+            name: rec.name || "二维工艺组态大屏",
+            title: rec.name || "二维工艺组态大屏",
+            screenKind: "2d",
+            customerId: effCid,
+            siteName: rec.binding?.siteName || "二维组态场站",
+            groupName: rec.binding?.groupName || "",
+            canvas: rec.canvas || { width: 1920, height: 1080 },
+            boundElementCount: boundCnt,
+            aliasCount: aliasCnt,
+            sceneInstance: true,
+            templateId: "2D · JSON 组态工程",
+            sourceTemplateRevision: 1,
+            latestTemplateRevision: 1,
+            templateUpgradeAvailable: false,
+            revision: 1,
+            updatedTime: rec.updatedTs || Date.now(),
+          };
+        })
+        .filter((item) => !qCust || item.customerId === qCust || resolveSeedCustomerAlias(item.customerId) === resolveSeedCustomerAlias(qCust));
+
+      const items = [...items3d, ...items2d];
       return jsonResponse({ items, data: items });
     }
 
     if (p === "/api/energy/topologies" && method === "POST") {
       await ensureLivePlatformTopologySynced(seed);
-      const body = parseBody();
+      const body = parseBody() || {};
+      const effCid = resolveEffectiveCustomerId(body.customerId || "customer-001");
+
+      // === 分支 A：新建 2D 工艺组态大屏（支持直接携带导入的 JSON 工程 + 自动生成场站设备别名池） ===
+      if (body.screenKind === "2d") {
+        const title = String(body.name || body.title || "新建二维工艺组态大屏").trim();
+        let newId = body.id || `hmi-${Date.now().toString(36)}`;
+        const blank2dProject = {
+          version: "1.0.0",
+          canvas: { width: 1920, height: 1080, presetId: "1920x1080" },
+          devices: [],
+          pipes: [],
+          effects: [],
+          texts: [],
+          groups: [],
+          layerOrder: [],
+        };
+        const rawProj = body.hmiProject && typeof body.hmiProject === "object" ? body.hmiProject : blank2dProject;
+        const canvasDim = rawProj.canvas && Number(rawProj.canvas.width) > 0
+          ? { width: Number(rawProj.canvas.width), height: Number(rawProj.canvas.height || 1080) }
+          : { width: 1920, height: 1080 };
+        const bindingMeta = {
+          siteId: body.siteId || "",
+          siteName: body.siteName || "",
+          groupId: (Array.isArray(body.roots) && body.roots[0]) || body.rootAssetId || "",
+          groupName: body.regionLabel || "",
+          viewType: body.viewType || body.groupKind || "area",
+        };
+
+        // 自动从该客户/场站真实 Guard 设备生成初始 EntityAliases 别名池
+        const custDevs = liveCache.customerDevices[effCid] || [];
+        const autoAliases = {};
+        custDevs.forEach((dv, idx) => {
+          if (!dv || !dv.id) return;
+          const aid = `alias_${idx + 1}`;
+          autoAliases[aid] = {
+            id: aid,
+            alias: dv.label || dv.name || `设备 #${idx + 1}`,
+            filter: {
+              type: "singleEntity",
+              singleEntity: { entityType: "DEVICE", id: dv.id },
+            },
+          };
+        });
+        const bindingDoc = body.bindingDocument && typeof body.bindingDocument === "object"
+          ? body.bindingDocument
+          : { schemaVersion: "tb-scada/1.0", entityAliases: autoAliases, symbolBindings: {} };
+
+        // 若已连通真实 guard-server，同步创建 hmi_project 资产并写入 SERVER_SCOPE 属性
+        if (liveCache.ready) {
+          const createdAsset = await tryGuardJson("/api/asset", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: `${title}__${Date.now().toString(36)}`,
+              type: "hmi_project",
+              label: title,
+              additionalInfo: {
+                customerId: effCid,
+                canvas: canvasDim,
+                updatedTs: Date.now(),
+                ...bindingMeta,
+              },
+            }),
+          });
+          if (createdAsset?.id?.id) {
+            newId = createdAsset.id.id;
+            void tryGuardJson(`/api/plugins/telemetry/ASSET/${encodeURIComponent(newId)}/attributes/SERVER_SCOPE`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                hmiProject: JSON.stringify(rawProj),
+                hmiBindings: JSON.stringify(bindingDoc),
+              }),
+            });
+          }
+        }
+
+        const hmiMap = loadJsonLS("3dvisual.hmiScreens.v1", {});
+        hmiMap[newId] = {
+          id: newId,
+          name: title,
+          customerId: effCid,
+          updatedTs: Date.now(),
+          canvas: canvasDim,
+          binding: bindingMeta,
+          project: rawProj,
+          bindingDocument: bindingDoc,
+        };
+        saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
+
+        return jsonResponse({
+          id: newId,
+          name: title,
+          title,
+          screenKind: "2d",
+          customerId: effCid,
+          auto_bind_report: {
+            boundDeviceCount: Object.keys(autoAliases).length,
+            aliasCount: Object.keys(autoAliases).length,
+          },
+        });
+      }
+
+      // === 分支 B：新建 3D 数字孪生大屏 ===
       const tplId = body.templateId || "tpl-chiller-unit";
       const tpl = seed.dashboards[tplId] || seed.dashboards["tpl-chiller-unit"];
       const clonedCfg = JSON.parse(JSON.stringify(tpl.configuration));
       const newId = `inst-${Date.now().toString(36)}`;
-      const effCid = resolveEffectiveCustomerId(body.customerId || "customer-001");
       const title = body.name || body.title || `${tpl.title.replace(/模板$/, "")} · 实例`;
 
-      // Map selected scene model from scene-catalog
       const catList = await (await window.fetch("/api/energy/scene-catalog")).json();
-      const pickedScene = (catList || []).find((s) => s.id === body.sceneId);
+      const pickedSceneId = body.activeSceneId || body.sceneId;
+      const pickedScene = (catList || []).find((s) => s.id === pickedSceneId);
       if (pickedScene && clonedCfg.scene3d?.scenes?.[0]) {
         clonedCfg.scene3d.scenes[0].modelUrl = pickedScene.modelUrl;
         clonedCfg.scene3d.scenes[0].modelType = pickedScene.modelType || "glb";
       }
-      clonedCfg.meta = { ...(clonedCfg.meta || {}), id: newId, name: title, kind: "instance", readonly: false, customerId: effCid, sourceTemplateId: tplId };
+      clonedCfg.meta = { ...(clonedCfg.meta || {}), id: newId, name: title, kind: "instance", screenKind: "3d", readonly: false, customerId: effCid, sourceTemplateId: tplId };
       clonedCfg.scope = {
         ...(clonedCfg.scope || {}),
         siteId: body.siteId || "asset-park-001",
-        rootAssetId: body.rootAssetId || body.siteId || "asset-hvac-001",
+        siteName: body.siteName || "",
+        rootAssetId: (Array.isArray(body.roots) && body.roots[0]) || body.rootAssetId || body.siteId || "asset-hvac-001",
         groupKind: body.groupKind || "space",
         regionLabel: body.regionLabel || "冷热源机房",
       };
@@ -1924,6 +2080,7 @@
         customer_id: effCid,
         title,
         kind: "instance",
+        screenKind: "3d",
         readonly: false,
         source_template_id: tplId,
         revision: 1,
@@ -1932,7 +2089,7 @@
       };
       persistDashRow(seed, newId);
       const boundCount = (liveCache.customerDevices[effCid] || []).length || 9;
-      return jsonResponse({ id: newId, name: title, title, customerId: effCid, auto_bind_report: { boundDeviceCount: boundCount } });
+      return jsonResponse({ id: newId, name: title, title, screenKind: "3d", customerId: effCid, auto_bind_report: { boundDeviceCount: boundCount } });
     }
 
     const updTopoMatch = /^\/api\/energy\/topologies\/([^/]+)$/.exec(p);
@@ -1974,11 +2131,20 @@
 
     const delTopoMatch = /^\/api\/energy\/topologies\/([^/]+)$/.exec(p);
     if (delTopoMatch && method === "DELETE") {
-      const did = canonicalDashId(decodeURIComponent(delTopoMatch[1]));
+      const rawDid = decodeURIComponent(delTopoMatch[1]);
+      const did = canonicalDashId(rawDid);
       delete seed.dashboards[did];
       const map = loadJsonLS("3dvisual.savedConfigs.v1", {});
       delete map[did];
       saveJsonLS("3dvisual.savedConfigs.v1", map);
+      const hmiMap = loadJsonLS("3dvisual.hmiScreens.v1", {});
+      const had2d = Boolean(hmiMap[rawDid] || hmiMap[did]);
+      delete hmiMap[rawDid];
+      delete hmiMap[did];
+      saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
+      if (had2d && liveCache.ready && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(rawDid)) {
+        void tryGuardJson(`/api/asset/${encodeURIComponent(rawDid)}`, { method: "DELETE" });
+      }
       const delList = loadJsonLS("3dvisual.deletedDashIds.v1", []);
       if (!delList.includes(did)) delList.push(did);
       saveJsonLS("3dvisual.deletedDashIds.v1", delList);
@@ -2117,14 +2283,20 @@
             }));
           }
         }
-        const peers = Object.values(seed.dashboards)
-          .filter((d) => d.kind === "instance" && d.id !== did && (!row.customer_id || d.customer_id === row.customer_id))
-          .map((d) => ({ id: d.id, title: d.title }));
+        const peers3d = Object.values(seed.dashboards)
+          .filter((d) => d.kind === "instance" && d.id !== did && d.id !== TIANJIAO_OBSOLETE_CAMPUS_ID && (!row.customer_id || resolveEffectiveCustomerId(d.customer_id) === resolveEffectiveCustomerId(row.customer_id)))
+          .map((d) => ({ id: d.id, title: d.title, screenKind: "3d" }));
+        const hmiMapForPeers = loadJsonLS("3dvisual.hmiScreens.v1", {});
+        const peers2d = Object.values(hmiMapForPeers)
+          .filter((rec) => rec && rec.id && (!row.customer_id || !rec.customerId || resolveEffectiveCustomerId(rec.customerId) === resolveEffectiveCustomerId(row.customer_id)))
+          .map((rec) => ({ id: rec.id, title: `[2D 组态] ${rec.name || rec.id}`, screenKind: "2d" }));
+        const peers = [...peers3d, ...peers2d];
         return jsonResponse({
           topologyId: did,
           readonly: Boolean(row.readonly),
           revision: row.revision || 1,
           modelUrl: sc0.modelUrl || "/models/tianjiao.glb",
+          entityAliases: cfg.entityAliases || {},
           bindings: cfg.objectBindings || [],
           availableTargets: peers,
           availableDevices: ctx?.guardPlatformDevices || [],
@@ -2140,8 +2312,11 @@
         });
       }
       if (method === "PUT") {
-        const body = parseBody();
+        const body = parseBody() || {};
         cfg.objectBindings = Array.isArray(body.bindings) ? body.bindings : [];
+        if (body.entityAliases && typeof body.entityAliases === "object") {
+          cfg.entityAliases = body.entityAliases;
+        }
         row.revision = Number(row.revision || 1) + 1;
         persistDashRow(seed, did);
 
@@ -2188,7 +2363,7 @@
             });
           }
         }
-        return jsonResponse({ ok: true, bindings: cfg.objectBindings, revision: row.revision });
+        return jsonResponse({ ok: true, entityAliases: cfg.entityAliases || {}, bindings: cfg.objectBindings, revision: row.revision });
       }
     }
 
@@ -2995,43 +3170,29 @@
     });
   };
 
-  function jumpTo2dScada() {
+  // 统一通过「新建客户可视化大屏」与客户大屏列表/跨维动作进入 2D 画布，不再在左下角单独悬挂孤立入口
+  window.__NGX_OPEN_2D_SCREEN = function (hmiId, mode = "design", customerId = null) {
+    const cleanId = String(hmiId || "").trim();
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: "3d-visual-nav", to: "/studio/hmi" }, "*");
+      window.parent.postMessage(
+        {
+          type: "3d-visual-open-hmi",
+          hmiId: cleanId,
+          mode: mode === "runtime" ? "runtime" : "design",
+          customerId: customerId || null,
+        },
+        "*",
+      );
     } else {
-      window.location.href = APP_BASE + "studio/hmi";
+      const targetRel =
+        mode === "runtime" && cleanId
+          ? "digital-twin/hmi/" + encodeURIComponent(cleanId)
+          : cleanId
+            ? "studio/hmi/" + encodeURIComponent(cleanId)
+            : "studio/hmi";
+      window.location.href = APP_BASE + targetRel;
     }
-  }
-
-  // Inject 2D SCADA Switcher into BOTH Tenant Console Nav AND 3D Scene Top Bar
-  window.addEventListener("DOMContentLoaded", () => {
-    const hdr = document.querySelector("header");
-    const backBtn = document.getElementById("btnBackConsole");
-    if (hdr && backBtn && !document.getElementById("btnJump2dScada")) {
-      const hmiBtn = document.createElement("button");
-      hmiBtn.type = "button";
-      hmiBtn.id = "btnJump2dScada";
-      hmiBtn.className = "tenant-only";
-      hmiBtn.style.cssText =
-        "background:rgba(14,165,233,0.18);border:1px solid rgba(56,189,248,0.55);color:#7dd3fc;font-weight:700;white-space:nowrap;";
-      hmiBtn.textContent = "⚡ 2D 工艺组态";
-      hmiBtn.title = "一键切换至 2D 工业组态工作台 (/studio/hmi)";
-      hmiBtn.onclick = jumpTo2dScada;
-      backBtn.insertAdjacentElement("afterend", hmiBtn);
-    }
-
-    const consoleNav = document.querySelector("#tenantConsole .console-nav") || document.querySelector(".console-nav-btn")?.parentElement;
-    if (consoleNav && !document.getElementById("btnConsoleJump2dScada")) {
-      const cHmiBtn = document.createElement("button");
-      cHmiBtn.type = "button";
-      cHmiBtn.id = "btnConsoleJump2dScada";
-      cHmiBtn.style.cssText =
-        "background:linear-gradient(135deg,rgba(14,165,233,0.22),rgba(37,99,235,0.28));border:1px solid rgba(56,189,248,0.6);color:#bae6fd;font-weight:700;padding:7px 14px;border-radius:8px;cursor:pointer;white-space:nowrap;";
-      cHmiBtn.textContent = "⚡ 2D 工艺组态 (SCADA)";
-      cHmiBtn.onclick = jumpTo2dScada;
-      consoleNav.appendChild(cHmiBtn);
-    }
-  });
+  };
 
   // Listen for parent React route/mode updates without reloading WebGL2 context
   window.addEventListener("message", (ev) => {

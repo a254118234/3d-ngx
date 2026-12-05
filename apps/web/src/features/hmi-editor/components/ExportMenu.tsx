@@ -74,7 +74,9 @@ body[data-sgue-preview="1"] aside.inspector-panel { display: none !important; }
    注意：原站同段还有 .is-preview .canvas-viewport{padding:12px}，
    此处**故意不抄** —— 那一条已由 globals.css 的 P1 布局修抵消，照抄会让已修好的
    canvas-zoom/shell 读数再次偏移。 */
-body[data-sgue-preview="1"] .diagram { pointer-events: none !important; }
+body[data-sgue-preview="1"] .diagram { pointer-events: auto !important; }
+body[data-sgue-preview="1"] .diagram [data-object-id]:not([data-hmi-interactive="1"]) { pointer-events: none !important; }
+body[data-sgue-preview="1"] .diagram [data-hmi-interactive="1"] { pointer-events: all !important; cursor: pointer !important; }
 body[data-sgue-preview="1"] .diagram .device-resize-handle,
 body[data-sgue-preview="1"] .diagram .group-selection-box,
 body[data-sgue-preview="1"] .diagram .pipe-edit-nodes { display: none !important; }

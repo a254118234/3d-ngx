@@ -5549,19 +5549,73 @@
             </div>
             <div id="weatherConnTestResult" style="display:none;margin-top:10px;padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.5;background:rgba(2,6,23,0.82);border:1px solid #334155;"></div>
           </div>
+
+          <div style="margin-top:18px;padding:16px;border-radius:12px;background:rgba(15,23,42,0.78);border:1px solid rgba(56,189,248,0.32);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+              <div style="font-size:14px;font-weight:700;color:#f8fafc;display:flex;align-items:center;gap:7px;">
+                <svg class="eg-ico" style="width:16px;height:16px;color:#38bdf8;" viewBox="0 0 24 24" aria-hidden="true"><use href="#eg-scada"></use></svg>
+                二维工艺组态 (2D SCADA) 画布可设计权限管控
+              </div>
+              <span id="badge2dDesignPolicy" class="badge" style="color:#38bdf8;border-color:rgba(56,189,248,0.45);background:rgba(14,165,233,0.14);">当前：已关闭（默认 JSON 渲染与绑定模式）</span>
+            </div>
+            <div style="font-size:12px;color:#94a3b8;line-height:1.6;margin-bottom:12px;">
+              默认保持<strong>关闭</strong>：进入二维工艺组态大屏时自动隐藏左侧自由绘图与组件库、锁定图元几何位置防误触，仅开放<strong>导入 JSON 工程渲染</strong>与右侧<strong>「样式 | 数据 | 动作」</strong>三选项卡绑定 Guard-Server 实体别名、遥测属性与远程 RPC 控制。开启后解锁完整 2D 画布自由设计与管线绘制能力。（三维数字孪生不受此开关限制）
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border-radius:8px;background:rgba(2,6,23,0.65);border:1px solid #1e293b;">
+              <label style="font-size:12.5px;color:#e2e8f0;display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">
+                <input type="checkbox" id="setEnable2dDesignChk" />
+                开放 2D 组态画布自由设计（允许左侧组件库拖拽、管线液体绘制与画布尺寸排布）
+              </label>
+              <button id="btnSave2dDesignPolicy" type="button" class="btn-primary" style="padding:7px 16px;font-weight:600;">
+                <svg class="eg-ico" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true"><use href="#eg-cloud-sync"></use></svg> 保存 2D 组态策略
+              </button>
+            </div>
+          </div>
         </div>
       </section>
     </main>
   </div>
 
-  <!-- Create Dashboard Modal (100% Dynamic Topology: Visual Template Picker + Site + Region + Direct GLB Upload) -->
+  <!-- Create Dashboard Modal (Unified 3D Digital Twin & 2D Process SCADA Creation) -->
   <div id="createDashModal" class="modal-mask" style="display:none;">
-    <div class="modal-box" style="width:560px;max-width:95vw;">
-      <div style="font-size:16px;font-weight:700;color:#f8fafc;margin-bottom:6px;">新建客户可视化大屏（自动语义绑定）</div>
-      <div style="font-size:11px;color:#94a3b8;margin-bottom:12px;">场站、分区域与 3D 资产均从平台实时读取，支持弹窗可视化挑选模板，并可直接上传客户专属 .glb 实景模型入库复用。</div>
+    <div class="modal-box" style="width:590px;max-width:95vw;max-height:92vh;overflow-y:auto;">
+      <div style="font-size:16px;font-weight:700;color:#f8fafc;margin-bottom:4px;">新建客户可视化大屏</div>
+      <div style="font-size:11.5px;color:#94a3b8;margin-bottom:12px;">选择三维数字孪生 (3D) 或二维工艺组态 (2D) 形态，创建后自动关联 Guard-Server 场站设备别名并进入对应画布。</div>
+
+      <div class="form-row">
+        <label>大屏可视化形态（选择不同形态进入对应专属画布）</label>
+        <input type="hidden" id="newDashScreenKind" value="3d" />
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button type="button" id="btnPickKind3d" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1.5px solid #38bdf8;background:rgba(14,165,233,0.16);color:#f8fafc;text-align:left;cursor:pointer;">
+            <svg class="eg-ico" style="width:22px;height:22px;color:#38bdf8;flex-shrink:0;" viewBox="0 0 24 24" aria-hidden="true"><use href="#eg-digital-twin"></use></svg>
+            <div>
+              <div style="font-size:13px;font-weight:700;">三维数字孪生大屏 (3D)</div>
+              <div style="font-size:10.5px;color:#94a3b8;margin-top:2px;">GLB / 3DGS 实景模型 + 构件动态绑定</div>
+            </div>
+          </button>
+          <button type="button" id="btnPickKind2d" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1.5px solid #334155;background:rgba(15,23,42,0.75);color:#cbd5e1;text-align:left;cursor:pointer;">
+            <svg class="eg-ico" style="width:22px;height:22px;color:#34d399;flex-shrink:0;" viewBox="0 0 24 24" aria-hidden="true"><use href="#eg-scada"></use></svg>
+            <div>
+              <div style="font-size:13px;font-weight:700;">二维工艺组态大屏 (2D)</div>
+              <div style="font-size:10.5px;color:#94a3b8;margin-top:2px;">导入 JSON 渲染画布 + 别名驱动数据与动作</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
       <div class="form-row"><label>大屏名称</label><input id="newDashTitle" placeholder="例如：新建院区集中冷热站运行大屏" /></div>
       <div class="form-row"><label>所属客户</label><select id="newDashCustomer"></select></div>
-      <div class="form-row">
+
+      <div id="row2dJsonImport" class="form-row" style="display:none;">
+        <label>导入 2D 组态工程 JSON 文件（可选 · 也可进入 2D 画布后再导入）</label>
+        <div id="dropzone2dJson" style="padding:14px;border-radius:10px;border:1.5px dashed rgba(52,211,153,0.55);background:rgba(6,78,59,0.14);text-align:center;cursor:pointer;">
+          <input type="file" id="newDash2dJsonInput" accept=".json,application/json" style="display:none;" />
+          <div style="font-size:12.5px;font-weight:600;color:#a7f3d0;">点击选择或直接拖入 2D 组态 .json 工程文件</div>
+          <div id="newDash2dJsonSummary" style="font-size:11px;color:#94a3b8;margin-top:4px;">未选择文件时将创建 1920×1080 标准画布，进入后随时可在顶栏「导入工程」渲染 JSON</div>
+        </div>
+      </div>
+
+      <div class="form-row create-3d-only">
         <label>选择基线模板（点击弹出带高清缩略图的模板卡列表）</label>
         <input type="hidden" id="newDashTemplate" />
         <div id="selectedTplCardBtn" class="selected-tpl-bar" title="点击打开模板卡片选择窗">
@@ -5574,7 +5628,7 @@
           <button type="button" id="btnOpenTplPicker" class="btn-primary" style="white-space:nowrap;padding:6px 11px;font-weight:600;flex-shrink:0;">选择模板 ▸</button>
         </div>
       </div>
-      <div class="form-row"><label>选择场站（来自平台根资产）</label><select id="newDashSite"></select></div>
+      <div class="form-row"><label>选择场站（来自平台根资产 · 自动生成场站设备别名池）</label><select id="newDashSite"></select></div>
       <div class="form-row">
         <label>资产分组维度（对齐平台三层资产分组库 · 支持同组平级场景跳转）</label>
         <select id="newDashGroupKind">
@@ -5585,14 +5639,14 @@
         </select>
       </div>
       <div class="form-row"><label>选择具体分组 / 分区（自动加载该分组维度下资产）</label><select id="newDashRegion"></select></div>
-      <div class="form-row">
+      <div class="form-row create-3d-only">
         <label>三维资产策略（按模板 assetPolicy 受控治理）</label>
         <select id="newDashAssetPolicy">
           <option value="pure-glb">pure-glb · 纯二进制 GLB 几何模型（园区楼宇与地下机房标准基线）</option>
           <option value="hybrid-3dgs-glb">hybrid-3dgs-glb · 3DGS 高斯泼溅 (.splat) + 透明空间碰撞盒双模态</option>
         </select>
       </div>
-      <div class="form-row">
+      <div class="form-row create-3d-only">
         <label>初始 3D 实景模型（来自平台模型目录 · 支持按策略上传并自动生成轻量清单体检）</label>
         <div style="display:flex;gap:8px;align-items:center;">
           <select id="newDashScene" style="flex:1;min-width:0;"></select>
@@ -5605,8 +5659,61 @@
         <div id="glbInspectReportBox" style="display:none;margin-top:6px;padding:8px 10px;border-radius:8px;background:rgba(2,6,23,0.82);border:1px solid rgba(56,189,248,0.32);font-size:11px;line-height:1.5;color:#cbd5e1;"></div>
       </div>
       <div style="display:flex;gap:8px;margin-top:14px;">
-        <button id="btnConfirmCreateDash" class="btn-purple" style="flex:1;padding:9px;font-weight:600;">创建并自动绑定进入设计</button>
+        <button id="btnConfirmCreateDash" class="btn-purple" style="flex:1;padding:9px;font-weight:600;">创建并进入 3D 画布设计</button>
         <button id="btnCancelCreateDash" style="padding:9px 16px;">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D Entity Alias Manager Modal (ThingsBoard 4.4 Aligned) -->
+  <div id="twinAliasModal" class="modal-mask" style="display:none;z-index:98;">
+    <div class="modal-box" style="width:680px;max-width:95vw;max-height:88vh;display:flex;flex-direction:column;gap:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:15px;font-weight:700;color:#f8fafc;">实体别名管理器 (Entity Aliases · 3D 场景)</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:2px;">效仿 ThingsBoard 标准实体别名机制：通过别名解耦 3D 元素与底层硬件 UUID，换场站只需更新别名指向。</div>
+        </div>
+        <button type="button" id="btnCloseTwinAliasModal" style="padding:5px 12px;">关闭</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:rgba(14,165,233,0.1);border:1px solid rgba(56,189,248,0.3);">
+        <span style="font-size:11.5px;color:#bae6fd;flex:1;">可从当前场站已接入 Guard-Server 的真实设备一键批量生成标准单实体别名：</span>
+        <button type="button" id="btnAutoGen3dAliases" class="btn-primary" style="padding:6px 12px;font-size:11.5px;font-weight:600;">✨ 一键从场站设备生成别名</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1.1fr 0.9fr 1.3fr auto;gap:6px;align-items:end;padding:10px;border-radius:8px;background:rgba(15,23,42,0.85);border:1px solid #1e293b;">
+        <div>
+          <label style="display:block;font-size:10.5px;color:#94a3b8;margin-bottom:3px;">别名名称</label>
+          <input id="twinAliasNameInp" placeholder="如：1# 开利风冷热泵" style="width:100%;font-size:11.5px;" />
+        </div>
+        <div>
+          <label style="display:block;font-size:10.5px;color:#94a3b8;margin-bottom:3px;">筛选器类型</label>
+          <select id="twinAliasFilterType" style="width:100%;font-size:11.5px;">
+            <option value="singleEntity">单设备实体 (singleEntity)</option>
+            <option value="deviceType">按设备类型 (deviceType)</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block;font-size:10.5px;color:#94a3b8;margin-bottom:3px;">目标 Guard 设备 / 类型</label>
+          <select id="twinAliasTargetDevSel" style="width:100%;font-size:11.5px;"></select>
+          <input id="twinAliasDevTypeInp" placeholder="输入设备类型，如 heat_pump" style="display:none;width:100%;font-size:11.5px;" />
+        </div>
+        <button type="button" id="btnAddTwinAlias" class="btn-green" style="padding:7px 14px;font-size:11.5px;font-weight:600;">+ 保存别名</button>
+      </div>
+      <div id="twinAliasListBox" style="flex:1;min-height:160px;max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
+
+  <!-- 3D Interactive RPC Setpoint & URL Modal -->
+  <div id="twinRpcPromptModal" class="modal-mask" style="display:none;z-index:99;">
+    <div class="modal-box" style="width:400px;max-width:92vw;">
+      <div id="twinRpcPromptTitle" style="font-size:15px;font-weight:700;color:#f8fafc;margin-bottom:8px;">远程参数设定下发</div>
+      <div id="twinRpcPromptSub" style="font-size:11.5px;color:#94a3b8;margin-bottom:10px;">指令将通过 Guard-Server 双工 RPC 通道下发至现场网关与设备。</div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;">
+        <input id="twinRpcPromptInput" type="number" step="0.5" style="flex:1;font-size:14px;font-weight:700;padding:8px 10px;" />
+        <span id="twinRpcPromptUnit" style="font-size:13px;color:#7dd3fc;font-weight:700;">℃</span>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="btnConfirmTwinRpcPrompt" class="btn-primary" style="flex:1;padding:8px;font-weight:600;">确认下发 RPC</button>
+        <button type="button" id="btnCancelTwinRpcPrompt" style="padding:8px 14px;">取消</button>
       </div>
     </div>
   </div>
@@ -6078,33 +6185,142 @@
             <button class="sim-fault-btn" data-fault-code="WT787" style="font-size:10px;padding:2px 6px;background:rgba(239,68,68,0.16);color:#fca5a5;border-color:rgba(239,68,68,0.35);">WT787 板换防冻</button>
             <button class="sim-fault-btn" data-fault-code="WP804" style="font-size:10px;padding:2px 6px;background:rgba(239,68,68,0.16);color:#fca5a5;border-color:rgba(239,68,68,0.35);">WP804 滤网脏堵</button>
           </div>
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <span style="font-size:11px;color:#7dd3fc;font-weight:700;"><svg class="eg-ico" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true"><use href="#eg-asset-model"></use></svg> 三维构件语义绑定器</span>
-              <button type="button" id="btnToggleMeshPickMode" style="font-size:10px;padding:2px 8px;border-radius:999px;background:rgba(14,165,233,0.16);border:1px solid rgba(56,189,248,0.45);color:#7dd3fc;">🎯 点选构件：关</button>
+          <div id="objBindProPanel" style="display:flex;flex-direction:column;gap:7px;padding:8px;border-radius:9px;background:rgba(8,15,29,0.72);border:1px solid rgba(56,189,248,0.25);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">
+              <span style="font-size:11.5px;color:#7dd3fc;font-weight:700;"><svg class="eg-ico" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true"><use href="#eg-asset-model"></use></svg> 3D 元素动态绑定器</span>
+              <div style="display:flex;gap:4px;align-items:center;">
+                <button type="button" id="btnOpen3dAliasModal" style="font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.45);color:#bae6fd;cursor:pointer;">🏷 实体别名 (0)</button>
+                <button type="button" id="btnToggleMeshPickMode" style="font-size:10px;padding:2px 8px;border-radius:999px;background:rgba(14,165,233,0.16);border:1px solid rgba(56,189,248,0.45);color:#7dd3fc;">🎯 点选构件：关</button>
+              </div>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
-              <select id="objBindNodeSelect" title="选择 GLB 可交互构件节点" style="font-size:11px;"></select>
-              <input id="objBindLabel" placeholder="显示名称（如 1#热泵主机）" style="font-size:11px;" />
+
+            <div>
+              <label style="display:block;font-size:10px;color:#94a3b8;margin-bottom:2px;">当前选中 3D 构件 / 碰撞热区节点</label>
+              <select id="objBindNodeSelect" title="选择 GLB 可交互构件节点或碰撞盒" style="width:100%;font-size:11px;"></select>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
-              <select id="objBindAction" style="font-size:11px;">
-                <option value="role_drawer">绑定设备角色控台抽屉</option>
-                <option value="campus_bldg">院区供冷供热楼宇抽屉</option>
-                <option value="scene_jump">3秒无声过场跳转大屏</option>
-              </select>
-              <select id="objBindRoleSelect" style="font-size:11px;">
-                <option value="heat_pump_units:0">热泵主机 #1 (0)</option>
-                <option value="heat_pump_units:1">热泵主机 #2 (1)</option>
-                <option value="heat_pump_units:2">热泵主机 #3 (2)</option>
-                <option value="circulation_pumps:0">循环水泵 #1 (0)</option>
-                <option value="circulation_pumps:1">循环水泵 #2 (1)</option>
-                <option value="inlet_meter:0">进线电能表 (0)</option>
-                <option value="plc_controllers:0">群控 PLC 柜 (0)</option>
-              </select>
-              <select id="objBindTargetDash" style="display:none;font-size:11px;"></select>
+
+            <!-- 三选项卡：样式 | 数据 | 动作 -->
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:3px;border-radius:7px;background:#09111f;border:1px solid #1e293b;">
+              <button type="button" class="obj-bind-tab-btn" data-obtab="style" style="padding:4px 0;font-size:11px;font-weight:700;border-radius:5px;border:0;background:transparent;color:#94a3b8;cursor:pointer;">样式</button>
+              <button type="button" class="obj-bind-tab-btn active" data-obtab="data" style="padding:4px 0;font-size:11px;font-weight:700;border-radius:5px;border:0;background:#0284c7;color:#fff;cursor:pointer;">数据</button>
+              <button type="button" class="obj-bind-tab-btn" data-obtab="action" style="padding:4px 0;font-size:11px;font-weight:700;border-radius:5px;border:0;background:transparent;color:#94a3b8;cursor:pointer;">动作</button>
             </div>
-            <button type="button" id="btnSaveObjBinding" class="btn-primary" style="padding:6px;font-size:11px;font-weight:600;"><svg class="eg-ico" style="width:13px;height:13px" viewBox="0 0 24 24" aria-hidden="true"><use href="#eg-asset-model"></use></svg> 保存构件绑定</button>
+
+            <!-- 选项卡 1：样式 -->
+            <div id="objBindPaneStyle" style="display:none;flex-direction:column;gap:6px;">
+              <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:5px;">
+                <div>
+                  <label style="display:block;font-size:10px;color:#94a3b8;">显示名称</label>
+                  <input id="objBindLabel" placeholder="如：1# 开利风冷热泵" style="width:100%;font-size:11px;" />
+                </div>
+                <div>
+                  <label style="display:block;font-size:10px;color:#94a3b8;">高亮色</label>
+                  <input id="objBindHex" type="color" value="#38bdf8" style="width:100%;height:27px;padding:1px 3px;" />
+                </div>
+              </div>
+              <div>
+                <label style="display:block;font-size:10px;color:#94a3b8;">3D 悬浮遥测标牌策略</label>
+                <select id="objBindTagMode" style="width:100%;font-size:11px;">
+                  <option value="always">常驻显示实时数值标牌 (always)</option>
+                  <option value="auto">近景/选中时显示 (auto)</option>
+                  <option value="alarm_only">仅告警时高亮弹出 (alarm_only)</option>
+                  <option value="hidden">隐藏悬浮标牌 (hidden)</option>
+                </select>
+              </div>
+              <label style="font-size:10.5px;color:#cbd5e1;display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" id="objBindAlarmBeaconChk" checked /> 故障/越限时激活三维红色脉冲灯塔与着色
+              </label>
+            </div>
+
+            <!-- 选项卡 2：数据 -->
+            <div id="objBindPaneData" style="display:flex;flex-direction:column;gap:6px;">
+              <div style="display:grid;grid-template-columns:0.9fr 1.1fr;gap:5px;">
+                <div>
+                  <label style="display:block;font-size:10px;color:#94a3b8;">寻址方式</label>
+                  <select id="objBindSourceMode" style="width:100%;font-size:11px;">
+                    <option value="alias">引用实体别名 (推荐)</option>
+                    <option value="device">直连平台设备</option>
+                    <option value="role">拓扑角色槽位</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="display:block;font-size:10px;color:#94a3b8;">目标实体别名 / 设备</label>
+                  <select id="objBindAliasSelect" style="width:100%;font-size:11px;"></select>
+                  <select id="objBindDeviceSelect" style="display:none;width:100%;font-size:11px;"></select>
+                  <select id="objBindRoleSelect" style="display:none;width:100%;font-size:11px;">
+                    <option value="heat_pump_units:0">热泵主机 #1 (0)</option>
+                    <option value="heat_pump_units:1">热泵主机 #2 (1)</option>
+                    <option value="circulation_pumps:0">循环水泵 #1 (0)</option>
+                    <option value="inlet_meter:0">进线电能表 (0)</option>
+                    <option value="plc_controllers:0">群控 PLC 柜 (0)</option>
+                  </select>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:10px;color:#94a3b8;">绑定遥测 / 属性测点 (驱动 3D 标牌与变色)</span>
+                <button type="button" id="btnAdd3dDataKey" style="font-size:10px;padding:1px 7px;border-radius:4px;background:rgba(14,165,233,0.18);border:1px solid rgba(56,189,248,0.4);color:#7dd3fc;cursor:pointer;">+ 添加测点</button>
+              </div>
+              <div id="objBindDataKeysBox" style="display:flex;flex-direction:column;gap:4px;"></div>
+            </div>
+
+            <!-- 选项卡 3：动作 -->
+            <div id="objBindPaneAction" style="display:none;flex-direction:column;gap:6px;">
+              <div>
+                <label style="display:block;font-size:10px;color:#7dd3fc;font-weight:600;">单击动作 (On Click)</label>
+                <select id="objBindAction" style="width:100%;font-size:11px;margin-top:2px;">
+                  <option value="role_drawer">打开设备实时控台与遥测抽屉</option>
+                  <option value="execute_rpc">下发远程 RPC 控制指令 (开关/设定值)</option>
+                  <option value="write_attribute">写入平台服务端/共享属性</option>
+                  <option value="scene_jump">跳转 2D 组态或 3D 孪生大屏</option>
+                  <option value="floor_slice">展开楼栋逐层楼板剖切面板</option>
+                  <option value="campus_bldg">打开院区供能楼栋负荷抽屉</option>
+                  <option value="open_url">打开设备手册 / 外部工单链接</option>
+                </select>
+              </div>
+
+              <select id="objBindTargetDash" style="display:none;width:100%;font-size:11px;"></select>
+
+              <div id="objBindRpcBox" style="display:none;flex-direction:column;gap:5px;padding:6px;border-radius:6px;background:rgba(15,23,42,0.85);border:1px solid #1e293b;">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+                  <input id="objBindRpcMethod" placeholder="RPC 方法 (如 setSystemPower)" value="setSystemPower" style="font-size:10.5px;" />
+                  <select id="objBindRpcMode" style="font-size:10.5px;">
+                    <option value="fixed">固定 JSON 参数</option>
+                    <option value="toggle">状态位反转开关 (Toggle)</option>
+                    <option value="prompt_input">弹窗输入设定值</option>
+                  </select>
+                </div>
+                <input id="objBindRpcParams" placeholder='参数 JSON 或状态位，如 {"power":1} 或 sys_run_state' value='{"power":1}' style="font-size:10.5px;" />
+                <input id="objBindConfirmText" placeholder="二次确认提示语（留空则直接执行）" style="font-size:10.5px;" />
+              </div>
+
+              <div id="objBindAttrBox" style="display:none;flex-direction:column;gap:4px;padding:6px;border-radius:6px;background:rgba(15,23,42,0.85);border:1px solid #1e293b;">
+                <div style="display:grid;grid-template-columns:0.85fr 1.15fr;gap:4px;">
+                  <select id="objBindAttrScope" style="font-size:10.5px;">
+                    <option value="SHARED_SCOPE">SHARED_SCOPE</option>
+                    <option value="SERVER_SCOPE">SERVER_SCOPE</option>
+                  </select>
+                  <input id="objBindAttrKey" placeholder="属性键名 (如 target_temp)" style="font-size:10.5px;" />
+                </div>
+                <input id="objBindAttrVal" placeholder="写入属性值 (如 7.5)" style="font-size:10.5px;" />
+              </div>
+
+              <div id="objBindUrlBox" style="display:none;">
+                <input id="objBindUrlInp" placeholder="输入手册或页面地址 https://..." style="width:100%;font-size:10.5px;" />
+              </div>
+
+              <div style="border-top:1px dashed #1e293b;padding-top:5px;">
+                <label style="display:block;font-size:10px;color:#fbbf24;font-weight:600;">双击动作 (On Double Click · 可选)</label>
+                <select id="objBindDblAction" style="width:100%;font-size:11px;margin-top:2px;">
+                  <option value="none">无附加动作</option>
+                  <option value="role_drawer">打开设备实时控台抽屉</option>
+                  <option value="execute_rpc_toggle">快捷启停切换 (RPC Toggle)</option>
+                  <option value="execute_rpc_setpoint">弹窗调节出水温度设定值</option>
+                  <option value="scene_jump">跳转关联 2D / 3D 大屏</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="button" id="btnSaveObjBinding" class="btn-primary" style="padding:6px;font-size:11px;font-weight:600;"><svg class="eg-ico" style="width:13px;height:13px" viewBox="0 0 24 24" aria-hidden="true"><use href="#eg-asset-model"></use></svg> 保存元素「样式 / 数据 / 动作」绑定</button>
             <div id="objBindSavedList" style="display:flex;flex-direction:column;gap:4px;"></div>
           </div>
           <div style="border-top:1px solid #1e293b;padding-top:7px;display:flex;flex-direction:column;gap:6px;">
@@ -6385,7 +6601,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?v=6"></script>
+  <script src="./twin-api-bridge-v3.js?v=20261205v8"></script>
   <script>
     // =========================================================================
     // 1. WebGL2 Binary glTF (.glb) Renderer with LRU Cache
@@ -17903,15 +18119,78 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       return tmax >= 0 ? Math.max(0, tmin) : null;
     }
 
+    function resolve3dAliasDeviceId(aliasId) {
+      if (!aliasId) return null;
+      const aliases = getActiveConfig()?.entityAliases || {};
+      const al = aliases[aliasId];
+      if (!al || !al.filter) return null;
+      if (al.filter.type === "singleEntity" && al.filter.singleEntity?.id) {
+        return al.filter.singleEntity.id;
+      }
+      const allDevs = Object.values(state.runtimeCtx?.devices || {});
+      if (al.filter.type === "deviceType" && Array.isArray(al.filter.deviceTypes) && al.filter.deviceTypes.length) {
+        const kw = String(al.filter.deviceTypes[0] || "").toLowerCase();
+        const hit = allDevs.find((d) => String(d.type || d.deviceType || d.name || "").toLowerCase().includes(kw));
+        if (hit) return hit.id;
+      }
+      return null;
+    }
+
+    function format3dBoundMetricsSummary(ov, resolvedDeviceId) {
+      const dks = Array.isArray(ov?.dataKeys) ? ov.dataKeys : [];
+      if (!dks.length || !resolvedDeviceId) return { text: "", color: null };
+      const tele = state.telemetry?.[resolvedDeviceId] || {};
+      const devObj = state.runtimeCtx?.devices?.[resolvedDeviceId] || {};
+      const attrs = devObj.attributes || {};
+      const chunks = [];
+      let overrideColor = null;
+      for (const dk of dks.slice(0, 2)) {
+        if (!dk || !dk.name) continue;
+        let raw = tele[dk.name]?.value ?? tele[dk.name];
+        if (raw === undefined) raw = attrs[dk.name];
+        if (raw && typeof raw === "object" && "value" in raw) raw = raw.value;
+        let valTxt = "--";
+        if (raw !== undefined && raw !== null && raw !== "") {
+          if (dk.valueMap && dk.valueMap[String(raw)] !== undefined) {
+            valTxt = dk.valueMap[String(raw)];
+          } else {
+            const num = Number(raw);
+            valTxt = Number.isFinite(num)
+              ? (Number.isInteger(num) && dk.decimals === undefined ? String(num) : num.toFixed(dk.decimals ?? 1))
+              : String(raw);
+            if (dk.units) valTxt += dk.units;
+          }
+          if (dk.thresholdOp && dk.thresholdVal !== undefined && dk.thresholdColor) {
+            const ln = Number(raw), rn = Number(dk.thresholdVal);
+            if (Number.isFinite(ln) && Number.isFinite(rn)) {
+              if ((dk.thresholdOp === ">" && ln > rn) || (dk.thresholdOp === ">=" && ln >= rn) || (dk.thresholdOp === "<" && ln < rn)) {
+                overrideColor = dk.thresholdColor;
+              }
+            }
+          }
+        }
+        chunks.push(`${dk.label ? dk.label + " " : ""}${valTxt}`);
+      }
+      return { text: chunks.join(" · "), color: overrideColor };
+    }
+
     function resolveEffectiveBuildingMeta(b) {
       if (!b) return null;
       const customList = getActiveConfig()?.objectBindings;
       if (!Array.isArray(customList) || !customList.length) return b;
       const ov = customList.find((x) => x && x.nodeName === b.nodeName);
       if (!ov) return b;
+      const aliasDevId = ov.entityAliasId ? resolve3dAliasDeviceId(ov.entityAliasId) : null;
+      const resolvedDeviceId = aliasDevId || ov.entityId || ov.deviceId || b.deviceId || null;
+      const liveSummary = format3dBoundMetricsSummary(ov, resolvedDeviceId);
       const extraFields = {
-        deviceId: ov.deviceId || b.deviceId || null,
-        shortName: ov.shortName || b.shortName || null,
+        rawBinding: ov,
+        entityAliasId: ov.entityAliasId || null,
+        deviceId: resolvedDeviceId,
+        boundLiveText: liveSummary.text,
+        boundLiveColor: liveSummary.color,
+        tagMode: ov.styleConfig?.tagMode || "auto",
+        shortName: ov.label || ov.shortName || b.shortName || null,
         badge: ov.badge || b.badge || null,
         floorsLabel: ov.floorsLabel || b.floorsLabel || null,
         heightM: ov.heightM ?? b.heightM ?? null,
@@ -17927,26 +18206,27 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           ...b,
           ...extraFields,
           name: ov.label || b.name,
-          hex: ov.hex || "#4ade80",
-          hint: ov.entryFloor
-            ? `● 已绑定 ${ov.entryFloor} 跨场景空间下钻 · 点击展开分层切片与机房入口 ↗`
-            : "● 已绑定场景下钻 · 点击触发 3s 无声过场跳转 ↗",
+          hex: liveSummary.color || ov.hex || "#4ade80",
+          hint: ov.targetScreenKind === "2d"
+            ? "● 已绑定跨维跳转 2D 工艺组态大屏 ↗"
+            : (ov.entryFloor ? `● 已绑定 ${ov.entryFloor} 跨场景空间下钻 ↗` : "● 已绑定场景下钻 · 点击跳转目标大屏 ↗"),
           targetDashboardId: ov.targetDashboardId || ((state.dashboards || []).find((d) => d.kind === "instance" && d.id !== state.dashboardId)?.id || ""),
+          targetScreenKind: ov.targetScreenKind || "3d",
           entryFloor: ov.entryFloor || null,
           loadShare: ov.loadShare ?? null,
           hmiRole: null,
-          isCampusBldg: true,
+          isCampusBldg: Boolean(b.isCampusBldg),
         };
       }
-      if (ov.action === "campus_bldg") {
+      if (ov.action === "campus_bldg" || ov.action === "floor_slice") {
         return {
           ...b,
           ...extraFields,
           name: ov.label || b.name,
-          hex: ov.hex || "#38bdf8",
-          hint: getCurrentScene()?.floorSliceEnabled
-            ? "● 院区供能楼栋 · 点击展开逐层楼板切片与负荷分摊详情"
-            : "● 已绑定供冷供热楼宇 · 点击查看负荷分摊与温差详情",
+          hex: liveSummary.color || ov.hex || "#38bdf8",
+          hint: ov.action === "floor_slice"
+            ? "● 点击展开逐层楼板切片与分楼层负荷"
+            : "● 已绑定供冷供热楼宇 · 点击查看负荷详情",
           targetDashboardId: null,
           loadShare: ov.loadShare ?? null,
           hmiRole: null,
@@ -17957,10 +18237,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         ...b,
         ...extraFields,
         name: ov.label || b.name,
-        hex: ov.hex || "#38bdf8",
-        hint: `● ${ov.modelSpec ? ov.modelSpec + " · " : ""}点击打开设备技术参数与 6 态控制抽屉`,
+        hex: liveSummary.color || ov.hex || "#38bdf8",
+        hint: liveSummary.text
+          ? `● ${liveSummary.text} · 点击触发绑定动作`
+          : `● ${ov.modelSpec ? ov.modelSpec + " · " : ""}点击执行设备交互动作`,
         targetDashboardId: null,
-        hmiRole: ov.hmiRole || "heat_pump_units",
+        hmiRole: ov.hmiRole || b.hmiRole || "heat_pump_units",
         hmiIndex: Number(ov.hmiIndex || 0),
         isCampusBldg: false,
       };
@@ -18102,13 +18384,17 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const dist = Math.hypot(eye[0] - cx, eye[1] - cy, eye[2] - cz);
           const isSelected = state._selectedNodeKey === b.nodeName || state.hoveredBuilding?.nodeName === b.nodeName;
           const isMajor = /chiller|boiler|cooling/.test(b.category || ts.category || "") || /^[1-9]$/.test(b.nodeName);
-          if (!isSelected && !st.isFault && !isMajor && dist > 4.2) return;
+          if (b.tagMode !== "always" && !isSelected && !st.isFault && !isMajor && dist > 4.2) return;
           const pt = projectPoint(mvp, cx, cy, cz, w, h);
           if (!pt || pt.sx < 24 || pt.sx > w - 24 || pt.sy < 28 || pt.sy > h - 60) return;
+          if (b.tagMode === "hidden") return;
+          if (b.tagMode === "alarm_only" && !st.isFault && !b.boundLiveColor) return;
           const stMeta = STATUS_BADGE_META[st.statusKey] || STATUS_BADGE_META.idle;
-          const shortLbl = ts.shortName || b.shortName || dev?.displayName || b.name;
-          const p0 = Array.isArray(ts.params) && ts.params[0] ? `${ts.params[0].value || ""}${ts.params[0].unit || ""}` : "";
-          parts.push(`<div class="lbl3d-tag plant-eq ${isSelected ? 'selected' : ''}" data-lbl-node="${escapeHtml(b.nodeName)}" style="left:${pt.sx.toFixed(1)}px;top:${pt.sy.toFixed(1)}px;"><span class="eq-dot" style="background:${stMeta.color};"></span><span class="eq-nm">${escapeHtml(shortLbl)}</span>${(isSelected && p0) ? `<span class="eq-meta">${escapeHtml(p0)}</span>` : ''}</div>`);
+          const dotColor = b.boundLiveColor || stMeta.color;
+          const shortLbl = b.rawBinding?.label || ts.shortName || b.shortName || dev?.displayName || b.name;
+          const p0 = b.boundLiveText || (Array.isArray(ts.params) && ts.params[0] ? `${ts.params[0].value || ""}${ts.params[0].unit || ""}` : "");
+          const showMeta = Boolean(b.boundLiveText && (b.tagMode === "always" || isSelected)) || Boolean(isSelected && p0);
+          parts.push(`<div class="lbl3d-tag plant-eq ${isSelected ? 'selected' : ''}" data-lbl-node="${escapeHtml(b.nodeName)}" style="left:${pt.sx.toFixed(1)}px;top:${pt.sy.toFixed(1)}px;${b.boundLiveColor ? 'border-color:' + b.boundLiveColor + ';' : ''}"><span class="eq-dot" style="background:${dotColor};"></span><span class="eq-nm">${escapeHtml(shortLbl)}</span>${showMeta ? `<span class="eq-meta" style="${b.boundLiveColor ? 'color:' + b.boundLiveColor + ';' : ''}">${escapeHtml(p0)}</span>` : ''}</div>`);
         });
       }
       layer.innerHTML = parts.join("");
@@ -18676,9 +18962,17 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             }
           }
         }
+        if (bldg.rawBinding && willHandle3dBoundAction(bldg, "onClick")) {
+          void execute3dBoundAction(bldg, "onClick");
+          return;
+        }
         const hasFloorSlice = Boolean(getCurrentScene()?.floorSliceEnabled && bldg.isCampusBldg && ((bldg.floors && bldg.floors.length > 0) || bldg.buildingMeta?.floors > 0));
         if (hasFloorSlice) { openFloorSlicePanel(bldg, bldg.entryFloor || null); return; }
         if (bldg.targetDashboardId) {
+          if (bldg.targetScreenKind === "2d" && typeof window.__NGX_OPEN_2D_SCREEN === "function") {
+            window.__NGX_OPEN_2D_SCREEN(bldg.targetDashboardId, "runtime", state.customerId);
+            return;
+          }
           state.hoveredBuilding = null;
           const wantKind = state.config?.meta?.kind || "instance";
           const exactMatch = (state.dashboards || []).find((d) => d.id === bldg.targetDashboardId && d.kind === wantKind)
@@ -18855,6 +19149,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           customer_id: item.customerId || state.customerId || null,
           title: item.name || item.title || item.id,
           kind: "instance",
+          screenKind: item.screenKind || "3d",
+          siteName: item.siteName || "",
+          groupName: item.groupName || "",
+          canvas: item.canvas || null,
+          boundElementCount: Number(item.boundElementCount || 0),
+          aliasCount: Number(item.aliasCount || 0),
           readonly: false,
           source_template_id: item.templateId || null,
           templateVersion: item.templateVersion || "1.0.0",
@@ -19526,38 +19826,60 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       document.getElementById("custDashHeaderTitle").textContent = `${cust.title} · 可视化大屏管理`;
       const list = tenantState.dashboards.filter((d) => d.kind === "instance" && d.customer_id === cust.id);
       const grid = document.getElementById("customerDashGrid");
+      const is2dDesignOpen = (() => {
+        try {
+          const kv = JSON.parse(localStorage.getItem("3dvisual.tenantAttrs.v1") || "{}");
+          return kv.enable_2d_canvas_design === true || kv.enable_2d_canvas_design === "true";
+        } catch { return false; }
+      })();
       grid.innerHTML = list.map((d) => {
         const isDef = cust.default_dashboard_id === d.id;
-        const hasUpg = Boolean(d.templateUpgradeAvailable);
+        const is2d = d.screenKind === "2d";
+        const hasUpg = !is2d && Boolean(d.templateUpgradeAvailable);
+        const kindBadge = is2d
+          ? `<span class="badge" style="color:#34d399;border-color:rgba(52,211,153,0.5);background:rgba(16,185,129,0.14);">${egIcon("scada", 12)} 2D 工艺组态</span>`
+          : `<span class="badge" style="color:#7dd3fc;border-color:rgba(56,189,248,0.45);background:rgba(14,165,233,0.14);">${egIcon("digital-twin", 12)} 3D 数字孪生</span>`;
+        const subDesc = is2d
+          ? `画布 ${d.canvas?.width || 1920}×${d.canvas?.height || 1080} · 实体别名 ${d.aliasCount || 0} 个 · 已绑元素 ${d.boundElementCount || 0} 项`
+          : `模板来源：${escapeHtml(d.source_template_id || "--")} (r${d.sourceTemplateRevision || 1})`;
         return `
-          <div class="entity-card" style="${isDef ? "border-color:#0284c7;" : (hasUpg ? "border-color:#f59e0b;" : "")}">
+          <div class="entity-card" style="${isDef ? "border-color:#0284c7;" : (is2d ? "border-color:rgba(52,211,153,0.38);" : (hasUpg ? "border-color:#f59e0b;" : ""))}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-              <div style="display:flex;gap:5px;align-items:center;">
-                ${isDef ? `<span class="badge" style="color:#fbbf24;border-color:#d97706;">⭐ 客户默认首页</span>` : `<span class="badge">实例大屏</span>`}
+              <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+                ${kindBadge}
+                ${isDef ? `<span class="badge" style="color:#fbbf24;border-color:#d97706;">⭐ 客户默认首页</span>` : ""}
                 ${hasUpg ? `<span class="badge" style="color:#fde047;border-color:#f59e0b;background:rgba(245,158,11,0.16);">⬆ 母本有新版 v${escapeHtml(d.latestTemplateVersion)}</span>` : ""}
               </div>
               <span style="font-size:11px;color:#64748b;">v${d.revision}</span>
             </div>
             <div style="font-size:15px;font-weight:700;color:#f8fafc;margin:10px 0 6px;">${escapeHtml(d.title)}</div>
-            <div style="font-size:11px;color:#94a3b8;flex:1;">模板来源：${escapeHtml(d.source_template_id || "--")} (r${d.sourceTemplateRevision || 1})</div>
+            <div style="font-size:11px;color:#94a3b8;flex:1;">${subDesc}</div>
             <div style="display:flex;gap:6px;margin-top:12px;">
-              <button class="btn-primary" style="flex:1;" data-enter-runtime="${escapeHtml(d.id)}">${egIcon("digital-twin", 14)} 运行大屏</button>
-              <button class="btn-purple" style="flex:1;" data-enter-design="${escapeHtml(d.id)}">${egIcon("scada-editor", 14)} 进入设计</button>
+              <button class="btn-primary" style="flex:1;" data-enter-runtime="${escapeHtml(d.id)}" data-screen-kind="${is2d ? "2d" : "3d"}">${egIcon(is2d ? "scada" : "digital-twin", 14)} 运行大屏</button>
+              <button class="btn-purple" style="flex:1;" data-enter-design="${escapeHtml(d.id)}" data-screen-kind="${is2d ? "2d" : "3d"}">${egIcon("scada-editor", 14)} ${is2d ? (is2dDesignOpen ? "设计/绑定" : "数据绑定") : "进入设计"}</button>
               ${hasUpg ? `<button class="btn-amber" data-sync-tpl="${escapeHtml(d.id)}" title="无损合并母本新版并保留全部设备与空间绑定">⬆ 升版</button>` : ""}
               ${!isDef ? `<button data-set-def="${escapeHtml(d.id)}">设为默认</button>` : ""}
               <button class="btn-red" data-del-dash="${escapeHtml(d.id)}">删</button>
             </div>
           </div>`;
-      }).join("") || `<div style="color:#94a3b8;">该客户暂无大屏实例，点击右上角「+ 新建大屏」按真实场站拓扑一键生成。</div>`;
+      }).join("") || `<div style="color:#94a3b8;">该客户暂无大屏实例，点击右上角「+ 新建大屏」可选择创建 3D 数字孪生或 2D 工艺组态大屏。</div>`;
 
       grid.querySelectorAll("[data-enter-runtime]").forEach((b) => {
         b.onclick = () => {
+          if (b.dataset.screenKind === "2d" && typeof window.__NGX_OPEN_2D_SCREEN === "function") {
+            window.__NGX_OPEN_2D_SCREEN(b.dataset.enterRuntime, "runtime", cust.id);
+            return;
+          }
           window.__NGX_WANT_STUDIO_OPEN = false;
           void enterDesignDashboard(b.dataset.enterRuntime);
         };
       });
       grid.querySelectorAll("[data-enter-design]").forEach((b) => {
         b.onclick = () => {
+          if (b.dataset.screenKind === "2d" && typeof window.__NGX_OPEN_2D_SCREEN === "function") {
+            window.__NGX_OPEN_2D_SCREEN(b.dataset.enterDesign, "design", cust.id);
+            return;
+          }
           window.__NGX_WANT_STUDIO_OPEN = true;
           void enterDesignDashboard(b.dataset.enterDesign);
         };
@@ -19801,6 +20123,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const chosenTplId = prefillTemplateId || prefillOpts?.templateId || templates[0]?.id || "tpl-sx5h-campus";
       applySelectedTemplateInModal(chosenTplId, true);
       document.getElementById("newDashTitle").value = prefillOpts?.suggestedTitle || "";
+      setCreateModalScreenKind(prefillOpts?.screenKind === "2d" ? "2d" : "3d");
+      window._pending2dImportedJson = null;
+      const sumEl = document.getElementById("newDash2dJsonSummary");
+      if (sumEl) {
+        sumEl.style.color = "#94a3b8";
+        sumEl.textContent = "未选择文件时将创建 1920×1080 标准画布，进入后随时可在顶栏「导入工程」渲染 JSON";
+      }
       document.getElementById("createDashModal").style.display = "flex";
     }
 
@@ -20042,7 +20371,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
     async function loadAndRenderSettings() {
       const tid = state.tenantId || "tenant-001";
-      const attrs = await safeApiOrNull(`/api/plugins/telemetry/TENANT/${encodeURIComponent(tid)}/values/attributes/SERVER_SCOPE?keys=llm_provider,provider,default_text_model,llm_base_url,llm_api_key,llm_model,weather_provider,qweather_enabled,qweather_api_host,qweather_base_url,qweather_api_key,qweather_runtime_status,sceneTransitionConfig`);
+      const attrs = await safeApiOrNull(`/api/plugins/telemetry/TENANT/${encodeURIComponent(tid)}/values/attributes/SERVER_SCOPE?keys=llm_provider,provider,default_text_model,llm_base_url,llm_api_key,llm_model,weather_provider,qweather_enabled,qweather_api_host,qweather_base_url,qweather_api_key,qweather_runtime_status,sceneTransitionConfig,enable_2d_canvas_design`);
       const kv = Object.fromEntries((attrs || []).map((a) => [a.key, a.value]));
       const provEl = document.getElementById("setLlmProvider");
       const resolvedProv = kv.llm_provider || kv.provider || "deepseek";
@@ -20071,6 +20400,16 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         qwChkEl.checked = kv.qweather_enabled !== undefined ? Boolean(kv.qweather_enabled) : true;
       }
       updateQwRuntimeStatusBadge(kv.qweather_runtime_status, kv.qweather_api_key);
+      const chk2d = document.getElementById("setEnable2dDesignChk");
+      const open2d = kv.enable_2d_canvas_design === true || kv.enable_2d_canvas_design === "true";
+      if (chk2d) chk2d.checked = open2d;
+      const badge2d = document.getElementById("badge2dDesignPolicy");
+      if (badge2d) {
+        badge2d.textContent = open2d
+          ? "当前：已开启（开放 2D 画布自由设计）"
+          : "当前：已关闭（默认 JSON 渲染与绑定模式）";
+        badge2d.style.color = open2d ? "#34d399" : "#38bdf8";
+      }
 
       if (kv.sceneTransitionConfig && typeof kv.sceneTransitionConfig === "object") {
         normalizeLoadedTransitionCfg(kv.sceneTransitionConfig);
@@ -20562,13 +20901,213 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
     }
 
+    let _draft3dDataKeys = [
+      { name: "water_out_temp", label: "出水", units: "℃", decimals: 1 },
+    ];
+
+    const STD_3D_TELEMETRY_OPTS = [
+      { key: "water_out_temp", label: "出水温度", unit: "℃" },
+      { key: "water_in_temp", label: "回水温度", unit: "℃" },
+      { key: "power_total", label: "有功总功率", unit: "kW" },
+      { key: "cop_rt", label: "实时能效 COP", unit: "" },
+      { key: "sys_run_state", label: "运行状态", unit: "" },
+      { key: "alarm_code", label: "故障代码", unit: "" },
+      { key: "valve_opening", label: "阀门开度", unit: "%" },
+      { key: "supply_pressure", label: "供水压力", unit: "MPa" },
+    ];
+
+    function setObjBindActiveTab(tab) {
+      document.querySelectorAll(".obj-bind-tab-btn").forEach((btn) => {
+        const act = btn.dataset.obtab === tab;
+        btn.classList.toggle("active", act);
+        btn.style.background = act ? "#0284c7" : "transparent";
+        btn.style.color = act ? "#fff" : "#94a3b8";
+      });
+      const pStyle = document.getElementById("objBindPaneStyle");
+      const pData = document.getElementById("objBindPaneData");
+      const pAction = document.getElementById("objBindPaneAction");
+      if (pStyle) pStyle.style.display = tab === "style" ? "flex" : "none";
+      if (pData) pData.style.display = tab === "data" ? "flex" : "none";
+      if (pAction) pAction.style.display = tab === "action" ? "flex" : "none";
+    }
+
+    document.querySelectorAll(".obj-bind-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setObjBindActiveTab(btn.dataset.obtab || "data"));
+    });
+
+    function syncObjBindSourceUi() {
+      const mode = document.getElementById("objBindSourceMode")?.value || "alias";
+      const aSel = document.getElementById("objBindAliasSelect");
+      const dSel = document.getElementById("objBindDeviceSelect");
+      const rSel = document.getElementById("objBindRoleSelect");
+      if (aSel) aSel.style.display = mode === "alias" ? "" : "none";
+      if (dSel) dSel.style.display = mode === "device" ? "" : "none";
+      if (rSel) rSel.style.display = mode === "role" ? "" : "none";
+    }
+
     function syncObjBindActionUi() {
       const act = document.getElementById("objBindAction")?.value || "role_drawer";
-      const roleSel = document.getElementById("objBindRoleSelect");
       const tgtSel = document.getElementById("objBindTargetDash");
-      if (roleSel) roleSel.style.display = act === "role_drawer" ? "" : "none";
+      const rpcBox = document.getElementById("objBindRpcBox");
+      const attrBox = document.getElementById("objBindAttrBox");
+      const urlBox = document.getElementById("objBindUrlBox");
       if (tgtSel) tgtSel.style.display = act === "scene_jump" ? "" : "none";
+      if (rpcBox) rpcBox.style.display = act === "execute_rpc" ? "flex" : "none";
+      if (attrBox) attrBox.style.display = act === "write_attribute" ? "flex" : "none";
+      if (urlBox) urlBox.style.display = act === "open_url" ? "block" : "none";
     }
+
+    function renderDraft3dDataKeys() {
+      const box = document.getElementById("objBindDataKeysBox");
+      if (!box) return;
+      if (!_draft3dDataKeys.length) {
+        box.innerHTML = `<div style="font-size:10px;color:#64748b;">暂未配置动态测点（点击右上角 + 添加测点）</div>`;
+        return;
+      }
+      box.innerHTML = _draft3dDataKeys.map((dk, idx) => `
+        <div style="display:grid;grid-template-columns:1.1fr 0.75fr 0.45fr auto;gap:3px;align-items:center;padding:4px;border-radius:5px;background:#0f172a;border:1px solid #1e293b;">
+          <input data-dk-idx="${idx}" data-dk-field="name" list="datalist3dKeys" value="${escapeHtml(dk.name || "")}" placeholder="点位Key" style="font-size:10px;padding:3px 5px;" />
+          <input data-dk-idx="${idx}" data-dk-field="label" value="${escapeHtml(dk.label || "")}" placeholder="前缀名" style="font-size:10px;padding:3px 5px;" />
+          <input data-dk-idx="${idx}" data-dk-field="units" value="${escapeHtml(dk.units || "")}" placeholder="单位" style="font-size:10px;padding:3px 5px;" />
+          <button type="button" data-dk-del="${idx}" style="padding:2px 5px;font-size:10px;background:rgba(239,68,68,0.16);color:#fca5a5;border:0;border-radius:4px;cursor:pointer;">×</button>
+        </div>
+      `).join("") + `<datalist id="datalist3dKeys">${STD_3D_TELEMETRY_OPTS.map((o) => `<option value="${o.key}">${o.label}</option>`).join("")}</datalist>`;
+
+      box.querySelectorAll("input[data-dk-field]").forEach((inp) => {
+        inp.oninput = () => {
+          const i = Number(inp.dataset.dkIdx);
+          const f = inp.dataset.dkField;
+          if (_draft3dDataKeys[i]) {
+            _draft3dDataKeys[i][f] = inp.value.trim();
+            if (f === "name") {
+              const std = STD_3D_TELEMETRY_OPTS.find((x) => x.key === inp.value.trim());
+              if (std && !_draft3dDataKeys[i].label) {
+                _draft3dDataKeys[i].label = std.label;
+                _draft3dDataKeys[i].units = std.unit;
+                renderDraft3dDataKeys();
+              }
+            }
+          }
+        };
+      });
+      box.querySelectorAll("[data-dk-del]").forEach((btn) => {
+        btn.onclick = () => {
+          _draft3dDataKeys.splice(Number(btn.dataset.dkDel), 1);
+          renderDraft3dDataKeys();
+        };
+      });
+    }
+
+    document.getElementById("btnAdd3dDataKey")?.addEventListener("click", () => {
+      _draft3dDataKeys.push({ name: "power_total", label: "功率", units: "kW", decimals: 1 });
+      renderDraft3dDataKeys();
+    });
+
+    function refresh3dAliasSelectUi() {
+      const aliases = getActiveConfig()?.entityAliases || {};
+      const list = Object.values(aliases);
+      const btn = document.getElementById("btnOpen3dAliasModal");
+      if (btn) btn.textContent = `🏷 实体别名 (${list.length})`;
+      const aSel = document.getElementById("objBindAliasSelect");
+      if (aSel) {
+        aSel.innerHTML = list.length
+          ? list.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.alias)} (${escapeHtml(a.filter?.type || "singleEntity")})</option>`).join("")
+          : `<option value="">-- 暂无别名（点击上方「实体别名」一键生成） --</option>`;
+      }
+    }
+
+    function renderTwinAliasModalList() {
+      const aliases = getActiveConfig()?.entityAliases || {};
+      const box = document.getElementById("twinAliasListBox");
+      const devSel = document.getElementById("twinAliasTargetDevSel");
+      const allDevs = Object.values(state.runtimeCtx?.devices || {});
+      if (devSel) {
+        devSel.innerHTML = allDevs.length
+          ? allDevs.map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.displayName || d.label || d.name || d.id)}</option>`).join("")
+          : `<option value="">-- 当前场站暂无在线设备 --</option>`;
+      }
+      if (!box) return;
+      const rows = Object.values(aliases);
+      if (!rows.length) {
+        box.innerHTML = `<div style="padding:18px;text-align:center;font-size:12px;color:#64748b;">当前 3D 场景尚未建立实体别名，点击上方「✨ 一键从场站设备生成别名」即可自动导入。</div>`;
+        return;
+      }
+      box.innerHTML = rows.map((a) => {
+        const targetTxt = a.filter?.type === "singleEntity"
+          ? (state.runtimeCtx?.devices?.[a.filter.singleEntity?.id]?.displayName || a.filter.singleEntity?.id || "--")
+          : `设备类型：${(a.filter?.deviceTypes || []).join(",")}`;
+        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:7px;background:#0f172a;border:1px solid #1e293b;font-size:11.5px;">
+          <div>
+            <strong style="color:#f8fafc;">${escapeHtml(a.alias)}</strong>
+            <span style="margin-left:8px;color:#38bdf8;font-size:10.5px;">[${escapeHtml(a.filter?.type || "singleEntity")}]</span>
+            <div style="font-size:10.5px;color:#94a3b8;margin-top:2px;">解析目标：${escapeHtml(targetTxt)}</div>
+          </div>
+          <button type="button" data-del-3d-alias="${escapeHtml(a.id)}" class="btn-red" style="padding:3px 9px;font-size:10.5px;">删除</button>
+        </div>`;
+      }).join("");
+      box.querySelectorAll("[data-del-3d-alias]").forEach((b) => {
+        b.onclick = async () => {
+          const id = b.dataset.del3dAlias;
+          const nextAliases = { ...(getActiveConfig()?.entityAliases || {}) };
+          delete nextAliases[id];
+          if (state.config) state.config.entityAliases = nextAliases;
+          await persistObjectBindings(getActiveConfig()?.objectBindings || [], "已移除实体别名");
+          renderTwinAliasModalList();
+          refresh3dAliasSelectUi();
+        };
+      });
+    }
+
+    document.getElementById("btnOpen3dAliasModal")?.addEventListener("click", () => {
+      renderTwinAliasModalList();
+      document.getElementById("twinAliasModal").style.display = "flex";
+    });
+    document.getElementById("btnCloseTwinAliasModal")?.addEventListener("click", () => {
+      document.getElementById("twinAliasModal").style.display = "none";
+    });
+    document.getElementById("twinAliasFilterType")?.addEventListener("change", (ev) => {
+      const isSingle = ev.target.value === "singleEntity";
+      document.getElementById("twinAliasTargetDevSel").style.display = isSingle ? "" : "none";
+      document.getElementById("twinAliasDevTypeInp").style.display = isSingle ? "none" : "";
+    });
+    document.getElementById("btnAutoGen3dAliases")?.addEventListener("click", async () => {
+      const allDevs = Object.values(state.runtimeCtx?.devices || {});
+      if (!allDevs.length) { showToast("当前场站暂无可生成的设备列表", true); return; }
+      const nextAliases = { ...(getActiveConfig()?.entityAliases || {}) };
+      allDevs.forEach((dv, idx) => {
+        const aid = `alias_${idx + 1}`;
+        nextAliases[aid] = {
+          id: aid,
+          alias: dv.displayName || dv.label || dv.name || `设备 #${idx + 1}`,
+          filter: { type: "singleEntity", singleEntity: { entityType: "DEVICE", id: dv.id } },
+        };
+      });
+      if (state.config) state.config.entityAliases = nextAliases;
+      await persistObjectBindings(getActiveConfig()?.objectBindings || [], `已从场站自动生成 ${allDevs.length} 个标准实体别名`);
+      renderTwinAliasModalList();
+      refresh3dAliasSelectUi();
+    });
+    document.getElementById("btnAddTwinAlias")?.addEventListener("click", async () => {
+      const aliasName = (document.getElementById("twinAliasNameInp")?.value || "").trim();
+      if (!aliasName) { showToast("请输入别名名称", true); return; }
+      const fType = document.getElementById("twinAliasFilterType")?.value || "singleEntity";
+      const devId = document.getElementById("twinAliasTargetDevSel")?.value || "";
+      const devType = (document.getElementById("twinAliasDevTypeInp")?.value || "heat_pump").trim();
+      const aid = `alias_${Date.now().toString(36)}`;
+      const nextAliases = { ...(getActiveConfig()?.entityAliases || {}) };
+      nextAliases[aid] = {
+        id: aid,
+        alias: aliasName,
+        filter: fType === "singleEntity"
+          ? { type: "singleEntity", singleEntity: { entityType: "DEVICE", id: devId } }
+          : { type: "deviceType", resolveMultiple: true, deviceTypes: [devType] },
+      };
+      if (state.config) state.config.entityAliases = nextAliases;
+      document.getElementById("twinAliasNameInp").value = "";
+      await persistObjectBindings(getActiveConfig()?.objectBindings || [], `已添加实体别名「${aliasName}」`);
+      renderTwinAliasModalList();
+      refresh3dAliasSelectUi();
+    });
 
     function syncBinderFormFromBuilding(bldg) {
       if (!bldg) return;
@@ -20582,19 +21121,61 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         }
         nodeSel.value = bldg.nodeName;
       }
+      const ov = (getActiveConfig()?.objectBindings || []).find((x) => x.nodeName === bldg.nodeName);
       const lblInp = document.getElementById("objBindLabel");
-      if (lblInp) lblInp.value = bldg.name || bldg.nodeName;
-      const actSel = document.getElementById("objBindAction");
-      if (actSel) {
-        actSel.value = bldg.targetDashboardId ? "scene_jump" : (bldg.hmiRole ? "role_drawer" : "campus_bldg");
+      if (lblInp) lblInp.value = ov?.label || bldg.name || bldg.nodeName;
+      const hexInp = document.getElementById("objBindHex");
+      if (hexInp) hexInp.value = ov?.hex || "#38bdf8";
+      const tagModeSel = document.getElementById("objBindTagMode");
+      if (tagModeSel) tagModeSel.value = ov?.styleConfig?.tagMode || "auto";
+
+      const srcMode = document.getElementById("objBindSourceMode");
+      if (srcMode) {
+        srcMode.value = ov?.entityAliasId ? "alias" : (ov?.entityId ? "device" : "role");
+      }
+      if (ov?.entityAliasId && document.getElementById("objBindAliasSelect")) {
+        document.getElementById("objBindAliasSelect").value = ov.entityAliasId;
+      }
+      if (ov?.entityId && document.getElementById("objBindDeviceSelect")) {
+        document.getElementById("objBindDeviceSelect").value = ov.entityId;
       }
       const roleSel = document.getElementById("objBindRoleSelect");
-      if (roleSel && bldg.hmiRole) {
-        const key = `${bldg.hmiRole}:${bldg.hmiIndex || 0}`;
+      if (roleSel && (ov?.hmiRole || bldg.hmiRole)) {
+        const key = `${ov?.hmiRole || bldg.hmiRole}:${ov?.hmiIndex ?? bldg.hmiIndex ?? 0}`;
         if (Array.from(roleSel.options).some((o) => o.value === key)) roleSel.value = key;
       }
+
+      _draft3dDataKeys = Array.isArray(ov?.dataKeys) && ov.dataKeys.length
+        ? JSON.parse(JSON.stringify(ov.dataKeys))
+        : [{ name: "water_out_temp", label: "出水", units: "℃", decimals: 1 }];
+      renderDraft3dDataKeys();
+
+      const actSel = document.getElementById("objBindAction");
+      if (actSel) {
+        actSel.value = ov?.action || (bldg.targetDashboardId ? "scene_jump" : (bldg.isCampusBldg ? "campus_bldg" : "role_drawer"));
+      }
       const tgtSel = document.getElementById("objBindTargetDash");
-      if (tgtSel && bldg.targetDashboardId) tgtSel.value = bldg.targetDashboardId;
+      if (tgtSel && (ov?.targetDashboardId || bldg.targetDashboardId)) {
+        tgtSel.value = ov?.targetDashboardId || bldg.targetDashboardId;
+      }
+      if (ov?.rpcConfig) {
+        document.getElementById("objBindRpcMethod").value = ov.rpcConfig.method || "setSystemPower";
+        document.getElementById("objBindRpcMode").value = ov.rpcConfig.mode || "fixed";
+        document.getElementById("objBindRpcParams").value = ov.rpcConfig.paramsRaw || '{"power":1}';
+        document.getElementById("objBindConfirmText").value = ov.rpcConfig.confirmText || "";
+      }
+      if (ov?.attrConfig) {
+        document.getElementById("objBindAttrScope").value = ov.attrConfig.scope || "SHARED_SCOPE";
+        document.getElementById("objBindAttrKey").value = ov.attrConfig.key || "";
+        document.getElementById("objBindAttrVal").value = ov.attrConfig.value || "";
+      }
+      if (ov?.url && document.getElementById("objBindUrlInp")) {
+        document.getElementById("objBindUrlInp").value = ov.url;
+      }
+      if (document.getElementById("objBindDblAction")) {
+        document.getElementById("objBindDblAction").value = ov?.doubleClickAction || "none";
+      }
+      syncObjBindSourceUi();
       syncObjBindActionUi();
     }
 
@@ -20603,15 +21184,23 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       if (!listEl) return;
       const bindings = getActiveConfig()?.objectBindings || [];
       if (!bindings.length) {
-        listEl.innerHTML = `<div style="font-size:10.5px;color:#64748b;">当前使用模板默认构件映射（无覆写项）</div>`;
+        listEl.innerHTML = `<div style="font-size:10.5px;color:#64748b;">当前使用模板默认构件映射（点选 3D 元素即可覆盖绑定）</div>`;
         return;
       }
+      const actNames = {
+        role_drawer: "设备抽屉",
+        execute_rpc: "远程RPC",
+        write_attribute: "写属性",
+        scene_jump: "跨屏跳转",
+        floor_slice: "楼层剖切",
+        campus_bldg: "楼栋负荷",
+        open_url: "外部链接",
+      };
       listEl.innerHTML = bindings.map((b) => {
-        const desc = b.action === "scene_jump"
-          ? `跳转 → ${b.targetDashboardId || "二级场景"}`
-          : (b.action === "campus_bldg" ? "楼宇负荷抽屉" : `${b.hmiRole || "heat_pump_units"} #${(b.hmiIndex || 0) + 1}`);
+        const dkCnt = Array.isArray(b.dataKeys) ? b.dataKeys.length : 0;
+        const desc = `${actNames[b.action] || b.action}${dkCnt ? ` · ${dkCnt}测点` : ""}`;
         return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 7px;border-radius:6px;background:rgba(15,23,42,0.75);border:1px solid #1e293b;font-size:10.5px;">
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><code style="color:#7dd3fc;">${escapeHtml(b.nodeName)}</code> → ${escapeHtml(b.label || b.nodeName)} (${escapeHtml(desc)})</span>
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><code style="color:#7dd3fc;">${escapeHtml(b.nodeName)}</code> → ${escapeHtml(b.label || b.nodeName)} <span style="color:#34d399;">(${escapeHtml(desc)})</span></span>
           <button type="button" data-del-obj-bind="${escapeHtml(b.nodeName)}" style="padding:1px 6px;font-size:10px;background:rgba(239,68,68,0.18);color:#fca5a5;border-color:rgba(239,68,68,0.35);">移除</button>
         </div>`;
       }).join("");
@@ -20629,41 +21218,66 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       try {
         const res = await api(`/api/energy/topologies/${encodeURIComponent(state.dashboardId)}/object-bindings`, {
           method: "PUT",
-          body: JSON.stringify({ bindings: nextBindings }),
+          body: JSON.stringify({
+            entityAliases: getActiveConfig()?.entityAliases || {},
+            bindings: nextBindings,
+          }),
         });
-        if (state.config) state.config.objectBindings = res.bindings || [];
+        if (state.config) {
+          state.config.objectBindings = res.bindings || [];
+          if (res.entityAliases) state.config.entityAliases = res.entityAliases;
+        }
         renderSavedObjBindingsList();
-        showToast(toastMsg || "构件语义绑定已保存并实时生效");
+        refresh3dAliasSelectUi();
+        showToast(toastMsg || "3D 元素绑定已保存并实时生效");
       } catch (err) {
-        showToast(`保存构件绑定失败：${err.message}`, true);
+        showToast(`保存绑定失败：${err.message}`, true);
       }
     }
 
     async function refreshStudioObjectBinder() {
       const nodeSel = document.getElementById("objBindNodeSelect");
       const tgtSel = document.getElementById("objBindTargetDash");
+      const devSel = document.getElementById("objBindDeviceSelect");
       if (!nodeSel || !state.dashboardId) return;
       const liveBldgs = glbRenderer.getActiveBuildings() || [];
       let nodeItems = liveBldgs.map((b) => ({ nodeName: b.nodeName, label: b.name || b.nodeName }));
-      let peerTargets = (state.dashboards || []).filter((d) => d.kind === "instance" && d.id !== state.dashboardId).map((d) => ({ id: d.id, title: d.title }));
+      let peerTargets = (state.dashboards || []).filter((d) => d.kind === "instance" && d.id !== state.dashboardId).map((d) => ({ id: d.id, title: d.title, screenKind: d.screenKind || "3d" }));
       try {
         const remote = await api(`/api/energy/topologies/${encodeURIComponent(state.dashboardId)}/object-bindings`);
-        if (state.config && Array.isArray(remote.bindings)) state.config.objectBindings = remote.bindings;
+        if (state.config) {
+          if (Array.isArray(remote.bindings)) state.config.objectBindings = remote.bindings;
+          if (remote.entityAliases && typeof remote.entityAliases === "object") {
+            state.config.entityAliases = remote.entityAliases;
+          }
+        }
+        if (state.config && (!state.config.entityAliases || !Object.keys(state.config.entityAliases).length)) {
+          const allDevs = Object.values(state.runtimeCtx?.devices || {});
+          if (allDevs.length) {
+            const seedAliases = {};
+            allDevs.forEach((dv, idx) => {
+              const aid = `alias_${idx + 1}`;
+              seedAliases[aid] = {
+                id: aid,
+                alias: dv.displayName || dv.label || dv.name || `设备 #${idx + 1}`,
+                filter: { type: "singleEntity", singleEntity: { entityType: "DEVICE", id: dv.id } },
+              };
+            });
+            state.config.entityAliases = seedAliases;
+          }
+        }
+        const allDevs = Object.values(state.runtimeCtx?.devices || {});
+        if (devSel) {
+          devSel.innerHTML = allDevs.length
+            ? allDevs.map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.displayName || d.label || d.name || d.id)}</option>`).join("")
+            : `<option value="">-- 无直连设备 --</option>`;
+        }
         const roleSel = document.getElementById("objBindRoleSelect");
         if (roleSel && state.runtimeCtx?.roles) {
-          const roleLabels = {
-            heat_pump_units: "开利热泵主机",
-            circulation_pumps: "循环水泵",
-            inlet_meter: "电能表",
-            motorized_valves: "电动调节阀",
-            plc_controllers: "群控PLC柜",
-            edge_gateways: "RS485边缘网关",
-          };
           const roleOpts = [];
           for (const [rk, devs] of Object.entries(state.runtimeCtx.roles)) {
             (devs || []).forEach((dv, idx) => {
-              const tag = dv.guardEntity ? " [Guard实连]" : "";
-              roleOpts.push(`<option value="${escapeHtml(rk)}:${idx}" data-entity-id="${escapeHtml(dv.id || "")}">${escapeHtml(dv.label || dv.name || `${roleLabels[rk] || rk} #${idx + 1}`)}${tag}</option>`);
+              roleOpts.push(`<option value="${escapeHtml(rk)}:${idx}" data-entity-id="${escapeHtml(dv.id || "")}">${escapeHtml(dv.label || dv.name || `${rk} #${idx + 1}`)}</option>`);
             });
           }
           if (roleOpts.length) roleSel.innerHTML = roleOpts.join("");
@@ -20675,20 +21289,164 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           }
         }
       } catch {}
+      refresh3dAliasSelectUi();
       nodeSel.innerHTML = nodeItems.map((n) => `<option value="${escapeHtml(n.nodeName)}">${escapeHtml(n.nodeName)} (${escapeHtml(n.label)})</option>`).join("");
       if (tgtSel) {
         tgtSel.innerHTML = peerTargets.length
-          ? peerTargets.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.title)} (${escapeHtml(t.id)})</option>`).join("")
-          : `<option value="">-- 暂无可跳转同客户实例 --</option>`;
+          ? peerTargets.map((t) => `<option value="${escapeHtml(t.id)}" data-skind="${escapeHtml(t.screenKind || "3d")}">${escapeHtml(t.title)}</option>`).join("")
+          : `<option value="">-- 暂无可跳转同客户大屏 --</option>`;
       }
       if (nodeItems.length) {
         const curKey = state._selectedNodeKey && nodeItems.some((n) => n.nodeName === state._selectedNodeKey) ? state._selectedNodeKey : nodeItems[0].nodeName;
         const found = liveBldgs.find((b) => b.nodeName === curKey);
         if (found) syncBinderFormFromBuilding(resolveEffectiveBuildingMeta(found));
+      } else {
+        renderDraft3dDataKeys();
       }
+      syncObjBindSourceUi();
       syncObjBindActionUi();
       renderSavedObjBindingsList();
     }
+
+    function prompt3dRpcSetpoint(title, unit, defVal) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById("twinRpcPromptModal");
+        const inp = document.getElementById("twinRpcPromptInput");
+        document.getElementById("twinRpcPromptTitle").textContent = title || "远程参数设定下发";
+        document.getElementById("twinRpcPromptUnit").textContent = unit || "℃";
+        inp.value = defVal ?? "7.0";
+        modal.style.display = "flex";
+        const cleanup = (val) => {
+          modal.style.display = "none";
+          resolve(val);
+        };
+        document.getElementById("btnConfirmTwinRpcPrompt").onclick = () => cleanup(inp.value);
+        document.getElementById("btnCancelTwinRpcPrompt").onclick = () => cleanup(null);
+      });
+    }
+
+    function willHandle3dBoundAction(bldg, triggerMode = "onClick") {
+      const ov = bldg?.rawBinding;
+      if (!ov) return false;
+      const actType = triggerMode === "onDoubleClick" ? (ov.doubleClickAction || "none") : (ov.action || "role_drawer");
+      if (!actType || actType === "none") return false;
+      if (actType === "role_drawer") {
+        const devId = bldg.deviceId || (ov.entityAliasId ? resolve3dAliasDeviceId(ov.entityAliasId) : null) || ov.entityId;
+        return Boolean(devId && state.runtimeCtx?.devices?.[devId]);
+      }
+      if (actType === "scene_jump") {
+        return Boolean(ov.targetDashboardId || bldg.targetDashboardId);
+      }
+      if (actType === "open_url") {
+        return Boolean(ov.url);
+      }
+      return ["execute_rpc", "execute_rpc_toggle", "execute_rpc_setpoint", "write_attribute", "floor_slice", "campus_bldg"].includes(actType);
+    }
+
+    async function execute3dBoundAction(bldg, triggerMode = "onClick") {
+      const ov = bldg?.rawBinding;
+      if (!ov) return false;
+      const actType = triggerMode === "onDoubleClick" ? (ov.doubleClickAction || "none") : (ov.action || "role_drawer");
+      if (!actType || actType === "none") return false;
+
+      const devId = bldg.deviceId || (ov.entityAliasId ? resolve3dAliasDeviceId(ov.entityAliasId) : null) || ov.entityId;
+
+      if (actType === "role_drawer") {
+        if (devId && state.runtimeCtx?.devices?.[devId]) {
+          focus3dBuildingNode(bldg, 2.4);
+          openDeviceDrawer(devId, state.runtimeCtx.devices[devId].displayName || bldg.name);
+          return true;
+        }
+        return false;
+      }
+
+      if (actType === "execute_rpc" || actType === "execute_rpc_toggle" || actType === "execute_rpc_setpoint") {
+        if (!devId) { showToast("该 3D 元素尚未解析到有效 Guard 设备，请检查实体别名", true); return true; }
+        const cfg = ov.rpcConfig || {};
+        if (cfg.confirmText && !window.confirm(cfg.confirmText)) return true;
+        let method = cfg.method || "setSystemPower";
+        let params = {};
+        if (actType === "execute_rpc_setpoint" || cfg.mode === "prompt_input") {
+          const val = await prompt3dRpcSetpoint(`${bldg.name} · 设定值调节`, "℃", "7.0");
+          if (val === null) return true;
+          method = actType === "execute_rpc_setpoint" ? "setTargetTemp" : method;
+          params = { value: Number(val) };
+        } else if (actType === "execute_rpc_toggle" || cfg.mode === "toggle") {
+          const tKey = cfg.paramsRaw && !cfg.paramsRaw.startsWith("{") ? cfg.paramsRaw : "sys_run_state";
+          const curRaw = state.telemetry?.[devId]?.[tKey]?.value ?? state.telemetry?.[devId]?.[tKey] ?? 0;
+          const nextOn = !(Number(curRaw) > 0 || curRaw === true);
+          params = { power: nextOn ? 1 : 0, on: nextOn };
+        } else {
+          try { params = JSON.parse(cfg.paramsRaw || "{}"); } catch { params = { value: cfg.paramsRaw }; }
+        }
+        try {
+          await api(`/api/plugins/rpc/twoway/${encodeURIComponent(devId)}`, {
+            method: "POST",
+            body: JSON.stringify({ method, params }),
+          });
+          showToast(`✓ 已向「${bldg.name}」下发 RPC：${method}`);
+        } catch (err) {
+          showToast(`RPC 下发失败：${err.message}`, true);
+        }
+        return true;
+      }
+
+      if (actType === "write_attribute") {
+        if (!devId) { showToast("该 3D 元素尚未关联 Guard 设备", true); return true; }
+        const ac = ov.attrConfig || {};
+        if (!ac.key) { showToast("未配置属性键名", true); return true; }
+        const scope = ac.scope || "SHARED_SCOPE";
+        const numV = Number(ac.value);
+        const payload = { [ac.key]: Number.isFinite(numV) && ac.value !== "" ? numV : ac.value };
+        try {
+          await api(`/api/plugins/telemetry/DEVICE/${encodeURIComponent(devId)}/attributes/${encodeURIComponent(scope)}`, {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+          showToast(`✓ 已写入属性 ${ac.key} = ${ac.value}`);
+        } catch (err) {
+          showToast(`写入属性失败：${err.message}`, true);
+        }
+        return true;
+      }
+
+      if (actType === "scene_jump") {
+        const targetId = ov.targetDashboardId || bldg.targetDashboardId;
+        if (!targetId) return false;
+        if (ov.targetScreenKind === "2d" && typeof window.__NGX_OPEN_2D_SCREEN === "function") {
+          window.__NGX_OPEN_2D_SCREEN(targetId, "runtime", state.customerId);
+          return true;
+        }
+        triggerSciFiPortal(targetId, bldg.name || "目标三维大屏", {
+          navSnapshot: { dashboardId: state.dashboardId, cam: { ...state.cam }, floorPanel: null },
+        });
+        return true;
+      }
+
+      if (actType === "floor_slice") {
+        openFloorSlicePanel(bldg, bldg.entryFloor || null);
+        return true;
+      }
+
+      if (actType === "campus_bldg") {
+        openCampusBuildingDrawer(bldg);
+        return true;
+      }
+
+      if (actType === "open_url" && ov.url) {
+        window.open(ov.url, "_blank", "noopener,noreferrer");
+        return true;
+      }
+      return false;
+    }
+
+    document.getElementById("glCanvas")?.addEventListener("dblclick", (ev) => {
+      const rect = ev.currentTarget.getBoundingClientRect();
+      const hit = pickBuildingAtScreen(ev.clientX - rect.left, ev.clientY - rect.top, rect.width, rect.height);
+      if (hit?.rawBinding && willHandle3dBoundAction(hit, "onDoubleClick")) {
+        void execute3dBoundAction(hit, "onDoubleClick");
+      }
+    });
 
     document.getElementById("btnToggleMeshPickMode")?.addEventListener("click", () => {
       state.meshPickBindMode = !state.meshPickBindMode;
@@ -20699,8 +21457,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         btn.style.borderColor = state.meshPickBindMode ? "#10b981" : "rgba(56,189,248,0.45)";
         btn.style.color = state.meshPickBindMode ? "#6ee7b7" : "#7dd3fc";
       }
-      if (state.meshPickBindMode) showToast("点击中央 3D 场景任意楼体或设备即可拾取节点");
+      if (state.meshPickBindMode) showToast("点击中央 3D 场景任意楼体或设备即可拾取节点并在右侧配置「样式 / 数据 / 动作」");
     });
+    document.getElementById("objBindSourceMode")?.addEventListener("change", syncObjBindSourceUi);
     document.getElementById("objBindAction")?.addEventListener("change", syncObjBindActionUi);
     document.getElementById("objBindNodeSelect")?.addEventListener("change", (ev) => {
       const live = (glbRenderer.getActiveBuildings() || []).find((b) => b.nodeName === ev.target.value);
@@ -20710,24 +21469,58 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const nodeName = document.getElementById("objBindNodeSelect")?.value;
       if (!nodeName) { showToast("请先选择三维构件节点", true); return; }
       const label = (document.getElementById("objBindLabel")?.value || "").trim() || nodeName;
-      const action = document.getElementById("objBindAction")?.value || "role_drawer";
+      const hex = document.getElementById("objBindHex")?.value || "#38bdf8";
+      const tagMode = document.getElementById("objBindTagMode")?.value || "auto";
+      const alarmBeacon = Boolean(document.getElementById("objBindAlarmBeaconChk")?.checked);
+
+      const srcMode = document.getElementById("objBindSourceMode")?.value || "alias";
+      const entityAliasId = srcMode === "alias" ? (document.getElementById("objBindAliasSelect")?.value || null) : null;
+      const directDevId = srcMode === "device" ? (document.getElementById("objBindDeviceSelect")?.value || null) : null;
       const roleSelEl = document.getElementById("objBindRoleSelect");
       const [hmiRole, idxStr] = (roleSelEl?.value || "heat_pump_units:0").split(":");
-      const boundEntityId = roleSelEl?.selectedOptions?.[0]?.dataset?.entityId || null;
-      const targetDashboardId = document.getElementById("objBindTargetDash")?.value || "";
+      const roleEntityId = roleSelEl?.selectedOptions?.[0]?.dataset?.entityId || null;
+
+      const action = document.getElementById("objBindAction")?.value || "role_drawer";
+      const tgtSelEl = document.getElementById("objBindTargetDash");
+      const targetDashboardId = tgtSelEl?.value || "";
+      const targetScreenKind = tgtSelEl?.selectedOptions?.[0]?.dataset?.skind || "3d";
+      const doubleClickAction = document.getElementById("objBindDblAction")?.value || "none";
+
+      const resolvedEntityId = entityAliasId
+        ? resolve3dAliasDeviceId(entityAliasId)
+        : (directDevId || roleEntityId || null);
+
       const existing = (getActiveConfig()?.objectBindings || []).filter((x) => x.nodeName !== nodeName);
       existing.push({
         nodeName,
         label,
+        hex,
+        styleConfig: { tagMode, alarmBeacon },
+        sourceMode: srcMode,
+        entityAliasId,
+        entityType: resolvedEntityId ? "DEVICE" : null,
+        entityId: resolvedEntityId,
+        hmiRole: srcMode === "role" ? hmiRole : null,
+        hmiIndex: srcMode === "role" ? Number(idxStr || 0) : 0,
+        dataKeys: _draft3dDataKeys.filter((dk) => dk && dk.name),
         action,
-        hmiRole: action === "role_drawer" ? hmiRole : null,
-        hmiIndex: action === "role_drawer" ? Number(idxStr || 0) : 0,
-        entityType: action === "role_drawer" && boundEntityId ? "DEVICE" : null,
-        entityId: action === "role_drawer" ? boundEntityId : null,
-        targetDashboardId: action === "scene_jump" ? targetDashboardId : null,
-        hex: action === "scene_jump" ? "#4ade80" : (hmiRole === "circulation_pumps" ? "#22c55e" : "#38bdf8"),
+        doubleClickAction,
+        targetDashboardId: (action === "scene_jump" || doubleClickAction === "scene_jump") ? targetDashboardId : null,
+        targetScreenKind: (action === "scene_jump" || doubleClickAction === "scene_jump") ? targetScreenKind : null,
+        rpcConfig: action === "execute_rpc" ? {
+          method: (document.getElementById("objBindRpcMethod")?.value || "setSystemPower").trim(),
+          mode: document.getElementById("objBindRpcMode")?.value || "fixed",
+          paramsRaw: (document.getElementById("objBindRpcParams")?.value || "{}").trim(),
+          confirmText: (document.getElementById("objBindConfirmText")?.value || "").trim(),
+        } : null,
+        attrConfig: action === "write_attribute" ? {
+          scope: document.getElementById("objBindAttrScope")?.value || "SHARED_SCOPE",
+          key: (document.getElementById("objBindAttrKey")?.value || "").trim(),
+          value: (document.getElementById("objBindAttrVal")?.value || "").trim(),
+        } : null,
+        url: action === "open_url" ? (document.getElementById("objBindUrlInp")?.value || "").trim() : null,
       });
-      await persistObjectBindings(existing, `✓ 已绑定构件「${nodeName}」→ ${label}`);
+      await persistObjectBindings(existing, `✓ 已保存 3D 元素「${label}」的样式、数据与动作绑定`);
     });
 
     function syncHitVolActionUi() {
@@ -21083,14 +21876,118 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     document.getElementById("newDashGroupKind")?.addEventListener("change", () => syncModalRegions());
     document.getElementById("newDashRegion").onchange = syncModalDefaultScene;
 
+    function setCreateModalScreenKind(kind) {
+      const is2d = kind === "2d";
+      const kInp = document.getElementById("newDashScreenKind");
+      if (kInp) kInp.value = is2d ? "2d" : "3d";
+      const b3 = document.getElementById("btnPickKind3d");
+      const b2 = document.getElementById("btnPickKind2d");
+      if (b3) {
+        b3.style.borderColor = !is2d ? "#38bdf8" : "#334155";
+        b3.style.background = !is2d ? "rgba(14,165,233,0.16)" : "rgba(15,23,42,0.75)";
+        b3.style.color = !is2d ? "#f8fafc" : "#cbd5e1";
+      }
+      if (b2) {
+        b2.style.borderColor = is2d ? "#34d399" : "#334155";
+        b2.style.background = is2d ? "rgba(16,185,129,0.16)" : "rgba(15,23,42,0.75)";
+        b2.style.color = is2d ? "#f8fafc" : "#cbd5e1";
+      }
+      document.querySelectorAll(".create-3d-only").forEach((el) => {
+        el.style.display = is2d ? "none" : "";
+      });
+      const row2d = document.getElementById("row2dJsonImport");
+      if (row2d) row2d.style.display = is2d ? "" : "none";
+      const confirmBtn = document.getElementById("btnConfirmCreateDash");
+      if (confirmBtn) {
+        confirmBtn.textContent = is2d ? "创建并进入 2D 画布绑定 Guard 数据" : "创建并进入 3D 画布设计";
+      }
+    }
+
+    async function handlePick2dJsonFile(file) {
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (!parsed || typeof parsed !== "object") throw new Error("无效 JSON 对象");
+        window._pending2dImportedJson = parsed;
+        const cw = parsed.canvas?.width || 1400;
+        const ch = parsed.canvas?.height || 820;
+        const devCnt = Array.isArray(parsed.devices) ? parsed.devices.length : (Array.isArray(parsed.objects) ? parsed.objects.length : 0);
+        const pipeCnt = Array.isArray(parsed.pipes) ? parsed.pipes.length : 0;
+        const txtCnt = Array.isArray(parsed.texts) ? parsed.texts.length : 0;
+        const sumEl = document.getElementById("newDash2dJsonSummary");
+        if (sumEl) {
+          sumEl.style.color = "#6ee7b7";
+          sumEl.textContent = `✓ 已就绪「${file.name}」· 画布 ${cw}×${ch} · 含 ${devCnt} 个设备/UI 图元、${pipeCnt} 条管线、${txtCnt} 个文本`;
+        }
+        const titleEl = document.getElementById("newDashTitle");
+        if (titleEl && !titleEl.value.trim()) {
+          titleEl.value = file.name.replace(/\.json$/i, "");
+        }
+      } catch (err) {
+        showToast(`解析 2D 工程 JSON 失败：${err.message}`, true);
+      }
+    }
+
+    document.getElementById("btnPickKind3d")?.addEventListener("click", () => setCreateModalScreenKind("3d"));
+    document.getElementById("btnPickKind2d")?.addEventListener("click", () => setCreateModalScreenKind("2d"));
+    document.getElementById("dropzone2dJson")?.addEventListener("click", () => {
+      document.getElementById("newDash2dJsonInput")?.click();
+    });
+    document.getElementById("dropzone2dJson")?.addEventListener("dragover", (ev) => {
+      ev.preventDefault();
+    });
+    document.getElementById("dropzone2dJson")?.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      const f = ev.dataTransfer?.files?.[0];
+      if (f) void handlePick2dJsonFile(f);
+    });
+    document.getElementById("newDash2dJsonInput")?.addEventListener("change", (ev) => {
+      const f = ev.target?.files?.[0];
+      if (f) void handlePick2dJsonFile(f);
+      ev.target.value = "";
+    });
+
     document.getElementById("btnConfirmCreateDash").onclick = async () => {
       const title = document.getElementById("newDashTitle").value.trim();
       if (!title) { showToast("请输入大屏名称", true); return; }
+      const screenKind = document.getElementById("newDashScreenKind")?.value === "2d" ? "2d" : "3d";
+      const custId = document.getElementById("newDashCustomer").value;
       const siteSel = document.getElementById("newDashSite");
       const siteOpt = siteSel.options[siteSel.selectedIndex];
       const gkVal = document.getElementById("newDashGroupKind")?.value || "area";
       const regSel = document.getElementById("newDashRegion");
       const regOpt = regSel.options[regSel.selectedIndex];
+
+      if (screenKind === "2d") {
+        try {
+          const res = await api("/api/energy/topologies", {
+            method: "POST",
+            body: JSON.stringify({
+              screenKind: "2d",
+              customerId: custId,
+              name: title,
+              siteId: siteSel.value,
+              siteName: siteOpt?.dataset?.sname || siteSel.value,
+              groupKind: gkVal,
+              viewType: gkVal,
+              roots: [regSel.value],
+              regionLabel: regOpt?.dataset?.rlabel || "全区总览",
+              hmiProject: window._pending2dImportedJson || null,
+            }),
+          });
+          document.getElementById("createDashModal").style.display = "none";
+          const aliasCnt = res.auto_bind_report?.aliasCount ?? 0;
+          showToast(`已创建二维组态大屏「${title}」${aliasCnt ? `，自动预置 ${aliasCnt} 个设备别名` : ""}`);
+          if (typeof window.__NGX_OPEN_2D_SCREEN === "function") {
+            window.__NGX_OPEN_2D_SCREEN(res.id, "design", custId);
+          }
+        } catch (err) {
+          showToast(`创建 2D 大屏失败：${err.message}`, true);
+        }
+        return;
+      }
+
       const chosenSceneId = document.getElementById("newDashScene").value;
       const chosenSceneObj = (tenantState.sceneCatalog || []).find((s) => s.id === chosenSceneId);
       const chosenPolicy = document.getElementById("newDashAssetPolicy")?.value || (chosenSceneObj?.modelType === "splat" ? "hybrid-3dgs-glb" : "pure-glb");
@@ -21098,7 +21995,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const res = await api("/api/energy/topologies", {
           method: "POST",
           body: JSON.stringify({
-            customerId: document.getElementById("newDashCustomer").value,
+            screenKind: "3d",
+            customerId: custId,
             templateId: document.getElementById("newDashTemplate").value,
             assetPolicy: chosenPolicy,
             name: title,
@@ -21297,6 +22195,27 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         showToast(`已保存实时气象配置：${wxProv} (${qwHost})`);
       } catch (err) {
         showToast(`保存气象配置失败：${err.message}`, true);
+      }
+    });
+
+    document.getElementById("btnSave2dDesignPolicy")?.addEventListener("click", async () => {
+      try {
+        const tid = state.tenantId || "tenant-001";
+        const enabled = Boolean(document.getElementById("setEnable2dDesignChk")?.checked);
+        await api(`/api/plugins/telemetry/TENANT/${encodeURIComponent(tid)}/attributes/SERVER_SCOPE`, {
+          method: "POST",
+          body: JSON.stringify({ enable_2d_canvas_design: enabled }),
+        });
+        const badge2d = document.getElementById("badge2dDesignPolicy");
+        if (badge2d) {
+          badge2d.textContent = enabled
+            ? "当前：已开启（开放 2D 画布自由设计）"
+            : "当前：已关闭（默认 JSON 渲染与绑定模式）";
+          badge2d.style.color = enabled ? "#34d399" : "#38bdf8";
+        }
+        showToast(enabled ? "已开启 2D 组态画布自由设计权限" : "已切换为默认：2D 仅导入 JSON 渲染与右侧数据/动作绑定");
+      } catch (err) {
+        showToast(`保存 2D 组态策略失败：${err.message}`, true);
       }
     });
 

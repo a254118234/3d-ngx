@@ -39,7 +39,6 @@ function syncEngineSessionToSessionStorage(params: {
       existingSession = null;
     }
 
-    // In login mode, if neither Guard client nor sessionStorage has an active session, leave 3dngx_session empty so #loginScreen renders!
     if (params.mode === "login" && !guardState?.token && !existingSession?.token) {
       return;
     }
@@ -87,7 +86,7 @@ export function Original3dVisualHost({
 
   syncEngineSessionToSessionStorage({ mode, role, authority, username, customerId: customerIdParam || customerId });
 
-  const engineRev = "20261205v7";
+  const engineRev = "20261205v8";
   const iframeSrc = useMemo(() => {
     const initCfg = initialConfigRef.current;
     const qs = new URLSearchParams({ embedMode: initCfg.mode });
@@ -129,12 +128,24 @@ export function Original3dVisualHost({
       if (!msg || typeof msg !== "object") return;
       if (msg.type === "3d-visual-nav" && typeof msg.to === "string") {
         nav(msg.to);
+      } else if (msg.type === "3d-visual-open-hmi") {
+        const targetId = typeof msg.hmiId === "string" ? msg.hmiId.trim() : "";
+        const targetCid = usableCustomerId(typeof msg.customerId === "string" ? msg.customerId : undefined);
+        if (targetCid) writeLastCustomerId(targetCid);
+        if (msg.mode === "runtime" && targetId) {
+          nav(routes.twinHmiRuntime(targetId));
+        } else if (targetId) {
+          nav(routes.studioHmiProject(targetId));
+        } else {
+          nav(routes.studioHmi);
+        }
+      } else if (msg.type === "3d-visual-tenant-attrs-updated") {
+        window.dispatchEvent(new Event("3dvisual-tenant-attrs-changed"));
       } else if (msg.type === "3d-visual-back-scenes") {
         const cid = usableCustomerId(customerIdParam || customerId) ?? usableCustomerId(readLastCustomerId());
         nav(customerScopePath(cid));
       } else if (msg.type === "3d-visual-login-success" && typeof msg.username === "string" && typeof msg.password === "string") {
         void login(msg.username, msg.password).catch(() => {
-          // Offline or seed demo account login: trigger provider sync event so RequireAuth sees 3dngx_session
           window.dispatchEvent(new Event("idt-provider-changed"));
         });
       } else if (msg.type === "3d-visual-logout") {

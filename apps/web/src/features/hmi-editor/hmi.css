@@ -246,14 +246,14 @@ main.studio {
 
 .sgue-workspace {
   display: grid;
-  grid-template-columns: 60px 258px minmax(0, 1fr) 292px;
+  grid-template-columns: 60px 258px minmax(0, 1fr) 312px;
   min-height: 0;
   overflow: hidden;
 }
 
 @media (min-width: 1181px) {
   .sgue-workspace[data-library="closed"] {
-    grid-template-columns: 60px minmax(0, 1fr) 292px;
+    grid-template-columns: 60px minmax(0, 1fr) 312px;
   }
   .sgue-workspace[data-inspector="closed"] {
     grid-template-columns: 60px 258px minmax(0, 1fr) 42px;
@@ -261,6 +261,17 @@ main.studio {
   .sgue-workspace[data-library="closed"][data-inspector="closed"] {
     grid-template-columns: 60px minmax(0, 1fr) 42px;
   }
+}
+
+.sgue-workspace[data-design-locked="true"] {
+  grid-template-columns: minmax(0, 1fr) 312px !important;
+}
+.sgue-workspace[data-design-locked="true"][data-inspector="closed"] {
+  grid-template-columns: minmax(0, 1fr) 42px !important;
+}
+.sgue-workspace[data-runtime-only="true"] {
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
 }
 
 /*
