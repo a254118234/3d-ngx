@@ -25,7 +25,7 @@
 
 import type { SgueAsset } from "./assets";
 import { uiKindForAsset, type SgueObject, type SgueUiStyle } from "./model";
-import { isRenderableAssetUrl, uiDataUrl } from "./ui-render";
+import { isRenderableAssetUrl, resolveSgueRuntimeAssetUrl, uiDataUrl } from "./ui-render";
 
 /**
  * 上游创建对象时先铺的八个 ui 默认值（bundle @446131 的 `o`）：
@@ -274,19 +274,21 @@ async function fetchAsText(url: string): Promise<string> {
 export async function inlineAssetBitmap(asset: SgueAsset): Promise<SgueAsset> {
   const markupUrl = assetSvgMarkupSrc(asset);
   if (markupUrl !== null) {
+    const runtimeUrl = resolveSgueRuntimeAssetUrl(markupUrl);
     try {
-      return assetWithSvgMarkup(asset, sanitizeSvgMarkup(await fetchAsText(markupUrl)));
+      return assetWithSvgMarkup(asset, sanitizeSvgMarkup(await fetchAsText(runtimeUrl)));
     } catch (error) {
-      console.warn(`SVG 素材物化失败，保留外部路径（面板改色不会落到画布）：${markupUrl}`, error);
+      console.warn(`SVG 素材物化失败，保留外部路径（面板改色不会落到画布）：${runtimeUrl}`, error);
       return asset;
     }
   }
   const url = assetBitmapSrc(asset);
   if (url === null) return asset;
+  const runtimeBitmapUrl = resolveSgueRuntimeAssetUrl(url);
   try {
-    return assetWithInlineBitmap(asset, await fetchAsDataUrl(url));
+    return assetWithInlineBitmap(asset, await fetchAsDataUrl(runtimeBitmapUrl));
   } catch (error) {
-    console.warn(`位图素材内联失败，保留外部路径（画布/导出可能画不出）：${url}`, error);
+    console.warn(`位图素材内联失败，保留外部路径（画布/导出可能画不出）：${runtimeBitmapUrl}`, error);
     return asset;
   }
 }

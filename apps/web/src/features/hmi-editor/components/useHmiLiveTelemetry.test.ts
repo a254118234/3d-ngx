@@ -1,26 +1,56 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it, beforeEach } from "vitest";
-import type { TbEntityAlias, TbScadaSymbolBinding } from "@idt/data-adapter";
+import { parseTbHmiBindingDocument, type TbEntityAlias, type TbScadaSymbolBinding } from "@idt/data-adapter";
+import { SGUE_ANIMATIONS } from "@idt/hmi-core/animations";
+import { SGUE_ASSETS } from "@idt/hmi-core/assets";
 import type { SgueObject, SguePipeObject } from "@idt/hmi-core/model";
-import { is2dCanvasDesignEnabled } from "../api/platform";
+import { parseProjectDetailed } from "@idt/hmi-core/project-json";
 import {
+  isRenderableAssetUrl,
+  normalizeSgueAssetUrl,
+  resolveSgueRuntimeAssetUrl,
+  uiCanvasRenderHref,
+  uiRenderHref,
+} from "@idt/hmi-core/ui-render";
+import {
+  extractChildScopeGroups,
+  is2dCanvasDesignEnabled,
+  resolveScopeDimensionLabelCn,
+} from "../api/platform";
+import {
+  PIPE_COLOR_PRESETS,
+  VALUE_MAP_PRESETS,
+  VISIBILITY_RULE_PRESETS,
+  buildSmartThresholdPresets,
   inferTargetSourceTabMode,
   isAutoDirectEntityAliasId,
 } from "./ElementDataAndActionTabs";
+import { useHmiBindingStore } from "../stores/binding.store";
 import {
+  applyBindingFormatPainter,
   autoMatchProjectBindings,
   classifyHmiObjectRole,
   extractNumericSlotsFromText,
   findConnectedDeviceIdsForPipe,
+  findPeerObjectsForFormatPainter,
+  formatReimportDiffNotice,
+  reconcileBindingsOnReimport,
+  runHmiBindingHealthCheck,
 } from "./lightweightBindingHelper";
 import {
   hasActiveDomTextSelection,
   isOutsideCanvasUiTarget,
 } from "./useCanvasEditing";
 import {
+  derivePipeDynamicPalette,
   evaluateElementLiveRender,
+  evaluateScadaSymbolState,
   evaluateThresholdRules,
+  evaluateVisibilityRule,
   formatScadaBoundText,
   readPrimarySlotNumericValue,
+  sortThresholdRulesForEval,
 } from "./useHmiLiveTelemetry";
 
 const ALIASES: Record<string, TbEntityAlias> = {
@@ -357,5 +387,1035 @@ describe("2D 系统可设计权限开关与全元素别名动态数据/动作评
   it("never blocks Cmd/Ctrl+C text copy when DOM text is selected or focus is inside inspector panels", () => {
     expect(typeof hasActiveDomTextSelection).toBe("function");
     expect(isOutsideCanvasUiTarget(null)).toBe(false);
+  });
+
+  it("adapts entity hierarchy (场站 -> 分项/分区域 -> 设备): hides group switcher on leaf groups and exposes child groups when present", () => {
+    expect(resolveScopeDimensionLabelCn("item")).toBe("分项");
+    expect(resolveScopeDimensionLabelCn("area")).toBe("分区域");
+
+    // 末级分组（只有锁定的场站与分组自身，没有下级子分项/子区域）=> 返回空数组，直接呈现纯设备下拉
+    const leafAssets = [
+      { id: "site-001", name: "天骄科技园", label: "天骄科技园", type: "场站资产", entityType: "ASSET" as const },
+      { id: "grp-boiler", name: "锅炉房", label: "锅炉房", type: "区域", entityType: "ASSET" as const },
+    ];
+    expect(extractChildScopeGroups(leafAssets, "site-001", "grp-boiler")).toEqual([]);
+
+    // 全站级或上级区域（存在 A栋办公区、锅炉房等下属分区域）=> 精准提取下属分区域供二级切换与设备筛选
+    const siteLevelAssets = [
+      { id: "site-001", name: "天骄科技园", label: "天骄科技园", type: "场站资产", entityType: "ASSET" as const },
+      { id: "area-a", name: "A栋办公区", label: "A栋办公区", type: "区域", entityType: "ASSET" as const },
+      { id: "area-boiler", name: "锅炉房", label: "锅炉房", type: "区域", entityType: "ASSET" as const },
+    ];
+    const children = extractChildScopeGroups(siteLevelAssets, "site-001", "site-001");
+    expect(children.map((c) => c.label)).toEqual(["A栋办公区", "锅炉房"]);
+  });
+
+  it("sorts multi-stage threshold color rules by severity and propagates thresholdColor across multi-slot UI cards & running devices", () => {
+    // 用户即使先添 ≥12 预警橙、后添 ≥15 告警红，16℃ 也必须优先命中红色闪烁
+    const userAddedOrder = [
+      { operator: "gte" as const, value: 12, color: "#f59e0b", blink: false },
+      { operator: "gte" as const, value: 15, color: "#ef4444", blink: true },
+    ];
+    expect(sortThresholdRulesForEval(userAddedOrder)[0]?.value).toBe(15);
+    expect(evaluateThresholdRules(13.2, userAddedOrder)).toEqual({ color: "#f59e0b", blink: false });
+    expect(evaluateThresholdRules(16.1, userAddedOrder)).toEqual({ color: "#ef4444", blink: true });
+
+    const presets = buildSmartThresholdPresets("℃", 11.8);
+    expect(presets.upper.length).toBe(2);
+    expect(presets.lower.length).toBe(2);
+
+    // 双槽位卡片第 2 槽位超限时，evaluateElementLiveRender 同样返回 thresholdColor 与 blink
+    const dualSlotSym: TbScadaSymbolBinding = {
+      targetDevice: { type: "entity", entityAliasId: "alias_hp_1" },
+      dataKeys: [
+        { name: "water_out_temp", type: "timeseries", label: "出水", units: "℃", decimals: 1 },
+        {
+          name: "load_rate",
+          type: "timeseries",
+          label: "负载",
+          units: "%",
+          decimals: 1,
+          thresholds: [{ operator: "gte", value: 90, color: "#ef4444", blink: true }],
+        },
+      ],
+    };
+    const liveEval = evaluateElementLiveRender(dualSlotSym, ALIASES, {
+      "dev-hp-001": { water_out_temp: 7.2, load_rate: 94.5, sys_run_state: 5 },
+    });
+    expect(liveEval?.thresholdColor).toBe("#ef4444");
+    expect(liveEval?.blink).toBe(true);
+
+    // 运行中的设备图元若挂载指标超限，也应覆盖默认绿态切换为红/黄告警态
+    const scadaState = evaluateScadaSymbolState(dualSlotSym, ALIASES, {
+      "dev-hp-001": { water_out_temp: 7.2, load_rate: 94.5, sys_run_state: 5 },
+    });
+    expect(scadaState.statusFilter).toBe("red");
+    expect(scadaState.blink).toBe(true);
+  });
+
+  it("validates rebuilt authentic 2d-ngx tianjiao-heatpump-2d.json with zero repairs, native effects[], and 100% real devices", () => {
+    const projPath = path.resolve(__dirname, "../../../../public/seed/tianjiao-heatpump-2d.json");
+    const bindPath = path.resolve(__dirname, "../../../../public/seed/tianjiao-heatpump-2d-bindings.json");
+    const rawProj = JSON.parse(fs.readFileSync(projPath, "utf8"));
+    const rawBind = JSON.parse(fs.readFileSync(bindPath, "utf8"));
+
+    expect(rawProj.app).toBe("industrial-config-editor");
+    expect(rawProj.version).toBe(1);
+    expect(rawProj.effects.length).toBeGreaterThanOrEqual(10);
+    // 严禁再出现虚构的末端占位节点
+    expect(rawProj.devices.some((d: { id: string }) => d.id === "tj-return-inlet")).toBe(false);
+    expect(rawProj.devices.some((d: { id: string }) => d.id === "tj-supply-outlet")).toBe(false);
+
+    const parsed = parseProjectDetailed(rawProj);
+    expect(parsed.repairs).toEqual([]);
+    expect(parsed.project.objects.length).toBe(
+      rawProj.devices.length + rawProj.pipes.length + rawProj.effects.length + rawProj.texts.length,
+    );
+
+    const bindDoc = parseTbHmiBindingDocument(rawBind);
+    expect(Object.keys(bindDoc.entityAliases).length).toBe(21);
+    expect(bindDoc.symbolBindings["kpi-return-temp"]?.dataKeys[0]?.name).toBe("water_in_temp");
+    expect(bindDoc.symbolBindings["kpi-return-temp"]?.dataKeys[0]?.thresholds?.length).toBe(2);
+
+    // 验证主供回水管线（10条）已接入冬夏冷热动态换色（0=制冷冰蓝 / 1=制热暖橙）
+    const mainPipeIds = [
+      "pipe-sup-p1-hp1",
+      "pipe-sup-p2-hp2",
+      ...Array.from({ length: 8 }, (_, i) => `pipe-hp-link-${i + 1}`),
+    ];
+    for (const pid of mainPipeIds) {
+      const sym = bindDoc.symbolBindings[pid];
+      expect(sym?.dataKeys[0]?.name).toBe("sys_mode");
+      expect(sym?.styleConfig?.badgePosition).toBe("hidden");
+    }
+    const hp1DeviceUuid = "f3af8eb0-ef35-11f1-ab10-4ba0b32640cd";
+    const supPipeCool = evaluateElementLiveRender(
+      bindDoc.symbolBindings["pipe-sup-p1-hp1"],
+      bindDoc.entityAliases,
+      { [hp1DeviceUuid]: { sys_mode: 0, running: 1 } },
+    );
+    expect(supPipeCool?.thresholdColor).toBe("#0ea5e9");
+    expect(derivePipeDynamicPalette(supPipeCool!.thresholdColor!).color).toBe("#0ea5e9");
+    const supPipeHeat = evaluateElementLiveRender(
+      bindDoc.symbolBindings["pipe-sup-p1-hp1"],
+      bindDoc.entityAliases,
+      { [hp1DeviceUuid]: { sys_mode: 1, running: 1 } },
+    );
+    expect(supPipeHeat?.thresholdColor).toBe("#f97316");
+
+    // 验证 9 台模块机右上角故障告警角标按条件显隐（正常隐藏、故障时亮红闪烁）
+    for (let i = 1; i <= 9; i += 1) {
+      const bid = `badge-hp-fault-0${i}`;
+      expect(rawProj.devices.some((d: { id: string }) => d.id === bid)).toBe(true);
+      const sym = bindDoc.symbolBindings[bid];
+      expect(sym?.styleConfig?.visibilityRule).toEqual({
+        mode: "show_when",
+        key: "active_alarm_count",
+        sourceType: "alarm",
+        operator: "gte",
+        value: 1,
+      });
+    }
+    expect(
+      evaluateElementLiveRender(
+        bindDoc.symbolBindings["badge-hp-fault-01"],
+        bindDoc.entityAliases,
+        { [hp1DeviceUuid]: { active_alarm_count: 0 } },
+      )?.isVisible,
+    ).toBe(false);
+    const hp1Fault = evaluateElementLiveRender(
+      bindDoc.symbolBindings["badge-hp-fault-01"],
+      bindDoc.entityAliases,
+      { [hp1DeviceUuid]: { active_alarm_count: 2 } },
+    );
+    expect(hp1Fault?.isVisible).toBe(true);
+    expect(hp1Fault?.thresholdColor).toBe("#ef4444");
+    expect(hp1Fault?.blink).toBe(true);
+  });
+
+  it("dynamically adapts arbitrary unknown 2d-ngx scenes (wastewater/steam/PV, /workbench/sites/ paths, Ctrl+G groups, -- placeholders, non-numeric text, SVG icons, and all 46 animations)", () => {
+    // 1. 模拟从 /Users/cuijinlong/Downloads/3d-visual/2d-ngx 导出的完全陌生的「污水与蒸汽余热站」场景 JSON
+    const unknown2dNgxWire = {
+      app: "industrial-config-editor",
+      version: 1,
+      savedAt: "2026-12-06T06:00:00.000Z",
+      backgroundSrc: "/workbench/sites/ui-assets/background/bg-01.png",
+      canvasSize: { width: 1920, height: 1080 },
+      devices: [
+        // 自定义上传设备图片（陌生外链/路径）
+        {
+          id: "ww-blower-1",
+          name: "罗茨鼓风机 A",
+          src: "/workbench/sites/custom/roots-blower.png",
+          x: 220,
+          y: 320,
+          w: 140,
+          h: 110,
+          rotation: 0,
+        },
+        // 占位符 `--` + 跨行业单位（Nm³/h / mg/L）面板
+        {
+          name: "曝气风量与溶解氧",
+          x: 420,
+          y: 120,
+          w: 320,
+          h: 84,
+          ui: {
+            kind: "panel",
+            text: "曝气风量 -- Nm³/h / 溶解氧 {do_val} mg/L",
+            fontSize: 18,
+            textColor: "#e2f1ff",
+            stroke: "#38bdf8",
+          },
+          id: "ui-placeholder-card",
+          rotation: 0,
+          src: "",
+        },
+        // 完全无数字的纯状态标签
+        {
+          name: "格栅机运行模式",
+          x: 420,
+          y: 230,
+          w: 220,
+          h: 48,
+          ui: {
+            kind: "label",
+            text: "格栅状态",
+            fontSize: 16,
+          },
+          id: "ui-pure-status-label",
+          rotation: 0,
+          src: "",
+        },
+        // 空文字纯位图面板（2d-ngx 边框/斜角标签类 image）
+        {
+          name: "102-青色斜角标签",
+          x: 420,
+          y: 300,
+          w: 200,
+          h: 54,
+          ui: {
+            kind: "image",
+            src: "./ui-assets/label/cyan-tag.png",
+          },
+          id: "ui-bitmap-empty-label",
+          rotation: 0,
+          src: "./ui-assets/label/cyan-tag.png",
+        },
+        // 52 种矢量 SVG 图标之一
+        {
+          name: "icon-18.svg",
+          x: 680,
+          y: 300,
+          w: 48,
+          h: 48,
+          ui: {
+            kind: "svg",
+            svgMarkup: '<svg viewBox="0 0 24 24"><path d="M12 2L2 22h20L12 2z" fill="#38bdf8"/></svg>',
+            svgUseOriginal: true,
+          },
+          id: "ui-vector-svg-icon",
+          rotation: 0,
+          src: "",
+        },
+      ],
+      pipes: [
+        {
+          id: "pipe-sludge-1",
+          from: "ww-blower-1",
+          to: "ui-bitmap-empty-label",
+          points: [],
+          kind: "sludge",
+          style: "neon",
+          color: "#a855f7",
+          glow: "#d8b4fe",
+          innerColor: "#f3e8ff",
+          innerOpacity: 0.9,
+          width: 10,
+          opacity: 1,
+          speed: 1.4,
+          flowDirection: "forward",
+          flowState: "running",
+          speedRamp: 0,
+          fillRatio: 1,
+          arrowSpacing: 32,
+          flowLength: 22,
+          flowDensity: 24,
+          fadeStart: 0,
+          fadeEnd: 0,
+          lineCap: "round",
+          segmentColor: "#79ff45",
+          segmentSplit: 50,
+          unifiedSpeed: false,
+          valvePosition: 50,
+          rotation: 0,
+          scale: 1,
+          animated: true,
+        },
+      ],
+      effects: SGUE_ANIMATIONS.map((def, idx) => ({
+        id: `eff-all-${def.key}`,
+        kind: def.key,
+        x: (idx % 10) * 80,
+        y: 600 + Math.floor(idx / 10) * 80,
+        w: 64,
+        h: 64,
+        speed: 1,
+        color: def.color,
+        opacity: 1,
+        density: def.density,
+        amplitude: def.amplitude,
+        liquidLevel: 55,
+        effectDirection: "up",
+        loop: true,
+        rotation: 0,
+        shapePoints: [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+          { x: 1, y: 1 },
+          { x: 0, y: 1 },
+        ],
+        removeTranslucentBackground: true,
+      })),
+      texts: [
+        {
+          id: "legacy-txt-steam",
+          text: "蒸汽主阀流量 18.6 t/h",
+          x: 120,
+          y: 80,
+          fontSize: 22,
+          color: "#f8fafc",
+          opacity: 1,
+          rotation: 0,
+        },
+      ],
+      // 包含 Ctrl+G 编组（成员混含设备与占位符卡片）
+      layerOrder: [
+        {
+          kind: "group",
+          id: "group-ctrl-g-1",
+          members: ["ww-blower-1", "ui-placeholder-card"],
+        },
+        { kind: "device", id: "ui-pure-status-label" },
+        { kind: "device", id: "ui-bitmap-empty-label" },
+        { kind: "device", id: "ui-vector-svg-icon" },
+        { kind: "pipe", id: "pipe-sludge-1" },
+      ],
+    };
+
+    const parsed = parseProjectDetailed(unknown2dNgxWire);
+    expect(parsed.repairs).toEqual([]);
+
+    // 2. 验证 `/workbench/sites/` 与 `./ui-assets/` 跨站静态素材路径 100% 归一化可渲染
+    expect(normalizeSgueAssetUrl("/workbench/sites/ui-assets/background/bg-01.png")).toBe(
+      "/sites/ui-assets/background/bg-01.png",
+    );
+    expect(normalizeSgueAssetUrl("./ui-assets/label/cyan-tag.png")).toBe(
+      "/sites/ui-assets/label/cyan-tag.png",
+    );
+    expect(isRenderableAssetUrl("/workbench/sites/custom/roots-blower.png")).toBe(true);
+    const blowerObj = parsed.project.objects.find((o) => o.id === "ww-blower-1")!;
+    expect(blowerObj && "src" in blowerObj ? uiRenderHref(blowerObj) : "").toBe(
+      "/sites/custom/roots-blower.png",
+    );
+
+    // 3. 验证全部 46 种 `effects[]` 动画零遗漏分类（4 种液位类 + 42 种状态流类）
+    expect(SGUE_ANIMATIONS.length).toBe(46);
+    const animObjects = parsed.project.objects.filter((o) => o.kind === "animation");
+    expect(animObjects.length).toBe(46);
+    const levelRoles = animObjects.filter((a) => classifyHmiObjectRole(a) === "level_anim");
+    const flowRoles = animObjects.filter((a) => classifyHmiObjectRole(a) === "flow_anim");
+    expect(levelRoles.length).toBeGreaterThanOrEqual(4);
+    expect(levelRoles.length + flowRoles.length).toBe(46);
+
+    // 4. 验证占位符槽位（`--` / `{do_val}`）与跨行业单位（Nm³/h、mg/L、t/h）精准提取与原地替换
+    const placeholderSlots = extractNumericSlotsFromText(
+      "曝气风量 -- Nm³/h / 溶解氧 {do_val} mg/L",
+    );
+    expect(placeholderSlots).toHaveLength(2);
+    expect(placeholderSlots[0]?.prefixLabel).toBe("曝气风量");
+    expect(placeholderSlots[0]?.unit).toBe("Nm³/h");
+    expect(placeholderSlots[1]?.prefixLabel).toBe("溶解氧");
+    expect(placeholderSlots[1]?.unit).toBe("mg/L");
+
+    const steamSlots = extractNumericSlotsFromText("蒸汽主阀流量 18.6 t/h");
+    expect(steamSlots).toHaveLength(1);
+    expect(steamSlots[0]?.unit).toBe("t/h");
+
+    const unknownAliases: Record<string, TbEntityAlias> = {
+      alias_ww_1: {
+        id: "alias_ww_1",
+        alias: "1# 曝气鼓风机",
+        filter: { type: "singleEntity", singleEntity: { entityType: "DEVICE", id: "dev-ww-01" } },
+      },
+    };
+    const dualPlaceholderSym: TbScadaSymbolBinding = {
+      targetDevice: { type: "entity", entityAliasId: "alias_ww_1" },
+      dataKeys: [
+        { name: "air_flow", type: "timeseries", label: "曝气风量", units: "Nm³/h", decimals: 0 },
+        {
+          name: "dissolved_oxygen",
+          type: "timeseries",
+          label: "溶解氧",
+          units: "mg/L",
+          decimals: 2,
+          thresholds: [{ operator: "lte", value: 2.0, color: "#ef4444", blink: true }],
+        },
+      ],
+    };
+    expect(
+      formatScadaBoundText(
+        "曝气风量 -- Nm³/h / 溶解氧 {do_val} mg/L",
+        dualPlaceholderSym,
+        unknownAliases,
+        { "dev-ww-01": { air_flow: 1280, dissolved_oxygen: 1.65 } },
+      ),
+    ).toBe("曝气风量 1280Nm³/h / 溶解氧 1.65mg/L");
+
+    // 5. 验证完全无数字的纯状态标签绑定后自动保留原文字标题并拼接实时状态/枚举值
+    const pureStatusSym: TbScadaSymbolBinding = {
+      targetDevice: { type: "entity", entityAliasId: "alias_ww_1" },
+      dataKeys: [
+        {
+          name: "screen_mode",
+          label: "",
+          type: "timeseries",
+          valueMap: { "1": "自动除污", "0": "手动待机" },
+        },
+      ],
+    };
+    expect(
+      formatScadaBoundText("格栅状态", pureStatusSym, unknownAliases, {
+        "dev-ww-01": { screen_mode: 1 },
+      }),
+    ).toBe("格栅状态 自动除污");
+  });
+
+  it("discovers peer devices & numbered cards and applies Format Painter with automatic peer entity substitution", () => {
+    const objects: SgueObject[] = [
+      {
+        id: "dev-hp-1",
+        kind: "device",
+        role: "process",
+        name: "1# 风冷热泵机组",
+        x: 100,
+        y: 200,
+        width: 120,
+        height: 90,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        src: "",
+      },
+      {
+        id: "dev-hp-2",
+        kind: "device",
+        role: "process",
+        name: "2# 风冷热泵机组",
+        x: 300,
+        y: 200,
+        width: 120,
+        height: 90,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        src: "",
+      },
+      {
+        id: "dev-pump-1",
+        kind: "device",
+        role: "process",
+        name: "1# 循环水泵",
+        x: 500,
+        y: 200,
+        width: 80,
+        height: 80,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        src: "",
+      },
+      {
+        id: "card-hp-1",
+        kind: "ui",
+        role: "ui",
+        name: "1#出水卡片",
+        x: 100,
+        y: 310,
+        width: 160,
+        height: 44,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        src: "",
+        ui: { kind: "label", text: "1#出水 7.1℃" },
+      } as SgueObject,
+      {
+        id: "card-hp-2",
+        kind: "ui",
+        role: "ui",
+        name: "2#出水卡片",
+        x: 300,
+        y: 310,
+        width: 160,
+        height: 44,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        src: "",
+        ui: { kind: "label", text: "2#出水 7.3℃" },
+      } as SgueObject,
+    ];
+
+    const platformDevices = [
+      { id: "plat-hp-01", name: "HP-01", label: "1# 开利风冷热泵", type: "heat_pump" },
+      { id: "plat-hp-02", name: "HP-02", label: "2# 开利风冷热泵", type: "heat_pump" },
+      { id: "plat-pump-01", name: "PUMP-01", label: "1# 冷冻循环泵", type: "pump" },
+    ];
+
+    const hpPeers = findPeerObjectsForFormatPainter({
+      sourceObject: objects[0]!,
+      objects,
+      devices: platformDevices,
+    });
+    // 只命中同类热泵 2#，不会把水泵混进来
+    expect(hpPeers).toHaveLength(1);
+    expect(hpPeers[0]?.object.id).toBe("dev-hp-2");
+    expect(hpPeers[0]?.matchedDevice?.id).toBe("plat-hp-02");
+
+    const srcDevSym: TbScadaSymbolBinding = {
+      targetDevice: { type: "entity", entityAliasId: "alias_plat-hp-", label: "1# 开利风冷热泵" },
+      dataKeys: [
+        {
+          name: "water_out_temp",
+          label: "出水",
+          type: "timeseries",
+          entityAliasId: "alias_plat-hp-",
+          units: "℃",
+          decimals: 1,
+          thresholds: [
+            { operator: "gte", value: 15, color: "#ef4444", blink: true },
+            { operator: "gte", value: 12, color: "#f59e0b", blink: false },
+          ],
+        },
+      ],
+      behavior: {
+        runningState: { action: "GET_TIME_SERIES", getTimeSeries: { key: "running" } },
+      },
+      interactions: {
+        onClick: { type: "OPEN_DEVICE_DRAWER" },
+      },
+    };
+
+    const brushedDev = applyBindingFormatPainter({
+      sourceObject: objects[0]!,
+      sourceBinding: srcDevSym,
+      peerObjectIds: ["dev-hp-2"],
+      objects,
+      devices: platformDevices,
+      existingAliases: {},
+      existingSymbols: { "dev-hp-1": srcDevSym },
+    });
+    expect(brushedDev.appliedCount).toBe(1);
+    expect(brushedDev.matchedEntityCount).toBe(1);
+    const hp2Sym = brushedDev.symbols["dev-hp-2"];
+    expect(hp2Sym?.targetDevice.label).toBe("2# 开利风冷热泵");
+    expect(hp2Sym?.dataKeys[0]?.thresholds).toHaveLength(2);
+    expect(hp2Sym?.interactions?.onClick?.type).toBe("OPEN_DEVICE_DRAWER");
+
+    // 数值卡片刷同类：自动把 2# 卡片绑到 2# 热泵，并保留卡片自身前缀「2#出水」而不被覆盖成「1#出水」
+    const srcCardSym: TbScadaSymbolBinding = {
+      targetDevice: { type: "entity", entityAliasId: "alias_plat-hp-", label: "1# 开利风冷热泵" },
+      dataKeys: [
+        {
+          name: "water_out_temp",
+          label: "1#出水",
+          type: "timeseries",
+          entityAliasId: "alias_plat-hp-",
+          units: "℃",
+          decimals: 1,
+          thresholds: [{ operator: "gte", value: 14, color: "#ef4444", blink: true }],
+        },
+      ],
+      styleConfig: { displayMode: "replace_text" },
+    };
+    const brushedCard = applyBindingFormatPainter({
+      sourceObject: objects[3]!,
+      sourceBinding: srcCardSym,
+      peerObjectIds: ["card-hp-2"],
+      objects,
+      devices: platformDevices,
+      existingAliases: brushedDev.aliases,
+      existingSymbols: { "card-hp-1": srcCardSym },
+    });
+    const card2Sym = brushedCard.symbols["card-hp-2"]!;
+    expect(card2Sym.targetDevice.label).toBe("2# 开利风冷热泵");
+    expect(card2Sym.dataKeys[0]?.label).toBe("2#出水");
+    expect(card2Sym.dataKeys[0]?.thresholds?.[0]?.value).toBe(14);
+  });
+
+  it("supports visual valueMap presets with coupled eq threshold colors & runs full 6-category commissioning health checks", () => {
+    // 1. 验证状态文字映射预设与 eq 状态变色闪烁联动
+    const runStopPreset = VALUE_MAP_PRESETS.find((p) => p.id === "run_stop")!;
+    expect(runStopPreset.map).toEqual({ "0": "停机", "1": "运行", "2": "故障" });
+
+    const mappedSym: TbScadaSymbolBinding = {
+      targetDevice: { type: "entity", entityAliasId: "alias_hp_1" },
+      dataKeys: [
+        {
+          name: "unit_status",
+          label: "机组状态",
+          type: "timeseries",
+          valueMap: { ...runStopPreset.map },
+          thresholds: (runStopPreset.colors ?? []).map((c) => ({
+            operator: "eq",
+            value: Number(c.key),
+            color: c.color,
+            blink: Boolean(c.blink),
+          })),
+        },
+      ],
+    };
+
+    expect(
+      formatScadaBoundText("机组状态 --", mappedSym, ALIASES, { "dev-hp-001": { unit_status: 1 } }),
+    ).toBe("机组状态 运行");
+    const faultEval = evaluateElementLiveRender(mappedSym, ALIASES, {
+      "dev-hp-001": { unit_status: 2 },
+    });
+    expect(faultEval?.primaryLine).toBe("机组状态 故障");
+    expect(faultEval?.thresholdColor).toBe("#ef4444");
+    expect(faultEval?.blink).toBe(true);
+
+    // 2. 验证大屏一键联调体检引擎覆盖全部 6 类典型隐患
+    const canvasObjs: SgueObject[] = [
+      {
+        id: "ok-dev",
+        kind: "device",
+        role: "process",
+        name: "1# 开利风冷热泵",
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 80,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        src: "",
+      },
+      {
+        id: "offline-dev",
+        kind: "device",
+        role: "process",
+        name: "2# 待接网关水泵",
+        x: 150,
+        y: 0,
+        width: 100,
+        height: 80,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        src: "",
+      },
+      {
+        id: "missing-key-card",
+        kind: "ui",
+        role: "ui",
+        name: "压降卡片",
+        x: 300,
+        y: 0,
+        width: 160,
+        height: 44,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        src: "",
+        ui: { kind: "label", text: "压降 45.0 kPa" },
+      } as SgueObject,
+      {
+        id: "broken-jump-btn",
+        kind: "ui",
+        role: "ui",
+        name: "跳转按钮",
+        x: 500,
+        y: 0,
+        width: 120,
+        height: 40,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        src: "",
+        ui: { kind: "button", text: "切至3D" },
+      } as SgueObject,
+      {
+        id: "unbound-temp",
+        kind: "text",
+        name: "未绑温度",
+        x: 0,
+        y: 120,
+        width: 120,
+        height: 30,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        content: "供水温度 7.2 ℃",
+        fontSize: 18,
+        fontWeight: 400,
+        color: "#fff",
+        align: "start",
+      },
+    ];
+
+    const healthAliases: Record<string, TbEntityAlias> = {
+      ...ALIASES,
+      alias_offline: {
+        id: "alias_offline",
+        alias: "2# 待接网关水泵",
+        filter: { type: "singleEntity", singleEntity: { entityType: "DEVICE", id: "dev-pump-offline" } },
+      },
+    };
+
+    const report = runHmiBindingHealthCheck({
+      objects: canvasObjs,
+      entityAliases: healthAliases,
+      symbolBindings: {
+        "ok-dev": {
+          targetDevice: { type: "entity", entityAliasId: "alias_hp_1" },
+          dataKeys: [{ name: "water_out_temp", label: "出水", type: "timeseries", units: "℃" }],
+        },
+        "offline-dev": {
+          targetDevice: { type: "entity", entityAliasId: "alias_offline" },
+          dataKeys: [{ name: "pump_freq", label: "频率", type: "timeseries", units: "赫兹" }],
+        },
+        "missing-key-card": {
+          targetDevice: { type: "entity", entityAliasId: "alias_hp_1" },
+          dataKeys: [{ name: "non_existent_key", label: "压降", type: "timeseries", units: "千帕" }],
+        },
+        "broken-jump-btn": {
+          targetDevice: { type: "entity", entityAliasId: "" },
+          dataKeys: [],
+          interactions: {
+            onClick: { type: "NAVIGATE_SCREEN", targetScreenId: "deleted-screen-id" },
+          },
+        },
+        "deleted-canvas-node": {
+          targetDevice: { type: "entity", entityAliasId: "alias_hp_1" },
+          dataKeys: [],
+        },
+      },
+      candidates: [
+        { id: "dev-hp-001", entityType: "DEVICE", name: "HP1", label: "1# 开利风冷热泵" },
+        { id: "dev-pump-offline", entityType: "DEVICE", name: "P2", label: "2# 待接网关水泵" },
+      ],
+      liveValues: {
+        "dev-hp-001": { water_out_temp: 7.2, sys_run_state: 5 },
+        "dev-pump-offline": { active_alarm_count: 0 },
+      },
+      jumpScreenIds: new Set(["valid-3d-screen"]),
+    });
+
+    expect(report.passedCount).toBe(1);
+    expect(report.errorCount).toBe(1);
+    expect(report.warningCount).toBe(2);
+    expect(report.unboundCount).toBe(1);
+    expect(report.orphanObjectIds).toEqual(["deleted-canvas-node"]);
+    const categories = new Set(report.issues.map((i) => i.category));
+    expect(categories.has("broken_jump")).toBe(true);
+    expect(categories.has("device_unconnected")).toBe(true);
+    expect(categories.has("key_no_telemetry")).toBe(true);
+    expect(categories.has("unbound_primary")).toBe(true);
+    expect(categories.has("orphan_binding")).toBe(true);
+  });
+
+  it("reconciles bindings losslessly across 2d-ngx re-imports (preserves same ID, migrates redrawn ID, blocks cross-index mismatch, cleans orphans) & supports undo/redo stack", () => {
+    const prevObjects: SgueObject[] = [
+      {
+        id: "dev-same-id",
+        kind: "device",
+        role: "process",
+        name: "1# 开利风冷热泵",
+        x: 100,
+        y: 120,
+        width: 120,
+        height: 90,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        src: "",
+      },
+      {
+        id: "card-old-id",
+        kind: "ui",
+        role: "ui",
+        name: "回水总管温度卡",
+        x: 420,
+        y: 80,
+        width: 240,
+        height: 54,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        src: "",
+        ui: { kind: "panel", text: "回水总管温度 12.1 ℃" },
+      } as SgueObject,
+      {
+        id: "dev-pump-1-old",
+        kind: "device",
+        role: "process",
+        name: "1# 冷冻循环泵",
+        x: 260,
+        y: 340,
+        width: 80,
+        height: 80,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        src: "",
+      },
+    ];
+
+    const nextObjects: SgueObject[] = [
+      // 1. 同 ID 保留
+      prevObjects[0]!,
+      // 2. 设计师删改重画了回水卡片，ID 变了但文字和坐标相近 -> 必须无损迁移
+      {
+        ...(prevObjects[1] as SgueObject),
+        id: "card-redrawn-new-id",
+        x: 435,
+        y: 86,
+      },
+      // 3. 1# 泵被删掉，只剩 2# 泵 -> 绝不能把 1# 泵的绑定错迁给 2# 泵
+      {
+        id: "dev-pump-2-new",
+        kind: "device",
+        role: "process",
+        name: "2# 冷冻循环泵",
+        x: 270,
+        y: 345,
+        width: 80,
+        height: 80,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        src: "",
+      },
+    ];
+
+    const sym1: TbScadaSymbolBinding = {
+      targetDevice: { type: "entity", entityAliasId: "alias_hp_1", label: "1# 开利风冷热泵" },
+      dataKeys: [{ name: "water_out_temp", label: "出水", type: "timeseries", units: "℃" }],
+    };
+    const symCard: TbScadaSymbolBinding = {
+      targetDevice: { type: "entity", entityAliasId: "alias_hp_1", label: "1# 开利风冷热泵" },
+      dataKeys: [
+        {
+          name: "water_in_temp",
+          label: "回水总管温度",
+          type: "timeseries",
+          units: "℃",
+          thresholds: [{ operator: "gte", value: 15, color: "#ef4444", blink: true }],
+        },
+      ],
+    };
+    const symPump1: TbScadaSymbolBinding = {
+      targetDevice: { type: "entity", entityAliasId: "alias_meter_total", label: "1# 冷冻循环泵" },
+      dataKeys: [{ name: "pump_freq", label: "频率", type: "timeseries", units: "赫兹" }],
+    };
+
+    const diff = reconcileBindingsOnReimport({
+      prevObjects,
+      nextObjects,
+      existingAliases: ALIASES,
+      existingSymbols: {
+        "dev-same-id": sym1,
+        "card-old-id": symCard,
+        "dev-pump-1-old": symPump1,
+      },
+    });
+
+    expect(diff.preservedCount).toBe(1);
+    expect(diff.migratedCount).toBe(1);
+    expect(diff.droppedCount).toBe(1);
+    expect(diff.symbols["dev-same-id"]?.dataKeys[0]?.name).toBe("water_out_temp");
+    expect(diff.symbols["card-redrawn-new-id"]?.dataKeys[0]?.name).toBe("water_in_temp");
+    expect(diff.symbols["card-redrawn-new-id"]?.dataKeys[0]?.thresholds?.[0]?.value).toBe(15);
+    expect(diff.symbols["dev-pump-2-new"]).toBeUndefined();
+    expect(formatReimportDiffNotice(diff)).toContain("改图智能迁移 1 项");
+
+    // 验证 binding.store 撤销 / 重做栈与 dirty 标记
+    const store = useHmiBindingStore.getState();
+    store.reset();
+    store.setBindingDocument(
+      { schemaVersion: "tb-scada/1.0", entityAliases: ALIASES, symbolBindings: { "dev-same-id": sym1 } },
+      { recordHistory: false },
+    );
+    expect(useHmiBindingStore.getState().dirty).toBe(false);
+    expect(useHmiBindingStore.getState().past).toHaveLength(0);
+
+    useHmiBindingStore.getState().upsertSymbolBinding("card-redrawn-new-id", symCard);
+    expect(useHmiBindingStore.getState().dirty).toBe(true);
+    expect(useHmiBindingStore.getState().past).toHaveLength(1);
+    expect(Object.keys(useHmiBindingStore.getState().symbolBindings)).toHaveLength(2);
+
+    expect(useHmiBindingStore.getState().undoBinding()).toBe(true);
+    expect(Object.keys(useHmiBindingStore.getState().symbolBindings)).toHaveLength(1);
+    expect(useHmiBindingStore.getState().future).toHaveLength(1);
+
+    expect(useHmiBindingStore.getState().redoBinding()).toBe(true);
+    expect(Object.keys(useHmiBindingStore.getState().symbolBindings)).toHaveLength(2);
+
+    useHmiBindingStore.getState().markSaved();
+    expect(useHmiBindingStore.getState().dirty).toBe(false);
+    store.reset();
+  });
+
+  it("evaluates conditional visibility rules (show_when / hide_when) and dynamic seasonal/threshold pipe recoloring", () => {
+    // 1. 故障警示灯条件显隐（active_alarm_count >= 1 才显示，正常无告警或未上报时隐藏）
+    const alarmPreset = VISIBILITY_RULE_PRESETS.find((p) => p.id === "on_alarm")!;
+    expect(alarmPreset.rule?.mode).toBe("show_when");
+    expect(evaluateVisibilityRule(alarmPreset.rule, undefined)).toBe(false);
+    expect(evaluateVisibilityRule(alarmPreset.rule, { active_alarm_count: 0 })).toBe(false);
+    expect(evaluateVisibilityRule(alarmPreset.rule, { active_alarm_count: 2 })).toBe(true);
+
+    // hide_when 模式在无数据时默认保持可见，满足条件后隐藏
+    expect(
+      evaluateVisibilityRule(
+        { mode: "hide_when", key: "sys_run_state", operator: "gte", value: 1 },
+        undefined,
+      ),
+    ).toBe(true);
+    expect(
+      evaluateVisibilityRule(
+        { mode: "hide_when", key: "sys_run_state", operator: "gte", value: 1 },
+        { sys_run_state: 5 },
+      ),
+    ).toBe(false);
+
+    const alarmBadgeSym: TbScadaSymbolBinding = {
+      targetDevice: { type: "entity", entityAliasId: "alias_hp_1" },
+      dataKeys: [],
+      styleConfig: { visibilityRule: alarmPreset.rule },
+    };
+    expect(
+      evaluateElementLiveRender(alarmBadgeSym, ALIASES, { "dev-hp-001": { active_alarm_count: 0 } })
+        ?.isVisible,
+    ).toBe(false);
+    expect(
+      evaluateElementLiveRender(alarmBadgeSym, ALIASES, { "dev-hp-001": { active_alarm_count: 1 } })
+        ?.isVisible,
+    ).toBe(true);
+
+    // 2. 工艺管线冬夏冷热自动换色（sys_mode = 0 冰蓝 #0ea5e9 / sys_mode = 1 暖橙 #f97316）与光晕色推导
+    const seasonPreset = PIPE_COLOR_PRESETS.find((p) => p.id === "season_mode")!;
+    const pipeSym: TbScadaSymbolBinding = {
+      targetDevice: { type: "entity", entityAliasId: "alias_hp_1" },
+      dataKeys: [seasonPreset.dk!],
+      styleConfig: { displayMode: "pipe_flow", badgePosition: "hidden" },
+    };
+
+    const summerEval = evaluateElementLiveRender(pipeSym, ALIASES, {
+      "dev-hp-001": { sys_mode: 0, sys_run_state: 5 },
+    });
+    expect(summerEval?.thresholdColor).toBe("#0ea5e9");
+    const summerPalette = derivePipeDynamicPalette(summerEval!.thresholdColor!);
+    expect(summerPalette.color).toBe("#0ea5e9");
+    expect(summerPalette.glow).not.toBe(summerPalette.color);
+    expect(summerPalette.innerColor).not.toBe(summerPalette.glow);
+
+    const winterEval = evaluateElementLiveRender(pipeSym, ALIASES, {
+      "dev-hp-001": { sys_mode: 1, sys_run_state: 5 },
+    });
+    expect(winterEval?.thresholdColor).toBe("#f97316");
+  });
+
+  it("passes full end-to-end compatibility check on native 2d-ngx initial-project.json, 166 static assets, /ngx/ subpath, and non-inlined ui.src", () => {
+    const seedInitialPath = path.resolve(__dirname, "../../../../public/seed/initial-2d-project.json");
+    const upstream2dNgxPath = "/Users/cuijinlong/Downloads/3d-visual/2d-ngx/src/lib/sgue/initial-project.json";
+    const rawJsonPath = fs.existsSync(upstream2dNgxPath) ? upstream2dNgxPath : seedInitialPath;
+    const rawBytes = fs.readFileSync(rawJsonPath, "utf8");
+    if (fs.existsSync(upstream2dNgxPath)) {
+      expect(rawBytes).toBe(fs.readFileSync(seedInitialPath, "utf8"));
+    }
+
+    const parsed = parseProjectDetailed(JSON.parse(rawBytes));
+    expect(parsed.repairs).toEqual([]);
+    expect(parsed.project.canvas).toEqual({ width: 1400, height: 820, background: null });
+    expect(parsed.project.objects.length).toBe(15);
+
+    // 1. 校验原版 2d-ngx 全部 15 个图元角色分类、contentBounds 管线连接与数值槽位识别
+    const byId = new Map(parsed.project.objects.map((o) => [o.id, o]));
+    for (let i = 0; i < 6; i += 1) {
+      const dev = byId.get(`device-${i}`)!;
+      expect(classifyHmiObjectRole(dev)).toBe("device");
+      expect("src" in dev ? uiCanvasRenderHref(dev, "/ngx/").startsWith("data:image/svg+xml") : false).toBe(true);
+    }
+    expect(classifyHmiObjectRole(byId.get("ui-demo-0")!)).toBe("static_ui");
+    expect(classifyHmiObjectRole(byId.get("ui-demo-1")!)).toBe("numeric_text");
+    expect(classifyHmiObjectRole(byId.get("ui-demo-2")!)).toBe("numeric_text");
+    expect(classifyHmiObjectRole(byId.get("ui-demo-3")!)).toBe("button_ui");
+    expect(classifyHmiObjectRole(byId.get("ui-demo-4")!)).toBe("static_ui");
+
+    // 校验原版 5 个 UI 对象逐字节回归锚长度不变 (1462/1430/1437/1412/1560)
+    const expectedUiHrefLengths = [1462, 1430, 1437, 1412, 1560];
+    expectedUiHrefLengths.forEach((len, idx) => {
+      const uObj = byId.get(`ui-demo-${idx}`)!;
+      expect("src" in uObj ? uiRenderHref(uObj).length : 0).toBe(len);
+    });
+
+    // 校验 0.42 MPa 与 128 m³/h 槽位提取及原地动态遥测替换
+    const slots1 = extractNumericSlotsFromText("出口压力  0.42 MPa");
+    expect(slots1[0]).toMatchObject({ prefixLabel: "出口压力", decimals: 2, unit: "兆帕", suggestedKey: "supply_pressure" });
+    const slots2 = extractNumericSlotsFromText("循环流量  128 m³/h");
+    expect(slots2[0]).toMatchObject({ prefixLabel: "循环流量", unit: "方/时", suggestedKey: "flow_rate" });
+
+    // 校验 4 条吸附管线拓扑识别（含 steam fillRatio=0.62 与设备停机联动）
+    const pipe2 = byId.get("pipe-2") as SguePipeObject;
+    expect(findConnectedDeviceIdsForPipe(pipe2, parsed.project.objects)).toEqual(["device-3", "device-4"]);
+
+    // 2. 校验 3d-ngx public/sites 完整包含全部 166 条内置素材真实文件（零 404 死链）
+    const publicDir = path.resolve(__dirname, "../../../../public");
+    for (const asset of SGUE_ASSETS) {
+      const normalized = normalizeSgueAssetUrl(asset.src);
+      expect(normalized.startsWith("/sites/")).toBe(true);
+      const diskFile = path.join(publicDir, normalized.replace(/^\/+/, ""));
+      expect(fs.existsSync(diskFile)).toBe(true);
+    }
+
+    // 3. 校验 /ngx/ 生产子路径解析与未内联外部路径 ui.src 防浏览器空白框（F8 兜底）
+    expect(
+      resolveSgueRuntimeAssetUrl("/workbench/sites/ui-assets/backgrounds/blue-grid-frame.png", "/ngx/"),
+    ).toBe("/ngx/sites/ui-assets/backgrounds/blue-grid-frame.png");
+    expect(resolveSgueRuntimeAssetUrl("./ui-assets/borders/tech-frame.png", "/ngx/")).toBe(
+      "/ngx/sites/ui-assets/borders/tech-frame.png",
+    );
+    const uninlinedBorderObj = {
+      src: "data:image/svg+xml;charset=utf-8,stub",
+      width: 360,
+      height: 233,
+      ui: {
+        kind: "image",
+        fill: "transparent",
+        src: "/workbench/sites/ui-assets/backgrounds/blue-grid-frame.png",
+      },
+    };
+    // 落盘函数保持可移植 data-SVG 形态，而画布 DOM 渲染函数直接解出真实静态地址防子资源拦截
+    expect(uiRenderHref(uninlinedBorderObj).startsWith("data:image/svg+xml")).toBe(true);
+    expect(uiCanvasRenderHref(uninlinedBorderObj, "/ngx/")).toBe(
+      "/ngx/sites/ui-assets/backgrounds/blue-grid-frame.png",
+    );
   });
 });

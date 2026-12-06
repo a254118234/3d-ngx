@@ -1538,26 +1538,16 @@ export function useCanvasEditing(
 
   const selectForHit = useCallback(
     (hit: SgueObject) => {
-      const owner = selectionOwnerOf(hit, groupByMember);
+      // 数据绑定模式（!allowGeometryMutation）下穿透 Ctrl+G 编组直接选中具体子图元，避免编组内设备/文本无法点选绑定
+      const owner = allowGeometryMutation ? selectionOwnerOf(hit, groupByMember) : hit;
       const target = owner.id;
-      /*
-       * Clicking an object also makes it the PRIMARY selection (task-83 批次 2,
-       * U1). The inspector falls back to the primary object whenever the
-       * selection is not exactly one object — that is the whole point of the
-       * ladder — so this has to happen BEFORE the early return below:
-       * re-clicking the object that is already the only thing selected is
-       * exactly the 「多选后单击 1 个对象」 path (six-state matrix D/E/F), where
-       * the collection is already that object and the panel must still show it.
-       * A group resolves to null, matching the layer-row handler
-       * (`LayerLibrary.tsx` S5) and @464894.
-       */
       const object = owner;
       setPrimary(object.kind === "group" ? null : object.id);
       const current = selectionRef.current;
       if (current.length === 1 && current[0] === target) return;
       select([target]);
     },
-    [groupByMember, select, setPrimary],
+    [allowGeometryMutation, groupByMember, select, setPrimary],
   );
 
   /* --------------------------------------------------------- inline text */
@@ -1952,7 +1942,7 @@ export function useCanvasEditing(
            * 非 Shift 一支提升成**组** ⇒ 「组已选 + Shift 点另一成员」会得到
            * `[group, member]`（原站 `D4` 实测 = `[]`，即把组取消）。
            */
-          toggleSelect(selectionOwnerOf(hit, groupByMember).id);
+          toggleSelect((allowGeometryMutation ? selectionOwnerOf(hit, groupByMember) : hit).id);
           // An additive CANVAS click leaves no primary behind (task-83 批次 2,
           // U2; measured as the B 态 of the six-state matrix: both ends show
           // 「未选择对象」). Only the layer-row path sets a primary on a

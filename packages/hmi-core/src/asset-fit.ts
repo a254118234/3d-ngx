@@ -47,6 +47,8 @@ export function fitIntoBox(
   };
 }
 
+import { resolveSgueRuntimeAssetUrl } from "./ui-render";
+
 /** 探测位图/矢量图真实尺寸（浏览器解码）；非正数或解码失败 ⇒ null。⛔ 不用 fetch/DOMParser。 */
 export function probeNaturalSize(src: string): Promise<SizeBox | null> {
   return new Promise((resolve) => {
@@ -61,6 +63,6 @@ export function probeNaturalSize(src: string): Promise<SizeBox | null> {
       resolve(width > 0 && height > 0 ? { width, height } : null);
     };
     probe.onerror = () => resolve(null);
-    probe.src = src;
+    probe.src = resolveSgueRuntimeAssetUrl(src);
   });
 }

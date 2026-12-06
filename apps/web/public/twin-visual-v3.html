@@ -12440,6 +12440,13 @@
                     </div>
                   </div>
                   <span id="objBindScopeHint" style="font-size:11.5px;color:#7dd3fc;margin-top:-6px;"></span>
+                  <div class="ngx-3d-entity-subbar" style="display:none;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border-radius:8px;border:1px solid #1f3450;background:#081221;">
+                    <div class="ngx-3d-target-tabs" role="tablist" aria-label="切换设备或子分组">
+                      <button type="button" class="ngx-3d-target-tab active" data-3d-entity-sub="device">设备</button>
+                      <button type="button" class="ngx-3d-target-tab" data-3d-entity-sub="group">分区域/分项</button>
+                    </div>
+                    <span style="font-size:11px;color:#7dd3fc;">按层级筛选</span>
+                  </div>
                   <div class="ngx-3d-field" style="margin-bottom:0;">
                     <select id="objSlotTargetSelect" style="width:100%;"></select>
                   </div>
@@ -12510,6 +12517,13 @@
                       </div>
                       <button type="button" class="ngx-3d-alias-mgr-mini" data-open-alias-mgr="1" style="display:none;">管理</button>
                     </div>
+                  </div>
+                  <div class="ngx-3d-entity-subbar" style="display:none;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;margin-bottom:8px;border-radius:8px;border:1px solid #1f3450;background:#081221;">
+                    <div class="ngx-3d-target-tabs" role="tablist" aria-label="切换设备或子分组">
+                      <button type="button" class="ngx-3d-target-tab active" data-3d-entity-sub="device">设备</button>
+                      <button type="button" class="ngx-3d-target-tab" data-3d-entity-sub="group">分区域/分项</button>
+                    </div>
+                    <span style="font-size:11px;color:#7dd3fc;">按层级筛选</span>
                   </div>
                   <select id="objBindUnifiedTarget" style="width:100%;"></select>
                 </div>
@@ -28291,6 +28305,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     ];
 
     let _3dTargetPickMode = "entity";
+    let _3dEntitySubKind = "device";
+
+    function getScoped3dChildSubAssets() {
+      const scope = state.runtimeCtx?.scopeSummary || state.config?.scope || {};
+      const exclude = new Set([scope.siteId, scope.groupId, scope.rootId].filter(Boolean));
+      return getScoped3dCandidateAssets().filter((a) => a && a.id && !exclude.has(a.id));
+    }
 
     function isAutoDirect3dAlias(aid, aliasObj) {
       if (!aid) return true;
@@ -28311,12 +28332,21 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
 
     function sync3dTargetModeTabsUi() {
+      const childAssets = getScoped3dChildSubAssets();
+      const hasSub = childAssets.length > 0;
+      if (!hasSub) _3dEntitySubKind = "device";
       document.querySelectorAll("[data-3d-target-mode]").forEach((btn) => {
         btn.classList.toggle("active", btn.getAttribute("data-3d-target-mode") === _3dTargetPickMode);
       });
       document.querySelectorAll("[data-open-alias-mgr]").forEach((btn) => {
         btn.style.display = _3dTargetPickMode === "alias" ? "inline-flex" : "none";
         btn.style.alignItems = "center";
+      });
+      document.querySelectorAll(".ngx-3d-entity-subbar").forEach((bar) => {
+        bar.style.display = (_3dTargetPickMode === "entity" && hasSub) ? "flex" : "none";
+      });
+      document.querySelectorAll("[data-3d-entity-sub]").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-3d-entity-sub") === _3dEntitySubKind);
       });
     }
 
@@ -28363,14 +28393,18 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         }
         return opts.join("");
       }
-      devs.forEach((d) => {
-        const nm = d.displayName || d.label || d.name || d.id;
-        opts.push(`<option value="device:${escapeHtml(d.id)}" data-badge="设备">${escapeHtml(nm)}</option>`);
-      });
-      assets.forEach((as) => {
-        const nm = as.displayName || as.label || as.name || as.id;
-        opts.push(`<option value="asset:${escapeHtml(as.id)}" data-badge="分区">${escapeHtml(nm)}</option>`);
-      });
+      const childAssets = getScoped3dChildSubAssets();
+      if (childAssets.length > 0 && _3dEntitySubKind === "group") {
+        childAssets.forEach((as) => {
+          const nm = as.displayName || as.label || as.name || as.id;
+          opts.push(`<option value="asset:${escapeHtml(as.id)}" data-badge="分区域">${escapeHtml(nm)}</option>`);
+        });
+      } else {
+        devs.forEach((d) => {
+          const nm = d.displayName || d.label || d.name || d.id;
+          opts.push(`<option value="device:${escapeHtml(d.id)}" data-badge="设备">${escapeHtml(nm)}</option>`);
+        });
+      }
       if (!opts.length) {
         opts.push(`<option value="role:heat_pump_units:0" data-badge="默认">1# 默认设备槽位</option>`);
       }
@@ -28691,6 +28725,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     document.querySelectorAll("[data-3d-target-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         _3dTargetPickMode = btn.getAttribute("data-3d-target-mode") === "alias" ? "alias" : "entity";
+        sync3dTargetModeTabsUi();
+        refreshUnified3dTargetSelect();
+        void renderSingle3dSlotEditor();
+      });
+    });
+
+    document.querySelectorAll("[data-3d-entity-sub]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        _3dEntitySubKind = btn.getAttribute("data-3d-entity-sub") === "group" ? "group" : "device";
         sync3dTargetModeTabsUi();
         refreshUnified3dTargetSelect();
         void renderSingle3dSlotEditor();

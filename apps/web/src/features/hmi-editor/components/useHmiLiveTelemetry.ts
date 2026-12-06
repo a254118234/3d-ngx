@@ -15,6 +15,7 @@ import {
   type TbGetValueSettings,
   type TbScadaSymbolBinding,
   type TbValueThresholdRule,
+  type TbVisibilityRule,
 } from "@idt/data-adapter";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 import { useStudioBusStore } from "@/stores/useStudioBusStore";
@@ -110,6 +111,11 @@ export function useHmiLiveTelemetry(): HmiLiveValueMap {
           } else if (getter.action === "GET_ATTRIBUTE" && getter.getAttribute?.key) {
             bucket.attrKeys.add(getter.getAttribute.key);
           }
+        }
+        const visRule = sym.styleConfig?.visibilityRule;
+        if (visRule?.key && visRule.sourceType !== "alarm") {
+          if (visRule.sourceType === "attribute") bucket.attrKeys.add(visRule.key);
+          else bucket.tsKeys.add(visRule.key);
         }
       }
 
@@ -257,6 +263,33 @@ export function useHmiLiveTelemetry(): HmiLiveValueMap {
   return liveValues;
 }
 
+/**
+ * 多级阈值自动按严苛度排序：上限类（gt/gte）数值越大越优先命中，下限类（lt/lte）数值越小越优先命中。
+ * 保证用户无论先加「≥12 预警橙」还是先加「≥15 告警红」，16℃ 永远优先命中红色告警。
+ */
+export function sortThresholdRulesForEval(
+  rules: readonly TbValueThresholdRule[],
+): TbValueThresholdRule[] {
+  return [...rules].sort((a, b) => {
+    const aUpper = a.operator === "gt" || a.operator === "gte";
+    const bUpper = b.operator === "gt" || b.operator === "gte";
+    const aLower = a.operator === "lt" || a.operator === "lte";
+    const bLower = b.operator === "lt" || b.operator === "lte";
+    const na = Number(a.value);
+    const nb = Number(b.value);
+    if (aUpper && bUpper && Number.isFinite(na) && Number.isFinite(nb) && na !== nb) {
+      return nb - na;
+    }
+    if (aLower && bLower && Number.isFinite(na) && Number.isFinite(nb) && na !== nb) {
+      return na - nb;
+    }
+    if (Boolean(a.blink) !== Boolean(b.blink)) {
+      return a.blink ? -1 : 1;
+    }
+    return 0;
+  });
+}
+
 export function evaluateThresholdRules(
   raw: string | number | boolean | undefined,
   rules?: TbValueThresholdRule[],
@@ -264,8 +297,9 @@ export function evaluateThresholdRules(
   if (raw === undefined || raw === null || raw === "" || !rules || rules.length === 0) {
     return { blink: false };
   }
+  const orderedRules = sortThresholdRulesForEval(rules);
   const leftNum = Number(raw);
-  for (const rule of rules) {
+  for (const rule of orderedRules) {
     const rightNum = Number(rule.value);
     let hit = false;
     if (Number.isFinite(leftNum) && Number.isFinite(rightNum)) {
@@ -397,6 +431,62 @@ export interface DerivedScadaSymbolState {
   isRunning?: boolean;
 }
 
+/**
+ * 根据主色调自动推导工艺管线的荧光辉光色（glow）与流芯亮色（innerColor），
+ * 确保管线按制冷/制热模式或阈值动态换色时保持与 2d-ngx 原生发光管道一致的立体质感。
+ */
+export function derivePipeDynamicPalette(hexColor: string): {
+  color: string;
+  glow: string;
+  innerColor: string;
+} {
+  const clean = hexColor.trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) {
+    return { color: hexColor, glow: hexColor, innerColor: "#f8fafc" };
+  }
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const mixWhite = (ratio: number) => {
+    const nr = Math.min(255, Math.round(r + (255 - r) * ratio));
+    const ng = Math.min(255, Math.round(g + (255 - g) * ratio));
+    const nb = Math.min(255, Math.round(b + (255 - b) * ratio));
+    return `#${nr.toString(16).padStart(2, "0")}${ng.toString(16).padStart(2, "0")}${nb.toString(16).padStart(2, "0")}`;
+  };
+  return {
+    color: `#${clean.toLowerCase()}`,
+    glow: mixWhite(0.36),
+    innerColor: mixWhite(0.68),
+  };
+}
+
+export function evaluateVisibilityRule(
+  rule: TbVisibilityRule | undefined,
+  entityData: Record<string, string | number | boolean> | undefined,
+): boolean {
+  if (!rule || !rule.key) return true;
+  const raw = entityData?.[rule.key];
+  if (raw === undefined || raw === null || raw === "") {
+    // 「满足条件才显示」（如故障警示灯）在无数据时默认隐藏；「满足条件隐藏」在无数据时默认保持可见
+    return rule.mode === "hide_when";
+  }
+  const op = rule.operator ?? "eq";
+  const leftNum = Number(raw);
+  const rightNum = Number(rule.value);
+  let matched = false;
+  if (Number.isFinite(leftNum) && Number.isFinite(rightNum)) {
+    if (op === "eq") matched = leftNum === rightNum;
+    else if (op === "ne") matched = leftNum !== rightNum;
+    else if (op === "gt") matched = leftNum > rightNum;
+    else if (op === "gte") matched = leftNum >= rightNum;
+    else if (op === "lt") matched = leftNum < rightNum;
+    else if (op === "lte") matched = leftNum <= rightNum;
+  } else {
+    matched = op === "ne" ? String(raw) !== String(rule.value) : String(raw) === String(rule.value);
+  }
+  return rule.mode === "show_when" ? matched : !matched;
+}
+
 export interface UniversalElementLiveRender {
   hasTargetOrAction: boolean;
   hasInteractiveAction: boolean;
@@ -404,8 +494,12 @@ export interface UniversalElementLiveRender {
   primaryLine: string;
   secondaryLine: string;
   accentColor: string;
+  /** 当任意数据槽位命中阈值变色规则时返回命中颜色，未命中为 undefined */
+  thresholdColor?: string;
   blink: boolean;
   isRunning?: boolean;
+  /** 条件显隐评估结果（缺省为 true） */
+  isVisible: boolean;
 }
 
 export function evaluateElementLiveRender(
@@ -432,7 +526,15 @@ export function evaluateElementLiveRender(
   const raw0 = readSlotRawValue(dk0, sym, aliases, liveValues);
   const raw1 = readSlotRawValue(dk1, sym, aliases, liveValues);
 
-  const th0 = evaluateThresholdRules(raw0, dk0?.thresholds);
+  const slotThHits = (sym.dataKeys ?? []).map((dk) =>
+    evaluateThresholdRules(readSlotRawValue(dk, sym, aliases, liveValues), dk?.thresholds),
+  );
+  const th0 = slotThHits[0] ?? { blink: false };
+  const activeThreshold =
+    slotThHits.find((t) => Boolean(t.color) && t.blink) ??
+    slotThHits.find((t) => Boolean(t.color)) ??
+    th0;
+
   const primaryPrefix = dk0?.label && dk0.label !== dk0.prefix ? `${dk0.label} ` : "";
   const secondaryPrefix = dk1?.label && dk1.label !== dk1.prefix ? `${dk1.label} ` : "";
 
@@ -463,10 +565,12 @@ export function evaluateElementLiveRender(
   }
 
   const accentColor =
-    th0.color ||
+    activeThreshold.color ||
     sym.styleConfig?.accentColor ||
     dk0?.color ||
     (isRunning === false ? "#94a3b8" : "#38bdf8");
+
+  const isVisible = evaluateVisibilityRule(sym.styleConfig?.visibilityRule, entityData);
 
   return {
     hasTargetOrAction: true,
@@ -475,8 +579,10 @@ export function evaluateElementLiveRender(
     primaryLine,
     secondaryLine,
     accentColor,
-    blink: th0.blink,
+    ...(activeThreshold.color ? { thresholdColor: activeThreshold.color } : {}),
+    blink: Boolean(activeThreshold.blink),
     ...(isRunning !== undefined ? { isRunning } : {}),
+    isVisible,
   };
 }
 
@@ -575,19 +681,30 @@ export function evaluateScadaSymbolState(
     }
   }
 
-  const th0 = dk0 ? evaluateThresholdRules(raw0, dk0.thresholds) : { blink: false };
-  if (th0.color && statusFilter === "original") {
-    stateColor = th0.color;
+  const allSlotTh = (sym.dataKeys ?? []).map((dk) =>
+    evaluateThresholdRules(readSlotRawValue(dk, sym, aliases, liveValues), dk.thresholds),
+  );
+  const thHit =
+    allSlotTh.find((t) => Boolean(t.color) && t.blink) ??
+    allSlotTh.find((t) => Boolean(t.color)) ?? { blink: false };
+  if (thHit.color && !isCritical) {
+    stateColor = thHit.color;
+    const cLower = thHit.color.toLowerCase();
+    if (thHit.blink || cLower.includes("ef4444") || cLower.includes("dc2626") || cLower.includes("ff6b6b")) {
+      statusFilter = "red";
+    } else if (cLower.includes("f59e0b") || cLower.includes("eab308") || cLower.includes("fbbf24")) {
+      statusFilter = "yellow";
+    }
   }
 
   return {
     statusFilter,
-    stateText: th0.badgeText || stateText,
+    stateText: thHit.badgeText || stateText,
     stateColor,
     primaryText: dk0 ? `${pLabel} ${formatTbDataKeyValue(raw0, dk0)}` : "",
     secondaryText: dk1 ? `${sLabel} ${formatTbDataKeyValue(raw1, dk1)}` : "",
     resolvedLabel,
-    blink: isCritical || th0.blink,
+    blink: isCritical || Boolean(thHit.blink),
     ...(isRunning !== undefined ? { isRunning } : {}),
   };
 }
@@ -642,7 +759,12 @@ export function formatScadaBoundText(
   }
 
   const raw = readSlotRawValue(dk0, sym, aliases, liveValues);
-  const labelPrefix = dk0.label && dk0.label !== dk0.prefix ? `${dk0.label} ` : "";
+  const trimmedFallback = fallbackContent.trim().replace(/[:：=\s]+$/, "");
+  const effectiveLabel =
+    dk0.label && dk0.label !== dk0.prefix
+      ? dk0.label
+      : trimmedFallback;
+  const labelPrefix = effectiveLabel ? `${effectiveLabel} ` : "";
   const th0 = evaluateThresholdRules(raw, dk0.thresholds);
   if (th0.badgeText && raw !== undefined) {
     return `${labelPrefix}${th0.badgeText}`;

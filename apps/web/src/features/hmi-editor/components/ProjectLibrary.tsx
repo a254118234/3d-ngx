@@ -579,12 +579,13 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
 
       void (async () => {
         try {
-          const [raw, bindingInfo, bindingDoc] = await Promise.all([
+          let [raw, bindingInfo, bindingDoc] = await Promise.all([
             loadHmiProject(busAuth, hmiId),
             loadHmiProjectBinding(busAuth, hmiId),
             loadHmiProjectBindingDocument(busAuth, hmiId),
           ]);
           if (cancelled) return;
+
           finished = true;
           const parsed = parseProjectDetailed(raw);
           store.setProject(parsed.project, { resetHistory: true });
@@ -609,7 +610,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
             title: resolvedTitle,
             customerId: localCustomerId,
           });
-          setBindingDocument(bindingDoc);
+          setBindingDocument(bindingDoc, { recordHistory: false });
           setPlatformMsg(
             parsed.repairs.length > 0
               ? `已打开「${resolvedTitle}」，并修复了 ${parsed.repairs.length} 处旧格式`
@@ -660,7 +661,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
           title: target.name,
           customerId: target.customerId || "",
         });
-        setBindingDocument(bindingDoc);
+        setBindingDocument(bindingDoc, { recordHistory: false });
         setPlatformMsg(`已自动载入「${target.name}」`);
       } catch {
         /* 首张图读取失败时静默保留空白画布 */
@@ -722,7 +723,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
       setPlatformName(summary?.name ?? "");
       if (summary?.binding) setBinding(summary.binding);
       else resetBinding();
-      setBindingDocument(bindingDoc);
+      setBindingDocument(bindingDoc, { recordHistory: false });
       setPlatformMsg(
         parsed.repairs.length > 0
           ? `已打开「${summary?.name ?? ""}」，并修复了 ${parsed.repairs.length} 处旧格式`

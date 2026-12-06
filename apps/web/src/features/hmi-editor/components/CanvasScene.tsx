@@ -33,7 +33,7 @@ import {
   SGUE_CANVAS_DEFS,
   type SceneRect,
 } from "@idt/hmi-core/scene";
-import { uiRenderHref } from "@idt/hmi-core/ui-render";
+import { resolveSgueRuntimeAssetUrl, uiCanvasRenderHref } from "@idt/hmi-core/ui-render";
 
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 import { useStudioBusStore } from "@/stores/useStudioBusStore";
@@ -44,13 +44,16 @@ import {
   classifyHmiObjectRole,
   findConnectedDeviceIdsForPipe,
   findUnderlyingDeviceIdForAnimation,
+  formatReimportDiffNotice,
   isPrimaryBindableTarget,
+  reconcileBindingsOnReimport,
   runSilentAutoMatchAfterImport,
 } from "./lightweightBindingHelper";
 import { PipelineDrawing, PipeShape } from "./PipelineDrawing";
 import { createAnimationObject, LIQUID_DRAW_KEY, useStudio } from "./StudioContext";
 import { useHmiBindingStore } from "../stores/binding.store";
 import {
+  derivePipeDynamicPalette,
   evaluateElementLiveRender,
   evaluateScadaSymbolState,
   formatScadaBoundText,
@@ -475,7 +478,8 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
     [editing.objects],
   );
   const solo = editing.soloSelected;
-  const background = backdrop ?? store.project.canvas.background ?? null;
+  const rawBackground = backdrop ?? store.project.canvas.background ?? null;
+  const background = rawBackground ? resolveSgueRuntimeAssetUrl(rawBackground) : null;
   const canvas = store.project.canvas;
   const busAuth = useStudioBusStore((s) => s.auth as AuthHeadersConfig);
   const entityAliases = useHmiBindingStore((s) => s.entityAliases);
@@ -711,6 +715,14 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
         : !isIgnoredDecorative;
 
     const hasInlineUiText = Boolean("ui" in object && object.ui?.text);
+    const hasSvgMarkup = Boolean("ui" in object && object.ui?.svgMarkup);
+    const svgDynamicColor =
+      liveEval?.thresholdColor ||
+      (liveEval?.isRunning !== undefined
+        ? liveEval.isRunning
+          ? "#22c55e"
+          : "#64748b"
+        : undefined);
     const useNativeUiTextReplace =
       !isProcessDevice &&
       hasInlineUiText &&
@@ -719,12 +731,31 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
       (displayMode === "replace_text" || displayMode === "auto");
 
     const renderedImageObject =
-      useNativeUiTextReplace && "ui" in object && object.ui && sym
+      "ui" in object && object.ui && (useNativeUiTextReplace || (hasSvgMarkup && svgDynamicColor))
         ? {
             ...effectiveObject,
             ui: {
               ...object.ui,
-              text: formatScadaBoundText(object.ui.text || "", sym, entityAliases, liveValues),
+              ...(useNativeUiTextReplace && sym
+                ? {
+                    text: formatScadaBoundText(object.ui.text || "", sym, entityAliases, liveValues),
+                    ...(liveEval?.thresholdColor
+                      ? {
+                          textColor: liveEval.thresholdColor,
+                          ...(object.ui.stroke && object.ui.stroke !== "transparent"
+                            ? { stroke: liveEval.thresholdColor }
+                            : {}),
+                        }
+                      : {}),
+                  }
+                : {}),
+              ...(hasSvgMarkup && svgDynamicColor
+                ? {
+                    svgUseOriginal: false,
+                    svgFillMode: "solid" as const,
+                    svgFillColor: svgDynamicColor,
+                  }
+                : {}),
             },
           }
         : effectiveObject;
@@ -735,6 +766,11 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
       !badgeHidden &&
       !useNativeUiTextReplace;
 
+    const hiddenByCondition = liveEval?.isVisible === false;
+    if (hiddenByCondition && isInteractiveRuntime) {
+      return <g key={object.id} display="none" />;
+    }
+
     return (
       <g
         key={object.id}
@@ -742,7 +778,7 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
         data-device-id={object.id}
         data-hmi-interactive={liveEval?.hasInteractiveAction ? "1" : undefined}
         transform={`rotate(${object.rotation} ${centre.x} ${centre.y})`}
-        opacity={object.opacity}
+        opacity={hiddenByCondition ? object.opacity * 0.35 : object.opacity}
         style={
           liveEval?.hasInteractiveAction && isInteractiveRuntime
             ? { cursor: "pointer" }
@@ -783,7 +819,8 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
             y={object.y}
             width={object.width}
             height={object.height}
-            href={"src" in renderedImageObject ? uiRenderHref(renderedImageObject) : ""}
+            className={(useNativeUiTextReplace || hasSvgMarkup) && liveEval?.blink ? "animate-pulse" : undefined}
+            href={"src" in renderedImageObject ? uiCanvasRenderHref(renderedImageObject) : ""}
             filter={deviceStatusFilter(effectiveObject)}
             preserveAspectRatio="xMidYMid meet"
             pointerEvents="none"
@@ -969,6 +1006,7 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
             ...(liveLevelNum !== undefined
               ? { liquidLevel: Math.max(0, Math.min(100, liveLevelNum)) }
               : {}),
+            ...(liveEval?.thresholdColor ? { color: liveEval.thresholdColor } : {}),
           }
         : object;
     const allowHit = isInteractiveRuntime
@@ -976,6 +1014,11 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
       : canMutateGeometry
         ? !object.locked
         : true;
+
+    const hiddenByCondition = liveEval?.isVisible === false;
+    if ((hiddenByCondition || pausedByIdle) && isInteractiveRuntime) {
+      return <g key={object.id} display="none" />;
+    }
 
     return (
       <g
@@ -985,7 +1028,7 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
         data-device-id={object.id}
         data-hmi-interactive={liveEval?.hasInteractiveAction ? "1" : undefined}
         transform={`rotate(${object.rotation} ${centre.x} ${centre.y})`}
-        opacity={pausedByIdle ? (isInteractiveRuntime ? 0 : 0.35) : 1}
+        opacity={hiddenByCondition || pausedByIdle ? 0.35 : 1}
       >
         <rect
           x={box.x}
@@ -1115,17 +1158,42 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
       (sym?.styleConfig?.stopFlowWhenIdle !== false && liveEval?.isRunning === false) ||
       inheritedStopFlow;
 
-    const effectivePipe: SgueObject = shouldStopFlow
-      ? {
-          ...object,
-          flow: {
-            ...object.flow,
-            stateId: "stopped",
-            state: "停止",
-            speed: 0,
-          },
-        }
-      : object;
+    const hiddenByCondition = liveEval?.isVisible === false;
+    if (hiddenByCondition && isInteractiveRuntime) {
+      return <g key={object.id} display="none" />;
+    }
+
+    const dynamicPipeColor = liveEval?.thresholdColor || sym?.styleConfig?.accentColor;
+    const dynamicPalette = dynamicPipeColor
+      ? derivePipeDynamicPalette(dynamicPipeColor)
+      : null;
+
+    const effectivePipe: SgueObject =
+      shouldStopFlow || dynamicPalette
+        ? {
+            ...object,
+            ...(dynamicPalette
+              ? {
+                  style: {
+                    ...object.style,
+                    color: dynamicPalette.color,
+                    glow: dynamicPalette.glow,
+                    innerColor: dynamicPalette.innerColor,
+                  },
+                }
+              : {}),
+            ...(shouldStopFlow
+              ? {
+                  flow: {
+                    ...object.flow,
+                    stateId: "stopped",
+                    state: "停止",
+                    speed: 0,
+                  },
+                }
+              : {}),
+          }
+        : object;
 
     const visual = buildPipeVisual(effectivePipe, d);
     const showSelection = selected && !isInteractiveRuntime;
@@ -1148,8 +1216,8 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
         key={object.id}
         data-object-id={object.id}
         data-hmi-interactive={liveEval?.hasInteractiveAction ? "1" : undefined}
-        className={`pipe${showSelection ? " selected" : ""}`}
-        opacity={object.opacity}
+        className={`pipe${showSelection ? " selected" : ""}${liveEval?.blink ? " animate-pulse" : ""}`}
+        opacity={hiddenByCondition ? object.opacity * 0.35 : object.opacity}
         style={{ cursor: canMutateGeometry && showSelection ? "move" : "pointer" }}
       >
         <PipeShape visual={visual} />
@@ -1209,9 +1277,12 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
     const showSelection = selected && !isInteractiveRuntime;
     const dynamicFill = showSelection
       ? SELECT_STROKE
-      : liveEval?.accentColor && sym?.dataKeys.length
-        ? liveEval.accentColor
-        : object.color;
+      : liveEval?.thresholdColor || sym?.styleConfig?.accentColor || object.color;
+
+    const hiddenByCondition = liveEval?.isVisible === false;
+    if (hiddenByCondition && isInteractiveRuntime) {
+      return <g key={object.id} display="none" />;
+    }
 
     return (
       <g
@@ -1229,7 +1300,7 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
           fontSize={object.fontSize}
           fontWeight={object.fontWeight}
           textAnchor={object.align === "middle" ? "middle" : object.align === "end" ? "end" : "start"}
-          opacity={object.opacity}
+          opacity={hiddenByCondition ? object.opacity * 0.35 : object.opacity}
         >
           {displayText}
         </text>
@@ -1258,16 +1329,32 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
           setStatusMessage(`导入 JSON 失败：${check.error}`);
           return;
         }
+        const prevObjects = store.project.objects;
+        const beforeState = useHmiBindingStore.getState();
+        const diffRes = reconcileBindingsOnReimport({
+          prevObjects,
+          nextObjects: check.project.objects,
+          existingAliases: beforeState.entityAliases,
+          existingSymbols: beforeState.symbolBindings,
+        });
         applyImportedProject(store, check.project, text);
+        if (diffRes.changed) {
+          beforeState.setBindingDocument({
+            schemaVersion: "tb-scada/1.0",
+            entityAliases: diffRes.aliases,
+            symbolBindings: diffRes.symbols,
+          });
+        }
         const autoRes = await runSilentAutoMatchAfterImport(check.project.objects, busAuth);
         const repairNotice = importRepairNotice(check.repairs);
+        const diffNote = formatReimportDiffNotice(diffRes);
         const autoSummary =
           autoRes.matchedDeviceCount + autoRes.matchedTextCount > 0
-            ? `，已自动配对 ${autoRes.matchedDeviceCount + autoRes.matchedTextCount} 项`
+            ? `，新增自动配对 ${autoRes.matchedDeviceCount + autoRes.matchedTextCount} 项`
             : "";
         setStatusMessage(
           repairNotice ||
-            `已加载「${file.name}」（${check.project.objects.length} 个元素${autoSummary}）`,
+            `已加载「${file.name}」（${check.project.objects.length} 个元素${autoSummary}）${diffNote}`,
         );
         return;
       }
@@ -1349,7 +1436,7 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
     const probe = new Image();
     probe.onload = () => place(probe.naturalWidth || 160, probe.naturalHeight || 120);
     probe.onerror = () => place(160, 120);
-    probe.src = asset.src;
+    probe.src = resolveSgueRuntimeAssetUrl(asset.src);
   };
 
   const renderObject = (object: SgueObject, selected: boolean): ReactElement | null => {
