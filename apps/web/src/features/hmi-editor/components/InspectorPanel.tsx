@@ -22,7 +22,7 @@ import {
   EgZoomIn as ZoomIn,
   EgZoomOut as ZoomOut,
 } from "@/icons/energy-glyph";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   AssetDownloadButton,
@@ -47,6 +47,8 @@ export interface InspectorPanelProps {
   onExport?: (key: string) => void;
   designEnabled?: boolean;
   onOpenAliasModal?: () => void;
+  onOpenSummaryModal?: () => void;
+  requestedTab?: { tab: "style" | "data" | "action"; seq: number } | null;
 }
 
 const DEVICE_STATUS_OPTIONS: readonly NgxSelectOption[] = [
@@ -513,6 +515,8 @@ export function InspectorPanel({
   onExport,
   designEnabled = false,
   onOpenAliasModal,
+  onOpenSummaryModal,
+  requestedTab,
 }: InspectorPanelProps) {
   const { store, setInspectorOpen } = useStudio();
   const target = useInspectorTarget();
@@ -521,6 +525,12 @@ export function InspectorPanel({
   const [activeTab, setActiveTab] = useState<"style" | "data" | "action">(
     designEnabled ? "style" : "data",
   );
+
+  useEffect(() => {
+    if (requestedTab) {
+      setActiveTab(requestedTab.tab);
+    }
+  }, [requestedTab]);
 
   const tagCn = TAG_CN_MAP[target.tag] || target.tag;
 
@@ -608,6 +618,7 @@ export function InspectorPanel({
           object={target.object}
           tab={activeTab}
           onOpenAliasModal={() => onOpenAliasModal?.()}
+          onOpenSummaryModal={() => onOpenSummaryModal?.()}
           onSelectObjectId={(id) => {
             store.setPrimary(id);
             store.select([id]);

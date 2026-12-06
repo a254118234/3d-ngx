@@ -127,6 +127,7 @@ import { useStudio } from "./StudioContext";
  */
 import { applyImportedProject } from "./ExportMenu";
 import { SGUE_ASSETS } from "@idt/hmi-core/assets";
+import { normalizeSgueAssetUrl } from "@idt/hmi-core/ui-render";
 
 /* ------------------------------------------------------------------ styling */
 
@@ -2469,7 +2470,7 @@ function numOr(value: unknown, fallback: number): number {
  */
 function uiKindOf(object: SgueObject, style: SgueUiStyle): NonNullable<SgueUiStyle["kind"]> {
   if (style.kind) return style.kind;
-  const src = "src" in object && typeof object.src === "string" ? object.src : "";
+  const src = "src" in object && typeof object.src === "string" ? normalizeSgueAssetUrl(object.src) : "";
   const asset = SGUE_ASSETS.find((entry) => entry.src === src);
   if (asset) {
     if (asset.category === "文字") return "text";

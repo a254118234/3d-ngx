@@ -79,10 +79,12 @@ describe("2D unified design switch, cyber boot transition, EnergyGlyph React lib
     expect(check.ok).toBe(true);
     if (!check.ok) return;
     expect(check.repairs).toEqual([]);
-    expect(check.project.objects.length).toBe(64);
+    expect(check.project.objects.length).toBe(87);
     expect(check.project.objects.some((o) => o.name === "模块机 1#")).toBe(true);
     expect(check.project.objects.some((o) => o.name === "模块机 9#")).toBe(true);
     expect(check.project.objects.some((o) => o.name === "1# 立式管道离心泵")).toBe(true);
+    expect(check.project.objects.some((o) => o.name === "A栋 1#锅炉")).toBe(true);
+    expect(check.project.objects.some((o) => o.kind === "animation")).toBe(true);
 
     localStorage.setItem(
       "3dvisual.hmiScreens.v1",

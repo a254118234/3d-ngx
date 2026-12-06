@@ -23,16 +23,77 @@ export function uiEscape(value: unknown): string {
 }
 
 /**
+ * 将 `2d-ngx` 独立设计器（`SGUE_ASSET_BASE = '/workbench/sites'`）、子路径部署（`/ngx/sites/`）
+ * 或离线相对路径（`./ui-assets/`、`/ui-assets/`、`sites/`）导出的静态素材地址无损归一化为
+ * 可移植的站点标准路径 `/sites/...`，同时保留 `data:image/*`、`blob:` 及外部 `http(s)://` 原样不变。
+ */
+export function normalizeSgueAssetUrl(src: unknown): string {
+  const s = typeof src === "string" ? src.trim() : "";
+  if (!s) return "";
+  if (/^\/(?:workbench|ngx)\/sites\//i.test(s)) {
+    return `/sites/${s.replace(/^\/(?:workbench|ngx)\/sites\/+/i, "")}`;
+  }
+  if (/^sites\//i.test(s)) {
+    return `/sites/${s.replace(/^sites\/+/i, "")}`;
+  }
+  if (/^\.\/ui-assets\//i.test(s)) {
+    return `/sites/ui-assets/${s.replace(/^\.\/ui-assets\/+/i, "")}`;
+  }
+  if (/^\/ui-assets\//i.test(s)) {
+    return `/sites/ui-assets/${s.replace(/^\/ui-assets\/+/i, "")}`;
+  }
+  return s;
+}
+
+function readRuntimeSitesBase(): string {
+  try {
+    const env = (import.meta as unknown as { env?: Record<string, unknown> }).env;
+    const raw =
+      (typeof env?.VITE_ASSET_BASE_SITES === "string" && env.VITE_ASSET_BASE_SITES.trim()) ||
+      (typeof env?.VITE_ASSET_BASE === "string" && env.VITE_ASSET_BASE.trim()) ||
+      (typeof env?.BASE_URL === "string" && env.BASE_URL.trim()) ||
+      "";
+    return raw.replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * 运行时静态素材真实加载地址：在可移植 `/sites/...` 基础上自动拼接生产子路径（如 Vite `base: "/ngx/"`）
+ * 或分桶 CDN 基址（`VITE_ASSET_BASE_SITES`），确保本地开发（`/`）与线上子路径（`/ngx/`）均零 404。
+ */
+export function resolveSgueRuntimeAssetUrl(src: unknown, explicitBaseUrl?: string): string {
+  const normalized = normalizeSgueAssetUrl(src);
+  if (
+    !normalized ||
+    /^data:/i.test(normalized) ||
+    /^blob:/i.test(normalized) ||
+    /^(?:https?:)?\/\//i.test(normalized)
+  ) {
+    return normalized;
+  }
+  const base =
+    explicitBaseUrl !== undefined
+      ? explicitBaseUrl.trim().replace(/\/+$/, "")
+      : readRuntimeSitesBase();
+  if (!base) return normalized;
+  if (normalized === "/sites" || normalized.startsWith("/sites/")) {
+    return `${base}${normalized}`;
+  }
+  return normalized;
+}
+
+/**
  * 上游 `wo` @413313 —— `e.src` 只有这些形态才允许直接进 `<image href>`。
  *
- * 多出来的 `/sites/` 是本克隆自己的静态资源前缀（`src/lib/sgue/assets.ts` 里
- * 每条素材的 `src`，以及 `asset-object.ts` 写进 `ui.src` 的同一路径）。上游把
- * 素材内联成 data URI，所以它不需要这一支；我方保留文件路径，缺了这一支
- * 图元会掉进「圆角矩形兜底」分支、把整张素材画成空框。
+ * 多出来的 `/sites/`、`/workbench/sites/`、`blob:`、`https?://` 确保无论从 `2d-ngx`
+ * 原站导出的路径引用、用户自定义上传图片还是内联 base64，都能 100% 正常渲染。
  */
 export function isRenderableAssetUrl(src: unknown): boolean {
-  return /^(data:image\/(png|jpe?g|gif|webp|svg\+xml|avif|apng);|\.\/ui-assets\/|\/ui-assets\/|\/sites\/)/i.test(
-    String(src ?? ""),
+  const normalized = normalizeSgueAssetUrl(src);
+  return /^(data:image\/(png|jpe?g|gif|webp|svg\+xml|avif|apng);|blob:|https?:\/\/|\.\/ui-assets\/|\/ui-assets\/|\/sites\/)/i.test(
+    normalized,
   );
 }
 
@@ -94,7 +155,7 @@ export function uiInnerMarkup(ui: unknown, width: number, height: number): strin
   } else if (style.src && isRenderableAssetUrl(style.src)) {
     // ② 有可用素材地址 ⇒ 直接贴图（`preserveAspectRatio="none"`）。
     body =
-      `<image href="${uiEscape(style.src)}" width="${width}" height="${height}" ` +
+      `<image href="${uiEscape(normalizeSgueAssetUrl(style.src))}" width="${width}" height="${height}" ` +
       `preserveAspectRatio="none"/>`;
   } else {
     // ③ 兜底：圆角矩形（虚线命中框的可见形态）。
@@ -137,10 +198,6 @@ export function uiInnerMarkup(ui: unknown, width: number, height: number): strin
 
 /**
  * 上游 `Oo(ui, w, h)` @416796 —— 包成 `src` 用的 `data:` URI。
- *
- * 上游在 `WeakMap<ui, Map<"w:h", string>>` 上记忆化（同一 ui 引用最多缓存 3 个尺寸），
- * 这里**故意不缓存**：面板改文字走不可变更新，纯函数每次算出同样的结果，省掉一整类
- * 「改了引用没变的 ui 反而拿到旧串」的坑。
  */
 export function uiDataUrl(ui: unknown, width: number, height: number): string {
   return (
@@ -152,23 +209,13 @@ export function uiDataUrl(ui: unknown, width: number, height: number): string {
   );
 }
 
-/**
- * 上游没有这个分支：它的 `ui` 永远带 `src`（`ko` 把素材的 `props.src` 拷进 `ui`），
- * 所以画布只需一条路。我方素材表（`assets.ts`）只存了缩略图地址、没有 `props`，于是
- * 素材对象的 `ui` 可能**只带 `kind`**（见 `uiKindForAsset`）。这种 ui 走 `Eo` 会掉进
- * 圆角矩形兜底分支，把整张素材画成透明的空框 —— 所以这里必须退回对象自己的 `src`
- * （即改动前的 `<image>` 行为，逐字节不变）。只有 ui 真的带内容时（`svgMarkup` /
- * `ui.src` / `text`）才现算，那时才是与上游同义的「实时重渲」。
- */
 function uiDrawsItself(ui: Record<string, unknown>): boolean {
   return Boolean(ui.svgMarkup) || str(ui.src) !== "" || str(ui.text) !== "";
 }
 
 /**
- * 画布/导出共用的 href 取值：有 `ui` 子模型就现算（面板一改就变），否则回落到存好的 `src`。
- *
- * 参数故意写成结构化类型：`model.ts` 的 `SgueDeviceObject` 目前还没有 `ui` 字段
- * （归 impl-ui-inspector），这样调用点不需要任何 cast。
+ * 画布/导出共用的 href 取值：有 `ui` 子模型就现算（面板一改就变），否则回落到归一化后的 `src`。
+ * 注意：此函数由 `store.ts` 同步写入落盘 `object.src`，因此必须保持可移植路径（不拼接 `/ngx/`）。
  */
 export function uiRenderHref(object: {
   src: string;
@@ -177,6 +224,34 @@ export function uiRenderHref(object: {
   ui?: unknown;
 }): string {
   const ui = object.ui;
-  if (!isRecord(ui) || !uiDrawsItself(ui)) return object.src;
+  if (!isRecord(ui) || !uiDrawsItself(ui)) return normalizeSgueAssetUrl(object.src);
   return uiDataUrl(ui, object.width, object.height);
+}
+
+/**
+ * 画布 DOM `<image href>` 专用渲染入口：
+ * 1. 当 `ui.src` 尚未内联（如离线/旧版 `2d-ngx` 导出的外部静态路径 `/workbench/sites/...`）且无内嵌矢量/文字时，
+ *    直接返回真实静态地址（避免 `data:image/svg+xml` 嵌套外部 `<image href>` 被浏览器安全策略拦截成空白框）；
+ * 2. 自动附加生产子路径（如 `/ngx`）或分桶 CDN 前缀。
+ */
+export function uiCanvasRenderHref(
+  object: {
+    src: string;
+    width: number;
+    height: number;
+    ui?: unknown;
+  },
+  explicitBaseUrl?: string,
+): string {
+  const ui = object.ui;
+  if (
+    isRecord(ui) &&
+    !ui.svgMarkup &&
+    str(ui.text) === "" &&
+    str(ui.src) !== "" &&
+    !/^data:/i.test(str(ui.src))
+  ) {
+    return resolveSgueRuntimeAssetUrl(str(ui.src), explicitBaseUrl);
+  }
+  return resolveSgueRuntimeAssetUrl(uiRenderHref(object), explicitBaseUrl);
 }

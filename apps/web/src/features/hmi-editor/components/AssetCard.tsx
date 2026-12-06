@@ -18,6 +18,7 @@ import { EgStar as Star } from "@/icons/energy-glyph";
 
 import type { SgueAsset } from "@idt/hmi-core/assets";
 import { assetDragPayload } from "@idt/hmi-core/asset-object";
+import { resolveSgueRuntimeAssetUrl } from "@idt/hmi-core/ui-render";
 
 export interface AssetCardProps {
   asset: SgueAsset;
@@ -127,7 +128,7 @@ export function AssetCard({ asset, favourited, active, onToggleFavourite, onActi
               then cropped it against the 68px box. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={asset.src}
+            src={resolveSgueRuntimeAssetUrl(asset.src)}
             alt={asset.name}
             className="block max-h-full max-w-full object-contain"
           />

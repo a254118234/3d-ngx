@@ -20,6 +20,7 @@ import {
 import { nextObjectId, statusAdded } from "@idt/hmi-core/model";
 import { assetIntrinsicSize, assetObject, inlineAssetBitmap } from "@idt/hmi-core/asset-object";
 import { DECLARED_BOX_RATIO_GATE_PCT, fitIntoBox, probeNaturalSize } from "@idt/hmi-core/asset-fit";
+import { resolveSgueRuntimeAssetUrl } from "@idt/hmi-core/ui-render";
 
 import { AssetCard } from "./AssetCard";
 import { useStudio } from "./StudioContext";
@@ -309,7 +310,7 @@ export function ResourcePanel({ hidden }: { hidden?: boolean } = {}) {
       const probe = new Image();
       probe.onload = () => place(probe.naturalWidth || 160, probe.naturalHeight || 120);
       probe.onerror = () => place(160, 120);
-      probe.src = asset.src;
+      probe.src = resolveSgueRuntimeAssetUrl(asset.src);
     },
     [store],
   );

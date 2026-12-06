@@ -6,7 +6,12 @@ import {
   serializeProjectToJson,
   validateImportedProjectShape,
 } from "@idt/hmi-core/project-json";
-import { EgEye as Eye, EgFolderOpen as FolderOpen } from "@/icons/energy-glyph";
+import {
+  EgEye as Eye,
+  EgFolderOpen as FolderOpen,
+  EgRedo as Redo,
+  EgUndo as Undo,
+} from "@/icons/energy-glyph";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link, useInRouterContext, useNavigate, useParams } from "react-router-dom";
@@ -27,7 +32,12 @@ import {
   SgueTopActions,
   useSguePreview,
 } from "./ExportMenu";
-import { runSilentAutoMatchAfterImport } from "./lightweightBindingHelper";
+import {
+  formatReimportDiffNotice,
+  isPrimaryBindableTarget,
+  reconcileBindingsOnReimport,
+  runSilentAutoMatchAfterImport,
+} from "./lightweightBindingHelper";
 import { useStudio } from "./StudioContext";
 
 const TOP_ACTION =
@@ -48,10 +58,14 @@ export function TopBar({
   draftStatus,
   designEnabled,
   onOpenAliasModal,
+  onOpenSummaryModal,
+  onOpenHealthModal,
 }: {
   draftStatus: string;
   designEnabled: boolean;
   onOpenAliasModal: () => void;
+  onOpenSummaryModal?: () => void;
+  onOpenHealthModal?: () => void;
 }) {
   const { store, exportExpanded, setExportExpanded, setStatusMessage, setTool, setZoom } =
     useStudio();
@@ -63,7 +77,17 @@ export function TopBar({
   const screenMeta = useHmiBindingStore((s) => s.screenMeta);
   const setScreenMeta = useHmiBindingStore((s) => s.setScreenMeta);
   const aliasCount = useHmiBindingStore((s) => Object.keys(s.entityAliases).length);
-  const boundCount = useHmiBindingStore((s) => Object.keys(s.symbolBindings).length);
+  const symbolBindings = useHmiBindingStore((s) => s.symbolBindings);
+  const canUndoBinding = useHmiBindingStore((s) => s.past.length > 0);
+  const canRedoBinding = useHmiBindingStore((s) => s.future.length > 0);
+  const bindingDirty = useHmiBindingStore((s) => s.dirty);
+  const undoBinding = useHmiBindingStore((s) => s.undoBinding);
+  const redoBinding = useHmiBindingStore((s) => s.redoBinding);
+  const markSaved = useHmiBindingStore((s) => s.markSaved);
+  const boundCount = Object.keys(symbolBindings).length;
+  const pendingPrimaryCount = store.project.objects.filter(
+    (o) => !o.hidden && isPrimaryBindableTarget(o) && !symbolBindings[o.id],
+  ).length;
   const wsStatus = useHmiBindingStore((s) => s.wsStatus);
   const { preview, toggle: togglePreview } = useSguePreview();
 
@@ -146,7 +170,22 @@ export function TopBar({
         setStatusMessage(`导入失败：${check.error}`);
         return;
       }
+      const prevObjects = store.project.objects;
+      const beforeState = useHmiBindingStore.getState();
+      const diffRes = reconcileBindingsOnReimport({
+        prevObjects,
+        nextObjects: check.project.objects,
+        existingAliases: beforeState.entityAliases,
+        existingSymbols: beforeState.symbolBindings,
+      });
       applyImportedProject(store, check.project, text);
+      if (diffRes.changed) {
+        beforeState.setBindingDocument({
+          schemaVersion: "tb-scada/1.0",
+          entityAliases: diffRes.aliases,
+          symbolBindings: diffRes.symbols,
+        });
+      }
       setZoom(100);
       const autoRes = await runSilentAutoMatchAfterImport(check.project.objects, busAuth);
       const effectiveId = hmiId || screenMeta.id || null;
@@ -169,17 +208,19 @@ export function TopBar({
           bindingDocument: useHmiBindingStore.getState().getBindingDocument(),
         });
         setScreenMeta({ id: saved.id, title: inferredTitle });
+        markSaved();
       } catch {
         /* 离线缓存由 saveHmiProject 兜底 */
       }
       const repairNotice = importRepairNotice(check.repairs);
+      const diffNote = formatReimportDiffNotice(diffRes);
       const autoNote =
         autoRes.matchedDeviceCount + autoRes.matchedTextCount > 0
-          ? `，自动配对 ${autoRes.matchedDeviceCount + autoRes.matchedTextCount} 项`
+          ? `，新增自动配对 ${autoRes.matchedDeviceCount + autoRes.matchedTextCount} 项`
           : "";
       setStatusMessage(
         repairNotice ||
-          `已加载「${inferredTitle}」（${check.project.objects.length} 个元素${autoNote}）`,
+          `已加载「${inferredTitle}」（${check.project.objects.length} 个元素${autoNote}）${diffNote}`,
       );
     } catch (err) {
       setStatusMessage(`导入失败：${err instanceof Error ? err.message : String(err)}`);
@@ -201,6 +242,7 @@ export function TopBar({
         bindingDocument: useHmiBindingStore.getState().getBindingDocument(),
       });
       setScreenMeta({ id: result.id, title: effectiveTitle });
+      markSaved();
       setStatusMessage(
         `已保存（${aliasCount} 个别名 · ${boundCount} 个绑定）`,
       );
@@ -278,6 +320,34 @@ export function TopBar({
             <button
               type="button"
               className={TOP_ACTION}
+              onClick={onOpenHealthModal}
+              title="一键联调体检（检查未绑项、离线点位与跳转异常）"
+            >
+              <EnergyGlyph name="asset-health" size={18} className="text-emerald-400" />
+              体检
+              <span
+                className={`inline-block h-2 w-2 rounded-full ${
+                  pendingPrimaryCount > 0 ? "bg-amber-400" : "bg-emerald-400"
+                }`}
+              />
+            </button>
+
+            <button
+              type="button"
+              className={TOP_ACTION}
+              onClick={onOpenSummaryModal}
+              title="打开绑定总表批量核对"
+            >
+              <EnergyGlyph name="audit-trail" size={18} className="text-sky-400" />
+              总表
+              <span className="rounded-full bg-sky-500/20 px-1.5 py-0.2 text-[11px] font-semibold text-sky-300">
+                {boundCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={TOP_ACTION}
               onClick={onOpenAliasModal}
               title="管理设备别名"
             >
@@ -296,6 +366,12 @@ export function TopBar({
             >
               <EnergyGlyph name="cloud-edge-sync" size={18} className="text-sky-300" />
               {savingPlatform ? "保存中…" : `保存（${boundCount}）`}
+              {bindingDirty ? (
+                <span
+                  className="inline-block h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_6px_#fbbf24]"
+                  title="有未保存的绑定改动"
+                />
+              ) : null}
             </button>
 
             <span className="draft-status hidden whitespace-nowrap text-[11.5px] text-slate-400 xl:block">
@@ -330,6 +406,34 @@ export function TopBar({
             <button
               type="button"
               className={TOP_ACTION}
+              onClick={onOpenHealthModal}
+              title="一键联调体检（检查未绑项、离线点位与跳转异常）"
+            >
+              <EnergyGlyph name="asset-health" size={18} className="text-emerald-400" />
+              体检
+              <span
+                className={`inline-block h-2 w-2 rounded-full ${
+                  pendingPrimaryCount > 0 ? "bg-amber-400" : "bg-emerald-400"
+                }`}
+              />
+            </button>
+
+            <button
+              type="button"
+              className={TOP_ACTION}
+              onClick={onOpenSummaryModal}
+              title="打开绑定总表批量核对"
+            >
+              <EnergyGlyph name="audit-trail" size={18} className="text-sky-400" />
+              总表
+              <span className="rounded-full bg-sky-500/20 px-1.5 py-0.2 text-[11px] font-semibold text-sky-300">
+                {boundCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={TOP_ACTION}
               onClick={onOpenAliasModal}
               title="管理设备别名"
             >
@@ -339,6 +443,33 @@ export function TopBar({
                 {aliasCount}
               </span>
             </button>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={!canUndoBinding}
+                onClick={() => {
+                  if (undoBinding()) setStatusMessage("已撤销上一步数据绑定改动");
+                }}
+                title="撤销绑定改动 (Cmd/Ctrl+Z)"
+                aria-label="撤销绑定改动"
+                className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-[9px] border border-[#2a405e] bg-[#101d30]/95 text-slate-200 transition hover:border-sky-400/55 hover:bg-[#172842] hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <Undo size={17} className="shrink-0" />
+              </button>
+              <button
+                type="button"
+                disabled={!canRedoBinding}
+                onClick={() => {
+                  if (redoBinding()) setStatusMessage("已重做数据绑定改动");
+                }}
+                title="重做绑定改动 (Cmd/Ctrl+Shift+Z)"
+                aria-label="重做绑定改动"
+                className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-[9px] border border-[#2a405e] bg-[#101d30]/95 text-slate-200 transition hover:border-sky-400/55 hover:bg-[#172842] hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <Redo size={17} className="shrink-0" />
+              </button>
+            </div>
 
             <button
               type="button"
@@ -358,10 +489,16 @@ export function TopBar({
               className={TOP_PRIMARY_SAVE}
               disabled={savingPlatform}
               onClick={() => void handleSaveBindingAndScreen()}
-              title="保存画面与绑定"
+              title={bindingDirty ? "有未保存的绑定改动，点击保存" : "保存画面与绑定"}
             >
               <EnergyGlyph name="cloud-edge-sync" size={18} className="text-sky-300" />
               {savingPlatform ? "保存中…" : `保存（${boundCount}）`}
+              {bindingDirty ? (
+                <span
+                  className="inline-block h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_6px_#fbbf24]"
+                  title="有未保存的绑定改动"
+                />
+              ) : null}
             </button>
           </>
         )}

@@ -11,9 +11,11 @@ import {
   type TbElementInteraction,
   type TbEntityAlias,
   type TbScadaSymbolBinding,
+  type TbValueThresholdRule,
+  type TbVisibilityRule,
 } from "@idt/data-adapter";
 import type { SgueObject } from "@idt/hmi-core/model";
-import { uiRenderHref } from "@idt/hmi-core/ui-render";
+import { uiCanvasRenderHref } from "@idt/hmi-core/ui-render";
 import {
   EgAlarm,
   EgCheck as Check,
@@ -32,14 +34,17 @@ import type { AuthHeadersConfig } from "@/core/vfsClient";
 import { useStudioBusStore } from "@/stores/useStudioBusStore";
 import {
   ALARM_SEVERITY_CN,
+  extractChildScopeGroups,
   fetchEntityAvailableDataKeys,
   fetchMetricsDictionaryEntries,
   fetchPlatformSites,
   fetchScopedPlatformAlarms,
   fetchScopedPlatformAssets,
   fetchScopedPlatformDevices,
+  filterDevicesByGroup,
   listJumpableScreens,
   normalizeUnitCn,
+  resolveScopeDimensionLabelCn,
   translateDeviceTypeCn,
   translateTelemetryKeyCn,
   type JumpableScreenOption,
@@ -51,10 +56,18 @@ import {
 import { useHmiBindingStore } from "../stores/binding.store";
 import { dispatchHmiElementInteraction } from "./HmiRuntimeActionHost";
 import {
+  derivePipeDynamicPalette,
+  evaluateThresholdRules,
+  evaluateVisibilityRule,
+  sortThresholdRulesForEval,
+} from "./useHmiLiveTelemetry";
+import {
+  applyBindingFormatPainter,
   autoMatchProjectBindings,
   classifyHmiObjectRole,
   extractNumericSlotsFromText,
   findConnectedDeviceIdsForPipe,
+  findPeerObjectsForFormatPainter,
   findUnderlyingDeviceIdForAnimation,
   isPrimaryBindableTarget,
   replaceNumericSlotsInTemplate,
@@ -94,6 +107,8 @@ const FALLBACK_BACKEND_VARS: readonly BackendVarOption[] = [
   { key: "water_pressure_drop_kpa", cnName: "水侧压降", shortLabel: "压降", defaultUnit: "千帕", defaultDecimals: 1, sourceType: "timeseries", origin: "dictionary", sample: 48.5 },
   { key: "supply_pressure", cnName: "管网压力", shortLabel: "压力", defaultUnit: "兆帕", defaultDecimals: 2, sourceType: "timeseries", origin: "dictionary", sample: 0.42 },
   { key: "ambient_temp_c", cnName: "室外环境温度", shortLabel: "室外温度", defaultUnit: "℃", defaultDecimals: 1, sourceType: "timeseries", origin: "dictionary", sample: 24.5 },
+  { key: "sys_mode", cnName: "系统冷热模式", shortLabel: "工况", defaultUnit: "", defaultDecimals: 0, sourceType: "timeseries", origin: "dictionary", sample: 0 },
+  { key: "sys_run_state", cnName: "设备运行状态", shortLabel: "状态", defaultUnit: "", defaultDecimals: 0, sourceType: "timeseries", origin: "dictionary", sample: 1 },
   { key: "online_slaves", cnName: "在线从站数", shortLabel: "从站", defaultUnit: "台", defaultDecimals: 0, sourceType: "timeseries", origin: "dictionary", sample: 9 },
   { key: "active_alarm_count", cnName: "活跃告警数", shortLabel: "活跃告警", defaultUnit: "条", defaultDecimals: 0, sourceType: "alarm", origin: "dictionary", sample: 0 },
 ];
@@ -103,17 +118,45 @@ const UNIT_SELECT_OPTIONS: readonly NgxSelectOption[] = [
   { value: "℃", label: "℃（摄氏度）" },
   { value: "千瓦", label: "千瓦 (kW)" },
   { value: "千瓦时", label: "千瓦时 (kWh)" },
+  { value: "MWh", label: "兆瓦时 (MWh)" },
   { value: "赫兹", label: "赫兹 (Hz)" },
   { value: "%", label: "%（百分比）" },
+  { value: "%RH", label: "%RH（相对湿度）" },
   { value: "千帕", label: "千帕 (kPa)" },
   { value: "兆帕", label: "兆帕 (MPa)" },
+  { value: "Pa", label: "帕 (Pa)" },
   { value: "巴", label: "巴 (bar)" },
   { value: "方/时", label: "方/时 (m³/h)" },
+  { value: "Nm³/h", label: "标方/时 (Nm³/h)" },
+  { value: "t/h", label: "吨/时 (t/h)" },
+  { value: "L/min", label: "升/分 (L/min)" },
+  { value: "m³", label: "立方米 (m³)" },
+  { value: "t", label: "吨 (t)" },
   { value: "伏", label: "伏 (V)" },
   { value: "安", label: "安 (A)" },
+  { value: "kVA", label: "千伏安 (kVA)" },
+  { value: "kVar", label: "千乏 (kVar)" },
+  { value: "rpm", label: "转速 (rpm)" },
+  { value: "pH", label: "酸碱度 (pH)" },
+  { value: "mg/L", label: "毫克/升 (mg/L)" },
+  { value: "ppm", label: "浓度 (ppm)" },
+  { value: "μS/cm", label: "电导率 (μS/cm)" },
+  { value: "W/m²", label: "辐照度 (W/m²)" },
+  { value: "RT", label: "冷吨 (RT)" },
+  { value: "GJ", label: "吉焦 (GJ)" },
+  { value: "元", label: "元" },
+  { value: "tCO₂", label: "碳排 (tCO₂)" },
   { value: "台", label: "台" },
   { value: "条", label: "条" },
 ];
+
+function buildUnitOptionsWithCurrent(currentUnit?: string): NgxSelectOption[] {
+  const norm = normalizeUnitCn(currentUnit);
+  if (!norm || UNIT_SELECT_OPTIONS.some((o) => o.value === norm)) {
+    return [...UNIT_SELECT_OPTIONS];
+  }
+  return [{ value: norm, label: `${norm}（自定义）`, badge: "当前" }, ...UNIT_SELECT_OPTIONS];
+}
 
 const DECIMALS_PILLS: ReadonlyArray<{ value: number; label: string }> = [
   { value: 0, label: "整数" },
@@ -128,16 +171,84 @@ const DISPLAY_STYLE_PILLS: ReadonlyArray<{ value: TbElementDisplayMode; label: s
   { value: "replace_text", label: "原地替换" },
 ];
 
-const ALARM_THRESHOLD_PILLS: ReadonlyArray<{
-  id: string;
-  label: string;
-  value?: number;
-}> = [
-  { id: "none", label: "按设备告警" },
-  { id: "12", label: "≥ 12 变红", value: 12 },
-  { id: "50", label: "≥ 50 变红", value: 50 },
-  { id: "85", label: "≥ 85 变红", value: 85 },
+const THRESHOLD_COLOR_SWATCHES: ReadonlyArray<{ hex: string; label: string }> = [
+  { hex: "#ef4444", label: "红" },
+  { hex: "#f59e0b", label: "橙" },
+  { hex: "#eab308", label: "黄" },
+  { hex: "#10b981", label: "绿" },
 ];
+
+const THRESHOLD_OP_LIST: ReadonlyArray<{
+  op: TbValueThresholdRule["operator"];
+  symbol: string;
+}> = [
+  { op: "gte", symbol: "≥" },
+  { op: "gt", symbol: ">" },
+  { op: "lte", symbol: "≤" },
+  { op: "lt", symbol: "<" },
+  { op: "eq", symbol: "=" },
+];
+
+export function buildSmartThresholdPresets(
+  unit: string,
+  baseSample?: number,
+): { upper: TbValueThresholdRule[]; lower: TbValueThresholdRule[] } {
+  const u = normalizeUnitCn(unit);
+  if (u === "℃" || unit === "°C") {
+    const base = Number.isFinite(baseSample) ? Number(baseSample) : 12;
+    return {
+      upper: [
+        { operator: "gte", value: Number((base + 4).toFixed(1)), color: "#ef4444", blink: true },
+        { operator: "gte", value: Number((base + 2).toFixed(1)), color: "#f59e0b", blink: false },
+      ],
+      lower: [
+        { operator: "lte", value: 3.5, color: "#ef4444", blink: true },
+        { operator: "lte", value: 5.0, color: "#f59e0b", blink: false },
+      ],
+    };
+  }
+  if (u.includes("兆帕") || unit === "MPa") {
+    return {
+      upper: [
+        { operator: "gte", value: 0.55, color: "#ef4444", blink: true },
+        { operator: "gte", value: 0.48, color: "#f59e0b", blink: false },
+      ],
+      lower: [
+        { operator: "lte", value: 0.15, color: "#ef4444", blink: true },
+        { operator: "lte", value: 0.22, color: "#f59e0b", blink: false },
+      ],
+    };
+  }
+  if (u.includes("千帕") || unit === "kPa") {
+    return {
+      upper: [
+        { operator: "gte", value: 85, color: "#ef4444", blink: true },
+        { operator: "gte", value: 75, color: "#f59e0b", blink: false },
+      ],
+      lower: [{ operator: "lte", value: 20, color: "#ef4444", blink: true }],
+    };
+  }
+  if (u === "%") {
+    return {
+      upper: [
+        { operator: "gte", value: 92, color: "#ef4444", blink: true },
+        { operator: "gte", value: 82, color: "#f59e0b", blink: false },
+      ],
+      lower: [
+        { operator: "lte", value: 18, color: "#ef4444", blink: true },
+        { operator: "lte", value: 28, color: "#f59e0b", blink: false },
+      ],
+    };
+  }
+  const base = Number.isFinite(baseSample) && Number(baseSample) > 0 ? Number(baseSample) : 50;
+  return {
+    upper: [
+      { operator: "gte", value: Math.round(base * 1.25 * 10) / 10, color: "#ef4444", blink: true },
+      { operator: "gte", value: Math.round(base * 1.12 * 10) / 10, color: "#f59e0b", blink: false },
+    ],
+    lower: [{ operator: "lte", value: Math.round(base * 0.4 * 10) / 10, color: "#ef4444", blink: true }],
+  };
+}
 
 type SimpleActionKind = "drawer" | "jump" | "switch" | "setpoint" | "none";
 
@@ -249,6 +360,7 @@ function CapabilitySwitch({
 }
 
 export type TargetSourceTabMode = "entity" | "alias";
+export type EntitySubKind = "device" | "group";
 
 /** 判断别名是否为直选具体实体时后台自动生成的轻量直连包装别名 */
 export function isAutoDirectEntityAliasId(aliasId?: string, aliasObj?: TbEntityAlias): boolean {
@@ -276,8 +388,16 @@ interface TargetSourceFieldProps {
   onModeChange: (mode: TargetSourceTabMode) => void;
   entityValue: string;
   aliasValue: string;
-  entityOptions: readonly NgxSelectOption[];
+  deviceOptions: readonly NgxSelectOption[];
+  groupAssetOptions: readonly NgxSelectOption[];
   aliasOptions: readonly NgxSelectOption[];
+  hasChildGroups: boolean;
+  dimLabel: string;
+  entitySubKind: EntitySubKind;
+  onEntitySubKindChange: (kind: EntitySubKind) => void;
+  subGroupFilterId: string;
+  subGroupFilterOptions: readonly NgxSelectOption[];
+  onSubGroupFilterChange: (groupId: string) => void;
   hasAliases: boolean;
   entityPlaceholder: string;
   onSelectValue: (val: string) => void;
@@ -290,13 +410,24 @@ function TargetSourceField({
   onModeChange,
   entityValue,
   aliasValue,
-  entityOptions,
+  deviceOptions,
+  groupAssetOptions,
   aliasOptions,
+  hasChildGroups,
+  dimLabel,
+  entitySubKind,
+  onEntitySubKindChange,
+  subGroupFilterId,
+  subGroupFilterOptions,
+  onSubGroupFilterChange,
   hasAliases,
   entityPlaceholder,
   onSelectValue,
   onOpenAliasModal,
 }: TargetSourceFieldProps) {
+  const effectiveEntityKind: EntitySubKind = hasChildGroups ? entitySubKind : "device";
+  const activeEntityOpts = effectiveEntityKind === "group" ? groupAssetOptions : deviceOptions;
+
   return (
     <div className={NGX_LABEL_CLS}>
       <div className="flex items-center justify-between gap-2">
@@ -345,12 +476,82 @@ function TargetSourceField({
           ) : null}
         </div>
       </div>
+
+      {/* 仅当当前锁定的场站/分组下确实存在下级「分区域 / 分项」时，才显示「设备 | 分区域」二级切换与按子分组筛设备；无子分组时直接就是设备下拉框！ */}
+      {mode === "entity" && hasChildGroups ? (
+        <div className="flex items-center justify-between gap-2 rounded-[9px] border border-[#1f3450] bg-[#081221] px-2 py-1.5">
+          <div
+            role="tablist"
+            aria-label="切换设备或子分组"
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-[7px] border border-[#243b58] bg-[#0b1729] p-0.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveEntityKind === "device"}
+              onClick={() => onEntitySubKindChange("device")}
+              className={`h-[24px] cursor-pointer rounded-[5px] px-2 text-[11.5px] font-semibold transition ${
+                effectiveEntityKind === "device"
+                  ? "bg-sky-500/25 text-sky-100 ring-1 ring-sky-400/50"
+                  : "text-[#8ea8cb] hover:text-white"
+              }`}
+            >
+              设备
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveEntityKind === "group"}
+              onClick={() => onEntitySubKindChange("group")}
+              className={`h-[24px] cursor-pointer rounded-[5px] px-2 text-[11.5px] font-semibold transition ${
+                effectiveEntityKind === "group"
+                  ? "bg-emerald-500/25 text-emerald-100 ring-1 ring-emerald-400/50"
+                  : "text-[#8ea8cb] hover:text-white"
+              }`}
+            >
+              {dimLabel}
+            </button>
+          </div>
+
+          {effectiveEntityKind === "device" ? (
+            <select
+              aria-label={`按${dimLabel}筛选设备`}
+              value={subGroupFilterId}
+              onChange={(e) => onSubGroupFilterChange(e.target.value)}
+              className="h-[26px] min-w-0 flex-1 cursor-pointer truncate rounded-[7px] border border-[#263f5f] bg-[#0c182b] px-2 text-[11.5px] font-medium text-[#cfe0f5] outline-none hover:border-sky-400/60 focus:border-sky-400"
+            >
+              {subGroupFilterOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="truncate text-[11px] text-emerald-300/90">
+              直接绑定{dimLabel}汇总数据
+            </span>
+          )}
+        </div>
+      ) : null}
+
       <NgxSelect
         value={mode === "entity" ? entityValue : aliasValue}
-        options={mode === "entity" ? entityOptions : aliasOptions}
+        options={mode === "entity" ? activeEntityOpts : aliasOptions}
         searchable
-        placeholder={mode === "entity" ? entityPlaceholder : "选择可复用的实体别名..."}
-        searchPlaceholder={mode === "entity" ? "搜索现场设备或分区名称..." : "搜索实体别名..."}
+        placeholder={
+          mode === "alias"
+            ? "选择可复用的实体别名..."
+            : effectiveEntityKind === "group"
+              ? `选择要绑定的${dimLabel}...`
+              : entityPlaceholder
+        }
+        searchPlaceholder={
+          mode === "alias"
+            ? "搜索实体别名..."
+            : effectiveEntityKind === "group"
+              ? `搜索${dimLabel}名称...`
+              : "搜索现场设备中文名称..."
+        }
         onChange={onSelectValue}
       />
       {mode === "alias" && !hasAliases ? (
@@ -366,10 +567,702 @@ function TargetSourceField({
   );
 }
 
+function ThresholdRulesEditor({
+  rules,
+  unit,
+  sampleValue,
+  onChange,
+}: {
+  rules: TbValueThresholdRule[] | undefined;
+  unit: string;
+  sampleValue?: number;
+  onChange: (next: TbValueThresholdRule[] | undefined) => void;
+}) {
+  const list = rules ?? [];
+  const presets = buildSmartThresholdPresets(unit, sampleValue);
+  const commitRules = (next: TbValueThresholdRule[]) => {
+    onChange(next.length > 0 ? sortThresholdRulesForEval(next) : undefined);
+  };
+
+  return (
+    <div className="space-y-2 rounded-[10px] border border-[#223854] bg-[#091322] p-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12px] font-semibold text-[#c5d6ec]">
+          阈值变色{list.length > 0 ? `（已设 ${list.length} 级）` : ""}
+        </span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onChange(undefined)}
+            className={`h-[24px] cursor-pointer rounded-[6px] border px-2 text-[11px] font-medium transition ${
+              list.length === 0
+                ? "border-sky-400/60 bg-sky-500/20 text-white"
+                : "border-[#283f5e] bg-[#0c1728] text-[#9fb5d1] hover:text-white"
+            }`}
+          >
+            不变色
+          </button>
+          <button
+            type="button"
+            onClick={() => commitRules(presets.upper)}
+            className="h-[24px] cursor-pointer rounded-[6px] border border-amber-400/40 bg-amber-500/15 px-2 text-[11px] font-semibold text-amber-200 transition hover:border-amber-300"
+          >
+            超上限
+          </button>
+          <button
+            type="button"
+            onClick={() => commitRules(presets.lower)}
+            className="h-[24px] cursor-pointer rounded-[6px] border border-rose-400/40 bg-rose-500/15 px-2 text-[11px] font-semibold text-rose-200 transition hover:border-rose-300"
+          >
+            超下限
+          </button>
+        </div>
+      </div>
+
+      {list.length > 0 ? (
+        <div className="space-y-1.5">
+          {list.map((rule, rIdx) => (
+            <div
+              key={`th-${rIdx}`}
+              className="flex items-center gap-1.5 rounded-[8px] border border-[#243b59] bg-[#0c182b] px-2 py-1.5"
+            >
+              <select
+                aria-label="比较条件"
+                value={rule.operator}
+                onChange={(e) => {
+                  const next = [...list];
+                  next[rIdx] = {
+                    ...rule,
+                    operator: e.target.value as TbValueThresholdRule["operator"],
+                  };
+                  commitRules(next);
+                }}
+                className="h-[28px] w-[48px] shrink-0 cursor-pointer rounded-[6px] border border-[#2b4568] bg-[#081220] px-1 text-center font-mono text-[12.5px] font-bold text-sky-200 outline-none"
+              >
+                {THRESHOLD_OP_LIST.map((op) => (
+                  <option key={op.op} value={op.op}>
+                    {op.symbol}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                type="number"
+                step="any"
+                value={String(rule.value ?? "")}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const numVal = Number(raw);
+                  const next = [...list];
+                  next[rIdx] = {
+                    ...rule,
+                    value: raw !== "" && Number.isFinite(numVal) ? numVal : raw,
+                  };
+                  onChange(next);
+                }}
+                onBlur={() => commitRules(list)}
+                className="h-[28px] w-[68px] min-w-0 flex-1 rounded-[6px] border border-[#2b4568] bg-[#081220] px-2 font-mono text-[12.5px] font-semibold text-white outline-none focus:border-sky-400"
+              />
+
+              <div className="flex shrink-0 items-center gap-1">
+                {THRESHOLD_COLOR_SWATCHES.map((sw) => {
+                  const active = (rule.color || "").toLowerCase() === sw.hex.toLowerCase();
+                  return (
+                    <button
+                      key={sw.hex}
+                      type="button"
+                      title={`变${sw.label}色`}
+                      onClick={() => {
+                        const next = [...list];
+                        next[rIdx] = { ...rule, color: sw.hex };
+                        commitRules(next);
+                      }}
+                      style={{ backgroundColor: sw.hex }}
+                      className={`h-[20px] w-[20px] cursor-pointer rounded-full transition ${
+                        active ? "ring-2 ring-white ring-offset-1 ring-offset-[#0c182b]" : "opacity-55 hover:opacity-100"
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                title="超限时脉冲闪烁"
+                onClick={() => {
+                  const next = [...list];
+                  next[rIdx] = { ...rule, blink: !rule.blink };
+                  commitRules(next);
+                }}
+                className={`h-[26px] shrink-0 cursor-pointer rounded-[6px] border px-1.5 text-[11px] font-semibold transition ${
+                  rule.blink
+                    ? "border-rose-400 bg-rose-500/25 text-rose-100"
+                    : "border-[#2b4568] bg-[#081220] text-[#8ea8cb] hover:text-white"
+                }`}
+              >
+                闪
+              </button>
+
+              <button
+                type="button"
+                title="删除此级阈值"
+                onClick={() => {
+                  const next = list.filter((_, i) => i !== rIdx);
+                  commitRules(next);
+                }}
+                className="grid h-[26px] w-[24px] shrink-0 cursor-pointer place-items-center rounded-[6px] text-[#8ea8cb] hover:bg-rose-500/20 hover:text-rose-300"
+              >
+                <Trash2 size={14} className="shrink-0" />
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {list.length < 4 ? (
+        <button
+          type="button"
+          onClick={() => {
+            const nextVal =
+              list.length === 0
+                ? presets.upper[0]?.value ?? 50
+                : Number.isFinite(Number(list[list.length - 1]?.value))
+                  ? Number((Number(list[list.length - 1]!.value) + 5).toFixed(1))
+                  : 80;
+            const nextColor = list.length === 0 ? "#f59e0b" : "#ef4444";
+            commitRules([
+              ...list,
+              { operator: "gte", value: nextVal, color: nextColor, blink: nextColor === "#ef4444" },
+            ]);
+          }}
+          className="inline-flex h-[28px] w-full cursor-pointer items-center justify-center gap-1 rounded-[7px] border border-dashed border-[#2b4668] bg-[#0c1728] text-[11.5px] font-medium text-sky-300 transition hover:border-sky-400/60 hover:text-sky-200"
+        >
+          <Plus size={14} className="shrink-0" /> 添加阈值条件（如：先橙色预警、再红色闪烁）
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+const VALUE_MAP_COLOR_SWATCHES: ReadonlyArray<{
+  hex: string;
+  label: string;
+  blink?: boolean;
+}> = [
+  { hex: "#10b981", label: "正常绿" },
+  { hex: "#38bdf8", label: "运行蓝" },
+  { hex: "#f59e0b", label: "注意橙" },
+  { hex: "#ef4444", label: "故障红闪", blink: true },
+  { hex: "#94a3b8", label: "停机灰" },
+];
+
+export const VALUE_MAP_PRESETS: ReadonlyArray<{
+  id: string;
+  label: string;
+  map: Record<string, string>;
+  colors?: ReadonlyArray<{ key: string; color: string; blink?: boolean }>;
+}> = [
+  {
+    id: "run_stop",
+    label: "启停",
+    map: { "0": "停机", "1": "运行", "2": "故障" },
+    colors: [
+      { key: "0", color: "#94a3b8" },
+      { key: "1", color: "#10b981" },
+      { key: "2", color: "#ef4444", blink: true },
+    ],
+  },
+  {
+    id: "cool_heat",
+    label: "冷热",
+    map: { "0": "制冷", "1": "制热" },
+    colors: [
+      { key: "0", color: "#38bdf8" },
+      { key: "1", color: "#f59e0b" },
+    ],
+  },
+  {
+    id: "manual_auto",
+    label: "手自动",
+    map: { "0": "手动", "1": "自动" },
+  },
+  {
+    id: "valve_state",
+    label: "阀位",
+    map: { "0": "全关", "1": "全开", "2": "调节中" },
+  },
+];
+
+function parseEqRuleValue(rawKey: string): string | number {
+  const n = Number(rawKey);
+  return rawKey.trim() !== "" && Number.isFinite(n) ? n : rawKey;
+}
+
+function ValueMapEditor({
+  valueMap,
+  thresholds,
+  onChange,
+}: {
+  valueMap: Record<string, string> | undefined;
+  thresholds: TbValueThresholdRule[] | undefined;
+  onChange: (patch: {
+    valueMap: Record<string, string> | undefined;
+    thresholds?: TbValueThresholdRule[];
+    units?: string;
+  }) => void;
+}) {
+  const entries = Object.entries(valueMap ?? {});
+  const nonEqRules = (thresholds ?? []).filter((r) => r.operator !== "eq");
+
+  const findColorForKey = (k: string): string | undefined => {
+    const target = (thresholds ?? []).find(
+      (r) => r.operator === "eq" && String(r.value) === String(k),
+    );
+    return target?.color;
+  };
+
+  const applyPreset = (preset: (typeof VALUE_MAP_PRESETS)[number]) => {
+    const eqRules: TbValueThresholdRule[] = (preset.colors ?? []).map((c) => ({
+      operator: "eq",
+      value: parseEqRuleValue(c.key),
+      color: c.color,
+      blink: Boolean(c.blink),
+    }));
+    const mergedRules = [...nonEqRules, ...eqRules];
+    onChange({
+      valueMap: { ...preset.map },
+      thresholds: mergedRules.length > 0 ? sortThresholdRulesForEval(mergedRules) : undefined,
+      units: "",
+    });
+  };
+
+  const toggleRowColor = (k: string, sw: (typeof VALUE_MAP_COLOR_SWATCHES)[number]) => {
+    const curList = thresholds ?? [];
+    const existingIdx = curList.findIndex(
+      (r) => r.operator === "eq" && String(r.value) === String(k),
+    );
+    const nextList = [...curList];
+    if (
+      existingIdx >= 0 &&
+      (nextList[existingIdx]?.color || "").toLowerCase() === sw.hex.toLowerCase()
+    ) {
+      nextList.splice(existingIdx, 1);
+    } else {
+      const rule: TbValueThresholdRule = {
+        operator: "eq",
+        value: parseEqRuleValue(k),
+        color: sw.hex,
+        blink: Boolean(sw.blink),
+      };
+      if (existingIdx >= 0) nextList[existingIdx] = rule;
+      else nextList.push(rule);
+    }
+    onChange({
+      valueMap,
+      thresholds: nextList.length > 0 ? sortThresholdRulesForEval(nextList) : undefined,
+    });
+  };
+
+  return (
+    <div className="space-y-2 rounded-[10px] border border-[#223854] bg-[#091322] p-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <span className="text-[12px] font-semibold text-[#c5d6ec]">
+          状态文字映射{entries.length > 0 ? `（${entries.length} 项）` : ""}
+        </span>
+        <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() =>
+              onChange({
+                valueMap: undefined,
+                thresholds: nonEqRules.length > 0 ? nonEqRules : undefined,
+              })
+            }
+            className={`h-[24px] cursor-pointer rounded-[6px] border px-2 text-[11px] font-medium transition ${
+              entries.length === 0
+                ? "border-sky-400/60 bg-sky-500/20 text-white"
+                : "border-[#283f5e] bg-[#0c1728] text-[#9fb5d1] hover:text-white"
+            }`}
+          >
+            原值
+          </button>
+          {VALUE_MAP_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => applyPreset(p)}
+              className="h-[24px] cursor-pointer rounded-[6px] border border-[#2c476a] bg-[#0e1d33] px-2 text-[11px] font-semibold text-sky-200 transition hover:border-sky-400/65 hover:text-white"
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {entries.length > 0 ? (
+        <div className="space-y-1.5">
+          {entries.map(([rawKey, mappedLabel], idx) => {
+            const rowColor = findColorForKey(rawKey);
+            return (
+              <div
+                key={`vm-${idx}`}
+                className="flex items-center gap-1.5 rounded-[8px] border border-[#243b59] bg-[#0c182b] px-2 py-1.5"
+              >
+                <input
+                  type="text"
+                  aria-label="原始状态值"
+                  value={rawKey}
+                  placeholder="值"
+                  onChange={(e) => {
+                    const newK = e.target.value;
+                    const rebuilt: Record<string, string> = {};
+                    entries.forEach(([k, v], i) => {
+                      rebuilt[i === idx ? newK : k] = v;
+                    });
+                    const nextTh = (thresholds ?? []).map((r) =>
+                      r.operator === "eq" && String(r.value) === String(rawKey)
+                        ? { ...r, value: parseEqRuleValue(newK) }
+                        : r,
+                    );
+                    onChange({
+                      valueMap: rebuilt,
+                      ...(thresholds ? { thresholds: nextTh } : {}),
+                    });
+                  }}
+                  className="h-[28px] w-[48px] shrink-0 rounded-[6px] border border-[#2b4568] bg-[#081220] px-1.5 text-center font-mono text-[12px] font-bold text-sky-200 outline-none focus:border-sky-400"
+                />
+                <span className="shrink-0 text-[12px] text-[#6f89ac]">→</span>
+                <input
+                  type="text"
+                  aria-label="映射中文文案"
+                  value={mappedLabel}
+                  placeholder="显示文字"
+                  onChange={(e) => {
+                    const rebuilt: Record<string, string> = { ...(valueMap ?? {}) };
+                    rebuilt[rawKey] = e.target.value;
+                    onChange({ valueMap: rebuilt });
+                  }}
+                  className="h-[28px] min-w-0 flex-1 rounded-[6px] border border-[#2b4568] bg-[#081220] px-2 text-[12.5px] font-semibold text-white outline-none focus:border-sky-400"
+                />
+                <div className="flex shrink-0 items-center gap-1">
+                  {VALUE_MAP_COLOR_SWATCHES.map((sw) => {
+                    const isHit =
+                      Boolean(rowColor) && rowColor!.toLowerCase() === sw.hex.toLowerCase();
+                    return (
+                      <button
+                        key={sw.hex}
+                        type="button"
+                        title={`状态为 ${rawKey} 时显示${sw.label}`}
+                        onClick={() => toggleRowColor(rawKey, sw)}
+                        style={{ backgroundColor: sw.hex }}
+                        className={`h-[18px] w-[18px] cursor-pointer rounded-full transition ${
+                          isHit
+                            ? "ring-2 ring-white ring-offset-1 ring-offset-[#0c182b]"
+                            : "opacity-45 hover:opacity-100"
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  title="删除该状态映射"
+                  onClick={() => {
+                    const rebuilt: Record<string, string> = {};
+                    entries.forEach(([k, v], i) => {
+                      if (i !== idx) rebuilt[k] = v;
+                    });
+                    const nextTh = (thresholds ?? []).filter(
+                      (r) => !(r.operator === "eq" && String(r.value) === String(rawKey)),
+                    );
+                    onChange({
+                      valueMap: Object.keys(rebuilt).length > 0 ? rebuilt : undefined,
+                      thresholds: nextTh.length > 0 ? nextTh : undefined,
+                    });
+                  }}
+                  className="grid h-[26px] w-[24px] shrink-0 cursor-pointer place-items-center rounded-[6px] text-[#8ea8cb] hover:bg-rose-500/20 hover:text-rose-300"
+                >
+                  <Trash2 size={14} className="shrink-0" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {entries.length < 8 ? (
+        <button
+          type="button"
+          onClick={() => {
+            const nextIdx = entries.length;
+            let nextKey = String(nextIdx);
+            while (valueMap && nextKey in valueMap) {
+              nextKey = String(Number(nextKey) + 1);
+            }
+            onChange({
+              valueMap: {
+                ...(valueMap ?? {}),
+                [nextKey]: nextKey === "0" ? "停机" : nextKey === "1" ? "运行" : `状态${nextKey}`,
+              },
+              units: "",
+            });
+          }}
+          className="inline-flex h-[28px] w-full cursor-pointer items-center justify-center gap-1 rounded-[7px] border border-dashed border-[#2b4668] bg-[#0c1728] text-[11.5px] font-medium text-sky-300 transition hover:border-sky-400/60 hover:text-sky-200"
+        >
+          <Plus size={14} className="shrink-0" /> 添加状态映射（如 0→停机、1→运行）
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+export const VISIBILITY_RULE_PRESETS: ReadonlyArray<{
+  id: string;
+  label: string;
+  rule?: TbVisibilityRule;
+}> = [
+  { id: "always", label: "始终显示" },
+  {
+    id: "on_alarm",
+    label: "故障时显示",
+    rule: {
+      mode: "show_when",
+      key: "active_alarm_count",
+      sourceType: "alarm",
+      operator: "gte",
+      value: 1,
+    },
+  },
+  {
+    id: "on_running",
+    label: "运行时显示",
+    rule: {
+      mode: "show_when",
+      key: "sys_run_state",
+      sourceType: "timeseries",
+      operator: "gte",
+      value: 1,
+    },
+  },
+  {
+    id: "on_stopped",
+    label: "停机时显示",
+    rule: {
+      mode: "show_when",
+      key: "sys_run_state",
+      sourceType: "timeseries",
+      operator: "eq",
+      value: 0,
+    },
+  },
+];
+
+export const PIPE_COLOR_PRESETS: ReadonlyArray<{
+  id: string;
+  label: string;
+  dk?: TbDataKey;
+}> = [
+  { id: "original", label: "保持原色" },
+  {
+    id: "season_mode",
+    label: "冬夏冷热换色",
+    dk: {
+      name: "sys_mode",
+      label: "工况",
+      type: "timeseries",
+      decimals: 0,
+      valueMap: { "0": "制冷", "1": "制热" },
+      thresholds: [
+        { operator: "eq", value: 0, color: "#0ea5e9", blink: false },
+        { operator: "eq", value: 1, color: "#f97316", blink: false },
+      ],
+    },
+  },
+  {
+    id: "water_temp",
+    label: "水温冷暖换色",
+    dk: {
+      name: "outlet_water_temp_c",
+      label: "水温",
+      type: "timeseries",
+      units: "℃",
+      decimals: 1,
+      thresholds: [
+        { operator: "lte", value: 15, color: "#0ea5e9", blink: false },
+        { operator: "gte", value: 35, color: "#f97316", blink: false },
+      ],
+    },
+  },
+  {
+    id: "over_pressure",
+    label: "超压告警闪红",
+    dk: {
+      name: "supply_pressure",
+      label: "压力",
+      type: "timeseries",
+      units: "兆帕",
+      decimals: 2,
+      thresholds: [
+        { operator: "gte", value: 0.55, color: "#ef4444", blink: true },
+        { operator: "gte", value: 0.48, color: "#f59e0b", blink: false },
+      ],
+    },
+  },
+];
+
+const VISIBILITY_OP_LIST: ReadonlyArray<{
+  op: TbVisibilityRule["operator"];
+  symbol: string;
+}> = [
+  { op: "gte", symbol: "≥" },
+  { op: "gt", symbol: ">" },
+  { op: "eq", symbol: "=" },
+  { op: "ne", symbol: "≠" },
+  { op: "lte", symbol: "≤" },
+  { op: "lt", symbol: "<" },
+];
+
+function VisibilityRuleEditor({
+  rule,
+  metricOptions,
+  isCurrentlyVisible,
+  onChange,
+}: {
+  rule: TbVisibilityRule | undefined;
+  metricOptions: NgxSelectOption[];
+  isCurrentlyVisible: boolean;
+  onChange: (next: TbVisibilityRule | undefined) => void;
+}) {
+  return (
+    <div className={NGX_CARD_CLS}>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex items-center gap-2">
+          <strong className="text-[13px] font-semibold text-white">条件显隐规则</strong>
+          {rule ? (
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                isCurrentlyVisible
+                  ? "bg-emerald-500/18 text-emerald-300"
+                  : "bg-amber-500/18 text-amber-200"
+              }`}
+            >
+              {isCurrentlyVisible ? "当前显示" : "运行态隐藏"}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          {VISIBILITY_RULE_PRESETS.map((p) => {
+            const isActive =
+              (!rule && !p.rule) ||
+              (Boolean(rule) &&
+                Boolean(p.rule) &&
+                rule!.key === p.rule!.key &&
+                rule!.operator === p.rule!.operator &&
+                String(rule!.value) === String(p.rule!.value) &&
+                rule!.mode === p.rule!.mode);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onChange(p.rule ? { ...p.rule } : undefined)}
+                className={`h-[25px] cursor-pointer rounded-[6px] border px-2 text-[11px] font-semibold transition ${
+                  isActive
+                    ? "border-sky-400 bg-sky-500/25 text-white"
+                    : "border-[#283f5e] bg-[#0c1728] text-[#9fb5d1] hover:border-sky-400/50 hover:text-white"
+                }`}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {rule ? (
+        <div className="space-y-2 rounded-[9px] border border-[#223854] bg-[#091322] p-2.5">
+          <div className="grid grid-cols-2 gap-1 rounded-[8px] border border-[#233a57] bg-[#07101d] p-0.5 text-[12px]">
+            {([
+              ["show_when", "满足条件时显示"],
+              ["hide_when", "满足条件时隐藏"],
+            ] as const).map(([mKey, mLabel]) => (
+              <button
+                key={mKey}
+                type="button"
+                onClick={() => onChange({ ...rule, mode: mKey })}
+                className={`h-[28px] cursor-pointer rounded-[6px] font-semibold transition ${
+                  rule.mode === mKey
+                    ? "bg-sky-500/28 text-white"
+                    : "text-[#8ea8cb] hover:text-white"
+                }`}
+              >
+                {mLabel}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-[1fr_54px_76px] items-center gap-1.5">
+            <NgxSelect
+              value={rule.key}
+              options={metricOptions}
+              searchable
+              searchPlaceholder="搜索判定点位..."
+              onChange={(newKey) => {
+                if (!newKey) return;
+                const srcType: TbVisibilityRule["sourceType"] =
+                  newKey === "active_alarm_count" ? "alarm" : "timeseries";
+                onChange({ ...rule, key: newKey, sourceType: srcType });
+              }}
+            />
+            <select
+              aria-label="显隐比较条件"
+              value={rule.operator}
+              onChange={(e) =>
+                onChange({
+                  ...rule,
+                  operator: e.target.value as TbVisibilityRule["operator"],
+                })
+              }
+              className="h-[38px] w-full cursor-pointer rounded-[9px] border border-[#283d59] bg-[#0c1728] px-1 text-center font-mono text-[13px] font-bold text-sky-200 outline-none"
+            >
+              {VISIBILITY_OP_LIST.map((op) => (
+                <option key={op.op} value={op.op}>
+                  {op.symbol}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              aria-label="显隐目标值"
+              value={String(rule.value ?? "")}
+              onChange={(e) => {
+                const raw = e.target.value;
+                const numVal = Number(raw);
+                onChange({
+                  ...rule,
+                  value: raw.trim() !== "" && Number.isFinite(numVal) ? numVal : raw,
+                });
+              }}
+              className={NGX_INPUT_CLS}
+            />
+          </div>
+          <div className="text-[11.5px] text-[#7f99bb]">
+            注：编辑绑定时未满足条件的元素以半透明显示防丢失，预览或运行大屏时将彻底隐藏。
+          </div>
+        </div>
+      ) : (
+        <p className="text-[12px] text-[#88a1c3]">
+          常用于故障警示灯、检修铭牌等平时隐藏、满足条件时自动浮现的元素。
+        </p>
+      )}
+    </div>
+  );
+}
+
 export interface ElementBindingInspectorProps {
   object: SgueObject | undefined;
   tab: "data" | "action";
   onOpenAliasModal: () => void;
+  onOpenSummaryModal?: () => void;
   onSelectObjectId: (id: string) => void;
 }
 
@@ -377,6 +1270,7 @@ export function ElementDataAndActionTabs({
   object,
   tab,
   onOpenAliasModal,
+  onOpenSummaryModal,
   onSelectObjectId,
 }: ElementBindingInspectorProps) {
   const { store, setStatusMessage } = useStudio();
@@ -397,6 +1291,7 @@ export function ElementDataAndActionTabs({
   const [sites, setSites] = useState<TbSiteAsset[]>([]);
   const [devices, setDevices] = useState<TbSiteDevice[]>([]);
   const [assets, setAssets] = useState<TbScopedAsset[]>([]);
+  const [subGroupDevices, setSubGroupDevices] = useState<TbSiteDevice[] | null>(null);
   const [alarms, setAlarms] = useState<TbPlatformAlarm[]>([]);
   const [backendVars, setBackendVars] = useState<BackendVarOption[]>([...FALLBACK_BACKEND_VARS]);
   const [jumpScreens, setJumpScreens] = useState<JumpableScreenOption[]>([]);
@@ -404,14 +1299,22 @@ export function ElementDataAndActionTabs({
   const [previewState, setPreviewState] = useState<"running" | "idle" | "alarm">("running");
   const [activeSlotIdx, setActiveSlotIdx] = useState<number>(0);
   const [formatExpanded, setFormatExpanded] = useState<boolean>(false);
+  const [painterExpanded, setPainterExpanded] = useState<boolean>(false);
+  const [excludedPeerIds, setExcludedPeerIds] = useState<string[]>([]);
+  const [painterFeedback, setPainterFeedback] = useState<string | null>(null);
   const [listFilter, setListFilter] = useState<"pending" | "bound">("pending");
   const [targetSourceMode, setTargetSourceMode] = useState<TargetSourceTabMode>("entity");
+  const [entitySubKind, setEntitySubKind] = useState<EntitySubKind>("device");
+  const [subGroupFilterId, setSubGroupFilterId] = useState<string>("");
 
   const current = object ? symbolBindings[object.id] : undefined;
 
   useEffect(() => {
     setActiveSlotIdx(0);
     setFormatExpanded(false);
+    setPainterExpanded(false);
+    setExcludedPeerIds([]);
+    setPainterFeedback(null);
   }, [object?.id]);
 
   useEffect(() => {
@@ -421,7 +1324,32 @@ export function ElementDataAndActionTabs({
     const slotAid = sym?.dataKeys?.[activeSlotIdx]?.entityAliasId;
     const effectiveAid = tab === "data" && slotAid ? slotAid : sym?.targetDevice?.entityAliasId;
     setTargetSourceMode(inferTargetSourceTabMode(effectiveAid, aliases));
+    const singleType = effectiveAid ? aliases[effectiveAid]?.filter?.singleEntity?.entityType : undefined;
+    setEntitySubKind(singleType === "ASSET" ? "group" : "device");
   }, [object?.id, activeSlotIdx, tab]);
+
+  useEffect(() => {
+    setSubGroupFilterId("");
+    setSubGroupDevices(null);
+  }, [binding.siteId, binding.groupId, binding.viewType]);
+
+  useEffect(() => {
+    if (!subGroupFilterId) {
+      setSubGroupDevices(null);
+      return;
+    }
+    let cancelled = false;
+    void filterDevicesByGroup(auth, subGroupFilterId, devices)
+      .then((filtered) => {
+        if (!cancelled) setSubGroupDevices(filtered);
+      })
+      .catch(() => {
+        if (!cancelled) setSubGroupDevices(devices);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [auth, subGroupFilterId, devices]);
 
   useEffect(() => {
     let cancelled = false;
@@ -617,25 +1545,70 @@ export function ElementDataAndActionTabs({
     [aliasList],
   );
 
-  // 「实体」选项卡：纯粹展示当前锁定场站/分组下的真实物理设备与空间分区，点选即绑
-  const entityTargetOptions = useMemo<NgxSelectOption[]>(() => {
-    const opts: NgxSelectOption[] = [{ value: "", label: "请选择现场设备或分区..." }];
-    for (const dev of devices) {
+  const dimLabel = resolveScopeDimensionLabelCn(binding.viewType);
+  const childGroups = useMemo(
+    () => extractChildScopeGroups(assets, binding.siteId, binding.groupId),
+    [assets, binding.siteId, binding.groupId],
+  );
+  const hasChildGroups = childGroups.length > 0;
+
+  const subGroupFilterOptions = useMemo<NgxSelectOption[]>(
+    () => [
+      { value: "", label: `全部${dimLabel}（${devices.length}台设备）` },
+      ...childGroups.map((g) => ({
+        value: g.id,
+        label: g.label || g.name,
+      })),
+    ],
+    [dimLabel, devices.length, childGroups],
+  );
+
+  const displayedDevices = subGroupFilterId && subGroupDevices ? subGroupDevices : devices;
+
+  // 「实体 -> 设备」下拉：当没有子分项/子区域时，整个实体下拉纯粹只有现场设备！
+  const deviceTargetOptions = useMemo<NgxSelectOption[]>(() => {
+    const opts: NgxSelectOption[] = [
+      {
+        value: "",
+        label:
+          displayedDevices.length > 0
+            ? "请选择现场设备..."
+            : subGroupFilterId
+              ? `该${dimLabel}下暂无挂载设备`
+              : "当前范围暂无设备",
+      },
+    ];
+    for (const dev of displayedDevices) {
       opts.push({
         value: `dev:${dev.id}`,
         label: dev.label || dev.name,
         badge: translateDeviceTypeCn(dev.type).slice(0, 4) || "设备",
       });
     }
-    for (const ast of assets) {
+    return opts;
+  }, [displayedDevices, subGroupFilterId, dimLabel]);
+
+  // 「实体 -> 分区域/分项」下拉：仅在当前范围存在下属分区域/分项时提供切换选择
+  const groupAssetTargetOptions = useMemo<NgxSelectOption[]>(() => {
+    const opts: NgxSelectOption[] = [{ value: "", label: `请选择${dimLabel}...` }];
+    for (const ast of childGroups) {
       opts.push({
         value: `asset:${ast.id}`,
         label: ast.label || ast.name,
-        badge: "分区",
+        badge: dimLabel,
       });
     }
+    for (const rootAst of assets) {
+      if (!childGroups.some((c) => c.id === rootAst.id)) {
+        opts.push({
+          value: `asset:${rootAst.id}`,
+          label: rootAst.label || rootAst.name,
+          badge: "场站",
+        });
+      }
+    }
     return opts;
-  }, [devices, assets]);
+  }, [childGroups, assets, dimLabel]);
 
   // 「别名」选项卡：纯粹展示可跨画面复用或批量映射的实体别名（附带当前命中的具体设备徽标）
   const aliasTargetOptions = useMemo<NgxSelectOption[]>(() => {
@@ -783,15 +1756,26 @@ export function ElementDataAndActionTabs({
               type="button"
               onClick={handleOneClickAutoMatch}
               disabled={devices.length === 0 || store.project.objects.length === 0}
-              className="flex h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-emerald-400/50 bg-gradient-to-b from-emerald-500/25 to-teal-600/18 px-3 text-[13.5px] font-semibold text-emerald-100 transition hover:border-emerald-300 disabled:cursor-not-allowed disabled:opacity-45"
+              className="flex h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-emerald-400/50 bg-gradient-to-b from-emerald-500/25 to-teal-600/18 px-2.5 text-[13px] font-semibold text-emerald-100 transition hover:border-emerald-300 disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Sparkles size={17} className="shrink-0 text-emerald-300" />
               智能配对
             </button>
+            {onOpenSummaryModal ? (
+              <button
+                type="button"
+                onClick={onOpenSummaryModal}
+                className="flex h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-sky-400/45 bg-sky-500/14 px-2.5 text-[13px] font-semibold text-sky-100 transition hover:border-sky-300 hover:bg-sky-500/24"
+                title="打开绑定总表批量核对与行内快绑"
+              >
+                <EnergyGlyph name="audit-trail" size={17} className="shrink-0 text-sky-300" />
+                总表
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={onOpenAliasModal}
-              className="flex h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-[#2a4263] bg-[#0d192b] px-3 text-[13px] font-medium text-[#b9cde6] transition hover:border-sky-400/50 hover:text-white"
+              className="flex h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-[#2a4263] bg-[#0d192b] px-2.5 text-[13px] font-medium text-[#b9cde6] transition hover:border-sky-400/50 hover:text-white"
               title="高级别名管理"
             >
               <EnergyGlyph name="protocol-gateway" size={17} className="shrink-0 text-sky-400" />
@@ -1147,11 +2131,18 @@ export function ElementDataAndActionTabs({
       dataKeys.some((dk) => (dk.thresholds?.length ?? 0) > 0),
   );
 
-  // 计算某个槽位的实时值或示例值
+  // 计算某个槽位的实时值/示例值、状态文字映射（valueMap）及命中阈值变色状态
   const formatSlotPreviewNumber = (
     dk: TbDataKey,
     sampleFallback?: number,
-  ): { formatted: string; aliasTitle: string } => {
+  ): {
+    formatted: string;
+    aliasTitle: string;
+    thresholdColor?: string;
+    blink: boolean;
+    rawNum: number;
+    isMapped?: boolean;
+  } => {
     const slotEnt = dk.entityAliasId
       ? resolveTbTargetEntity({ type: "entity", entityAliasId: dk.entityAliasId }, entityAliases, candidates)
       : elementDefaultEntity;
@@ -1160,23 +2151,79 @@ export function ElementDataAndActionTabs({
     const bHit =
       backendVars.find((b) => b.key === dk.name) ??
       FALLBACK_BACKEND_VARS.find((f) => f.key === dk.name);
-    const rawNum =
-      liveVal !== undefined && Number.isFinite(Number(liveVal))
-        ? Number(liveVal)
-        : previewState === "idle" && (role === "device" || role === "pipe")
-          ? 0
-          : sampleFallback ?? bHit?.sample ?? 12.1;
-    const dec = dk.decimals ?? 1;
-    const formatted =
-      typeof liveVal === "string" && !Number.isFinite(Number(liveVal))
-        ? liveVal
-        : rawNum.toFixed(dec);
     const aliasTitle =
       (dk.entityAliasId ? entityAliases[dk.entityAliasId]?.alias : undefined) ||
       slotEnt?.label ||
       current?.targetDevice.label ||
       "待选设备";
-    return { formatted, aliasTitle };
+
+    // 若配置了离散状态文字映射（valueMap），优先展示翻译后的中文状态并联动预览切换（运行/停机/告警）
+    if (dk.valueMap && Object.keys(dk.valueMap).length > 0) {
+      const mapKeys = Object.keys(dk.valueMap);
+      let simRawKey =
+        liveVal !== undefined
+          ? typeof liveVal === "boolean"
+            ? liveVal
+              ? "1"
+              : "0"
+            : String(liveVal)
+          : "1" in dk.valueMap
+            ? "1"
+            : mapKeys[0]!;
+      if (previewState === "idle" && "0" in dk.valueMap) simRawKey = "0";
+      if (previewState === "alarm") {
+        const alarmRule = (dk.thresholds ?? []).find((r) => r.operator === "eq" && r.blink);
+        if (alarmRule !== undefined && String(alarmRule.value) in dk.valueMap) {
+          simRawKey = String(alarmRule.value);
+        } else if ("2" in dk.valueMap) {
+          simRawKey = "2";
+        }
+      }
+      const evalArg = Number.isFinite(Number(simRawKey)) ? Number(simRawKey) : simRawKey;
+      const thMapEval = evaluateThresholdRules(evalArg, dk.thresholds);
+      if (simRawKey in dk.valueMap) {
+        return {
+          formatted: dk.valueMap[simRawKey]!,
+          aliasTitle,
+          ...(thMapEval.color ? { thresholdColor: thMapEval.color } : {}),
+          blink: Boolean(thMapEval.blink),
+          rawNum: Number.isFinite(Number(simRawKey)) ? Number(simRawKey) : 0,
+          isMapped: true,
+        };
+      }
+    }
+
+    let rawNum =
+      liveVal !== undefined && Number.isFinite(Number(liveVal))
+        ? Number(liveVal)
+        : previewState === "idle" && (role === "device" || role === "pipe")
+          ? 0
+          : sampleFallback ?? bHit?.sample ?? 12.1;
+
+    // 当用户在所见即所得预览栏点击「告警」按钮且配置了阈值规则时，自动模拟触发最高级阈值变色效果
+    if (previewState === "alarm" && dk.thresholds && dk.thresholds.length > 0) {
+      const topRule = sortThresholdRulesForEval(dk.thresholds)[0];
+      const rv = Number(topRule?.value);
+      if (topRule && Number.isFinite(rv)) {
+        if (topRule.operator === "gt" || topRule.operator === "gte") rawNum = rv + 1.2;
+        else if (topRule.operator === "lt" || topRule.operator === "lte") rawNum = rv - 1.2;
+        else if (topRule.operator === "eq") rawNum = rv;
+      }
+    }
+
+    const thEval = evaluateThresholdRules(rawNum, dk.thresholds);
+    const dec = dk.decimals ?? 1;
+    const formatted =
+      typeof liveVal === "string" && !Number.isFinite(Number(liveVal)) && previewState !== "alarm"
+        ? liveVal
+        : rawNum.toFixed(dec);
+    return {
+      formatted,
+      aliasTitle,
+      ...(thEval.color ? { thresholdColor: thEval.color } : {}),
+      blink: Boolean(thEval.blink),
+      rawNum,
+    };
   };
 
   // 纯中文指标下拉列表（无英文 Key 视觉噪音，输入英文 Key 依然可通过 value 检索）
@@ -1301,8 +2348,20 @@ export function ElementDataAndActionTabs({
         ? "replace_text"
         : "hud_card";
 
-  const curThresholdVal = dataKeys[safeActiveIdx]?.thresholds?.[0]?.value;
-  const curThresholdId = curThresholdVal !== undefined ? String(curThresholdVal) : "none";
+  const sharedEntityScopeProps = {
+    deviceOptions: deviceTargetOptions,
+    groupAssetOptions: groupAssetTargetOptions,
+    aliasOptions: aliasTargetOptions,
+    hasChildGroups,
+    dimLabel,
+    entitySubKind,
+    onEntitySubKindChange: setEntitySubKind,
+    subGroupFilterId,
+    subGroupFilterOptions,
+    onSubGroupFilterChange: setSubGroupFilterId,
+    hasAliases: visibleAliases.length > 0,
+    onOpenAliasModal,
+  };
 
   const actObj: TbElementInteraction =
     (actionTriggerTab === "onClick"
@@ -1320,32 +2379,62 @@ export function ElementDataAndActionTabs({
     return "单击：无动作";
   })();
 
-  /* ---------------- 紧凑 1:1 局部预览栏（点哪个数字块就绑哪个） ---------------- */
+  /* ---------------- 紧凑 1:1 局部预览栏（点哪个数字块就绑哪个，实时预览阈值变色） ---------------- */
   const renderCompactLocalPreview = () => {
-    const showStateSwitch = role === "device" || role === "pipe" || role === "flow_anim";
-    const simAlarm = previewState === "alarm" && hasAlarmCap;
+    const hasAnyThresholds = previewSlots.some((s) => (s.dk.thresholds?.length ?? 0) > 0);
+    const showStateSwitch =
+      role === "device" || role === "pipe" || role === "flow_anim" || hasAnyThresholds;
+    const slotEvaluations = previewSlots.map(({ dk, sampleFallback }) =>
+      formatSlotPreviewNumber(dk, sampleFallback),
+    );
+    const topThHit =
+      slotEvaluations.find((e) => Boolean(e.thresholdColor) && e.blink) ??
+      slotEvaluations.find((e) => Boolean(e.thresholdColor));
+    const simAlarm = (previewState === "alarm" && hasAlarmCap) || Boolean(topThHit?.blink);
     const simIdle = previewState === "idle" && (hasRunStateCap || role === "pipe");
 
-    // 若是带 ui.text 的卡片，局部缩略图直接展示替换后的实时排版效果
+    // 若是带 ui.text 或 ui.svgMarkup 的组件，局部缩略图直接展示替换后的实时文字、矢量图标变色与阈值效果
     const previewCardObject: SgueObject =
-      "ui" in object && object.ui?.text && previewSlots.length > 0
+      "ui" in object && object.ui && (Boolean(object.ui.text) || Boolean(object.ui.svgMarkup)) && previewSlots.length > 0
         ? {
             ...object,
             ui: {
               ...object.ui,
-              text: replaceNumericSlotsInTemplate(
-                object.ui.text,
-                previewSlots.map(({ dk, sampleFallback }) => {
-                  const { formatted } = formatSlotPreviewNumber(dk, sampleFallback);
-                  const u = normalizeUnitCn(dk.units);
-                  return `${formatted}${u}`;
-                }),
-                previewSlots.length === 1 ? previewSlots[0]?.dk.label : undefined,
-              ),
+              ...(object.ui.text
+                ? {
+                    text:
+                      parsedTextSlots.length > 0
+                        ? replaceNumericSlotsInTemplate(
+                            object.ui.text,
+                            previewSlots.map(({ dk }, i) => {
+                              const evItem = slotEvaluations[i];
+                              const u = evItem?.isMapped ? "" : normalizeUnitCn(dk.units);
+                              return `${evItem?.formatted ?? "--"}${u}`;
+                            }),
+                            previewSlots.length === 1 ? previewSlots[0]?.dk.label : undefined,
+                          )
+                        : `${previewSlots[0]?.dk.label || object.ui.text.trim()} ${slotEvaluations[0]?.formatted ?? "--"}${slotEvaluations[0]?.isMapped ? "" : normalizeUnitCn(previewSlots[0]?.dk.units)}`,
+                    ...(topThHit?.thresholdColor
+                      ? {
+                          textColor: topThHit.thresholdColor,
+                          ...(object.ui.stroke && object.ui.stroke !== "transparent"
+                            ? { stroke: topThHit.thresholdColor }
+                            : {}),
+                        }
+                      : {}),
+                  }
+                : {}),
+              ...(object.ui.svgMarkup && topThHit?.thresholdColor
+                ? {
+                    svgUseOriginal: false,
+                    svgFillMode: "solid" as const,
+                    svgFillColor: topThHit.thresholdColor,
+                  }
+                : {}),
             },
           }
         : object;
-    const imgHref = "src" in previewCardObject ? uiRenderHref(previewCardObject) : "";
+    const imgHref = "src" in previewCardObject ? uiCanvasRenderHref(previewCardObject) : "";
 
     return (
       <div className="mb-3.5 overflow-hidden rounded-[12px] border border-sky-400/30 bg-[#07101d] shadow-[0_6px_20px_rgba(2,6,23,0.48)]">
@@ -1354,11 +2443,16 @@ export function ElementDataAndActionTabs({
           {showStateSwitch ? (
             <div className="flex items-center gap-1 rounded-lg bg-[#07101d] p-0.5 text-[11.5px]">
               {(
-                [
-                  ["running", "运行"],
-                  ["idle", "停机"],
-                  ["alarm", "告警"],
-                ] as const
+                role === "device" || role === "pipe" || role === "flow_anim"
+                  ? ([
+                      ["running", "运行"],
+                      ["idle", "停机"],
+                      ["alarm", "告警"],
+                    ] as const)
+                  : ([
+                      ["running", "实测"],
+                      ["alarm", "超限预览"],
+                    ] as const)
               ).map(([st, lbl]) => (
                 <button
                   key={st}
@@ -1392,10 +2486,21 @@ export function ElementDataAndActionTabs({
                 <div className="flex items-center justify-between text-[12.5px] text-[#c5d6ec]">
                   <strong className="font-semibold text-white">{object.name || "工艺管线"}</strong>
                   <span className="text-[11.5px] text-[#8ea8cb]">
-                    {simIdle ? "停机停流" : "开机流动"}
+                    {simIdle
+                      ? "停机停流"
+                      : topThHit?.thresholdColor
+                        ? `动态换色 (${slotEvaluations[0]?.formatted ?? "生效中"})`
+                        : "开机流动"}
                   </span>
                 </div>
-                <div className="relative h-3.5 w-full overflow-hidden rounded-full border border-sky-400/45 bg-[#0d223a]">
+                <div
+                  className="relative h-3.5 w-full overflow-hidden rounded-full border border-sky-400/45 bg-[#0d223a]"
+                  style={
+                    topThHit?.thresholdColor
+                      ? { borderColor: topThHit.thresholdColor }
+                      : undefined
+                  }
+                >
                   <div
                     className={`h-full w-full ${
                       simIdle ? "opacity-20" : "pipe-style-preview arrowline relative"
@@ -1403,9 +2508,16 @@ export function ElementDataAndActionTabs({
                     style={{
                       background: simIdle
                         ? "#334155"
-                        : object.style?.color
-                          ? `linear-gradient(90deg, ${object.style.color}, ${object.style.innerColor || "#fff"})`
-                          : undefined,
+                        : (() => {
+                            const dynHex = topThHit?.thresholdColor || current?.styleConfig?.accentColor;
+                            if (dynHex) {
+                              const pal = derivePipeDynamicPalette(dynHex);
+                              return `linear-gradient(90deg, ${pal.color}, ${pal.innerColor})`;
+                            }
+                            return object.style?.color
+                              ? `linear-gradient(90deg, ${object.style.color}, ${object.style.innerColor || "#fff"})`
+                              : undefined;
+                          })(),
                     }}
                   />
                 </div>
@@ -1413,6 +2525,11 @@ export function ElementDataAndActionTabs({
             ) : (
               <>
                 <div
+                  style={
+                    topThHit?.thresholdColor
+                      ? { borderColor: topThHit.thresholdColor }
+                      : undefined
+                  }
                   className={`relative grid h-[54px] w-[72px] shrink-0 place-items-center overflow-hidden rounded-[9px] border p-1 transition-all ${
                     simAlarm
                       ? "animate-pulse border-rose-400 bg-rose-950/40"
@@ -1430,7 +2547,7 @@ export function ElementDataAndActionTabs({
                   ) : object.kind === "text" ? (
                     <span
                       className="truncate px-1 text-[12px] font-bold"
-                      style={{ color: object.color || "#eafcff" }}
+                      style={{ color: topThHit?.thresholdColor || object.color || "#eafcff" }}
                     >
                       {object.content.slice(0, 6) || "文本"}
                     </span>
@@ -1454,11 +2571,11 @@ export function ElementDataAndActionTabs({
             )}
           </div>
 
-          {/* 数值槽位点击胶囊栏（单数字/多数字自适应） */}
+          {/* 数值槽位点击胶囊栏（单数字/多数字自适应 + 实时显示阈值命中颜色） */}
           {tab === "data" && previewSlots.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
-              {previewSlots.map(({ dk, isVirtual, sampleFallback }, idx) => {
-                const { formatted, aliasTitle } = formatSlotPreviewNumber(dk, sampleFallback);
+              {previewSlots.map(({ dk, isVirtual }, idx) => {
+                const ev = slotEvaluations[idx]!;
                 const unitTxt = normalizeUnitCn(dk.units);
                 const isSelected = safeActiveIdx === idx;
                 return (
@@ -1466,7 +2583,14 @@ export function ElementDataAndActionTabs({
                     key={`slot-${idx}`}
                     type="button"
                     onClick={() => setActiveSlotIdx(idx)}
+                    style={
+                      ev.thresholdColor
+                        ? { borderColor: ev.thresholdColor }
+                        : undefined
+                    }
                     className={`flex min-h-[42px] cursor-pointer flex-col justify-center rounded-[9px] border px-2.5 py-1 text-left transition-all ${
+                      ev.blink ? "animate-pulse " : ""
+                    }${
                       isSelected
                         ? "border-sky-400 bg-sky-500/22 shadow-[0_0_0_1px_rgba(56,189,248,0.3)]"
                         : isVirtual
@@ -1478,13 +2602,23 @@ export function ElementDataAndActionTabs({
                       <span className="max-w-[92px] truncate text-[12px] text-[#b8cce6]">
                         {dk.label || `数据${idx + 1}`}
                       </span>
-                      <span className="font-mono text-[14px] font-bold text-white">{formatted}</span>
-                      {unitTxt ? (
-                        <span className="text-[12px] font-semibold text-sky-300">{unitTxt}</span>
+                      <span
+                        className="font-mono text-[14px] font-bold text-white"
+                        style={ev.thresholdColor ? { color: ev.thresholdColor } : undefined}
+                      >
+                        {ev.formatted}
+                      </span>
+                      {unitTxt && !ev.isMapped ? (
+                        <span
+                          className="text-[12px] font-semibold text-sky-300"
+                          style={ev.thresholdColor ? { color: ev.thresholdColor } : undefined}
+                        >
+                          {unitTxt}
+                        </span>
                       ) : null}
                     </div>
                     <span className={`text-[10.5px] ${isVirtual ? "text-amber-300" : "text-cyan-300"}`}>
-                      {isVirtual ? "待绑定 · 点此选设备" : aliasTitle}
+                      {isVirtual ? "待绑定 · 点此选设备" : ev.aliasTitle}
                     </span>
                   </button>
                 );
@@ -1505,6 +2639,198 @@ export function ElementDataAndActionTabs({
       </div>
     );
   };
+
+  /* ---------------- 同类绑定格式刷卡片（一键套用指标、单位、多级阈值、启停与点击动作） ---------------- */
+  const peerCandidates = findPeerObjectsForFormatPainter({
+    sourceObject: object,
+    objects: store.project.objects,
+    devices,
+    existingSymbols: symbolBindings,
+  });
+
+  const renderFormatPainterCard = () => {
+    if (!current || peerCandidates.length === 0) return null;
+    const activePeerIds = peerCandidates
+      .map((p) => p.object.id)
+      .filter((id) => !excludedPeerIds.includes(id));
+    const thresholdTotal = (current.dataKeys ?? []).reduce(
+      (acc, dk) => acc + (dk.thresholds?.length ?? 0),
+      0,
+    );
+    const unboundPeersCount = peerCandidates.filter((p) => !p.alreadyBound).length;
+
+    const handleApplyPainter = () => {
+      if (activePeerIds.length === 0) return;
+      const res = applyBindingFormatPainter({
+        sourceObject: object,
+        sourceBinding: current,
+        peerObjectIds: activePeerIds,
+        objects: store.project.objects,
+        devices,
+        existingAliases: entityAliases,
+        existingSymbols: symbolBindings,
+      });
+      setBindingDocument({
+        schemaVersion: "tb-scada/1.0",
+        entityAliases: res.aliases,
+        symbolBindings: res.symbols,
+      });
+      const note =
+        res.matchedEntityCount > 0
+          ? `已套用到 ${res.appliedCount} 个同类元素，并自动配对 ${res.matchedEntityCount} 台现场设备`
+          : `已将指标、阈值与动作配置套用到 ${res.appliedCount} 个同类元素`;
+      setPainterFeedback(note);
+      setStatusMessage(note);
+    };
+
+    return (
+      <div className={NGX_CARD_CLS}>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Sparkles size={17} className="shrink-0 text-sky-300" />
+            <strong className="text-[13.5px] font-semibold text-white">同类绑定格式刷</strong>
+            <span className="rounded-full bg-sky-500/18 px-2 py-0.5 text-[11px] font-semibold text-sky-300">
+              同类 {peerCandidates.length}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPainterExpanded((v) => !v)}
+            className="inline-flex cursor-pointer items-center gap-1 text-[12px] font-medium text-sky-300 transition hover:text-white"
+          >
+            <span>{painterExpanded ? "收起列表" : "挑选目标"}</span>
+            <ChevronDown
+              size={15}
+              className={`shrink-0 transition-transform ${painterExpanded ? "rotate-180" : ""}`}
+            />
+          </button>
+        </div>
+
+        <p className="mb-2.5 text-[12px] leading-relaxed text-[#9ab1cf]">
+          将该元素的指标{thresholdTotal > 0 ? `、${thresholdTotal}级阈值变色` : ""}与交互动作一键复制到同类元素，并按编号自动匹配对应现场设备。
+        </p>
+
+        {painterExpanded ? (
+          <div className="mb-2.5 space-y-1.5 rounded-[9px] border border-[#223854] bg-[#081221] p-2.5">
+            <div className="mb-1.5 flex items-center justify-between text-[11.5px] text-[#8ea8cb]">
+              <span>已选 {activePeerIds.length} / {peerCandidates.length}</span>
+              <div className="flex items-center gap-2.5">
+                {unboundPeersCount > 0 && unboundPeersCount < peerCandidates.length ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExcludedPeerIds(
+                        peerCandidates.filter((p) => p.alreadyBound).map((p) => p.object.id),
+                      )
+                    }
+                    className="cursor-pointer text-amber-300 hover:underline"
+                  >
+                    仅勾未绑 ({unboundPeersCount})
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExcludedPeerIds(
+                      activePeerIds.length === peerCandidates.length
+                        ? peerCandidates.map((p) => p.object.id)
+                        : [],
+                    )
+                  }
+                  className="cursor-pointer text-sky-300 hover:underline"
+                >
+                  {activePeerIds.length === peerCandidates.length ? "全不选" : "全选"}
+                </button>
+              </div>
+            </div>
+            <div className="sgue-scroll max-h-44 space-y-1 overflow-y-auto pr-0.5">
+              {peerCandidates.map((peer) => {
+                const checked = !excludedPeerIds.includes(peer.object.id);
+                return (
+                  <label
+                    key={peer.object.id}
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded-[7px] border border-[#1d314b] bg-[#0c182a] px-2.5 py-1.5 text-[12px] transition hover:border-sky-400/45"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setExcludedPeerIds((prev) =>
+                            prev.includes(peer.object.id)
+                              ? prev.filter((id) => id !== peer.object.id)
+                              : [...prev, peer.object.id],
+                          )
+                        }
+                        className="h-3.5 w-3.5 shrink-0 accent-sky-400"
+                      />
+                      <span className="truncate font-medium text-[#e4effc]">
+                        {peer.displayTitle}
+                      </span>
+                    </span>
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-medium ${
+                        peer.matchedDevice
+                          ? "bg-emerald-500/16 text-emerald-300"
+                          : peer.alreadyBound
+                            ? "bg-sky-500/16 text-sky-300"
+                            : "bg-slate-700/60 text-slate-300"
+                      }`}
+                    >
+                      {peer.matchedDevice
+                        ? `→ ${(peer.matchedDevice.label || peer.matchedDevice.name).slice(0, 10)}`
+                        : peer.alreadyBound
+                          ? "保留原设备"
+                          : "共享当前设备"}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        <button
+          type="button"
+          disabled={activePeerIds.length === 0}
+          onClick={handleApplyPainter}
+          className="flex h-[38px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-sky-400/55 bg-gradient-to-b from-sky-500/28 to-blue-600/22 px-3 text-[13px] font-semibold text-white shadow-[0_2px_10px_rgba(14,165,233,0.18)] transition hover:border-sky-300 disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <Sparkles size={17} className="shrink-0 text-sky-200" />
+          一键套用到 {activePeerIds.length} 个同类元素
+        </button>
+
+        {painterFeedback ? (
+          <div className="mt-2 flex items-center gap-1.5 rounded-[8px] border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-1.5 text-[12px] text-emerald-200">
+            <Check size={15} className="shrink-0 text-emerald-300" />
+            <span className="truncate">{painterFeedback}</span>
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
+  const activeVisRule = current?.styleConfig?.visibilityRule;
+  const liveMainBucket = elementDefaultEntity?.id ? liveValues[elementDefaultEntity.id] : undefined;
+  const isCurrentlyVisibleByRule = evaluateVisibilityRule(activeVisRule, liveMainBucket);
+
+  const renderVisibilityCard = () => (
+    <VisibilityRuleEditor
+      rule={activeVisRule}
+      metricOptions={buildCleanMetricOptions(activeVisRule?.key || "", elementDefaultEntity?.id)}
+      isCurrentlyVisible={isCurrentlyVisibleByRule}
+      onChange={(nextRule) => {
+        const base = ensureSymbol();
+        upsertSymbol(object.id, {
+          ...base,
+          styleConfig: {
+            ...base.styleConfig,
+            visibilityRule: nextRule,
+          },
+        });
+      }}
+    />
+  );
 
   /* ---------------- 数据页：按图元角色提供最轻巧的傻瓜卡片 ---------------- */
   if (tab === "data") {
@@ -1533,20 +2859,17 @@ export function ElementDataAndActionTabs({
             ) : null}
 
             <TargetSourceField
+              {...sharedEntityScopeProps}
               label="跟随哪台设备启停水流"
               mode={targetSourceMode}
               onModeChange={setTargetSourceMode}
               entityValue={defaultSelectedEntityTarget}
               aliasValue={defaultSelectedAliasTarget}
-              entityOptions={entityTargetOptions}
-              aliasOptions={aliasTargetOptions}
-              hasAliases={visibleAliases.length > 0}
               entityPlaceholder={
                 connectedBoundLabels.length > 0
                   ? `自动跟随：${connectedBoundLabels[0]}`
                   : "选择控制该管线水流的设备..."
               }
-              onOpenAliasModal={onOpenAliasModal}
               onSelectValue={(val) => {
                 const picked = resolveSelectionToAliasId(val);
                 if (!picked) return;
@@ -1585,7 +2908,129 @@ export function ElementDataAndActionTabs({
                 />
               </div>
             ) : null}
+
+            {/* 工艺管线按运行模式 / 阈值动态换色（冬夏冷热自动换色、水温换色、超压闪红） */}
+            <div className="mt-3.5 space-y-2.5 border-t border-[#1e3350] pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="text-[13px] font-semibold text-white">管线工况 / 阈值动态换色</span>
+                <div className="flex flex-wrap items-center gap-1">
+                  {PIPE_COLOR_PRESETS.map((preset) => {
+                    const pipeDk0 = current?.dataKeys?.[0];
+                    const isHit =
+                      (!preset.dk && !pipeDk0) ||
+                      (Boolean(preset.dk) && pipeDk0?.name === preset.dk!.name);
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          if (!preset.dk) {
+                            if (!current) return;
+                            commitSymbol({
+                              dataKeys: [],
+                              styleConfig: { ...current.styleConfig, accentColor: undefined },
+                            });
+                            return;
+                          }
+                          const base = ensureSymbol();
+                          const nextDk: TbDataKey = {
+                            ...preset.dk,
+                            ...(base.targetDevice.entityAliasId
+                              ? { entityAliasId: base.targetDevice.entityAliasId }
+                              : {}),
+                            thresholds: preset.dk.thresholds?.map((t) => ({ ...t })),
+                            ...(preset.dk.valueMap ? { valueMap: { ...preset.dk.valueMap } } : {}),
+                          };
+                          upsertSymbol(object.id, {
+                            ...base,
+                            dataKeys: [nextDk],
+                            styleConfig: {
+                              ...base.styleConfig,
+                              displayMode: "pipe_flow",
+                              badgePosition: base.styleConfig?.badgePosition ?? "hidden",
+                            },
+                          });
+                        }}
+                        className={`h-[25px] cursor-pointer rounded-[6px] border px-2 text-[11px] font-semibold transition ${
+                          isHit
+                            ? "border-sky-400 bg-sky-500/25 text-white"
+                            : "border-[#283f5e] bg-[#0c1728] text-[#9fb5d1] hover:border-sky-400/50 hover:text-white"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {current?.dataKeys?.[0] ? (
+                <div className="space-y-2.5">
+                  <div className={NGX_LABEL_CLS}>
+                    <span>换色依据指标</span>
+                    <NgxSelect
+                      value={current.dataKeys[0].name}
+                      options={buildCleanMetricOptions(
+                        current.dataKeys[0].name,
+                        elementDefaultEntity?.id,
+                        "不按指标换色（恢复原色）",
+                      )}
+                      searchable
+                      searchPlaceholder="搜索工况或温度压力指标..."
+                      onChange={(newKey) => {
+                        if (!newKey || newKey === "__none__") {
+                          commitSymbol({ dataKeys: [] });
+                          return;
+                        }
+                        const hit = backendVars.find((b) => b.key === newKey);
+                        const cn = translateTelemetryKeyCn(newKey, hit?.cnName, hit?.defaultUnit);
+                        const unit = normalizeUnitCn(hit?.defaultUnit ?? cn.units);
+                        commitSlotAt(0, {
+                          name: newKey,
+                          label: hit?.shortLabel ?? deriveShortSlotLabel(cn.label),
+                          type: hit?.sourceType ?? "timeseries",
+                          units: unit,
+                          decimals: hit?.defaultDecimals ?? 1,
+                        });
+                      }}
+                    />
+                  </div>
+                  <ThresholdRulesEditor
+                    rules={current.dataKeys[0].thresholds}
+                    unit={current.dataKeys[0].units || ""}
+                    sampleValue={formatSlotPreviewNumber(current.dataKeys[0]).rawNum}
+                    onChange={(nextTh) => commitSlotAt(0, { thresholds: nextTh })}
+                  />
+                  <ValueMapEditor
+                    valueMap={current.dataKeys[0].valueMap}
+                    thresholds={current.dataKeys[0].thresholds}
+                    onChange={(patch) => commitSlotAt(0, patch)}
+                  />
+                  <div className="flex items-center justify-between rounded-[9px] border border-[#243b59] bg-[#091322] px-3 py-2">
+                    <span className="text-[12.5px] text-[#dce7f7]">管线中部同时悬浮显示数值胶囊</span>
+                    <CapabilitySwitch
+                      checked={current.styleConfig?.badgePosition !== "hidden"}
+                      onChange={(showPill) =>
+                        commitSymbol({
+                          styleConfig: {
+                            ...current.styleConfig,
+                            badgePosition: showPill ? "inside" : "hidden",
+                          },
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[12px] text-[#88a1c3]">
+                  支持一套图纸冬夏通用：如制冷自动变冰蓝、制热自动变暖橙，或超压告警变红闪烁。
+                </p>
+              )}
+            </div>
           </div>
+
+          {renderVisibilityCard()}
+          {renderFormatPainterCard()}
 
           {current ? (
             <button
@@ -1614,16 +3059,13 @@ export function ElementDataAndActionTabs({
               </div>
             ) : null}
             <TargetSourceField
+              {...sharedEntityScopeProps}
               label="指定跟随启停的设备"
               mode={targetSourceMode}
               onModeChange={setTargetSourceMode}
               entityValue={defaultSelectedEntityTarget}
               aliasValue={defaultSelectedAliasTarget}
-              entityOptions={entityTargetOptions}
-              aliasOptions={aliasTargetOptions}
-              hasAliases={visibleAliases.length > 0}
               entityPlaceholder="选择驱动动画播放的设备..."
-              onOpenAliasModal={onOpenAliasModal}
               onSelectValue={(val) => {
                 const picked = resolveSelectionToAliasId(val);
                 if (!picked) return;
@@ -1644,6 +3086,9 @@ export function ElementDataAndActionTabs({
               }}
             />
           </div>
+          {renderVisibilityCard()}
+          {renderFormatPainterCard()}
+
           {current ? (
             <button
               type="button"
@@ -1666,16 +3111,13 @@ export function ElementDataAndActionTabs({
 
           <div className={NGX_CARD_CLS}>
             <TargetSourceField
+              {...sharedEntityScopeProps}
               label="这代表现场哪台设备？"
               mode={targetSourceMode}
               onModeChange={setTargetSourceMode}
               entityValue={defaultSelectedEntityTarget}
               aliasValue={defaultSelectedAliasTarget}
-              entityOptions={entityTargetOptions}
-              aliasOptions={aliasTargetOptions}
-              hasAliases={visibleAliases.length > 0}
               entityPlaceholder="点此选择对应现场设备..."
-              onOpenAliasModal={onOpenAliasModal}
               onSelectValue={(val) => {
                 const picked = resolveSelectionToAliasId(val);
                 if (!picked) return;
@@ -1789,80 +3231,98 @@ export function ElementDataAndActionTabs({
             </div>
 
             {primaryDk ? (
-              <div className="mt-2.5">
-                <button
-                  type="button"
-                  onClick={() => setFormatExpanded((v) => !v)}
-                  className="flex w-full cursor-pointer items-center justify-between rounded-[8px] px-1 py-1.5 text-[12.5px] font-medium text-sky-300 transition hover:text-sky-200"
-                >
-                  <span>格式微调（简称 · 单位 · 小数位）</span>
-                  <ChevronDown
-                    size={16}
-                    className={`shrink-0 transition-transform ${formatExpanded ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {formatExpanded ? (
-                  <div className="mt-2 space-y-2.5 rounded-[10px] border border-[#223854] bg-[#091322] p-3">
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <label className="flex flex-col gap-1">
-                        <span className="text-[12px] text-[#9fb5d1]">指标简称</span>
-                        <input
-                          type="text"
-                          value={primaryDk.label ?? ""}
-                          onChange={(e) => commitSlotAt(safeActiveIdx, { label: e.target.value })}
-                          className={NGX_INPUT_CLS}
-                        />
-                      </label>
-                      <div className="flex flex-col gap-1">
-                        <span className="text-[12px] text-[#9fb5d1]">显示单位</span>
-                        <NgxSelect
-                          value={normalizeUnitCn(primaryDk.units)}
-                          options={UNIT_SELECT_OPTIONS}
-                          onChange={(val) => commitSlotAt(safeActiveIdx, { units: val })}
-                        />
+              <div className="mt-2.5 space-y-2.5">
+                <ThresholdRulesEditor
+                  rules={primaryDk.thresholds}
+                  unit={primaryDk.units || ""}
+                  sampleValue={formatSlotPreviewNumber(primaryDk).rawNum}
+                  onChange={(nextTh) => commitSlotAt(safeActiveIdx, { thresholds: nextTh })}
+                />
+                <ValueMapEditor
+                  valueMap={primaryDk.valueMap}
+                  thresholds={primaryDk.thresholds}
+                  onChange={(patch) => commitSlotAt(safeActiveIdx, patch)}
+                />
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setFormatExpanded((v) => !v)}
+                    className="flex w-full cursor-pointer items-center justify-between rounded-[8px] px-1 py-1.5 text-[12.5px] font-medium text-sky-300 transition hover:text-sky-200"
+                  >
+                    <span>格式微调（简称 · 单位 · 小数位）</span>
+                    <ChevronDown
+                      size={16}
+                      className={`shrink-0 transition-transform ${formatExpanded ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                  {formatExpanded ? (
+                    <div className="mt-2 space-y-2.5 rounded-[10px] border border-[#223854] bg-[#091322] p-3">
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <label className="flex flex-col gap-1">
+                          <span className="text-[12px] text-[#9fb5d1]">指标简称</span>
+                          <input
+                            type="text"
+                            value={primaryDk.label ?? ""}
+                            onChange={(e) => commitSlotAt(safeActiveIdx, { label: e.target.value })}
+                            className={NGX_INPUT_CLS}
+                          />
+                        </label>
+                        <div className="flex flex-col gap-1">
+                          <span className="text-[12px] text-[#9fb5d1]">显示单位（支持搜索或自定义）</span>
+                          <NgxSelect
+                            value={normalizeUnitCn(primaryDk.units)}
+                            options={buildUnitOptionsWithCurrent(primaryDk.units)}
+                            searchable
+                            searchPlaceholder="搜索常用单位..."
+                            onChange={(val) => commitSlotAt(safeActiveIdx, { units: val })}
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {DECIMALS_PILLS.map((dp) => (
+                          <button
+                            key={dp.value}
+                            type="button"
+                            onClick={() => commitSlotAt(safeActiveIdx, { decimals: dp.value })}
+                            className={`h-[34px] cursor-pointer rounded-[8px] border text-[12px] font-semibold transition ${
+                              (primaryDk.decimals ?? 1) === dp.value
+                                ? "border-sky-400 bg-sky-500/25 text-white"
+                                : "border-[#283f5e] bg-[#0c1728] text-[#9fb5d1]"
+                            }`}
+                          >
+                            {dp.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {DISPLAY_STYLE_PILLS.slice(0, 2).map((st) => (
+                          <button
+                            key={st.value}
+                            type="button"
+                            onClick={() =>
+                              commitSymbol({
+                                styleConfig: { ...current?.styleConfig, displayMode: st.value },
+                              })
+                            }
+                            className={`h-[34px] cursor-pointer rounded-[8px] border text-[12px] font-semibold transition ${
+                              curDisplayMode === st.value
+                                ? "border-sky-400 bg-sky-500/25 text-white"
+                                : "border-[#283f5e] bg-[#0c1728] text-[#9fb5d1]"
+                            }`}
+                          >
+                            {st.label}
+                          </button>
+                        ))}
                       </div>
                     </div>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {DECIMALS_PILLS.map((dp) => (
-                        <button
-                          key={dp.value}
-                          type="button"
-                          onClick={() => commitSlotAt(safeActiveIdx, { decimals: dp.value })}
-                          className={`h-[34px] cursor-pointer rounded-[8px] border text-[12px] font-semibold transition ${
-                            (primaryDk.decimals ?? 1) === dp.value
-                              ? "border-sky-400 bg-sky-500/25 text-white"
-                              : "border-[#283f5e] bg-[#0c1728] text-[#9fb5d1]"
-                          }`}
-                        >
-                          {dp.label}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {DISPLAY_STYLE_PILLS.slice(0, 2).map((st) => (
-                        <button
-                          key={st.value}
-                          type="button"
-                          onClick={() =>
-                            commitSymbol({
-                              styleConfig: { ...current?.styleConfig, displayMode: st.value },
-                            })
-                          }
-                          className={`h-[34px] cursor-pointer rounded-[8px] border text-[12px] font-semibold transition ${
-                            curDisplayMode === st.value
-                              ? "border-sky-400 bg-sky-500/25 text-white"
-                              : "border-[#283f5e] bg-[#0c1728] text-[#9fb5d1]"
-                          }`}
-                        >
-                          {st.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
+                  ) : null}
+                </div>
               </div>
             ) : null}
           </div>
+
+          {renderVisibilityCard()}
+          {renderFormatPainterCard()}
 
           {current ? (
             <button
@@ -1924,16 +3384,13 @@ export function ElementDataAndActionTabs({
           </div>
 
           <TargetSourceField
+            {...sharedEntityScopeProps}
             label="1. 选择关联设备"
             mode={targetSourceMode}
             onModeChange={setTargetSourceMode}
             entityValue={activeSlotEntityTargetValue}
             aliasValue={activeSlotAliasTargetValue}
-            entityOptions={entityTargetOptions}
-            aliasOptions={aliasTargetOptions}
-            hasAliases={visibleAliases.length > 0}
             entityPlaceholder="选择数据所属现场设备..."
-            onOpenAliasModal={onOpenAliasModal}
             onSelectValue={(val) => {
               const picked = resolveSelectionToAliasId(val);
               if (!picked) return;
@@ -1982,8 +3439,25 @@ export function ElementDataAndActionTabs({
             />
           </div>
 
+          {/* 3. 多级阈值变色与状态文字映射（一键预设，也可自定义条件与状态词） */}
+          <div className="mt-2 space-y-2.5">
+            <ThresholdRulesEditor
+              rules={slotItem.dk.thresholds}
+              unit={slotItem.dk.units || ""}
+              sampleValue={parsedTextSlots[safeActiveIdx]?.sampleNum}
+              onChange={(nextTh) => commitSlotAt(safeActiveIdx, { thresholds: nextTh })}
+            />
+            {role !== "level_anim" ? (
+              <ValueMapEditor
+                valueMap={slotItem.dk.valueMap}
+                thresholds={slotItem.dk.thresholds}
+                onChange={(patch) => commitSlotAt(safeActiveIdx, patch)}
+              />
+            ) : null}
+          </div>
+
           {/* 默认折叠的格式微调抽屉，保持主面板极简轻巧 */}
-          <div className="mt-1 border-t border-[#1e3350] pt-2">
+          <div className="mt-2 border-t border-[#1e3350] pt-2">
             <button
               type="button"
               onClick={() => setFormatExpanded((v) => !v)}
@@ -2001,7 +3475,7 @@ export function ElementDataAndActionTabs({
 
             {formatExpanded ? (
               <div className="mt-2 space-y-3 rounded-[10px] border border-[#223854] bg-[#091322] p-3">
-                <div className="grid grid-cols-[1.2fr_1fr] gap-2.5">
+                <div className="grid grid-cols-[1.1fr_1fr] gap-2.5">
                   <label className="flex flex-col gap-1">
                     <span className="text-[12px] text-[#9fb5d1]">前缀文字</span>
                     <input
@@ -2013,14 +3487,27 @@ export function ElementDataAndActionTabs({
                     />
                   </label>
                   <div className="flex flex-col gap-1">
-                    <span className="text-[12px] text-[#9fb5d1]">显示单位</span>
+                    <span className="text-[12px] text-[#9fb5d1]">常用单位</span>
                     <NgxSelect
                       value={normalizeUnitCn(slotItem.dk.units)}
-                      options={UNIT_SELECT_OPTIONS}
+                      options={buildUnitOptionsWithCurrent(slotItem.dk.units)}
+                      searchable
+                      searchPlaceholder="搜索单位..."
                       onChange={(val) => commitSlotAt(safeActiveIdx, { units: val })}
                     />
                   </div>
                 </div>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-[12px] text-[#9fb5d1]">自定义单位（任意输入，如 Nm³/h、mg/L、元/度）</span>
+                  <input
+                    type="text"
+                    value={slotItem.dk.units ?? ""}
+                    placeholder="可直接输入任意单位，留空为无单位"
+                    onChange={(e) => commitSlotAt(safeActiveIdx, { units: e.target.value })}
+                    className={NGX_INPUT_CLS}
+                  />
+                </label>
 
                 <div>
                   <div className="mb-1.5 text-[12px] text-[#9fb5d1]">保留小数位</div>
@@ -2042,41 +3529,38 @@ export function ElementDataAndActionTabs({
                   </div>
                 </div>
 
-                <div>
-                  <div className="mb-1.5 text-[12px] text-[#9fb5d1]">超限变红提醒</div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {ALARM_THRESHOLD_PILLS.map((tp) => (
-                      <button
-                        key={tp.id}
-                        type="button"
-                        onClick={() => {
-                          if (tp.value === undefined) {
-                            const cleaned = { ...slotItem.dk };
-                            delete cleaned.thresholds;
-                            commitSlotAt(safeActiveIdx, { thresholds: undefined });
-                          } else {
-                            commitSlotAt(safeActiveIdx, {
-                              thresholds: [
-                                { operator: "gte", value: tp.value, color: "#ef4444", blink: true },
-                              ],
-                            });
+                {role !== "level_anim" && object.kind !== "text" ? (
+                  <div>
+                    <div className="mb-1.5 text-[12px] text-[#9fb5d1]">画布呈现方式</div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {DISPLAY_STYLE_PILLS.map((st) => (
+                        <button
+                          key={st.value}
+                          type="button"
+                          onClick={() =>
+                            commitSymbol({
+                              styleConfig: { ...current?.styleConfig, displayMode: st.value },
+                            })
                           }
-                        }}
-                        className={`h-[34px] cursor-pointer rounded-[8px] border px-2 text-[12px] font-medium transition ${
-                          curThresholdId === tp.id
-                            ? "border-rose-400 bg-rose-500/22 font-semibold text-rose-100"
-                            : "border-[#283f5e] bg-[#0c1728] text-[#9fb5d1]"
-                        }`}
-                      >
-                        {tp.label}
-                      </button>
-                    ))}
+                          className={`h-[34px] cursor-pointer rounded-[8px] border text-[12px] font-semibold transition ${
+                            curDisplayMode === st.value
+                              ? "border-sky-400 bg-sky-500/25 text-white"
+                              : "border-[#283f5e] bg-[#0c1728] text-[#9fb5d1]"
+                          }`}
+                        >
+                          {st.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                ) : null}
               </div>
             ) : null}
           </div>
         </div>
+
+        {renderVisibilityCard()}
+        {renderFormatPainterCard()}
 
         {current ? (
           <button
@@ -2159,16 +3643,13 @@ export function ElementDataAndActionTabs({
       {curActionKind !== "jump" && curActionKind !== "none" ? (
         <div className={NGX_CARD_CLS}>
           <TargetSourceField
+            {...sharedEntityScopeProps}
             label="控制目标设备"
             mode={targetSourceMode}
             onModeChange={setTargetSourceMode}
             entityValue={defaultSelectedEntityTarget}
             aliasValue={defaultSelectedAliasTarget}
-            entityOptions={entityTargetOptions}
-            aliasOptions={aliasTargetOptions}
-            hasAliases={visibleAliases.length > 0}
             entityPlaceholder="选择受控现场设备..."
-            onOpenAliasModal={onOpenAliasModal}
             onSelectValue={(val) => {
               const picked = resolveSelectionToAliasId(val);
               if (!picked) return;

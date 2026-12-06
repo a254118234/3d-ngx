@@ -21,6 +21,7 @@ import { parseScreenTrail, serializeScreenTrail } from "@/utils/screenTrail";
 
 import { is2dCanvasDesignEnabled } from "../api/platform";
 import { useHmiBindingStore } from "../stores/binding.store";
+import { BindingSummaryTableModal } from "./BindingSummaryTableModal";
 import { CanvasShell } from "./CanvasShell";
 import { EntityAliasManagerModal } from "./EntityAliasManagerModal";
 import { SgueExportHost } from "./ExportMenu";
@@ -28,6 +29,7 @@ import {
   HmiBootTransitionOverlay,
   resolveCachedHmiScreenTitle,
 } from "./HmiBootTransitionOverlay";
+import { HmiHealthCheckModal } from "./HmiHealthCheckModal";
 import { HmiRuntimeActionHost } from "./HmiRuntimeActionHost";
 import { InspectorPanel } from "./InspectorPanel";
 import { LayerLibrary } from "./LayerLibrary";
@@ -82,10 +84,14 @@ function Workspace({
   runtimeOnly,
   designEnabled,
   onOpenAliasModal,
+  onOpenSummaryModal,
+  requestedTab,
 }: {
   runtimeOnly: boolean;
   designEnabled: boolean;
   onOpenAliasModal: () => void;
+  onOpenSummaryModal: () => void;
+  requestedTab?: { tab: "style" | "data" | "action"; seq: number } | null;
 }) {
   const { libraryOpen, inspectorOpen, setInspectorOpen, setStatusMessage, tool, setTool } =
     useStudio();
@@ -118,6 +124,8 @@ function Workspace({
                     onExport={(key) => void run(key)}
                     designEnabled={designEnabled}
                     onOpenAliasModal={onOpenAliasModal}
+                    onOpenSummaryModal={onOpenSummaryModal}
+                    requestedTab={requestedTab}
                   />
                 ) : (
                   <aside className="panel inspector-panel is-collapsed flex h-full flex-col overflow-hidden border-l border-sgue-line-2 bg-sgue-panel px-1.5">
@@ -307,6 +315,12 @@ function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
     return () => window.clearTimeout(t);
   }, [hmiId]);
   const [aliasModalOpen, setAliasModalOpen] = useState(false);
+  const [summaryModalOpen, setSummaryModalOpen] = useState(false);
+  const [healthModalOpen, setHealthModalOpen] = useState(false);
+  const [requestedTab, setRequestedTab] = useState<{
+    tab: "style" | "data" | "action";
+    seq: number;
+  } | null>(null);
   const clearedForRouteRef = useRef<string | null>(null);
 
   const setBinding = useHmiBindingStore((s) => s.setBinding);
@@ -374,6 +388,53 @@ function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
     };
   }, []);
 
+  // 数据绑定模式下放行 Cmd/Ctrl+Z 撤销与 Cmd/Ctrl+Shift+Z / Ctrl+Y 重做（输入框内保留浏览器原生撤销）
+  useEffect(() => {
+    if (runtimeOnly || designEnabled) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (!(ev.metaKey || ev.ctrlKey) || ev.altKey) return;
+      const target = ev.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const key = ev.key.toLowerCase();
+      if (key === "z" && !ev.shiftKey) {
+        const done = useHmiBindingStore.getState().undoBinding();
+        if (done) {
+          ev.preventDefault();
+          setStatusMessage("已撤销上一步数据绑定改动");
+        }
+      } else if ((key === "z" && ev.shiftKey) || (key === "y" && !ev.shiftKey)) {
+        const done = useHmiBindingStore.getState().redoBinding();
+        if (done) {
+          ev.preventDefault();
+          setStatusMessage("已重做数据绑定改动");
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [runtimeOnly, designEnabled, setStatusMessage]);
+
+  // 存在未保存绑定改动时防止误关标签页丢失
+  useEffect(() => {
+    if (runtimeOnly) return;
+    const onBeforeUnload = (ev: BeforeUnloadEvent) => {
+      if (useHmiBindingStore.getState().dirty) {
+        ev.preventDefault();
+        ev.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [runtimeOnly]);
+
   const draft = useDraftPersistence({
     project: store.project,
     applyProject: (project) => {
@@ -402,6 +463,8 @@ function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
             draftStatus={draft.status}
             designEnabled={designEnabled}
             onOpenAliasModal={() => setAliasModalOpen(true)}
+            onOpenSummaryModal={() => setSummaryModalOpen(true)}
+            onOpenHealthModal={() => setHealthModalOpen(true)}
           />
           {designEnabled ? <StudioToolbar /> : null}
           {!hmiId && draft.offer ? (
@@ -414,6 +477,8 @@ function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
         runtimeOnly={runtimeOnly}
         designEnabled={designEnabled}
         onOpenAliasModal={() => setAliasModalOpen(true)}
+        onOpenSummaryModal={() => setSummaryModalOpen(true)}
+        requestedTab={requestedTab}
       />
 
       {!runtimeOnly ? <StudioStatus /> : null}
@@ -421,6 +486,16 @@ function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
       <EntityAliasManagerModal
         open={aliasModalOpen}
         onClose={() => setAliasModalOpen(false)}
+      />
+      <BindingSummaryTableModal
+        open={summaryModalOpen}
+        onClose={() => setSummaryModalOpen(false)}
+        onLocateObject={() => setRequestedTab({ tab: "data", seq: Date.now() })}
+      />
+      <HmiHealthCheckModal
+        open={healthModalOpen}
+        onClose={() => setHealthModalOpen(false)}
+        onLocateIssue={(_objId, tab) => setRequestedTab({ tab, seq: Date.now() })}
       />
       <HmiRuntimeActionHost />
     </main>

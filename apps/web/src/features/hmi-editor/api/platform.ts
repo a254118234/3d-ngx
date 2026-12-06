@@ -362,6 +362,36 @@ export interface TbScopedAsset {
   entityType: "ASSET";
 }
 
+/** 按业务维度返回子资产分组的直观中文统称（场站 -> 分项 / 分区域 -> 设备）。 */
+export function resolveScopeDimensionLabelCn(viewType?: string): string {
+  if (viewType === "item") return "分项";
+  if (viewType === "area") return "分区域";
+  if (viewType === "space") return "子区域";
+  return "分区域";
+}
+
+/**
+ * 从当前范围资产清单中提取真正的下属「子分项 / 子区域」（剔除锁定的场站根节点与当前分组自身）。
+ * 若返回空数组，说明大屏已锁定到最末级分组，直选「实体」时下拉框直接呈现现场设备，无需多一层切换。
+ */
+export function extractChildScopeGroups(
+  assets: readonly TbScopedAsset[],
+  siteId: string,
+  groupId?: string,
+  resolvedSiteId?: string,
+): TbScopedAsset[] {
+  const excludedIds = new Set(
+    [siteId, groupId, resolvedSiteId].map((x) => (x || "").trim()).filter(Boolean),
+  );
+  return assets.filter(
+    (a) =>
+      Boolean(a.id) &&
+      !excludedIds.has(a.id) &&
+      a.type !== "场站资产" &&
+      a.name !== "当前分组",
+  );
+}
+
 /** 按大屏创建时选定的「场站 + 具体分组」严格拉取该范围内的资产列表（含该分组/场站资产及子资产）。 */
 export async function fetchScopedPlatformAssets(
   auth: AuthHeadersConfig,

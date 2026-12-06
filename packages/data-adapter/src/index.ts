@@ -456,6 +456,7 @@ export type {
   TbSetValueSettings,
   TbScadaBehaviorConfig,
   TbValueThresholdRule,
+  TbVisibilityRule,
   TbElementDisplayMode,
   TbElementStyleBinding,
   TbElementActionType,

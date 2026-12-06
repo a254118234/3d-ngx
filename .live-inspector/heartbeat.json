@@ -1,28 +1,28 @@
 {
   "surface": "2d-hmi",
-  "topUrl": "http://localhost:5173/studio/hmi/hmi-tianjiao-heatpump-2d",
-  "pathname": "/studio/hmi/hmi-tianjiao-heatpump-2d",
+  "topUrl": "http://localhost:5173/studio/hmi/030ab280-f126-11f1-8347-5f38497ea076",
+  "pathname": "/studio/hmi/030ab280-f126-11f1-8347-5f38497ea076",
   "isRuntimeMode": false,
   "canvasRect": {
     "x": 0,
     "y": 62,
-    "w": 2102,
+    "w": 1990,
     "h": 1197
   },
   "svgRect": {
     "x": 22,
     "y": 123,
-    "w": 2058,
+    "w": 1946,
     "h": 1114
   },
   "inspectorRect": {
-    "x": 2102,
+    "x": 1990,
     "y": 62,
-    "w": 368,
+    "w": 480,
     "h": 1197
   },
   "railRect": null,
   "svgObjectCount": 64,
   "hasLaunchpad": false,
-  "receivedAt": 1796485933355
+  "receivedAt": 1796543935354
 }

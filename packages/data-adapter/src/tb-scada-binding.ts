@@ -173,6 +173,16 @@ export type TbElementDisplayMode =
   | "pipe_flow"
   | "status_only";
 
+export interface TbVisibilityRule {
+  /** "show_when": 仅当满足条件时显示（如故障警示牌平时隐藏）；"hide_when": 满足条件时隐藏 */
+  mode: "show_when" | "hide_when";
+  /** 判定的遥测/属性/告警统计键（如 active_alarm_count / sys_run_state / sys_mode） */
+  key: string;
+  sourceType?: "timeseries" | "attribute" | "alarm";
+  operator: "eq" | "ne" | "gt" | "gte" | "lt" | "lte";
+  value: string | number | boolean;
+}
+
 export interface TbElementStyleBinding {
   displayMode?: TbElementDisplayMode;
   badgePosition?: "top" | "bottom" | "inside" | "right" | "hidden";
@@ -181,6 +191,8 @@ export interface TbElementStyleBinding {
   blinkOnAlarm?: boolean;
   stopFlowWhenIdle?: boolean;
   hideWhenIdle?: boolean;
+  /** 元素条件显隐规则（运行态按条件显示/隐藏，编辑绑定态半透明防丢失） */
+  visibilityRule?: TbVisibilityRule;
 }
 
 export type TbElementActionType =
