@@ -33,6 +33,7 @@ import { HmiHealthCheckModal } from "./HmiHealthCheckModal";
 import { HmiRuntimeActionHost } from "./HmiRuntimeActionHost";
 import { InspectorPanel } from "./InspectorPanel";
 import { LayerLibrary } from "./LayerLibrary";
+import { findNextUnboundObjectId } from "./lightweightBindingHelper";
 import { PlatformLibrary } from "./PlatformLibrary";
 import { ProcessLibrary } from "./ProcessLibrary";
 import { ProjectLibrary } from "./ProjectLibrary";
@@ -116,7 +117,11 @@ function Workspace({
           <>
             {!runtimeOnly && designEnabled ? <StudioRail /> : null}
             <LibraryPanel run={run} forceHidden={runtimeOnly || !designEnabled} />
-            <CanvasShell runtimeOnly={runtimeOnly} designEnabled={designEnabled} />
+            <CanvasShell
+              runtimeOnly={runtimeOnly}
+              designEnabled={designEnabled}
+              onOpenSummaryModal={onOpenSummaryModal}
+            />
             {!runtimeOnly ? (
               <div className="sgue-inspector min-h-0">
                 {inspectorOpen ? (
@@ -301,7 +306,7 @@ function RuntimeFloatingHud() {
 }
 
 function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
-  const { store, setStatusMessage } = useStudio();
+  const { store, setStatusMessage, setInspectorOpen } = useStudio();
   const { hmiId } = useParams<{ hmiId?: string }>();
   const screenBooting = useHmiBindingStore((s) => s.screenBooting);
   const setScreenBooting = useHmiBindingStore((s) => s.setScreenBooting);
@@ -388,11 +393,10 @@ function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
     };
   }, []);
 
-  // 数据绑定模式下放行 Cmd/Ctrl+Z 撤销与 Cmd/Ctrl+Shift+Z / Ctrl+Y 重做（输入框内保留浏览器原生撤销）
+  // 数据绑定模式下放行 Cmd/Ctrl+Z 撤销、重做及 Tab 键定位下一个待绑元素（输入框内不拦截）
   useEffect(() => {
     if (runtimeOnly || designEnabled) return;
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (!(ev.metaKey || ev.ctrlKey) || ev.altKey) return;
       const target = ev.target as HTMLElement | null;
       if (
         target &&
@@ -403,6 +407,33 @@ function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
       ) {
         return;
       }
+      // Tab 键：在未打开弹窗时顺次定位画布上下一个待绑定图元
+      if (
+        ev.key === "Tab" &&
+        !ev.metaKey &&
+        !ev.ctrlKey &&
+        !ev.altKey &&
+        !aliasModalOpen &&
+        !summaryModalOpen &&
+        !healthModalOpen
+      ) {
+        const nextId = findNextUnboundObjectId(
+          store.project.objects,
+          useHmiBindingStore.getState().symbolBindings,
+          store.primaryId,
+        );
+        if (nextId) {
+          ev.preventDefault();
+          store.select([nextId]);
+          store.setPrimary(nextId);
+          setInspectorOpen(true);
+          useHmiBindingStore.getState().triggerFocusPulse(nextId);
+          const hitObj = store.project.objects.find((o) => o.id === nextId);
+          setStatusMessage(`已定位下一个待绑元素：「${hitObj?.name || nextId}」`);
+        }
+        return;
+      }
+      if (!(ev.metaKey || ev.ctrlKey) || ev.altKey) return;
       const key = ev.key.toLowerCase();
       if (key === "z" && !ev.shiftKey) {
         const done = useHmiBindingStore.getState().undoBinding();
@@ -420,7 +451,16 @@ function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [runtimeOnly, designEnabled, setStatusMessage]);
+  }, [
+    runtimeOnly,
+    designEnabled,
+    aliasModalOpen,
+    summaryModalOpen,
+    healthModalOpen,
+    store,
+    setInspectorOpen,
+    setStatusMessage,
+  ]);
 
   // 存在未保存绑定改动时防止误关标签页丢失
   useEffect(() => {
@@ -464,7 +504,7 @@ function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
             designEnabled={designEnabled}
             onOpenAliasModal={() => setAliasModalOpen(true)}
             onOpenSummaryModal={() => setSummaryModalOpen(true)}
-            onOpenHealthModal={() => setHealthModalOpen(true)}
+            onOpenHealthModal={() => setSummaryModalOpen(true)}
           />
           {designEnabled ? <StudioToolbar /> : null}
           {!hmiId && draft.offer ? (

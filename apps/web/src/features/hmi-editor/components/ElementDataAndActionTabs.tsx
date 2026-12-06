@@ -35,6 +35,7 @@ import { useStudioBusStore } from "@/stores/useStudioBusStore";
 import {
   ALARM_SEVERITY_CN,
   extractChildScopeGroups,
+  fetchEntitiesLatestSnapshot,
   fetchEntityAvailableDataKeys,
   fetchMetricsDictionaryEntries,
   fetchPlatformSites,
@@ -63,10 +64,13 @@ import {
 } from "./useHmiLiveTelemetry";
 import {
   applyBindingFormatPainter,
+  applyGroupQuickBind,
   autoMatchProjectBindings,
   classifyHmiObjectRole,
   extractNumericSlotsFromText,
   findConnectedDeviceIdsForPipe,
+  findNearestBoundDeviceForObject,
+  findNextUnboundObjectId,
   findPeerObjectsForFormatPainter,
   findUnderlyingDeviceIdForAnimation,
   isPrimaryBindableTarget,
@@ -253,16 +257,14 @@ export function buildSmartThresholdPresets(
 type SimpleActionKind = "drawer" | "jump" | "switch" | "setpoint" | "none";
 
 const ACTION_CARDS: ReadonlyArray<{
-  kind: SimpleActionKind;
+  kind: "drawer" | "jump" | "switch";
   title: string;
   desc: string;
   glyph: string;
 }> = [
-  { kind: "drawer", title: "打开设备控台", desc: "查看实时参数与启停面板", glyph: "scada" },
-  { kind: "jump", title: "跳转关联大屏", desc: "切换至其他三维或二维画面", glyph: "network-topology" },
-  { kind: "switch", title: "远程启停控制", desc: "下发开机、停机或启停切换", glyph: "power" },
-  { kind: "setpoint", title: "弹窗调节参数", desc: "设定目标温度、频率或开度", glyph: "temperature" },
-  { kind: "none", title: "无动作", desc: "仅做画面展示，点击不响应", glyph: "ban" },
+  { kind: "drawer", title: "查看该设备详情", desc: "点击弹出实时参数、趋势与告警抽屉", glyph: "scada" },
+  { kind: "jump", title: "跳转到其他画面", desc: "切换至同场站三维实景或二维组态", glyph: "network-topology" },
+  { kind: "switch", title: "远程开关机 / 调参", desc: "远程启停、复位故障或设定温度/频率", glyph: "power" },
 ];
 
 const SWITCH_SUB_MODES: ReadonlyArray<{
@@ -292,13 +294,6 @@ const SETPOINT_PRESETS: ReadonlyArray<{
   { id: "valve", label: "阀门开度 (0~100%)", promptLabel: "电动阀门目标开度", promptUnit: "%", promptMin: 0, promptMax: 100 },
 ];
 
-const ACTION_BADGE_CN: Record<string, string> = {
-  OPEN_DEVICE_DRAWER: "控台",
-  EXECUTE_RPC: "控制",
-  WRITE_ATTRIBUTE: "调参",
-  NAVIGATE_SCREEN: "跳转",
-  OPEN_URL: "页面",
-};
 
 function classifySimpleAction(act?: TbElementInteraction): SimpleActionKind {
   if (!act || act.type === "NONE") return "none";
@@ -432,48 +427,34 @@ function TargetSourceField({
     <div className={NGX_LABEL_CLS}>
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-[12.5px] font-medium text-[#9fb5d1]">{label}</span>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <div
-            role="tablist"
-            aria-label="切换实体或别名"
-            className="inline-flex items-center gap-0.5 rounded-[8px] border border-[#243b58] bg-[#08111f] p-0.5"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "entity"}
-              onClick={() => onModeChange("entity")}
-              className={`h-[24px] cursor-pointer rounded-[6px] px-2.5 text-[11.5px] font-semibold transition-all ${
-                mode === "entity"
-                  ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow-sm"
-                  : "text-[#8ea8cb] hover:text-white"
-              }`}
-            >
-              实体
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "alias"}
-              onClick={() => onModeChange("alias")}
-              className={`h-[24px] cursor-pointer rounded-[6px] px-2.5 text-[11.5px] font-semibold transition-all ${
-                mode === "alias"
-                  ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow-sm"
-                  : "text-[#8ea8cb] hover:text-white"
-              }`}
-            >
-              别名
-            </button>
-          </div>
+        <div aria-label="切换实体或别名" className="flex shrink-0 items-center gap-2">
           {mode === "alias" ? (
+            <>
+              <button
+                type="button"
+                onClick={onOpenAliasModal}
+                className="cursor-pointer text-[11.5px] font-medium text-sky-300 transition hover:text-sky-200"
+              >
+                管理别名
+              </button>
+              <button
+                type="button"
+                onClick={() => onModeChange("entity")}
+                className="cursor-pointer text-[11.5px] font-medium text-[#7f9bc0] transition hover:text-white"
+              >
+                改选设备
+              </button>
+            </>
+          ) : (
             <button
               type="button"
-              onClick={onOpenAliasModal}
-              className="h-[26px] cursor-pointer rounded-[7px] border border-sky-400/35 bg-sky-500/12 px-2 text-[11.5px] font-medium text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/20"
+              onClick={() => onModeChange("alias")}
+              className="cursor-pointer text-[11.5px] font-medium text-[#6f8cb2] transition hover:text-sky-300"
+              title="高级：复用可迁移语义别名"
             >
-              管理
+              复用别名
             </button>
-          ) : null}
+          )}
         </div>
       </div>
 
@@ -1260,6 +1241,7 @@ function VisibilityRuleEditor({
 
 export interface ElementBindingInspectorProps {
   object: SgueObject | undefined;
+  selectedObjects?: SgueObject[];
   tab: "data" | "action";
   onOpenAliasModal: () => void;
   onOpenSummaryModal?: () => void;
@@ -1268,6 +1250,7 @@ export interface ElementBindingInspectorProps {
 
 export function ElementDataAndActionTabs({
   object,
+  selectedObjects,
   tab,
   onOpenAliasModal,
   onOpenSummaryModal,
@@ -1294,27 +1277,38 @@ export function ElementDataAndActionTabs({
   const [subGroupDevices, setSubGroupDevices] = useState<TbSiteDevice[] | null>(null);
   const [alarms, setAlarms] = useState<TbPlatformAlarm[]>([]);
   const [backendVars, setBackendVars] = useState<BackendVarOption[]>([...FALLBACK_BACKEND_VARS]);
+  const [entityLiveSnapshot, setEntityLiveSnapshot] = useState<
+    Record<string, Record<string, string | number | boolean>>
+  >({});
   const [jumpScreens, setJumpScreens] = useState<JumpableScreenOption[]>([]);
   const [actionTriggerTab, setActionTriggerTab] = useState<"onClick" | "onDoubleClick">("onClick");
   const [previewState, setPreviewState] = useState<"running" | "idle" | "alarm">("running");
   const [activeSlotIdx, setActiveSlotIdx] = useState<number>(0);
   const [formatExpanded, setFormatExpanded] = useState<boolean>(false);
+  const [expandedEffects, setExpandedEffects] = useState<{
+    threshold: boolean;
+    valueMap: boolean;
+    visibility: boolean;
+  }>({ threshold: false, valueMap: false, visibility: false });
   const [painterExpanded, setPainterExpanded] = useState<boolean>(false);
   const [excludedPeerIds, setExcludedPeerIds] = useState<string[]>([]);
   const [painterFeedback, setPainterFeedback] = useState<string | null>(null);
-  const [listFilter, setListFilter] = useState<"pending" | "bound">("pending");
   const [targetSourceMode, setTargetSourceMode] = useState<TargetSourceTabMode>("entity");
   const [entitySubKind, setEntitySubKind] = useState<EntitySubKind>("device");
   const [subGroupFilterId, setSubGroupFilterId] = useState<string>("");
+  const [batchTargetDeviceId, setBatchTargetDeviceId] = useState<string>("");
+  const [actionDeviceOverrideOpen, setActionDeviceOverrideOpen] = useState<boolean>(false);
 
   const current = object ? symbolBindings[object.id] : undefined;
 
   useEffect(() => {
     setActiveSlotIdx(0);
     setFormatExpanded(false);
+    setExpandedEffects({ threshold: false, valueMap: false, visibility: false });
     setPainterExpanded(false);
     setExcludedPeerIds([]);
     setPainterFeedback(null);
+    setActionDeviceOverrideOpen(false);
   }, [object?.id]);
 
   useEffect(() => {
@@ -1490,7 +1484,11 @@ export function ElementDataAndActionTabs({
           entType,
           activeSlotEntity.id,
         ).catch(() => []);
+        const tsKeysToSnap: string[] = [];
+        const attrKeysToSnap: string[] = [];
         for (const item of discovered) {
+          if (item.type === "attribute") attrKeysToSnap.push(item.name);
+          else if (item.type === "timeseries") tsKeysToSnap.push(item.name);
           const cn = translateTelemetryKeyCn(item.name, item.label, item.units);
           const unit = normalizeUnitCn(cn.units);
           const preset = FALLBACK_BACKEND_VARS.find((f) => f.key === item.name);
@@ -1504,6 +1502,27 @@ export function ElementDataAndActionTabs({
             origin: "reported",
             sample: preset?.sample ?? 12.6,
           });
+        }
+        if (tsKeysToSnap.length > 0 || attrKeysToSnap.length > 0) {
+          const snap: Record<string, Record<string, string | number | boolean>> =
+            await fetchEntitiesLatestSnapshot(auth, [
+              {
+                entityType: entType,
+                id: activeSlotEntity.id,
+                tsKeys: tsKeysToSnap.slice(0, 60),
+                attrKeys: attrKeysToSnap.slice(0, 30),
+              },
+            ]).catch(() => ({}));
+          const entSnap = snap[activeSlotEntity.id];
+          if (!cancelled && entSnap) {
+            setEntityLiveSnapshot((prev) => ({
+              ...prev,
+              [activeSlotEntity.id]: {
+                ...(prev[activeSlotEntity.id] ?? {}),
+                ...entSnap,
+              },
+            }));
+          }
         }
       }
 
@@ -1637,17 +1656,28 @@ export function ElementDataAndActionTabs({
     return opts;
   }, [visibleAliases, candidates]);
 
-  const jumpScreenOptions = useMemo<NgxSelectOption[]>(
-    () => [
+  const jumpScreenOptions = useMemo<NgxSelectOption[]>(() => {
+    const siteKw = (binding.siteName || "").trim().toLowerCase();
+    const isSameSite = (s: JumpableScreenOption) => {
+      if (!siteKw) return false;
+      const sName = (s.siteName || "").trim().toLowerCase();
+      const sTitle = (s.title || "").trim().toLowerCase();
+      return (Boolean(sName) && (sName.includes(siteKw) || siteKw.includes(sName))) || sTitle.includes(siteKw);
+    };
+    const sorted = [...jumpScreens].sort((a, b) => Number(isSameSite(b)) - Number(isSameSite(a)));
+    return [
       { value: "", label: "选择目标大屏..." },
-      ...jumpScreens.map((s) => ({
-        value: s.id,
-        label: s.title,
-        badge: s.screenKind === "2d" ? "二维" : "三维",
-      })),
-    ],
-    [jumpScreens],
-  );
+      ...sorted.map((s) => {
+        const same = isSameSite(s);
+        const dim = s.screenKind === "2d" ? "二维" : "三维";
+        return {
+          value: s.id,
+          label: s.title,
+          badge: same ? `同场站 · ${dim}` : dim,
+        };
+      }),
+    ];
+  }, [jumpScreens, binding.siteName]);
 
   const siteOptions = useMemo<NgxSelectOption[]>(
     () => [
@@ -1689,6 +1719,221 @@ export function ElementDataAndActionTabs({
     }
   };
 
+  /* ======================= 多图元框选组合快绑（一锅端）面板 ======================= */
+  const multiItems = (selectedObjects ?? []).filter(
+    (o) => o.kind !== "group" && classifyHmiObjectRole(o) !== "decorative",
+  );
+  if (tab === "data" && multiItems.length > 1) {
+    const selectedPipes = multiItems.filter((o) => o.kind === "pipe");
+    const roleCounts = {
+      device: multiItems.filter((o) => classifyHmiObjectRole(o) === "device").length,
+      card: multiItems.filter((o) => {
+        const r = classifyHmiObjectRole(o);
+        return r === "numeric_text" || r === "static_ui" || r === "level_anim" || r === "button_ui";
+      }).length,
+      anim: multiItems.filter((o) => classifyHmiObjectRole(o) === "flow_anim").length,
+      pipe: selectedPipes.length,
+    };
+    const batchDeviceOpts: NgxSelectOption[] = devices.map((d) => ({
+      value: d.id,
+      label: d.label || d.name,
+      badge: translateDeviceTypeCn(d.type),
+    }));
+    const handleApplyGroupBind = () => {
+      const pickedDev = devices.find((d) => d.id === batchTargetDeviceId);
+      if (!pickedDev) return;
+      const res = applyGroupQuickBind(
+        multiItems,
+        { id: pickedDev.id, label: pickedDev.label || pickedDev.name, entityType: "DEVICE" },
+        entityAliases,
+        symbolBindings,
+      );
+      if (res.boundCount > 0) {
+        setBindingDocument({
+          schemaVersion: "tb-scada/1.0",
+          entityAliases: res.aliases,
+          symbolBindings: res.symbols,
+        });
+        setStatusMessage(res.summary);
+      }
+    };
+    const handleBatchPipePreset = (presetId: string) => {
+      const preset = PIPE_COLOR_PRESETS.find((p) => p.id === presetId);
+      if (!preset) return;
+      const nextSymbols = { ...symbolBindings };
+      let updated = 0;
+      for (const pipe of selectedPipes) {
+        const prev = nextSymbols[pipe.id];
+        if (!prev?.targetDevice?.entityAliasId) continue;
+        updated += 1;
+        if (!preset.dk) {
+          nextSymbols[pipe.id] = { ...prev, dataKeys: [] };
+        } else {
+          nextSymbols[pipe.id] = {
+            ...prev,
+            dataKeys: [
+              {
+                ...preset.dk,
+                entityAliasId: prev.targetDevice.entityAliasId,
+                thresholds: preset.dk.thresholds?.map((t) => ({ ...t })),
+                ...(preset.dk.valueMap ? { valueMap: { ...preset.dk.valueMap } } : {}),
+              },
+            ],
+            styleConfig: {
+              ...prev.styleConfig,
+              displayMode: "pipe_flow",
+              badgePosition: prev.styleConfig?.badgePosition ?? "hidden",
+            },
+          };
+        }
+      }
+      if (updated > 0) {
+        setBindingDocument({
+          schemaVersion: "tb-scada/1.0",
+          entityAliases,
+          symbolBindings: nextSymbols,
+        });
+        setStatusMessage(`已为 ${updated} 条已绑管线批量套用「${preset.label}」`);
+      } else {
+        setStatusMessage("请先为选中的管线指定关联设备，再套用换色预设");
+      }
+    };
+    const handleBatchFaultVisibility = () => {
+      const nextSymbols = { ...symbolBindings };
+      let updated = 0;
+      for (const item of multiItems) {
+        const prev = nextSymbols[item.id];
+        if (!prev) continue;
+        updated += 1;
+        nextSymbols[item.id] = {
+          ...prev,
+          styleConfig: {
+            ...prev.styleConfig,
+            visibilityRule: {
+              mode: "show_when",
+              key: "active_alarm_count",
+              sourceType: "alarm",
+              operator: "gte",
+              value: 1,
+            },
+          },
+        };
+      }
+      if (updated > 0) {
+        setBindingDocument({ schemaVersion: "tb-scada/1.0", entityAliases, symbolBindings: nextSymbols });
+        setStatusMessage(`已将 ${updated} 个已绑图元批量设为「故障时显示」`);
+      }
+    };
+    const handleBatchClearBindings = () => {
+      const nextSymbols = { ...symbolBindings };
+      let cleared = 0;
+      for (const item of multiItems) {
+        if (nextSymbols[item.id]) {
+          delete nextSymbols[item.id];
+          cleared += 1;
+        }
+      }
+      if (cleared > 0) {
+        setBindingDocument({ schemaVersion: "tb-scada/1.0", entityAliases, symbolBindings: nextSymbols });
+        setStatusMessage(`已批量清空 ${cleared} 个图元的绑定`);
+      }
+    };
+
+    return (
+      <div className="space-y-3.5 pt-1 text-[13.5px]">
+        <div className={NGX_CARD_CLS}>
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <strong className="flex items-center gap-1.5 text-[14.5px] font-semibold text-white">
+              <Sparkles size={16} className="shrink-0 text-sky-400" />
+              多图元组合快绑（{multiItems.length} 项）
+            </strong>
+          </div>
+          <div className="mb-3 flex flex-wrap gap-1.5 text-[11.5px]">
+            {roleCounts.device > 0 ? (
+              <span className="rounded-md border border-sky-400/35 bg-sky-500/12 px-2 py-0.5 text-sky-200">
+                设备 {roleCounts.device}
+              </span>
+            ) : null}
+            {roleCounts.card > 0 ? (
+              <span className="rounded-md border border-indigo-400/35 bg-indigo-500/12 px-2 py-0.5 text-indigo-200">
+                数据/角标 {roleCounts.card}
+              </span>
+            ) : null}
+            {roleCounts.anim > 0 ? (
+              <span className="rounded-md border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-emerald-200">
+                动效 {roleCounts.anim}
+              </span>
+            ) : null}
+            {roleCounts.pipe > 0 ? (
+              <span className="rounded-md border border-amber-400/35 bg-amber-500/12 px-2 py-0.5 text-amber-200">
+                管线 {roleCounts.pipe}
+              </span>
+            ) : null}
+          </div>
+
+          <div className={NGX_LABEL_CLS}>
+            <span>一次性绑定到同一台现场设备</span>
+            <NgxSelect
+              value={batchTargetDeviceId}
+              options={batchDeviceOpts}
+              searchable
+              placeholder="选择要关联的现场设备..."
+              searchPlaceholder="搜索设备名称..."
+              onChange={setBatchTargetDeviceId}
+            />
+          </div>
+
+          <button
+            type="button"
+            disabled={!batchTargetDeviceId}
+            onClick={handleApplyGroupBind}
+            className="flex h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-sky-400/60 bg-gradient-to-b from-sky-500/30 to-blue-600/22 px-3 text-[13px] font-semibold text-white transition hover:border-sky-300 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <Sparkles size={16} className="shrink-0 text-sky-200" />
+            一键组合快绑（主机 + 标签 + 动效 + 角标）
+          </button>
+        </div>
+
+        {selectedPipes.length > 0 ? (
+          <div className={NGX_CARD_CLS}>
+            <strong className="mb-2 block text-[13px] font-semibold text-white">
+              批量设置 {selectedPipes.length} 条管线动态换色
+            </strong>
+            <div className="flex flex-wrap gap-1.5">
+              {PIPE_COLOR_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleBatchPipePreset(preset.id)}
+                  className="h-[30px] cursor-pointer rounded-[7px] border border-[#2a4364] bg-[#0a1424] px-2.5 text-[12px] font-medium text-[#cfe0f5] transition hover:border-sky-400/60 hover:text-white"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={handleBatchFaultVisibility}
+            className="flex h-[36px] cursor-pointer items-center justify-center rounded-[9px] border border-amber-400/40 bg-amber-500/12 px-2.5 text-[12px] font-medium text-amber-200 transition hover:border-amber-300"
+          >
+            批量设为故障时显示
+          </button>
+          <button
+            type="button"
+            onClick={handleBatchClearBindings}
+            className="flex h-[36px] cursor-pointer items-center justify-center rounded-[9px] border border-rose-500/40 bg-rose-950/35 px-2.5 text-[12px] font-medium text-rose-200 transition hover:border-rose-400"
+          >
+            批量清空绑定
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   /* ======================= 未选中任何元素时：轻量总览面板 ======================= */
   if (!object) {
     const primaryBindableObjects = store.project.objects.filter(
@@ -1698,10 +1943,6 @@ export function ElementDataAndActionTabs({
     const boundEntries = Object.entries(symbolBindings).filter(([id]) =>
       store.project.objects.some((o) => o.id === id),
     );
-    const effectiveListTab =
-      listFilter === "pending" && pendingObjects.length === 0 && boundEntries.length > 0
-        ? "bound"
-        : listFilter;
 
     return (
       <div className="space-y-3.5 pt-1 text-[13.5px] text-[#c5d6ec]">
@@ -1766,10 +2007,10 @@ export function ElementDataAndActionTabs({
                 type="button"
                 onClick={onOpenSummaryModal}
                 className="flex h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-sky-400/45 bg-sky-500/14 px-2.5 text-[13px] font-semibold text-sky-100 transition hover:border-sky-300 hover:bg-sky-500/24"
-                title="打开绑定总表批量核对与行内快绑"
+                title="打开绑定总表与联调体检"
               >
                 <EnergyGlyph name="audit-trail" size={17} className="shrink-0 text-sky-300" />
-                总表
+                总表体检
               </button>
             ) : null}
             <button
@@ -1782,105 +2023,28 @@ export function ElementDataAndActionTabs({
               别名 ({aliasList.filter((a) => !a.id.startsWith("direct_asset_")).length})
             </button>
           </div>
+          {pendingObjects.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                const nextId = findNextUnboundObjectId(store.project.objects, symbolBindings, null);
+                if (nextId) {
+                  onSelectObjectId(nextId);
+                  useHmiBindingStore.getState().triggerFocusPulse(nextId);
+                }
+              }}
+              className="mt-2.5 flex h-[36px] w-full cursor-pointer items-center justify-between rounded-[9px] border border-amber-400/40 bg-amber-500/12 px-3 text-[12.5px] font-semibold text-amber-100 transition hover:border-amber-300 hover:bg-amber-500/20"
+            >
+              <span>定位下一个待绑元素（剩 {pendingObjects.length} 项）</span>
+              <span className="rounded bg-amber-500/25 px-1.5 py-0.5 font-mono text-[11px] text-amber-200">
+                Tab →
+              </span>
+            </button>
+          ) : null}
         </div>
 
-        <div className={NGX_CARD_CLS}>
-          <div className="mb-2.5 flex items-center justify-between gap-2">
-            <div className="grid flex-1 grid-cols-2 gap-1 rounded-[9px] border border-[#223854] bg-[#08111f] p-1 text-[12.5px]">
-              <button
-                type="button"
-                onClick={() => setListFilter("pending")}
-                className={`h-[32px] cursor-pointer rounded-[6px] font-semibold transition ${
-                  effectiveListTab === "pending"
-                    ? "bg-amber-500/22 text-amber-200"
-                    : "text-[#8ea8cb] hover:text-white"
-                }`}
-              >
-                待绑元素 ({pendingObjects.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setListFilter("bound")}
-                className={`h-[32px] cursor-pointer rounded-[6px] font-semibold transition ${
-                  effectiveListTab === "bound"
-                    ? "bg-sky-500/25 text-sky-100"
-                    : "text-[#8ea8cb] hover:text-white"
-                }`}
-              >
-                已绑元素 ({boundEntries.length})
-              </button>
-            </div>
-          </div>
-
-          {effectiveListTab === "pending" ? (
-            pendingObjects.length === 0 ? (
-              <p className="py-2 text-[13px] text-emerald-300/90">
-                可绑设备与数值卡已全部配齐，相连管线会自动联动水流
-              </p>
-            ) : (
-              <div className="sgue-scroll max-h-56 space-y-1.5 overflow-y-auto pr-0.5">
-                {pendingObjects.map((item) => {
-                  const rawTxt = readObjectRawText(item);
-                  const role = classifyHmiObjectRole(item);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => onSelectObjectId(item.id)}
-                      className="flex min-h-[38px] w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] border border-[#243b59] bg-[#0a1424] px-3 py-1.5 text-left transition hover:border-amber-400/60 hover:bg-[#12223a]"
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400" />
-                        <span className="truncate text-[13px] font-medium text-[#e8f1fd]">
-                          {rawTxt || item.name || item.id}
-                        </span>
-                      </span>
-                      <span className="shrink-0 rounded bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-200">
-                        {role === "device" ? "设备" : role === "level_anim" ? "液位" : "数值"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )
-          ) : boundEntries.length === 0 ? (
-            <p className="py-2 text-[13px] text-[#89a3c4]">
-              直接点击画布中带圆点的设备或数字即可绑定
-            </p>
-          ) : (
-            <div className="sgue-scroll max-h-56 space-y-1.5 overflow-y-auto pr-0.5">
-              {boundEntries.map(([objId, sym]) => {
-                const canvasObj = store.project.objects.find((o) => o.id === objId);
-                const ent = resolveTbTargetEntity(sym.targetDevice, entityAliases, candidates);
-                const act = sym.interactions?.onClick?.type;
-                const actLbl = act && act !== "NONE" ? ACTION_BADGE_CN[act] : "";
-                const displayTitle =
-                  readObjectRawText(canvasObj!) ||
-                  canvasObj?.name ||
-                  ent?.label ||
-                  sym.targetDevice.label ||
-                  objId;
-                return (
-                  <button
-                    key={objId}
-                    type="button"
-                    onClick={() => onSelectObjectId(objId)}
-                    className="flex min-h-[38px] w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] border border-[#263d5b] bg-[#0b1525] px-3 py-1.5 text-left transition hover:border-sky-400/60 hover:bg-[#12233b]"
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
-                      <span className="truncate text-[13px] font-medium text-[#e8f1fd]">
-                        {displayTitle}
-                      </span>
-                    </span>
-                    <span className="shrink-0 rounded bg-sky-500/15 px-2 py-0.5 text-[11.5px] font-medium text-sky-300">
-                      {ent?.label || sym.targetDevice.label || actLbl || "已绑定"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+        <div className="rounded-[10px] border border-[#203551] bg-[#091322]/90 px-3.5 py-2.5 text-[12px] leading-relaxed text-[#92accb]">
+          全部已绑 / 待绑 / 异常元素已统一收敛到画布左侧<strong>「元素树」</strong>，点击树节点可自动聚焦并动画高亮画布锚点。
         </div>
 
         <div className={NGX_CARD_CLS}>
@@ -2226,42 +2390,101 @@ export function ElementDataAndActionTabs({
     };
   };
 
-  // 纯中文指标下拉列表（无英文 Key 视觉噪音，输入英文 Key 依然可通过 value 检索）
+  const getMergedEntityLiveBucket = (
+    entityId?: string,
+  ): Record<string, string | number | boolean> => {
+    if (!entityId) return {};
+    const wsBucket = liveValues[entityId] ?? {};
+    const snapBucket = entityLiveSnapshot[entityId] ?? {};
+    return { ...snapBucket, ...wsBucket };
+  };
+
+  // 纯中文指标下拉列表：有实时活数据的点位自动置顶（显示实时值），无上报点位沉底弱化
   const buildCleanMetricOptions = (
     currentKeyName: string,
     slotEntityId?: string,
     includeEmptyOption?: string,
   ): NgxSelectOption[] => {
-    const list: NgxSelectOption[] = includeEmptyOption
+    const emptyHead: NgxSelectOption[] = includeEmptyOption
       ? [{ value: "__none__", label: includeEmptyOption }]
       : [];
     const seen = new Set<string>();
-    const bucket = slotEntityId ? liveValues[slotEntityId] ?? {} : {};
+    const bucket = getMergedEntityLiveBucket(slotEntityId);
+    const ranked: Array<{ rank: number; opt: NgxSelectOption }> = [];
     for (const bv of backendVars) {
       seen.add(bv.key);
       const liveVal = bucket[bv.key];
+      const hasLive = liveVal !== undefined && liveVal !== null && liveVal !== "";
       const titleWithUnit = bv.defaultUnit ? `${bv.cnName} (${bv.defaultUnit})` : bv.cnName;
-      const badgeTxt =
-        liveVal !== undefined
-          ? `实时 ${liveVal}${bv.defaultUnit}`
-          : bv.origin === "reported"
-            ? "已上报"
-            : `示例 ${bv.sample}${bv.defaultUnit}`;
-      list.push({
-        value: bv.key,
-        label: titleWithUnit,
-        badge: badgeTxt,
+      const rank = hasLive ? 0 : bv.origin === "reported" ? 1 : 2;
+      const badgeTxt = hasLive
+        ? `${liveVal}${bv.defaultUnit} · 在线`
+        : bv.origin === "reported"
+          ? "已上报"
+          : "暂无上报";
+      ranked.push({
+        rank,
+        opt: {
+          value: bv.key,
+          label: titleWithUnit,
+          badge: badgeTxt,
+        },
       });
     }
+    ranked.sort((a, b) => a.rank - b.rank);
+    const list: NgxSelectOption[] = [...emptyHead, ...ranked.map((r) => r.opt)];
     if (currentKeyName && !seen.has(currentKeyName)) {
       const cn = translateTelemetryKeyCn(currentKeyName);
-      list.unshift({
+      list.splice(emptyHead.length, 0, {
         value: currentKeyName,
         label: cn.label,
         badge: "当前",
       });
     }
     return list;
+  };
+
+  // 「猜你想绑」推荐指标胶囊（挑出最匹配的 3 个指标并附带当前实时值，点 1 下即选定）
+  const buildRecommendedMetricPills = (
+    slotEntityId?: string,
+    suggestedKey?: string,
+    preferredUnit?: string,
+  ): Array<{ key: string; label: string; liveText?: string }> => {
+    const bucket = getMergedEntityLiveBucket(slotEntityId);
+    const picked: Array<{ key: string; label: string; liveText?: string }> = [];
+    const used = new Set<string>();
+    const tryAdd = (bv: BackendVarOption | undefined) => {
+      if (!bv || used.has(bv.key) || picked.length >= 3) return;
+      used.add(bv.key);
+      const rawVal = bucket[bv.key];
+      const liveText =
+        rawVal !== undefined && rawVal !== null && rawVal !== ""
+          ? `${rawVal}${bv.defaultUnit}`
+          : undefined;
+      picked.push({
+        key: bv.key,
+        label: bv.shortLabel || bv.cnName,
+        ...(liveText ? { liveText } : {}),
+      });
+    };
+    if (suggestedKey) {
+      tryAdd(backendVars.find((b) => b.key === suggestedKey));
+    }
+    if (preferredUnit) {
+      for (const bv of backendVars) {
+        if (bv.defaultUnit === preferredUnit && bucket[bv.key] !== undefined) tryAdd(bv);
+      }
+      for (const bv of backendVars) {
+        if (bv.defaultUnit === preferredUnit) tryAdd(bv);
+      }
+    }
+    for (const bv of backendVars) {
+      if (bucket[bv.key] !== undefined) tryAdd(bv);
+    }
+    for (const bv of backendVars) {
+      if (bv.origin === "reported") tryAdd(bv);
+    }
+    return picked;
   };
 
   const commitSlotAt = (
@@ -2811,26 +3034,150 @@ export function ElementDataAndActionTabs({
   };
 
   const activeVisRule = current?.styleConfig?.visibilityRule;
-  const liveMainBucket = elementDefaultEntity?.id ? liveValues[elementDefaultEntity.id] : undefined;
+  const liveMainBucket = getMergedEntityLiveBucket(elementDefaultEntity?.id);
   const isCurrentlyVisibleByRule = evaluateVisibilityRule(activeVisRule, liveMainBucket);
 
-  const renderVisibilityCard = () => (
-    <VisibilityRuleEditor
-      rule={activeVisRule}
-      metricOptions={buildCleanMetricOptions(activeVisRule?.key || "", elementDefaultEntity?.id)}
-      isCurrentlyVisible={isCurrentlyVisibleByRule}
-      onChange={(nextRule) => {
-        const base = ensureSymbol();
-        upsertSymbol(object.id, {
-          ...base,
-          styleConfig: {
-            ...base.styleConfig,
-            visibilityRule: nextRule,
+  // 空间邻近父设备自动认领：为未绑定的附属标签/角标/动画就近匹配 160px 内已绑主机
+  const nearbyBoundDevice = !current?.targetDevice?.entityAliasId
+    ? findNearestBoundDeviceForObject(
+        object,
+        store.project.objects,
+        symbolBindings,
+        entityAliases,
+        candidates,
+        160,
+      )
+    : null;
+
+  const handleApplyNearbyQuickClaim = () => {
+    if (!nearbyBoundDevice) return;
+    const isAlarmBadge = /故障|告警|报警|异常/.test(`${object.name || ""} ${rawText || ""}`);
+    const base = ensureSymbol();
+    if (isAlarmBadge) {
+      upsertSymbol(object.id, {
+        ...base,
+        targetDevice: {
+          type: "entity",
+          entityAliasId: nearbyBoundDevice.entityAliasId,
+          label: nearbyBoundDevice.entityLabel,
+        },
+        dataKeys: [
+          {
+            name: "active_alarm_count",
+            type: "alarm",
+            label: "故障告警",
+            entityAliasId: nearbyBoundDevice.entityAliasId,
+            decimals: 0,
+            thresholds: [{ operator: "gte", value: 1, color: "#ef4444", blink: true }],
           },
-        });
-      }}
-    />
-  );
+        ],
+        styleConfig: {
+          ...base.styleConfig,
+          displayMode: "hud_card",
+          badgePosition: "hidden",
+          visibilityRule: {
+            mode: "show_when",
+            key: "active_alarm_count",
+            sourceType: "alarm",
+            operator: "gte",
+            value: 1,
+          },
+        },
+        interactions: { onClick: { type: "OPEN_DEVICE_DRAWER" } },
+      });
+      setStatusMessage(`已认领「${nearbyBoundDevice.entityLabel}」并设为故障时自动显示`);
+      return;
+    }
+
+    const nextKeys: TbDataKey[] =
+      virtualSlotKeys.length > 0
+        ? virtualSlotKeys.map((vk) => ({ ...vk, entityAliasId: nearbyBoundDevice.entityAliasId }))
+        : [];
+    upsertSymbol(object.id, {
+      ...base,
+      targetDevice: {
+        type: "entity",
+        entityAliasId: nearbyBoundDevice.entityAliasId,
+        label: nearbyBoundDevice.entityLabel,
+      },
+      dataKeys: nextKeys,
+      styleConfig: {
+        ...base.styleConfig,
+        displayMode: rawText ? "replace_text" : base.styleConfig?.displayMode || "hud_card",
+      },
+      interactions: { onClick: { type: "OPEN_DEVICE_DRAWER" } },
+    });
+    setStatusMessage(
+      nextKeys.length > 0
+        ? `已一键认领「${nearbyBoundDevice.entityLabel}」并填充 ${nextKeys.length} 项推荐指标`
+        : `已一键关联到紧邻设备「${nearbyBoundDevice.entityLabel}」`,
+    );
+  };
+
+  const renderNearbyQuickClaimBar = () => {
+    if (!nearbyBoundDevice) return null;
+    const isAlarmBadge = /故障|告警|报警|异常/.test(`${object.name || ""} ${rawText || ""}`);
+    const slotPreviewSummary = isAlarmBadge
+      ? "故障时自动显示"
+      : virtualSlotKeys.length > 0
+        ? virtualSlotKeys.map((k) => k.label || translateTelemetryKeyCn(k.name).label).join(" + ")
+        : "直接关联";
+    return (
+      <div className="flex items-center justify-between gap-2.5 rounded-[10px] border border-amber-400/40 bg-gradient-to-r from-amber-500/14 via-sky-500/12 to-transparent px-3 py-2.5 shadow-[0_4px_14px_rgba(2,6,23,0.28)]">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 text-[12px] font-semibold text-amber-200">
+            <Sparkles size={14} className="shrink-0 text-amber-300" />
+            <span className="truncate">紧邻「{nearbyBoundDevice.entityLabel}」</span>
+          </div>
+          <div className="mt-0.5 truncate text-[11.5px] text-[#b4c8e2]">
+            推荐：{slotPreviewSummary}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={handleApplyNearbyQuickClaim}
+          className="h-[32px] shrink-0 cursor-pointer rounded-[8px] border border-sky-400/60 bg-sky-500/25 px-3 text-[12px] font-semibold text-white transition hover:border-sky-300 hover:bg-sky-500/35"
+        >
+          一键认领
+        </button>
+      </div>
+    );
+  };
+
+  const renderVisibilityCard = () => {
+    if (!activeVisRule && !expandedEffects.visibility) {
+      return (
+        <button
+          type="button"
+          onClick={() => setExpandedEffects((prev) => ({ ...prev, visibility: true }))}
+          className="flex h-[34px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-dashed border-[#2c4669] bg-[#0a1424]/80 px-3 text-[12px] font-medium text-[#8fb0d8] transition hover:border-sky-400/55 hover:text-sky-200"
+        >
+          <Plus size={14} className="shrink-0" />
+          添加条件显隐（如故障时显示）
+        </button>
+      );
+    }
+    return (
+      <VisibilityRuleEditor
+        rule={activeVisRule}
+        metricOptions={buildCleanMetricOptions(activeVisRule?.key || "", elementDefaultEntity?.id)}
+        isCurrentlyVisible={isCurrentlyVisibleByRule}
+        onChange={(nextRule) => {
+          const base = ensureSymbol();
+          upsertSymbol(object.id, {
+            ...base,
+            styleConfig: {
+              ...base.styleConfig,
+              visibilityRule: nextRule,
+            },
+          });
+          if (!nextRule) {
+            setExpandedEffects((prev) => ({ ...prev, visibility: false }));
+          }
+        }}
+      />
+    );
+  };
 
   /* ---------------- 数据页：按图元角色提供最轻巧的傻瓜卡片 ---------------- */
   if (tab === "data") {
@@ -3349,9 +3696,46 @@ export function ElementDataAndActionTabs({
       isVirtual: true,
     };
 
+    const hasThresholds = (slotItem.dk.thresholds?.length ?? 0) > 0;
+    const hasValueMap = Object.keys(slotItem.dk.valueMap ?? {}).length > 0;
+    const showThresholdEditor = hasThresholds || expandedEffects.threshold;
+    const showValueMapEditor = role !== "level_anim" && (hasValueMap || expandedEffects.valueMap);
+    const showVisibilityEditor = Boolean(activeVisRule) || expandedEffects.visibility;
+    const quickPickPills = buildRecommendedMetricPills(
+      activeSlotEntity?.id,
+      parsedTextSlots[safeActiveIdx]?.suggestedKey,
+      parsedTextSlots[safeActiveIdx]?.unit || slotItem.dk.units,
+    );
+
+    const applyMetricKey = (newKey: string) => {
+      if (!newKey) return;
+      const hit = backendVars.find((b) => b.key === newKey);
+      const cn = translateTelemetryKeyCn(newKey, hit?.cnName, hit?.defaultUnit);
+      const unit =
+        role === "level_anim"
+          ? "%"
+          : normalizeUnitCn(hit?.defaultUnit ?? cn.units);
+      const sType: TbDataKeyType = hit?.sourceType ?? "timeseries";
+      const dec = hit?.defaultDecimals ?? inferDefaultDecimals(newKey, unit, sType);
+      const extractedSlot = parsedTextSlots[safeActiveIdx];
+      const keepTemplatePrefix =
+        slotItem.isVirtual && Boolean(extractedSlot?.prefixLabel);
+      const nextLabel = keepTemplatePrefix
+        ? extractedSlot!.prefixLabel
+        : slotItem.dk.label || hit?.shortLabel || deriveShortSlotLabel(cn.label);
+      commitSlotAt(safeActiveIdx, {
+        name: newKey,
+        label: nextLabel,
+        type: sType,
+        units: unit,
+        decimals: dec,
+      });
+    };
+
     return (
-      <div className="space-y-3.5 pt-1 text-[13.5px]">
+      <div className="space-y-3 pt-1 text-[13.5px]">
         {renderCompactLocalPreview()}
+        {renderNearbyQuickClaimBar()}
 
         {role === "button_ui" && !rawText ? (
           <div className="rounded-[10px] border border-sky-400/30 bg-sky-500/10 px-3.5 py-2.5 text-[12.5px] text-sky-200">
@@ -3404,77 +3788,129 @@ export function ElementDataAndActionTabs({
             }}
           />
 
-          {/* 映射 guard-server 后台变量点表，界面仅呈现纯中文指标名称 */}
+          {/* 映射 guard-server 后台变量点表：顶部提供「猜你想绑」推荐胶囊，下拉项透出实时活数据 */}
           <div className={NGX_LABEL_CLS}>
             <span>{role === "level_anim" ? "2. 显示实时数据（液位%）" : "2. 显示实时数据"}</span>
+            {quickPickPills.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
+                {quickPickPills.map((pill) => {
+                  const isHit = slotItem.dk.name === pill.key && !slotItem.isVirtual;
+                  return (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      onClick={() => applyMetricKey(pill.key)}
+                      className={`inline-flex h-[26px] cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition ${
+                        isHit
+                          ? "border-sky-400 bg-sky-500/28 text-white"
+                          : "border-[#273f5e] bg-[#0a1526] text-[#a9c2e0] hover:border-sky-400/55 hover:text-white"
+                      }`}
+                    >
+                      <span>{pill.label}</span>
+                      {pill.liveText ? (
+                        <span className="font-mono text-[10.5px] text-emerald-300">{pill.liveText}</span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
             <NgxSelect
               value={slotItem.dk.name}
               options={buildCleanMetricOptions(slotItem.dk.name, activeSlotEntity?.id)}
               searchable
               searchPlaceholder="搜索中文指标（如：回水温度、有功功率）..."
-              onChange={(newKey) => {
-                if (!newKey) return;
-                const hit = backendVars.find((b) => b.key === newKey);
-                const cn = translateTelemetryKeyCn(newKey, hit?.cnName, hit?.defaultUnit);
-                const unit =
-                  role === "level_anim"
-                    ? "%"
-                    : normalizeUnitCn(hit?.defaultUnit ?? cn.units);
-                const sType: TbDataKeyType = hit?.sourceType ?? "timeseries";
-                const dec = hit?.defaultDecimals ?? inferDefaultDecimals(newKey, unit, sType);
-                const extractedSlot = parsedTextSlots[safeActiveIdx];
-                const keepTemplatePrefix =
-                  slotItem.isVirtual && Boolean(extractedSlot?.prefixLabel);
-                const nextLabel = keepTemplatePrefix
-                  ? extractedSlot!.prefixLabel
-                  : slotItem.dk.label || hit?.shortLabel || deriveShortSlotLabel(cn.label);
-                commitSlotAt(safeActiveIdx, {
-                  name: newKey,
-                  label: nextLabel,
-                  type: sType,
-                  units: unit,
-                  decimals: dec,
-                });
-              }}
+              onChange={applyMetricKey}
             />
           </div>
 
-          {/* 3. 多级阈值变色与状态文字映射（一键预设，也可自定义条件与状态词） */}
-          <div className="mt-2 space-y-2.5">
-            <ThresholdRulesEditor
-              rules={slotItem.dk.thresholds}
-              unit={slotItem.dk.units || ""}
-              sampleValue={parsedTextSlots[safeActiveIdx]?.sampleNum}
-              onChange={(nextTh) => commitSlotAt(safeActiveIdx, { thresholds: nextTh })}
-            />
-            {role !== "level_anim" ? (
-              <ValueMapEditor
-                valueMap={slotItem.dk.valueMap}
-                thresholds={slotItem.dk.thresholds}
-                onChange={(patch) => commitSlotAt(safeActiveIdx, patch)}
-              />
+          {/* 3. 低频高级效果按需折叠成单行轻胶囊，首屏一屏到底零压迫感 */}
+          <div className="mt-2.5 border-t border-[#1e3350] pt-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setExpandedEffects((prev) => ({ ...prev, threshold: !showThresholdEditor }))
+                }
+                className={`inline-flex h-[27px] cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition ${
+                  hasThresholds
+                    ? "border-sky-400/60 bg-sky-500/20 text-sky-100"
+                    : showThresholdEditor
+                      ? "border-sky-400/45 bg-sky-500/12 text-sky-200"
+                      : "border-[#273e5c] bg-[#0a1424] text-[#9bb4d4] hover:border-sky-400/50 hover:text-white"
+                }`}
+              >
+                {hasThresholds ? `● 越限变色(${slotItem.dk.thresholds!.length})` : "+ 越限变色"}
+              </button>
+              {role !== "level_anim" ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedEffects((prev) => ({ ...prev, valueMap: !showValueMapEditor }))
+                  }
+                  className={`inline-flex h-[27px] cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition ${
+                    hasValueMap
+                      ? "border-sky-400/60 bg-sky-500/20 text-sky-100"
+                      : showValueMapEditor
+                        ? "border-sky-400/45 bg-sky-500/12 text-sky-200"
+                        : "border-[#273e5c] bg-[#0a1424] text-[#9bb4d4] hover:border-sky-400/50 hover:text-white"
+                  }`}
+                >
+                  {hasValueMap
+                    ? `● 状态文字(${Object.keys(slotItem.dk.valueMap ?? {}).length})`
+                    : "+ 状态文字"}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() =>
+                  setExpandedEffects((prev) => ({ ...prev, visibility: !showVisibilityEditor }))
+                }
+                className={`inline-flex h-[27px] cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition ${
+                  activeVisRule
+                    ? "border-sky-400/60 bg-sky-500/20 text-sky-100"
+                    : showVisibilityEditor
+                      ? "border-sky-400/45 bg-sky-500/12 text-sky-200"
+                      : "border-[#273e5c] bg-[#0a1424] text-[#9bb4d4] hover:border-sky-400/50 hover:text-white"
+                }`}
+              >
+                {activeVisRule ? "● 条件显隐" : "+ 条件显隐"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormatExpanded((v) => !v)}
+                className={`inline-flex h-[27px] cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition ${
+                  formatExpanded
+                    ? "border-sky-400/45 bg-sky-500/12 text-sky-200"
+                    : "border-[#273e5c] bg-[#0a1424] text-[#9bb4d4] hover:border-sky-400/50 hover:text-white"
+                }`}
+              >
+                + 单位/小数
+              </button>
+            </div>
+
+            {showThresholdEditor || showValueMapEditor ? (
+              <div className="mt-2.5 space-y-2.5">
+                {showThresholdEditor ? (
+                  <ThresholdRulesEditor
+                    rules={slotItem.dk.thresholds}
+                    unit={slotItem.dk.units || ""}
+                    sampleValue={parsedTextSlots[safeActiveIdx]?.sampleNum}
+                    onChange={(nextTh) => commitSlotAt(safeActiveIdx, { thresholds: nextTh })}
+                  />
+                ) : null}
+                {showValueMapEditor ? (
+                  <ValueMapEditor
+                    valueMap={slotItem.dk.valueMap}
+                    thresholds={slotItem.dk.thresholds}
+                    onChange={(patch) => commitSlotAt(safeActiveIdx, patch)}
+                  />
+                ) : null}
+              </div>
             ) : null}
-          </div>
-
-          {/* 默认折叠的格式微调抽屉，保持主面板极简轻巧 */}
-          <div className="mt-2 border-t border-[#1e3350] pt-2">
-            <button
-              type="button"
-              onClick={() => setFormatExpanded((v) => !v)}
-              className="flex w-full cursor-pointer items-center justify-between rounded-[8px] px-1 py-1.5 text-[12.5px] font-medium text-[#9bb3d1] transition hover:text-white"
-            >
-              <span>
-                格式微调（单位 {normalizeUnitCn(slotItem.dk.units) || "无"} ·{" "}
-                {slotItem.dk.decimals ?? 1}位小数）
-              </span>
-              <ChevronDown
-                size={16}
-                className={`shrink-0 transition-transform ${formatExpanded ? "rotate-180" : ""}`}
-              />
-            </button>
 
             {formatExpanded ? (
-              <div className="mt-2 space-y-3 rounded-[10px] border border-[#223854] bg-[#091322] p-3">
+              <div className="mt-2.5 space-y-3 rounded-[10px] border border-[#223854] bg-[#091322] p-3">
                 <div className="grid grid-cols-[1.1fr_1fr] gap-2.5">
                   <label className="flex flex-col gap-1">
                     <span className="text-[12px] text-[#9fb5d1]">前缀文字</span>
@@ -3559,7 +3995,7 @@ export function ElementDataAndActionTabs({
           </div>
         </div>
 
-        {renderVisibilityCard()}
+        {showVisibilityEditor ? renderVisibilityCard() : null}
         {renderFormatPainterCard()}
 
         {current ? (
@@ -3636,64 +4072,94 @@ export function ElementDataAndActionTabs({
     return "cool";
   })();
 
+  const boundActionDeviceLabel = elementDefaultEntity?.label || current?.targetDevice?.label || "";
+  const needsActionDevicePicker =
+    curActionKind !== "jump" &&
+    curActionKind !== "none" &&
+    (!boundActionDeviceLabel || actionDeviceOverrideOpen);
+
   return (
-    <div className="space-y-3.5 pt-1 text-[13.5px]">
+    <div className="space-y-3 pt-1 text-[13.5px]">
       {renderCompactLocalPreview()}
 
-      {curActionKind !== "jump" && curActionKind !== "none" ? (
-        <div className={NGX_CARD_CLS}>
-          <TargetSourceField
-            {...sharedEntityScopeProps}
-            label="控制目标设备"
-            mode={targetSourceMode}
-            onModeChange={setTargetSourceMode}
-            entityValue={defaultSelectedEntityTarget}
-            aliasValue={defaultSelectedAliasTarget}
-            entityPlaceholder="选择受控现场设备..."
-            onSelectValue={(val) => {
-              const picked = resolveSelectionToAliasId(val);
-              if (!picked) return;
-              commitSymbol({
-                targetDevice: {
-                  type: "entity",
-                  entityAliasId: picked.aliasId,
-                  label: picked.label,
-                },
-              });
-            }}
-          />
-        </div>
-      ) : null}
-
       <div className={NGX_CARD_CLS}>
-        <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-[10px] border border-[#263d5b] bg-[#091322] p-1">
-          <button
-            type="button"
-            onClick={() => setActionTriggerTab("onClick")}
-            className={`h-[36px] cursor-pointer rounded-[7px] text-[13px] font-semibold transition-all ${
-              actionTriggerTab === "onClick"
-                ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow"
-                : "text-[#9fb5d1] hover:text-white"
-            }`}
-          >
-            单击时
-          </button>
-          <button
-            type="button"
-            onClick={() => setActionTriggerTab("onDoubleClick")}
-            className={`h-[36px] cursor-pointer rounded-[7px] text-[13px] font-semibold transition-all ${
-              actionTriggerTab === "onDoubleClick"
-                ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow"
-                : "text-[#9fb5d1] hover:text-white"
-            }`}
-          >
-            双击时
-          </button>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <strong className="text-[14px] font-semibold text-white">点击交互动作</strong>
+          <div className="inline-flex items-center gap-0.5 rounded-[8px] border border-[#263d5b] bg-[#091322] p-0.5">
+            <button
+              type="button"
+              onClick={() => setActionTriggerTab("onClick")}
+              className={`h-[26px] cursor-pointer rounded-[6px] px-2.5 text-[11.5px] font-semibold transition-all ${
+                actionTriggerTab === "onClick"
+                  ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow"
+                  : "text-[#9fb5d1] hover:text-white"
+              }`}
+            >
+              单击时
+            </button>
+            <button
+              type="button"
+              onClick={() => setActionTriggerTab("onDoubleClick")}
+              className={`h-[26px] cursor-pointer rounded-[6px] px-2.5 text-[11.5px] font-semibold transition-all ${
+                actionTriggerTab === "onDoubleClick"
+                  ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow"
+                  : "text-[#9fb5d1] hover:text-white"
+              }`}
+            >
+              双击时
+            </button>
+          </div>
         </div>
+
+        {/* 自动复用「数据」页已绑定的设备，免去二次选设备；未绑设备或点击「改选」时再展开 */}
+        {curActionKind !== "jump" && curActionKind !== "none" ? (
+          boundActionDeviceLabel && !needsActionDevicePicker ? (
+            <div className="mb-3 flex items-center justify-between gap-2 rounded-[9px] border border-[#223957] bg-[#091322] px-3 py-2 text-[12px]">
+              <span className="truncate text-[#a7c0de]">
+                受控设备：<strong className="font-semibold text-sky-200">{boundActionDeviceLabel}</strong>
+                <span className="ml-1.5 text-[11px] text-emerald-300/90">（自动复用）</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setActionDeviceOverrideOpen(true)}
+                className="shrink-0 cursor-pointer text-[11.5px] font-medium text-[#7b99be] transition hover:text-sky-300"
+              >
+                改选
+              </button>
+            </div>
+          ) : (
+            <div className="mb-3 rounded-[9px] border border-[#223957] bg-[#091322] p-2.5">
+              <TargetSourceField
+                {...sharedEntityScopeProps}
+                label="选择受控设备"
+                mode={targetSourceMode}
+                onModeChange={setTargetSourceMode}
+                entityValue={defaultSelectedEntityTarget}
+                aliasValue={defaultSelectedAliasTarget}
+                entityPlaceholder="选择受控现场设备..."
+                onSelectValue={(val) => {
+                  const picked = resolveSelectionToAliasId(val);
+                  if (!picked) return;
+                  commitSymbol({
+                    targetDevice: {
+                      type: "entity",
+                      entityAliasId: picked.aliasId,
+                      label: picked.label,
+                    },
+                  });
+                  setActionDeviceOverrideOpen(false);
+                }}
+              />
+            </div>
+          )
+        ) : null}
 
         <div className="space-y-2">
           {ACTION_CARDS.map((card) => {
-            const selected = curActionKind === card.kind;
+            const isControlCard = card.kind === "switch";
+            const selected = isControlCard
+              ? curActionKind === "switch" || curActionKind === "setpoint"
+              : curActionKind === card.kind;
             return (
               <div
                 key={card.kind}
@@ -3705,7 +4171,7 @@ export function ElementDataAndActionTabs({
               >
                 <button
                   type="button"
-                  onClick={() => selectSimpleActionKind(card.kind)}
+                  onClick={() => selectSimpleActionKind(selected ? "none" : card.kind)}
                   className="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2.5 text-left"
                 >
                   <div className="flex items-center gap-2.5">
@@ -3723,7 +4189,15 @@ export function ElementDataAndActionTabs({
                       <div className="text-[12px] text-[#8ea8cb]">{card.desc}</div>
                     </div>
                   </div>
-                  {selected ? <Check size={18} className="shrink-0 text-sky-300" /> : null}
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      selected
+                        ? "bg-sky-500/28 text-sky-100"
+                        : "bg-[#122238] text-[#7893b6]"
+                    }`}
+                  >
+                    {selected ? "已开启" : "开启"}
+                  </span>
                 </button>
 
                 {selected && card.kind === "jump" ? (
@@ -3747,80 +4221,107 @@ export function ElementDataAndActionTabs({
                   </div>
                 ) : null}
 
-                {selected && card.kind === "switch" ? (
+                {selected && isControlCard ? (
                   <div className="space-y-2.5 border-t border-[#1f3654] px-3 pt-2.5 pb-3">
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {SWITCH_SUB_MODES.map((sm) => {
-                        const isSub = activeSwitchSubId === sm.id;
-                        return (
-                          <button
-                            key={sm.id}
-                            type="button"
-                            onClick={() =>
+                    <div className="grid grid-cols-2 gap-1 rounded-[8px] border border-[#233a57] bg-[#081220] p-0.5 text-[12px]">
+                      <button
+                        type="button"
+                        onClick={() => selectSimpleActionKind("switch")}
+                        className={`h-[28px] cursor-pointer rounded-[6px] font-semibold transition ${
+                          curActionKind === "switch"
+                            ? "bg-sky-500/28 text-white"
+                            : "text-[#8fa8c9] hover:text-white"
+                        }`}
+                      >
+                        远程开关机
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectSimpleActionKind("setpoint")}
+                        className={`h-[28px] cursor-pointer rounded-[6px] font-semibold transition ${
+                          curActionKind === "setpoint"
+                            ? "bg-sky-500/28 text-white"
+                            : "text-[#8fa8c9] hover:text-white"
+                        }`}
+                      >
+                        弹窗调参
+                      </button>
+                    </div>
+
+                    {curActionKind === "switch" ? (
+                      <>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {SWITCH_SUB_MODES.map((sm) => {
+                            const isSub = activeSwitchSubId === sm.id;
+                            return (
+                              <button
+                                key={sm.id}
+                                type="button"
+                                onClick={() =>
+                                  updateAction({
+                                    ...actObj,
+                                    type: "EXECUTE_RPC",
+                                    rpcMethod: sm.method,
+                                    paramMode: sm.paramMode,
+                                    ...(sm.paramsJson ? { rpcParamsJson: sm.paramsJson } : {}),
+                                    toggleKey: "running",
+                                  })
+                                }
+                                className={`h-[34px] cursor-pointer rounded-[8px] border text-[12.5px] font-semibold transition ${
+                                  isSub
+                                    ? "border-sky-400 bg-sky-500/25 text-white"
+                                    : "border-[#283f5e] bg-[#091322] text-[#9fb5d1]"
+                                }`}
+                              >
+                                {sm.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <label className="flex cursor-pointer items-center justify-between rounded-[8px] border border-[#243b59] bg-[#091322] px-3 py-2 text-[12.5px] text-[#dce7f7]">
+                          <span>下发前弹窗二次确认</span>
+                          <CapabilitySwitch
+                            checked={Boolean(actObj.confirmText)}
+                            onChange={(on) =>
                               updateAction({
                                 ...actObj,
-                                type: "EXECUTE_RPC",
-                                rpcMethod: sm.method,
-                                paramMode: sm.paramMode,
-                                ...(sm.paramsJson ? { rpcParamsJson: sm.paramsJson } : {}),
-                                toggleKey: "running",
+                                confirmText: on ? "确认下发远程控制指令吗？" : "",
                               })
                             }
-                            className={`h-[36px] cursor-pointer rounded-[8px] border text-[13px] font-semibold transition ${
-                              isSub
-                                ? "border-sky-400 bg-sky-500/25 text-white"
-                                : "border-[#283f5e] bg-[#091322] text-[#9fb5d1]"
-                            }`}
-                          >
-                            {sm.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <label className="flex cursor-pointer items-center justify-between rounded-[8px] border border-[#243b59] bg-[#091322] px-3 py-2 text-[13px] text-[#dce7f7]">
-                      <span>下发前弹窗二次确认</span>
-                      <CapabilitySwitch
-                        checked={Boolean(actObj.confirmText)}
-                        onChange={(on) =>
-                          updateAction({
-                            ...actObj,
-                            confirmText: on ? "确认下发远程控制指令吗？" : "",
-                          })
-                        }
-                      />
-                    </label>
-                  </div>
-                ) : null}
-
-                {selected && card.kind === "setpoint" ? (
-                  <div className="grid grid-cols-2 gap-1.5 border-t border-[#1f3654] px-3 pt-2.5 pb-3">
-                    {SETPOINT_PRESETS.map((sp) => {
-                      const isSp = activeSetpointId === sp.id;
-                      return (
-                        <button
-                          key={sp.id}
-                          type="button"
-                          onClick={() =>
-                            updateAction({
-                              type: "EXECUTE_RPC",
-                              rpcMethod: "setSetpoint",
-                              paramMode: "prompt_input",
-                              promptLabel: sp.promptLabel,
-                              promptUnit: sp.promptUnit,
-                              promptMin: sp.promptMin,
-                              promptMax: sp.promptMax,
-                            })
-                          }
-                          className={`h-[36px] cursor-pointer rounded-[8px] border px-2 text-[12.5px] font-semibold transition ${
-                            isSp
-                              ? "border-sky-400 bg-sky-500/25 text-white"
-                              : "border-[#283f5e] bg-[#091322] text-[#9fb5d1]"
-                          }`}
-                        >
-                          {sp.label}
-                        </button>
-                      );
-                    })}
+                          />
+                        </label>
+                      </>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {SETPOINT_PRESETS.map((sp) => {
+                          const isSp = activeSetpointId === sp.id;
+                          return (
+                            <button
+                              key={sp.id}
+                              type="button"
+                              onClick={() =>
+                                updateAction({
+                                  type: "EXECUTE_RPC",
+                                  rpcMethod: "setSetpoint",
+                                  paramMode: "prompt_input",
+                                  promptLabel: sp.promptLabel,
+                                  promptUnit: sp.promptUnit,
+                                  promptMin: sp.promptMin,
+                                  promptMax: sp.promptMax,
+                                })
+                              }
+                              className={`h-[34px] cursor-pointer rounded-[8px] border px-2 text-[12px] font-semibold transition ${
+                                isSp
+                                  ? "border-sky-400 bg-sky-500/25 text-white"
+                                  : "border-[#283f5e] bg-[#091322] text-[#9fb5d1]"
+                              }`}
+                            >
+                              {sp.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 ) : null}
               </div>
@@ -3829,15 +4330,24 @@ export function ElementDataAndActionTabs({
         </div>
 
         {curActionKind !== "none" ? (
-          <button
-            type="button"
-            onClick={() =>
-              dispatchHmiElementInteraction(object.id, object.name || "", actionTriggerTab)
-            }
-            className="mt-3.5 flex h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-emerald-400/50 bg-gradient-to-b from-emerald-500/28 to-teal-600/20 text-[13.5px] font-semibold text-white transition hover:border-emerald-300"
-          >
-            <Play size={17} className="shrink-0" /> 立即测试动作
-          </button>
+          <div className="mt-3 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                dispatchHmiElementInteraction(object.id, object.name || "", actionTriggerTab)
+              }
+              className="flex h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-emerald-400/50 bg-gradient-to-b from-emerald-500/28 to-teal-600/20 text-[13px] font-semibold text-white transition hover:border-emerald-300"
+            >
+              <Play size={16} className="shrink-0" /> 立即测试动作
+            </button>
+            <button
+              type="button"
+              onClick={() => selectSimpleActionKind("none")}
+              className="h-[38px] shrink-0 cursor-pointer rounded-[9px] border border-[#2a4263] bg-[#0c1728] px-3 text-[12.5px] font-medium text-[#9fb5d1] transition hover:border-rose-400/50 hover:text-rose-200"
+            >
+              关闭动作
+            </button>
+          </div>
         ) : null}
       </div>
     </div>

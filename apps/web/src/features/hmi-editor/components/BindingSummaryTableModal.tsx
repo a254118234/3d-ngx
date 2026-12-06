@@ -39,7 +39,9 @@ import {
   extractObjectRawText,
   findPeerObjectsForFormatPainter,
   isPrimaryBindableTarget,
+  runHmiBindingHealthCheck,
   type HmiBindableRole,
+  type HmiHealthIssue,
 } from "./lightweightBindingHelper";
 import { NGX_INPUT_CLS, NgxSelect, type NgxSelectOption } from "./NgxSelect";
 import { useStudio } from "./StudioContext";
@@ -51,7 +53,7 @@ export interface BindingSummaryTableModalProps {
   onLocateObject?: (objectId: string) => void;
 }
 
-type SummaryFilterKind = "bindable" | "bound" | "pending" | "thresholds" | "all";
+type SummaryFilterKind = "bindable" | "issues" | "pending" | "bound" | "all";
 
 const ROLE_BADGE_META: Record<
   HmiBindableRole,
@@ -253,26 +255,54 @@ export function BindingSummaryTableModal({
     [store.project.objects],
   );
 
+  const healthReport = useMemo(
+    () =>
+      runHmiBindingHealthCheck({
+        objects: store.project.objects,
+        entityAliases,
+        symbolBindings,
+        candidates,
+        liveValues,
+      }),
+    [store.project.objects, entityAliases, symbolBindings, candidates, liveValues],
+  );
+
+  const issuesByObjectId = useMemo(() => {
+    const map = new Map<string, HmiHealthIssue[]>();
+    for (const iss of healthReport.issues) {
+      if (!iss.objectId) continue;
+      const arr = map.get(iss.objectId) ?? [];
+      arr.push(iss);
+      map.set(iss.objectId, arr);
+    }
+    return map;
+  }, [healthReport.issues]);
+
+  const orphanBindingIds = healthReport.orphanObjectIds;
+
   const stats = useMemo(() => {
     let bindable = 0;
     let bound = 0;
     let pending = 0;
-    let withThresholds = 0;
+    let issueObjects = 0;
     for (const obj of allCanvasObjects) {
       const sym = symbolBindings[obj.id];
       const isPrimary = isPrimaryBindableTarget(obj);
       if (isPrimary || sym) bindable += 1;
-      if (sym) {
-        bound += 1;
-        if ((sym.dataKeys ?? []).some((dk) => (dk.thresholds?.length ?? 0) > 0)) {
-          withThresholds += 1;
-        }
-      } else if (isPrimary) {
-        pending += 1;
-      }
+      if (sym) bound += 1;
+      else if (isPrimary) pending += 1;
+      if (issuesByObjectId.has(obj.id)) issueObjects += 1;
     }
-    return { bindable, bound, pending, withThresholds, total: allCanvasObjects.length };
-  }, [allCanvasObjects, symbolBindings]);
+    return {
+      bindable,
+      bound,
+      pending,
+      issueObjects,
+      errorCount: healthReport.errorCount,
+      warningCount: healthReport.warningCount,
+      total: allCanvasObjects.length,
+    };
+  }, [allCanvasObjects, symbolBindings, issuesByObjectId, healthReport.errorCount, healthReport.warningCount]);
 
   const filteredRows = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
@@ -282,12 +312,7 @@ export function BindingSummaryTableModal({
       if (filterKind === "bindable" && !isPrimary && !sym) return false;
       if (filterKind === "bound" && !sym) return false;
       if (filterKind === "pending" && (Boolean(sym) || !isPrimary)) return false;
-      if (
-        filterKind === "thresholds" &&
-        !(sym?.dataKeys ?? []).some((dk) => (dk.thresholds?.length ?? 0) > 0)
-      ) {
-        return false;
-      }
+      if (filterKind === "issues" && !issuesByObjectId.has(obj.id)) return false;
 
       if (!kw) return true;
       const rawTxt = extractObjectRawText(obj);
@@ -544,18 +569,45 @@ export function BindingSummaryTableModal({
               <EnergyGlyph name="audit-trail" size={22} className="shrink-0" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2.5">
-                <strong className="text-[17px] font-semibold text-white">绑定总表批量核对</strong>
+              <div className="flex flex-wrap items-center gap-2">
+                <strong className="text-[17px] font-semibold text-white">绑定总表与联调体检</strong>
                 {binding.siteId ? (
-                  <span className="truncate rounded-full border border-sky-400/25 bg-sky-500/12 px-3 py-0.5 text-[12.5px] font-medium text-sky-200">
+                  <span className="truncate rounded-full border border-sky-400/25 bg-sky-500/12 px-2.5 py-0.5 text-[12px] font-medium text-sky-200">
                     {binding.siteName || "当前场站"} · {binding.groupName || "全站"}（{devices.length}台设备）
                   </span>
                 ) : null}
+                {stats.errorCount > 0 || stats.warningCount > 0 ? (
+                  <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[12px] font-semibold text-amber-200">
+                    体检：{stats.errorCount} 严重 · {stats.warningCount} 建议
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[12px] font-semibold text-emerald-200">
+                    体检全通过
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
+            {orphanBindingIds.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const nextSymbols = { ...symbolBindings };
+                  for (const oid of orphanBindingIds) delete nextSymbols[oid];
+                  setBindingDocument({
+                    schemaVersion: "tb-scada/1.0",
+                    entityAliases,
+                    symbolBindings: nextSymbols,
+                  });
+                  setBannerNotice(`已清理 ${orphanBindingIds.length} 条残留的失效绑定`);
+                }}
+                className="inline-flex h-[38px] cursor-pointer items-center gap-1.5 rounded-[9px] border border-rose-400/45 bg-rose-500/15 px-3 text-[12.5px] font-semibold text-rose-100 transition hover:border-rose-300"
+              >
+                清理失效({orphanBindingIds.length})
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={handleBatchAutoMatch}
@@ -581,10 +633,10 @@ export function BindingSummaryTableModal({
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
-                ["bindable", `全部可绑项 (${stats.bindable})`],
-                ["bound", `已绑定 (${stats.bound})`],
+                ["bindable", `全部可绑 (${stats.bindable})`],
+                ["issues", `体检异常 (${stats.issueObjects})`],
                 ["pending", `待绑定 (${stats.pending})`],
-                ["thresholds", `含阈值变色 (${stats.withThresholds})`],
+                ["bound", `已绑定 (${stats.bound})`],
                 ["all", `全部图层 (${stats.total})`],
               ] as const
             ).map(([k, lbl]) => (
@@ -699,10 +751,33 @@ export function BindingSummaryTableModal({
                             {roleBadge.label}
                           </span>
                           <div className="min-w-0">
-                            <div className="max-w-[210px] truncate font-semibold text-white">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                store.setPrimary(obj.id);
+                                store.select([obj.id]);
+                                setInspectorOpen(true);
+                                useHmiBindingStore.getState().triggerFocusPulse(obj.id);
+                                onLocateObject?.(obj.id);
+                                onClose();
+                              }}
+                              className="block max-w-[210px] cursor-pointer truncate text-left font-semibold text-white transition hover:text-sky-300"
+                              title="点击定位到画布该元素"
+                            >
                               {obj.name || rawTxt || obj.id}
-                            </div>
-                            {rawTxt && rawTxt !== obj.name ? (
+                            </button>
+                            {issuesByObjectId.get(obj.id)?.[0] ? (
+                              <div
+                                className={`max-w-[220px] truncate text-[11px] font-medium ${
+                                  issuesByObjectId.get(obj.id)![0]!.severity === "error"
+                                    ? "text-rose-300"
+                                    : "text-amber-300"
+                                }`}
+                                title={issuesByObjectId.get(obj.id)![0]!.suggestion}
+                              >
+                                {issuesByObjectId.get(obj.id)![0]!.summary}
+                              </div>
+                            ) : rawTxt && rawTxt !== obj.name ? (
                               <div className="max-w-[210px] truncate text-[11.5px] text-[#859fc2]">
                                 原文：{rawTxt}
                               </div>
@@ -816,6 +891,7 @@ export function BindingSummaryTableModal({
                               store.setPrimary(obj.id);
                               store.select([obj.id]);
                               setInspectorOpen(true);
+                              useHmiBindingStore.getState().triggerFocusPulse(obj.id);
                               onLocateObject?.(obj.id);
                               onClose();
                             }}

@@ -29,10 +29,13 @@ import {
 import { useHmiBindingStore } from "../stores/binding.store";
 import {
   applyBindingFormatPainter,
+  applyGroupQuickBind,
   autoMatchProjectBindings,
   classifyHmiObjectRole,
   extractNumericSlotsFromText,
   findConnectedDeviceIdsForPipe,
+  findNearestBoundDeviceForObject,
+  findNextUnboundObjectId,
   findPeerObjectsForFormatPainter,
   formatReimportDiffNotice,
   reconcileBindingsOnReimport,
@@ -1353,7 +1356,7 @@ describe("2D 系统可设计权限开关与全元素别名动态数据/动作评
 
     const parsed = parseProjectDetailed(JSON.parse(rawBytes));
     expect(parsed.repairs).toEqual([]);
-    expect(parsed.project.canvas).toEqual({ width: 1400, height: 820, background: null });
+    expect(parsed.project.canvas).toEqual({ width: 1400, height: 820, background: undefined });
     expect(parsed.project.objects.length).toBe(15);
 
     // 1. 校验原版 2d-ngx 全部 15 个图元角色分类、contentBounds 管线连接与数值槽位识别
@@ -1417,5 +1420,157 @@ describe("2D 系统可设计权限开关与全元素别名动态数据/动作评
     expect(uiCanvasRenderHref(uninlinedBorderObj, "/ngx/")).toBe(
       "/ngx/sites/ui-assets/backgrounds/blue-grid-frame.png",
     );
+  });
+
+  it("discovers the closest bound parent device within 160px for unbound labels, fault badges, and animations", () => {
+    const hp1 = {
+      id: "dev-hp-1",
+      kind: "device" as const,
+      name: "模块机 1#",
+      src: "data:image/svg+xml;utf8,<svg/>",
+      x: 200,
+      y: 200,
+      width: 140,
+      height: 110,
+      rotation: 0,
+      opacity: 1,
+      locked: false,
+      hidden: false,
+    };
+    const hp2 = { ...hp1, id: "dev-hp-2", name: "模块机 2#", x: 520, y: 200 };
+    const lblNearHp1 = {
+      id: "lbl-near-1",
+      kind: "ui" as const,
+      role: "ui" as const,
+      name: "出水温度卡",
+      src: "data:image/svg+xml;utf8,<svg/>",
+      x: 204,
+      y: 332,
+      width: 132,
+      height: 36,
+      rotation: 0,
+      opacity: 1,
+      locked: false,
+      hidden: false,
+      ui: { kind: "label" as const, text: "出水 7.2 ℃" },
+    };
+    const farLabel = { ...lblNearHp1, id: "lbl-far", x: 1100, y: 800 };
+
+    const aliases: Record<string, TbEntityAlias> = {
+      alias_hp1: {
+        id: "alias_hp1",
+        alias: "模块机 1#",
+        filter: { type: "singleEntity", resolveMultiple: false, singleEntity: { entityType: "DEVICE", id: "uuid-hp-1" } },
+      },
+      alias_hp2: {
+        id: "alias_hp2",
+        alias: "模块机 2#",
+        filter: { type: "singleEntity", resolveMultiple: false, singleEntity: { entityType: "DEVICE", id: "uuid-hp-2" } },
+      },
+    };
+    const symbols: Record<string, TbScadaSymbolBinding> = {
+      "dev-hp-1": { targetDevice: { type: "entity", entityAliasId: "alias_hp1", label: "模块机 1#" }, dataKeys: [] },
+      "dev-hp-2": { targetDevice: { type: "entity", entityAliasId: "alias_hp2", label: "模块机 2#" }, dataKeys: [] },
+    };
+
+    const hit = findNearestBoundDeviceForObject(lblNearHp1, [hp1, hp2, lblNearHp1, farLabel], symbols, aliases);
+    expect(hit).toMatchObject({
+      canvasDeviceId: "dev-hp-1",
+      entityAliasId: "alias_hp1",
+      entityId: "uuid-hp-1",
+      entityLabel: "模块机 1#",
+    });
+    expect(hit!.distancePx).toBeLessThanOrEqual(30);
+    // 超过 160px 的远端卡片不会误推荐
+    expect(findNearestBoundDeviceForObject(farLabel, [hp1, hp2, lblNearHp1, farLabel], symbols, aliases)).toBeNull();
+    // 工艺设备本体不会互相推荐
+    expect(findNearestBoundDeviceForObject(hp1, [hp1, hp2], symbols, aliases)).toBeNull();
+  });
+
+  it("supports multi-object group quick-bind (device + fan + temp card + fault badge) and Tab reading-order next unbound jump", () => {
+    const baseObj = { rotation: 0, opacity: 1, locked: false, hidden: false };
+    const hpObj = {
+      ...baseObj,
+      id: "dev-hp-2",
+      kind: "device" as const,
+      name: "模块机 2#",
+      src: "data:image/svg+xml;utf8,<svg/>",
+      x: 400,
+      y: 220,
+      width: 140,
+      height: 110,
+    };
+    const fanObj = {
+      ...baseObj,
+      id: "anim-fan-2",
+      kind: "animation" as const,
+      type: "cloverFan",
+      name: "2#冷凝风机",
+      x: 420,
+      y: 235,
+      width: 36,
+      height: 36,
+      playing: true,
+      speed: 1,
+      color: "#38bdf8",
+      liquidLevel: 50,
+      waveAmp: 4,
+      direction: "forward" as const,
+    };
+    const tempCard = {
+      ...baseObj,
+      id: "lbl-hp-2",
+      kind: "ui" as const,
+      role: "ui" as const,
+      name: "2#出水与负载",
+      src: "data:image/svg+xml;utf8,<svg/>",
+      x: 400,
+      y: 350,
+      width: 140,
+      height: 36,
+      ui: { kind: "label" as const, text: "2# 7.2 ℃ | 78.0%" },
+    };
+    const faultBadge = {
+      ...baseObj,
+      id: "badge-fault-2",
+      kind: "ui" as const,
+      role: "ui" as const,
+      name: "模块机 2#故障告警角标",
+      src: "data:image/svg+xml;utf8,<svg/>",
+      x: 476,
+      y: 206,
+      width: 64,
+      height: 22,
+      ui: { kind: "label" as const, text: "故障告警" },
+    };
+
+    const groupRes = applyGroupQuickBind(
+      [hpObj, fanObj, tempCard, faultBadge] as SgueObject[],
+      { id: "uuid-hp-02", label: "模块机 2#", entityType: "DEVICE" },
+      {},
+      {},
+    );
+    expect(groupRes.boundCount).toBe(4);
+    const aid = groupRes.symbols["dev-hp-2"]!.targetDevice.entityAliasId!;
+    expect(groupRes.aliases[aid]?.filter.singleEntity?.id).toBe("uuid-hp-02");
+    expect(groupRes.symbols["anim-fan-2"]?.behavior?.runningState?.getTimeSeries?.key).toBe("running");
+    expect(groupRes.symbols["lbl-hp-2"]?.dataKeys.length).toBe(2);
+    expect(groupRes.symbols["badge-fault-2"]?.styleConfig?.visibilityRule).toEqual({
+      mode: "show_when",
+      key: "active_alarm_count",
+      sourceType: "alarm",
+      operator: "gte",
+      value: 1,
+    });
+
+    // Tab 键按从上到下、从左到右阅读顺序循环定位剩余未绑图元
+    const devTopRight = { ...hpObj, id: "dev-top-right", x: 700, y: 100 };
+    const devTopLeft = { ...hpObj, id: "dev-top-left", x: 100, y: 110 };
+    const devBottom = { ...hpObj, id: "dev-bottom", x: 200, y: 400 };
+    const allObjs = [devBottom, devTopRight, devTopLeft, hpObj] as SgueObject[];
+    expect(findNextUnboundObjectId(allObjs, groupRes.symbols, null)).toBe("dev-top-left");
+    expect(findNextUnboundObjectId(allObjs, groupRes.symbols, "dev-top-left")).toBe("dev-top-right");
+    expect(findNextUnboundObjectId(allObjs, groupRes.symbols, "dev-top-right")).toBe("dev-bottom");
+    expect(findNextUnboundObjectId(allObjs, groupRes.symbols, "dev-bottom")).toBe("dev-top-left");
   });
 });

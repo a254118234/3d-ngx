@@ -1495,3 +1495,342 @@ export function formatReimportDiffNotice(diff: ReimportDiffResult): string {
   if (diff.droppedCount > 0) parts.push(`清理失效绑定 ${diff.droppedCount} 项`);
   return parts.length > 0 ? `（${parts.join("，")}）` : "";
 }
+
+/* ==================== 空间邻近父设备自动认领（一键“蹭”旁边已绑设备） ==================== */
+
+export interface NearbyBoundDeviceSuggestion {
+  canvasDeviceId: string;
+  canvasDeviceName: string;
+  entityAliasId: string;
+  entityId?: string;
+  entityLabel: string;
+  distancePx: number;
+}
+
+/**
+ * 为未绑定的附属图元（温度/压力标签、故障角标、叠加动画等）扫描画布周围 `maxEdgeDistancePx`
+ * 像素内最近的一台「已绑定工艺设备」，供右侧面板一键认领设备并自动预填推荐点位。
+ */
+export function findNearestBoundDeviceForObject(
+  target: SgueObject,
+  allObjects: readonly SgueObject[],
+  symbolBindings: Record<string, TbScadaSymbolBinding>,
+  entityAliases: Record<string, TbEntityAlias>,
+  candidates: CandidatePlatformEntity[] = [],
+  maxEdgeDistancePx = 160,
+): NearbyBoundDeviceSuggestion | null {
+  if (target.kind === "group" || target.kind === "pipe") return null;
+  const targetRole = classifyHmiObjectRole(target);
+  if (targetRole === "device" || targetRole === "decorative") return null;
+
+  const tMinX = target.x;
+  const tMinY = target.y;
+  const tMaxX = target.x + Math.max(1, target.width);
+  const tMaxY = target.y + Math.max(1, target.height);
+  const tCx = (tMinX + tMaxX) / 2;
+  const tCy = (tMinY + tMaxY) / 2;
+
+  let best: (NearbyBoundDeviceSuggestion & { centerDist: number }) | null = null;
+
+  for (const obj of allObjects) {
+    if (obj.id === target.id || obj.kind === "group" || obj.kind === "pipe") continue;
+    if (classifyHmiObjectRole(obj) !== "device") continue;
+    const sym = symbolBindings[obj.id];
+    const aliasId = sym?.targetDevice?.entityAliasId;
+    if (!aliasId) continue;
+
+    const dMinX = obj.x;
+    const dMinY = obj.y;
+    const dMaxX = obj.x + Math.max(1, obj.width);
+    const dMaxY = obj.y + Math.max(1, obj.height);
+    const dx = Math.max(0, tMinX - dMaxX, dMinX - tMaxX);
+    const dy = Math.max(0, tMinY - dMaxY, dMinY - tMaxY);
+    const edgeDist = Math.hypot(dx, dy);
+    if (edgeDist > maxEdgeDistancePx) continue;
+
+    const dCx = (dMinX + dMaxX) / 2;
+    const dCy = (dMinY + dMaxY) / 2;
+    const centerDist = Math.hypot(tCx - dCx, tCy - dCy);
+
+    if (
+      !best ||
+      edgeDist < best.distancePx - 4 ||
+      (Math.abs(edgeDist - best.distancePx) <= 4 && centerDist < best.centerDist)
+    ) {
+      const resolved = resolveTbTargetEntity(sym.targetDevice, entityAliases, candidates);
+      const entityLabel = resolved?.label || sym.targetDevice.label || obj.name || "已绑设备";
+      best = {
+        canvasDeviceId: obj.id,
+        canvasDeviceName: obj.name || entityLabel,
+        entityAliasId: aliasId,
+        ...(resolved?.id ? { entityId: resolved.id } : {}),
+        entityLabel,
+        distancePx: Math.round(edgeDist),
+        centerDist,
+      };
+    }
+  }
+
+  if (!best) return null;
+  const { centerDist: _ignored, ...result } = best;
+  return result;
+}
+
+/* ==================== 多图元框选组合快绑（一锅端）与 Tab 待绑导航 ==================== */
+
+export interface QuickBindTargetEntity {
+  id: string;
+  label: string;
+  entityType?: "DEVICE" | "ASSET";
+  existingAliasId?: string;
+}
+
+export interface GroupQuickBindResult {
+  aliases: Record<string, TbEntityAlias>;
+  symbols: Record<string, TbScadaSymbolBinding>;
+  boundCount: number;
+  summary: string;
+}
+
+const ALARM_BADGE_NAME_RE = /故障|告警|报警|异常/;
+
+/**
+ * 组合快绑 / 拖拽直绑核心纯函数：
+ * 将一个或多个选中的画布图元（主机、风机动画、温度/压力卡、故障角标、管线等）一次性按各自角色
+ * 智能绑定到同一台现场设备（或资产分组），支持原子提交与一键 Cmd+Z 撤销。
+ */
+export function applyGroupQuickBind(
+  selectedObjects: readonly SgueObject[],
+  target: QuickBindTargetEntity,
+  existingAliases: Record<string, TbEntityAlias>,
+  existingSymbols: Record<string, TbScadaSymbolBinding>,
+): GroupQuickBindResult {
+  const nextAliases: Record<string, TbEntityAlias> = { ...existingAliases };
+  const nextSymbols: Record<string, TbScadaSymbolBinding> = { ...existingSymbols };
+
+  const entType = target.entityType === "ASSET" ? "ASSET" : "DEVICE";
+  let aliasId = target.existingAliasId;
+  if (!aliasId || !nextAliases[aliasId]) {
+    const existingHit = Object.values(nextAliases).find(
+      (a) =>
+        a.filter.type === "singleEntity" &&
+        a.filter.singleEntity?.id === target.id &&
+        a.filter.singleEntity?.entityType === entType,
+    );
+    if (existingHit) {
+      aliasId = existingHit.id;
+    } else {
+      aliasId =
+        entType === "ASSET"
+          ? `direct_asset_${target.id.slice(0, 8)}`
+          : `alias_${target.id.slice(0, 8)}`;
+      nextAliases[aliasId] = {
+        id: aliasId,
+        alias: target.label,
+        filter: {
+          type: "singleEntity",
+          resolveMultiple: false,
+          singleEntity: { entityType: entType, id: target.id },
+        },
+      };
+    }
+  }
+
+  let deviceCnt = 0;
+  let cardCnt = 0;
+  let alarmCnt = 0;
+  let pipeCnt = 0;
+  let animCnt = 0;
+
+  for (const obj of selectedObjects) {
+    if (obj.kind === "group") continue;
+    const role = classifyHmiObjectRole(obj);
+    if (role === "decorative") continue;
+    const prev = nextSymbols[obj.id];
+    const rawText = extractObjectRawText(obj);
+    const isAlarmBadge =
+      role !== "device" &&
+      role !== "pipe" &&
+      ALARM_BADGE_NAME_RE.test(`${obj.name || ""} ${rawText || ""}`);
+
+    if (role === "device") {
+      deviceCnt += 1;
+      nextSymbols[obj.id] = {
+        ...prev,
+        targetDevice: { type: "entity", entityAliasId: aliasId, label: target.label },
+        dataKeys: prev?.dataKeys ?? [],
+        behavior: {
+          ...prev?.behavior,
+          runningState: prev?.behavior?.runningState ?? {
+            action: "GET_TIME_SERIES",
+            getTimeSeries: { key: "running" },
+          },
+          warningState: prev?.behavior?.warningState ?? {
+            action: "GET_TIME_SERIES",
+            getTimeSeries: { key: "alarm_active" },
+            operator: "gte",
+            compareValue: 1,
+          },
+        },
+        interactions: prev?.interactions ?? { onClick: { type: "OPEN_DEVICE_DRAWER" } },
+      };
+      continue;
+    }
+
+    if (role === "pipe") {
+      pipeCnt += 1;
+      nextSymbols[obj.id] = {
+        ...prev,
+        targetDevice: { type: "entity", entityAliasId: aliasId, label: target.label },
+        dataKeys: (prev?.dataKeys ?? []).map((dk) => ({ ...dk, entityAliasId: aliasId })),
+        behavior: {
+          ...prev?.behavior,
+          runningState: prev?.behavior?.runningState ?? {
+            action: "GET_TIME_SERIES",
+            getTimeSeries: { key: "running" },
+          },
+        },
+        styleConfig: {
+          ...prev?.styleConfig,
+          displayMode: "pipe_flow",
+          stopFlowWhenIdle: prev?.styleConfig?.stopFlowWhenIdle ?? true,
+        },
+      };
+      continue;
+    }
+
+    if (role === "flow_anim") {
+      animCnt += 1;
+      nextSymbols[obj.id] = {
+        ...prev,
+        targetDevice: { type: "entity", entityAliasId: aliasId, label: target.label },
+        dataKeys: prev?.dataKeys ?? [],
+        behavior: {
+          ...prev?.behavior,
+          runningState: prev?.behavior?.runningState ?? {
+            action: "GET_TIME_SERIES",
+            getTimeSeries: { key: "running" },
+          },
+        },
+        styleConfig: {
+          ...prev?.styleConfig,
+          displayMode: "status_only",
+        },
+      };
+      continue;
+    }
+
+    if (isAlarmBadge) {
+      alarmCnt += 1;
+      nextSymbols[obj.id] = {
+        ...prev,
+        targetDevice: { type: "entity", entityAliasId: aliasId, label: target.label },
+        dataKeys: [
+          {
+            name: "active_alarm_count",
+            type: "alarm",
+            label: "故障告警",
+            entityAliasId: aliasId,
+            decimals: 0,
+            thresholds: [{ operator: "gte", value: 1, color: "#ef4444", blink: true }],
+          },
+        ],
+        styleConfig: {
+          ...prev?.styleConfig,
+          displayMode: "hud_card",
+          badgePosition: "hidden",
+          visibilityRule: {
+            mode: "show_when",
+            key: "active_alarm_count",
+            sourceType: "alarm",
+            operator: "gte",
+            value: 1,
+          },
+        },
+        interactions: prev?.interactions ?? { onClick: { type: "OPEN_DEVICE_DRAWER" } },
+      };
+      continue;
+    }
+
+    // 数值卡片 / 液位动画 / 普通标签 / 按钮
+    cardCnt += 1;
+    const slots = extractNumericSlotsFromText(rawText, obj.name || "");
+    const nextDataKeys: TbDataKey[] =
+      role === "level_anim"
+        ? [
+            {
+              name: prev?.dataKeys?.[0]?.name || "liquid_level_pct",
+              type: "timeseries",
+              label: prev?.dataKeys?.[0]?.label || "液位",
+              entityAliasId: aliasId,
+              units: "%",
+              decimals: 0,
+            },
+          ]
+        : slots.length > 0
+          ? slots.map((s, idx) => ({
+              ...(prev?.dataKeys?.[idx] ?? {}),
+              name: prev?.dataKeys?.[idx]?.name || s.suggestedKey,
+              type: prev?.dataKeys?.[idx]?.type ?? "timeseries",
+              label: prev?.dataKeys?.[idx]?.label || s.prefixLabel,
+              entityAliasId: aliasId,
+              units: prev?.dataKeys?.[idx]?.units ?? s.unit,
+              decimals: prev?.dataKeys?.[idx]?.decimals ?? s.decimals,
+            }))
+          : (prev?.dataKeys ?? []).map((dk) => ({ ...dk, entityAliasId: aliasId }));
+
+    nextSymbols[obj.id] = {
+      ...prev,
+      targetDevice: { type: "entity", entityAliasId: aliasId, label: target.label },
+      dataKeys: nextDataKeys,
+      styleConfig: {
+        ...prev?.styleConfig,
+        displayMode: rawText ? "replace_text" : prev?.styleConfig?.displayMode || "hud_card",
+      },
+      interactions: prev?.interactions ?? { onClick: { type: "OPEN_DEVICE_DRAWER" } },
+    };
+  }
+
+  const boundCount = deviceCnt + cardCnt + alarmCnt + pipeCnt + animCnt;
+  const parts: string[] = [];
+  if (deviceCnt > 0) parts.push(`${deviceCnt} 台设备`);
+  if (cardCnt > 0) parts.push(`${cardCnt} 张数据卡`);
+  if (alarmCnt > 0) parts.push(`${alarmCnt} 个故障角标`);
+  if (animCnt > 0) parts.push(`${animCnt} 个动效`);
+  if (pipeCnt > 0) parts.push(`${pipeCnt} 条管线`);
+
+  return {
+    aliases: nextAliases,
+    symbols: nextSymbols,
+    boundCount,
+    summary: parts.length > 0 ? `已一键绑定至「${target.label}」（${parts.join("、")}）` : "",
+  };
+}
+
+/**
+ * 按画布「从上到下、从左到右」自然阅读顺序查找下一个未绑定的核心可绑图元 ID，供 `Tab` 键批改流水线调用。
+ */
+export function findNextUnboundObjectId(
+  objects: readonly SgueObject[],
+  symbolBindings: Record<string, TbScadaSymbolBinding>,
+  currentObjectId?: string | null,
+): string | null {
+  const pending = objects
+    .filter((obj) => {
+      if (!isPrimaryBindableTarget(obj)) return false;
+      const sym = symbolBindings[obj.id];
+      return !sym?.targetDevice?.entityAliasId;
+    })
+    .sort((a, b) => {
+      const ay = Math.round(a.y / 60);
+      const by = Math.round(b.y / 60);
+      if (ay !== by) return ay - by;
+      return a.x - b.x;
+    });
+
+  if (pending.length === 0) return null;
+  if (!currentObjectId) return pending[0]!.id;
+  const idx = pending.findIndex((o) => o.id === currentObjectId);
+  if (idx < 0) return pending[0]!.id;
+  return pending[(idx + 1) % pending.length]!.id;
+}
