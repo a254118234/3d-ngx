@@ -247,28 +247,28 @@ main.studio {
 
 .sgue-workspace {
   display: grid;
-  grid-template-columns: 60px 258px minmax(0, 1fr) 312px;
+  grid-template-columns: 60px 258px minmax(0, 1fr) 440px;
   min-height: 0;
   overflow: hidden;
 }
 
 @media (min-width: 1181px) {
   .sgue-workspace[data-library="closed"] {
-    grid-template-columns: 60px minmax(0, 1fr) 312px;
+    grid-template-columns: 60px minmax(0, 1fr) 480px;
   }
   .sgue-workspace[data-inspector="closed"] {
-    grid-template-columns: 60px 258px minmax(0, 1fr) 42px;
+    grid-template-columns: 60px 258px minmax(0, 1fr) 44px;
   }
   .sgue-workspace[data-library="closed"][data-inspector="closed"] {
-    grid-template-columns: 60px minmax(0, 1fr) 42px;
+    grid-template-columns: 60px minmax(0, 1fr) 44px;
   }
 }
 
 .sgue-workspace[data-design-locked="true"] {
-  grid-template-columns: minmax(0, 1fr) 368px !important;
+  grid-template-columns: minmax(0, 1fr) 480px !important;
 }
 .sgue-workspace[data-design-locked="true"][data-inspector="closed"] {
-  grid-template-columns: minmax(0, 1fr) 42px !important;
+  grid-template-columns: minmax(0, 1fr) 44px !important;
 }
 
 .sgue-studio select {
@@ -1088,3 +1088,11 @@ html {
 
 .pipe-style-list button.selected { background: #146f858c; border-color: #1ed7ffcc; }
 .pipe-style-list button.selected:hover { background: #233752; border-color: #558add; }
+
+.inspector-panel,
+header.topbar,
+[role="dialog"],
+.ngx-select-popover {
+  -webkit-user-select: text;
+  user-select: text;
+}

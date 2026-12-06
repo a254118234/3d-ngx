@@ -430,6 +430,7 @@ export type {
 export {
   EMPTY_TB_HMI_BINDING_DOC,
   isTargetDeviceValid,
+  matchConcreteEntityForAlias,
   resolveTbEntityAlias,
   resolveTbTargetEntity,
   parseTbHmiBindingDocument,

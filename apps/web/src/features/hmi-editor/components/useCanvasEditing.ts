@@ -1029,10 +1029,24 @@ function uiTextSrc(item: {
 
 /** True when the event came from somewhere that owns its own keystrokes. */
 export function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
+  if (typeof HTMLElement === "undefined" || !(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
   return target.isContentEditable;
+}
+
+/** True when the user currently has highlighted DOM text to copy with Cmd/Ctrl+C. */
+export function hasActiveDomTextSelection(): boolean {
+  if (typeof window === "undefined" || typeof window.getSelection !== "function") return false;
+  return Boolean(window.getSelection()?.toString().trim());
+}
+
+/** True when keyboard focus/event originates inside side panels, modals, topbar, or dropdowns. */
+export function isOutsideCanvasUiTarget(target: EventTarget | null): boolean {
+  if (typeof Element === "undefined" || !(target instanceof Element)) return false;
+  return Boolean(
+    target.closest(".inspector-panel, .topbar, .resource-panel, [role='dialog'], .ngx-select-popover"),
+  );
 }
 
 /**
@@ -2698,6 +2712,19 @@ export function useCanvasEditing(
       const ctrl = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
 
+      // Always let native browser copy/cut run when DOM text is selected.
+      if (ctrl && (key === "c" || key === "x") && hasActiveDomTextSelection()) return;
+
+      // Never hijack shortcuts in binding/preview mode or inside inspector/modal/topbar UI.
+      if (
+        !allowGeometryMutation ||
+        getPreviewSnapshot() ||
+        isOutsideCanvasUiTarget(event.target) ||
+        (typeof document !== "undefined" && isOutsideCanvasUiTarget(document.activeElement))
+      ) {
+        return;
+      }
+
       if (ctrl && key === "z") {
         event.preventDefault();
         if (event.shiftKey) redoAndClear();
@@ -2765,16 +2792,13 @@ export function useCanvasEditing(
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
+    allowGeometryMutation,
     groupSelection,
     nudge,
     pasteClipboard,
     redoAndClear,
     removeSelection,
     selectAll,
-    // The handler no longer READS `tool` (the Backspace binding was removed, so
-    // nothing here depends on the active tool any more). The dep is kept anyway:
-    // re-registering the listener on a tool change is harmless, and it keeps this
-    // diff to the Backspace fix alone.
     tool,
     undoAndClear,
     ungroupSelection,

@@ -172,4 +172,46 @@ describe("ThingsBoard 4.4 标准 SCADA / 数字孪生统一绑定契约", () => 
     expect(doc.symbolBindings["pipe-0"]?.interactions?.onClick?.type).toBe("EXECUTE_RPC");
     expect(doc.symbolBindings["pipe-0"]?.interactions?.onDoubleClick?.targetScreenKind).toBe("3d");
   });
+
+  it("支持 tb-scada/2.0 解析及种子语义设备 ID 到云端真实设备 UUID 的精准回显对齐", () => {
+    const v2Doc = parseTbHmiBindingDocument({
+      schemaVersion: "tb-scada/2.0",
+      entityAliases: {
+        alias_sx5h_hp_1: {
+          id: "alias_sx5h_hp_1",
+          alias: "1# 风冷涡旋热泵模块机",
+          filter: {
+            type: "singleEntity",
+            resolveMultiple: false,
+            singleEntity: { entityType: "DEVICE", id: "dev-sx5h-mod-001" },
+          },
+        },
+      },
+      symbolBindings: {},
+    });
+    expect(v2Doc.entityAliases.alias_sx5h_hp_1?.filter.type).toBe("singleEntity");
+
+    const cloudCandidates: CandidatePlatformEntity[] = [
+      {
+        id: "f2800001-ef35-11f1-ab10-4ba0b32640cd",
+        entityType: "DEVICE",
+        name: "风冷涡旋热泵模块机 1#",
+        label: "1# 风冷涡旋热泵模块机",
+        type: "HVAC_HEAT_PUMP",
+      },
+      {
+        id: "f2800002-ef35-11f1-ab10-4ba0b32640cd",
+        entityType: "DEVICE",
+        name: "风冷涡旋热泵模块机 2#",
+        label: "2# 风冷涡旋热泵模块机",
+        type: "HVAC_HEAT_PUMP",
+      },
+    ];
+    const resolved = resolveTbEntityAlias(
+      v2Doc.entityAliases.alias_sx5h_hp_1,
+      cloudCandidates,
+    );
+    expect(resolved).toHaveLength(1);
+    expect(resolved[0]?.id).toBe("f2800001-ef35-11f1-ab10-4ba0b32640cd");
+  });
 });

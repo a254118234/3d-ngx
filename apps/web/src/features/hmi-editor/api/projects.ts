@@ -227,6 +227,7 @@ export async function listHmiProjects(auth: AuthHeadersConfig): Promise<HmiProje
 /** 读一张图的工程 JSON。返回 `unknown` 由调用方的 `parseProject` 校验。 */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
 export const TIANJIAO_BASELINE_2D_ID = "hmi-tianjiao-heatpump-2d";
+export const SX5H_BASEMENT_2D_ID = "hmi-sx5h-basement-2d";
 
 async function fetchSeedJsonSafe(relPath: string): Promise<unknown | null> {
   try {
@@ -245,6 +246,10 @@ export async function loadHmiProject(auth: AuthHeadersConfig, assetId: string): 
     if (localHit?.project) return localHit.project;
     if (assetId === TIANJIAO_BASELINE_2D_ID) {
       const seedProj = await fetchSeedJsonSafe("/seed/tianjiao-heatpump-2d.json");
+      if (seedProj) return seedProj;
+    }
+    if (assetId === SX5H_BASEMENT_2D_ID) {
+      const seedProj = await fetchSeedJsonSafe("/seed/sx5h-basement-2d.json");
       if (seedProj) return seedProj;
     }
     return { version: "1.0.0", canvas: { width: 1920, height: 1080, presetId: "1920x1080" }, devices: [], pipes: [], effects: [], texts: [], groups: [], layerOrder: [] };
@@ -272,15 +277,6 @@ export async function loadHmiProject(auth: AuthHeadersConfig, assetId: string): 
 
 /**
  * 只读一张图的绑定（不拉工程本体）。
- *
- * <h3>为什么需要单独一个函数</h3>
- * 从 URL 直进 `/studio/hmi/:hmiId` 时，工程 JSON 和绑定信息是**两个地方**：
- * 工程在 `SERVER_SCOPE` 属性里，绑定在 `additionalInfo` 里。
- * `loadHmiProject` 只读前者 —— 如果自动加载不另外拉一次后者，
- * 从外部链接进来时「平台」面板就不知道该切到哪个场站/分组
- * （实测会停在默认场站、分组为空）。
- *
- * <p>不直接复用 `listHmiProjects` 找：那要翻页拿全量资产，为了一个 id 不值。
  */
 export async function loadHmiProjectBinding(
   auth: AuthHeadersConfig,
@@ -298,6 +294,15 @@ export async function loadHmiProjectBinding(
         viewType: "space",
       };
     }
+    if (assetId === SX5H_BASEMENT_2D_ID) {
+      return {
+        siteId: "f25be590-ef35-11f1-ab10-4ba0b32640cd",
+        siteName: "山西省第五人民医院",
+        groupId: "f272f000-ef35-11f1-ab10-4ba0b32640cd",
+        groupName: "10号楼地下冷热源机房",
+        viewType: "space",
+      };
+    }
     return null;
   }
   try {
@@ -309,7 +314,7 @@ export async function loadHmiProjectBinding(
       siteName: ai.siteName ?? "",
       groupId: ai.groupId ?? "",
       groupName: ai.groupName ?? "",
-      viewType: ai.viewType ?? "item",
+      viewType: ai.groupId ? (ai.viewType ?? "space") : (ai.viewType ?? "item"),
     };
   } catch {
     return readLocalHmiStore()[assetId]?.binding ?? null;
@@ -326,6 +331,10 @@ export async function loadHmiProjectBindingDocument(
     if (localDoc) return parseTbHmiBindingDocument(localDoc);
     if (assetId === TIANJIAO_BASELINE_2D_ID) {
       const seedDoc = await fetchSeedJsonSafe("/seed/tianjiao-heatpump-2d-bindings.json");
+      if (seedDoc) return parseTbHmiBindingDocument(seedDoc);
+    }
+    if (assetId === SX5H_BASEMENT_2D_ID) {
+      const seedDoc = await fetchSeedJsonSafe("/seed/sx5h-basement-2d-bindings.json");
       if (seedDoc) return parseTbHmiBindingDocument(seedDoc);
     }
     return EMPTY_TB_HMI_BINDING_DOC;

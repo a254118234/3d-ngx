@@ -27,6 +27,7 @@ import {
   SgueTopActions,
   useSguePreview,
 } from "./ExportMenu";
+import { runSilentAutoMatchAfterImport } from "./lightweightBindingHelper";
 import { useStudio } from "./StudioContext";
 
 const TOP_ACTION =
@@ -147,6 +148,7 @@ export function TopBar({
       }
       applyImportedProject(store, check.project, text);
       setZoom(100);
+      const autoRes = await runSilentAutoMatchAfterImport(check.project.objects, busAuth);
       const effectiveId = hmiId || screenMeta.id || null;
       const inferredTitle =
         screenMeta.title?.trim() ||
@@ -171,9 +173,13 @@ export function TopBar({
         /* 离线缓存由 saveHmiProject 兜底 */
       }
       const repairNotice = importRepairNotice(check.repairs);
+      const autoNote =
+        autoRes.matchedDeviceCount + autoRes.matchedTextCount > 0
+          ? `，自动配对 ${autoRes.matchedDeviceCount + autoRes.matchedTextCount} 项`
+          : "";
       setStatusMessage(
         repairNotice ||
-          `已加载「${inferredTitle}」（${check.project.objects.length} 个元素）`,
+          `已加载「${inferredTitle}」（${check.project.objects.length} 个元素${autoNote}）`,
       );
     } catch (err) {
       setStatusMessage(`导入失败：${err instanceof Error ? err.message : String(err)}`);

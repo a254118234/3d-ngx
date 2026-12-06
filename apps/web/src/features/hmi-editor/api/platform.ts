@@ -532,6 +532,161 @@ export interface TbMeasurePoint {
  *   2) 实体已上报的实时时序键 `/keys/timeseries`；
  *   3) 实体服务端属性键 `/keys/attributes/SERVER_SCOPE`（如场站装机容量）。
  */
+const UNIT_CN_NORMALIZE: Record<string, string> = {
+  kw: "千瓦",
+  kwh: "千瓦时",
+  mw: "兆瓦",
+  mwh: "兆瓦时",
+  kpa: "千帕",
+  mpa: "兆帕",
+  pa: "帕",
+  bar: "巴",
+  hz: "赫兹",
+  "m3/h": "方/时",
+  "m³/h": "方/时",
+  v: "伏",
+  kv: "千伏",
+  a: "安",
+  c: "℃",
+  "°c": "℃",
+};
+
+export function normalizeUnitCn(unit?: string): string {
+  if (!unit) return "";
+  const raw = unit.trim();
+  if (!raw) return "";
+  return UNIT_CN_NORMALIZE[raw.toLowerCase()] ?? raw;
+}
+
+const TELEMETRY_CN_MAP: Record<string, { label: string; units?: string }> = {
+  water_out_temp: { label: "出水温度", units: "℃" },
+  water_in_temp: { label: "进水温度", units: "℃" },
+  outlet_water_temp_c: { label: "出水温度", units: "℃" },
+  inlet_water_temp_c: { label: "回水温度", units: "℃" },
+  supply_water_temp: { label: "供水温度", units: "℃" },
+  return_water_temp: { label: "回水温度", units: "℃" },
+  water_delta_t_c: { label: "供回水温差", units: "℃" },
+  water_pressure_drop_kpa: { label: "水侧压降", units: "千帕" },
+  supply_pressure: { label: "供水压力", units: "兆帕" },
+  return_pressure: { label: "回水压力", units: "兆帕" },
+  pressure_out: { label: "出口压力", units: "巴" },
+  pressure_in: { label: "进口压力", units: "巴" },
+  power_total: { label: "有功功率", units: "千瓦" },
+  system_power_kw: { label: "系统有功功率", units: "千瓦" },
+  active_power_kw: { label: "总表有功功率", units: "千瓦" },
+  reactive_power: { label: "无功功率", units: "千乏" },
+  energy_total: { label: "累计用电量", units: "千瓦时" },
+  energy_kwh: { label: "累计用电量", units: "千瓦时" },
+  today_kwh: { label: "今日用电量", units: "千瓦时" },
+  load_rate: { label: "负载率", units: "%" },
+  cop: { label: "综合能效比" },
+  cop_rt: { label: "实时能效比" },
+  sys_run_state: { label: "运行状态" },
+  running: { label: "启停运行状态" },
+  sys_mode: { label: "冷热运行模式" },
+  remote_local: { label: "远控就地状态" },
+  water_flow_switch: { label: "水流联锁状态" },
+  sys_setpoint: { label: "目标设定温度", units: "℃" },
+  setpoint_temp: { label: "设定温度", units: "℃" },
+  target_temp: { label: "目标温度", units: "℃" },
+  pump_freq: { label: "运行频率", units: "赫兹" },
+  freq_hz: { label: "变频频率", units: "赫兹" },
+  online_slaves: { label: "在线从站数", units: "台" },
+  ambient_temp_c: { label: "室外环境温度", units: "℃" },
+  outdoor_temp: { label: "室外温度", units: "℃" },
+  indoor_temp: { label: "室内温度", units: "℃" },
+  ambient_humidity: { label: "环境湿度", units: "%" },
+  humidity: { label: "相对湿度", units: "%" },
+  valve_opening: { label: "阀门开度", units: "%" },
+  flow_rate: { label: "瞬时流量", units: "方/时" },
+  sys_fault_level: { label: "故障等级" },
+  alarm_active: { label: "告警激活状态" },
+  alarm_code: { label: "故障代码" },
+  active_alarm_count: { label: "活跃告警数", units: "条" },
+  latest_alarm_severity: { label: "最新告警级别" },
+  latest_alarm_title: { label: "最新告警内容" },
+  voltage_a: { label: "A相电压", units: "伏" },
+  voltage_b: { label: "B相电压", units: "伏" },
+  voltage_c: { label: "C相电压", units: "伏" },
+  current_a: { label: "A相电流", units: "安" },
+  current_b: { label: "B相电流", units: "安" },
+  current_c: { label: "C相电流", units: "安" },
+  power_factor: { label: "功率因数" },
+  rated_power: { label: "额定功率", units: "千瓦" },
+  rated_cooling_capacity: { label: "额定制冷量", units: "千瓦" },
+  building_area: { label: "建筑面积", units: "平方米" },
+};
+
+const DEVICE_TYPE_CN_MAP: Record<string, string> = {
+  hvac_heat_pump: "冷热源模块主机",
+  heat_pump: "风冷热泵机组",
+  chiller: "冷水机组",
+  hvac_pump: "循环水泵",
+  pump: "循环水泵",
+  hvac_fan: "冷却塔风机",
+  plc_controller: "群控与联锁控制柜",
+  plc: "群控控制柜",
+  smart_meter: "智能多功能电表",
+  meter: "智能电表",
+  env_sensor: "室外气象与环境传感",
+  sensor: "环境传感器",
+  gateway: "边缘采集网关",
+};
+
+export function translateDeviceTypeCn(rawType?: string): string {
+  if (!rawType) return "现场设备";
+  const clean = rawType.trim();
+  if (!clean) return "现场设备";
+  const mapped = DEVICE_TYPE_CN_MAP[clean.toLowerCase()];
+  if (mapped) return mapped;
+  if (/[\u4e00-\u9fa5]/.test(clean)) return clean.replace(/\bPLC\b/gi, "群控");
+  return "现场设备";
+}
+
+export function translateTelemetryKeyCn(
+  key: string,
+  fallbackLabel?: string,
+  fallbackUnit?: string,
+): { label: string; units?: string } {
+  const cleanKey = key.trim();
+  const hit = TELEMETRY_CN_MAP[cleanKey] ?? TELEMETRY_CN_MAP[cleanKey.toLowerCase()];
+  const normUnit = normalizeUnitCn(fallbackUnit ?? hit?.units);
+  if (hit) {
+    return {
+      label: hit.label,
+      ...(normUnit ? { units: normUnit } : {}),
+    };
+  }
+  if (fallbackLabel && /[\u4e00-\u9fa5]/.test(fallbackLabel)) {
+    const pureCn = fallbackLabel.replace(/[A-Za-z_]{3,}/g, "").trim() || fallbackLabel;
+    return {
+      label: pureCn,
+      ...(normUnit ? { units: normUnit } : {}),
+    };
+  }
+  const lk = cleanKey.toLowerCase();
+  let autoCn = "实时监测点";
+  if (lk.includes("out") && lk.includes("temp")) autoCn = "出水温度";
+  else if (lk.includes("in") && lk.includes("temp")) autoCn = "进水温度";
+  else if (lk.includes("temp")) autoCn = "监测温度";
+  else if (lk.includes("press")) autoCn = "管网压力";
+  else if (lk.includes("power")) autoCn = "运行功率";
+  else if (lk.includes("kwh") || lk.includes("energy")) autoCn = "累计电量";
+  else if (lk.includes("freq")) autoCn = "运行频率";
+  else if (lk.includes("flow")) autoCn = "瞬时流量";
+  else if (lk.includes("valve") || lk.includes("open")) autoCn = "阀门开度";
+  else if (lk.includes("volt")) autoCn = "监测电压";
+  else if (lk.includes("curr")) autoCn = "监测电流";
+  else if (lk.includes("hum")) autoCn = "环境湿度";
+  else if (lk.includes("alarm") || lk.includes("fault") || lk.includes("err")) autoCn = "故障告警状态";
+  else if (lk.includes("run") || lk.includes("state") || lk.includes("status")) autoCn = "设备运行状态";
+  else if (lk.includes("set") || lk.includes("target")) autoCn = "目标设定参数";
+  return {
+    label: autoCn,
+    ...(normUnit ? { units: normUnit } : {}),
+  };
+}
+
 export async function fetchEntityAvailableDataKeys(
   auth: AuthHeadersConfig,
   entityType: "DEVICE" | "ASSET",
@@ -557,10 +712,11 @@ export async function fetchEntityAvailableDataKeys(
       for (const item of rawMp as TbMeasurePoint[]) {
         const key = (item.deviceField || item.standardField || "").trim();
         if (!key) continue;
+        const cn = translateTelemetryKeyCn(key, item.standardName, item.unit);
         out.set(`ts:${key}`, {
           name: key,
-          label: item.standardName || key,
-          ...(item.unit ? { units: item.unit } : {}),
+          label: cn.label,
+          ...(cn.units ? { units: cn.units } : {}),
           type: "timeseries",
         });
       }
@@ -576,7 +732,13 @@ export async function fetchEntityAvailableDataKeys(
     );
     for (const key of tsKeys ?? []) {
       if (!key || out.has(`ts:${key}`)) continue;
-      out.set(`ts:${key}`, { name: key, label: key, type: "timeseries" });
+      const cn = translateTelemetryKeyCn(key);
+      out.set(`ts:${key}`, {
+        name: key,
+        label: cn.label,
+        ...(cn.units ? { units: cn.units } : {}),
+        type: "timeseries",
+      });
     }
   } catch {
     /* ignore */
@@ -589,8 +751,14 @@ export async function fetchEntityAvailableDataKeys(
         auth,
       );
       for (const key of attrKeys ?? []) {
-        if (!key || key === "hmiProject" || key === "hmiBindings") continue;
-        out.set(`attr:${key}`, { name: key, label: key, type: "attribute" });
+        if (!key || key === "hmiProject" || key === "hmiBindings" || key === "sceneWidgets") continue;
+        const cn = translateTelemetryKeyCn(key);
+        out.set(`attr:${key}`, {
+          name: key,
+          label: cn.label,
+          ...(cn.units ? { units: cn.units } : {}),
+          type: "attribute",
+        });
       }
     } catch {
       /* ignore */
@@ -729,11 +897,13 @@ export async function listJumpableScreens(auth: AuthHeadersConfig): Promise<Jump
       }
     }
   } catch { /* ignore */ }
-  // Always ensure the 3 baseline 3D scenes are available for cross-dimensional jump
+  // Always ensure the baseline 3D & 2D companion screens are available for cross-dimensional jump
   const builtins: JumpableScreenOption[] = [
     { id: "7ab70310-ef37-11f1-ab10-4ba0b32640cd", title: "天骄科技园 · 9台开利风冷热泵群三维孪生", screenKind: "3d" },
+    { id: "hmi-tianjiao-heatpump-2d", title: "天骄科技园 · 风冷热泵冷热机柜组（二维组态）", screenKind: "2d" },
     { id: "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd", title: "山西省第五人民医院 · 全院区三维总览", screenKind: "3d" },
     { id: "7b24b900-ef37-11f1-ab10-4ba0b32640cd", title: "山西省第五人民医院 · 10号楼地下冷热源机房", screenKind: "3d" },
+    { id: "hmi-sx5h-basement-2d", title: "山西省第五人民医院 · 10号楼地下冷热源机房（二维组态）", screenKind: "2d" },
   ];
   for (const b of builtins) {
     if (!seen.has(b.id)) {
@@ -761,13 +931,115 @@ export async function listJumpableScreens(auth: AuthHeadersConfig): Promise<Jump
   return out;
 }
 
+export interface ControlledSwitchApiResponse {
+  ok: boolean;
+  commandId: string;
+  deviceId: string;
+  deviceLabel?: string;
+  targetState: "START" | "STOP";
+  beforeState?: string;
+  receiptState: "accepted" | "transitioning" | "confirmed" | "timeout_unchanged" | "unverifiable" | "rejected";
+  transitionWindowSec?: number;
+  blockedReason?: string;
+  issuedAtMs: number;
+}
+
+export interface ControlReceiptApiResponse {
+  ok: boolean;
+  commandId: string;
+  deviceId: string;
+  deviceLabel?: string;
+  targetState: "START" | "STOP";
+  currentRunState: string;
+  receiptState: "accepted" | "transitioning" | "confirmed" | "timeout_unchanged" | "unverifiable" | "rejected";
+  transitionWindowSec: number;
+  elapsedSec: number;
+  asOfTs: number;
+}
+
+/**
+ * WP3.3 · 唯一受控启停下发通道（带远程位与水路联锁前置校验 + 审计落库 + 四态物理回执）。
+ */
+export async function executeControlledSwitch(
+  auth: AuthHeadersConfig,
+  input: {
+    deviceId: string;
+    targetState: "START" | "STOP";
+    reason?: string;
+    sceneId?: string;
+  },
+): Promise<ControlledSwitchApiResponse> {
+  const res = await fetch("/api/energy/control/switch", {
+    method: "POST",
+    headers: headers(auth),
+    body: JSON.stringify({
+      deviceId: input.deviceId,
+      targetState: input.targetState,
+      reason: input.reason || "值班受控启停",
+      ...(input.sceneId ? { sceneId: input.sceneId } : {}),
+    }),
+  });
+  const text = await res.text().catch(() => "");
+  if (!res.ok) {
+    let detail = "";
+    try {
+      detail = (JSON.parse(text) as { message?: string }).message ?? "";
+    } catch {
+      detail = text.slice(0, 140);
+    }
+    throw new Error(detail || `受控启停被拒绝（HTTP ${res.status}）`);
+  }
+  return JSON.parse(text) as ControlledSwitchApiResponse;
+}
+
+/**
+ * WP3.3 · 轮询受控启停四态物理回执（accepted -> transitioning -> confirmed / timeout_unchanged / unverifiable）。
+ */
+export async function fetchControlReceipt(
+  auth: AuthHeadersConfig,
+  commandId: string,
+): Promise<ControlReceiptApiResponse> {
+  return getJson<ControlReceiptApiResponse>(
+    `/api/energy/control/receipt?commandId=${encodeURIComponent(commandId)}`,
+    auth,
+  );
+}
+
+let cachedMetricsDictionary: Array<{
+  code: string;
+  name: string;
+  unit: string;
+  telemetryKey?: string;
+  dataSource: string;
+}> | null = null;
+
+/**
+ * WP0.2 / WP3.2 · 加载统一指标字典 `/dictionaries/metrics.dictionary.json`，供下拉选择标准测点。
+ */
+export async function fetchMetricsDictionaryEntries(): Promise<
+  Array<{ code: string; name: string; unit: string; telemetryKey?: string; dataSource: string }>
+> {
+  if (cachedMetricsDictionary) return cachedMetricsDictionary;
+  try {
+    const base = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
+    const res = await fetch(`${base}/dictionaries/metrics.dictionary.json`, { cache: "force-cache" });
+    if (!res.ok) return [];
+    const doc = (await res.json()) as {
+      entries?: Array<{ code: string; name: string; unit: string; telemetryKey?: string; dataSource: string }>;
+    };
+    cachedMetricsDictionary = Array.isArray(doc?.entries) ? doc.entries : [];
+    return cachedMetricsDictionary;
+  } catch {
+    return [];
+  }
+}
+
 /** 读取系统管理员配置的「开放 2D 组态画布设计」统一总开关（默认 false = 仅导入 JSON 直渲与右侧样式/数据/动作配置） */
 export function is2dCanvasDesignEnabled(): boolean {
   try {
     const raw = localStorage.getItem("3dvisual.tenantAttrs.v1");
     if (!raw) return false;
     const kv = JSON.parse(raw) as Record<string, unknown>;
-    // 一次性清理早期调试遗留的默认开启态，确保升级后默认严格关闭隐藏拖拽组件，后续在系统全局设置开启则持久生效
     if (kv._ngx2dDefaultCleanV2 !== true) {
       kv.enable_2d_canvas_design = false;
       kv._ngx2dDefaultCleanV2 = true;

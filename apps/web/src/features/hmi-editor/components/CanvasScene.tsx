@@ -35,9 +35,18 @@ import {
 } from "@idt/hmi-core/scene";
 import { uiRenderHref } from "@idt/hmi-core/ui-render";
 
+import type { AuthHeadersConfig } from "@/core/vfsClient";
+import { useStudioBusStore } from "@/stores/useStudioBusStore";
 import { AnimationEffectGroup } from "./AnimationLayer";
 import { applyImportedProject } from "./ExportMenu";
 import { dispatchHmiElementInteraction } from "./HmiRuntimeActionHost";
+import {
+  classifyHmiObjectRole,
+  findConnectedDeviceIdsForPipe,
+  findUnderlyingDeviceIdForAnimation,
+  isPrimaryBindableTarget,
+  runSilentAutoMatchAfterImport,
+} from "./lightweightBindingHelper";
 import { PipelineDrawing, PipeShape } from "./PipelineDrawing";
 import { createAnimationObject, LIQUID_DRAW_KEY, useStudio } from "./StudioContext";
 import { useHmiBindingStore } from "../stores/binding.store";
@@ -45,6 +54,7 @@ import {
   evaluateElementLiveRender,
   evaluateScadaSymbolState,
   formatScadaBoundText,
+  readPrimarySlotNumericValue,
   useHmiLiveTelemetry,
 } from "./useHmiLiveTelemetry";
 import {
@@ -258,12 +268,23 @@ export function liquidHitsFirstNode(
   return dx * dx + dy * dy < LIQUID_FIRST_NODE_HIT * LIQUID_FIRST_NODE_HIT;
 }
 
-function resolveHitObjectId(target: EventTarget | null, objects: readonly SgueObject[]): string | null {
+function resolveHitObjectId(
+  target: EventTarget | null,
+  objects: readonly SgueObject[],
+  skipUnboundDecorative = false,
+  boundMap?: Record<string, unknown>,
+): string | null {
   let el = target as Element | null;
   while (el && el.tagName?.toLowerCase() !== "svg") {
     const id = el.getAttribute?.("data-object-id");
-    if (id && objects.some((o) => o.id === id && o.kind !== "group")) {
-      return id;
+    if (id) {
+      const obj = objects.find((o) => o.id === id && o.kind !== "group");
+      if (
+        obj &&
+        !(skipUnboundDecorative && !boundMap?.[obj.id] && classifyHmiObjectRole(obj) === "decorative")
+      ) {
+        return id;
+      }
     }
     el = el.parentElement;
   }
@@ -418,13 +439,13 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
   const innerDefs = useMemo(() => defsInner(SGUE_CANVAS_DEFS), []);
 
   useEffect(() => {
-    if (isInteractiveRuntime) return;
+    if (isInteractiveRuntime || !canMutateGeometry) return;
     if (store.selection.length > 0) return;
     const objects = resolveSceneObjects(store.project.objects);
     const firstPipe = objects.find((object) => object.kind === "pipe");
     if (firstPipe) store.select([firstPipe.id]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isInteractiveRuntime]);
+  }, [isInteractiveRuntime, canMutateGeometry]);
 
   useEffect(() => {
     const ids = store.selection;
@@ -456,9 +477,28 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
   const solo = editing.soloSelected;
   const background = backdrop ?? store.project.canvas.background ?? null;
   const canvas = store.project.canvas;
+  const busAuth = useStudioBusStore((s) => s.auth as AuthHeadersConfig);
   const entityAliases = useHmiBindingStore((s) => s.entityAliases);
   const symbolBindings = useHmiBindingStore((s) => s.symbolBindings);
   const liveValues = useHmiLiveTelemetry();
+
+  // 派生每台已绑定工艺设备图元的运行态布尔值，供相连管线与上方叠加动画零配置联动
+  const deviceRunningByCanvasId = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const obj of editing.objects) {
+      if (classifyHmiObjectRole(obj) !== "device") continue;
+      const sym = symbolBindings[obj.id];
+      if (!sym) continue;
+      const scada = evaluateScadaSymbolState(sym, entityAliases, liveValues);
+      if (scada.isRunning !== undefined) {
+        map.set(obj.id, scada.isRunning);
+      } else {
+        const ev = evaluateElementLiveRender(sym, entityAliases, liveValues);
+        if (ev?.isRunning !== undefined) map.set(obj.id, ev.isRunning);
+      }
+    }
+    return map;
+  }, [editing.objects, symbolBindings, entityAliases, liveValues]);
 
   const renderHandles = (object: SgueObject, keyPrefix: string): ReactElement[] => {
     const rects = handleRects(object);
@@ -614,15 +654,22 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
 
   /* -------------------------------------------------------------- objects */
 
-  const renderBindingMarker = (x: number, y: number, hasAction: boolean): ReactElement | null => {
+  const renderBindingMarker = (
+    x: number,
+    y: number,
+    state: "action" | "bound" | "pending",
+  ): ReactElement | null => {
     if (isInteractiveRuntime) return null;
+    const fill =
+      state === "action" ? "#10b981" : state === "bound" ? "#38bdf8" : "#f59e0b";
+    const r = state === "pending" ? 4.8 : 5.5;
     return (
       <g className="tb-binding-indicator" pointerEvents="none">
         <circle
           cx={x}
           cy={y}
-          r={5.5}
-          fill={hasAction ? "#10b981" : "#38bdf8"}
+          r={r}
+          fill={fill}
           stroke="#06101e"
           strokeWidth={1.8}
         />
@@ -637,6 +684,9 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
     const showHandles = canMutateGeometry && showSelection && solo?.id === object.id && !object.locked;
 
     const sym = symbolBindings[object.id];
+    const role = classifyHmiObjectRole(object);
+    const isIgnoredDecorative =
+      !canMutateGeometry && !isInteractiveRuntime && !sym && role === "decorative";
     const liveEval = evaluateElementLiveRender(sym, entityAliases, liveValues);
     const isProcessDevice = object.kind === "device" && object.role !== "ui";
     const displayMode = sym?.styleConfig?.displayMode ?? "auto";
@@ -653,17 +703,37 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
         ? { ...object, status: liveScada.statusFilter }
         : object;
 
-    // 在 JSON 绑定模式（!canMutateGeometry && !isInteractiveRuntime）下，即使原 JSON 图元被锁定，仍开放点击选中用于绑定
+    // 轻量绑定模式下自动穿透底层背景与分区外框，其余图元直接点击即选
     const allowHit = isInteractiveRuntime
       ? Boolean(liveEval?.hasInteractiveAction)
       : canMutateGeometry
         ? !object.locked
-        : true;
+        : !isIgnoredDecorative;
+
+    const hasInlineUiText = Boolean("ui" in object && object.ui?.text);
+    const useNativeUiTextReplace =
+      !isProcessDevice &&
+      hasInlineUiText &&
+      Boolean(sym && sym.dataKeys.length > 0) &&
+      !badgeHidden &&
+      (displayMode === "replace_text" || displayMode === "auto");
+
+    const renderedImageObject =
+      useNativeUiTextReplace && "ui" in object && object.ui && sym
+        ? {
+            ...effectiveObject,
+            ui: {
+              ...object.ui,
+              text: formatScadaBoundText(object.ui.text || "", sym, entityAliases, liveValues),
+            },
+          }
+        : effectiveObject;
 
     const showUiOverlay =
       !isProcessDevice &&
       Boolean(liveEval?.primaryLine) &&
-      !badgeHidden;
+      !badgeHidden &&
+      !useNativeUiTextReplace;
 
     return (
       <g
@@ -676,7 +746,7 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
         style={
           liveEval?.hasInteractiveAction && isInteractiveRuntime
             ? { cursor: "pointer" }
-            : !canMutateGeometry && !isInteractiveRuntime
+            : !canMutateGeometry && !isInteractiveRuntime && !isIgnoredDecorative
               ? { cursor: "pointer" }
               : undefined
         }
@@ -713,7 +783,7 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
             y={object.y}
             width={object.width}
             height={object.height}
-            href={"src" in object ? uiRenderHref(object) : ""}
+            href={"src" in renderedImageObject ? uiRenderHref(renderedImageObject) : ""}
             filter={deviceStatusFilter(effectiveObject)}
             preserveAspectRatio="xMidYMid meet"
             pointerEvents="none"
@@ -857,8 +927,14 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
         ) : null}
 
         {liveEval?.hasTargetOrAction
-          ? renderBindingMarker(object.x + object.width - 7, object.y + 7, liveEval.hasInteractiveAction)
-          : null}
+          ? renderBindingMarker(
+              object.x + object.width - 7,
+              object.y + 7,
+              liveEval.hasInteractiveAction ? "action" : "bound",
+            )
+          : !canMutateGeometry && isPrimaryBindableTarget(object)
+            ? renderBindingMarker(object.x + object.width - 7, object.y + 7, "pending")
+            : null}
         {showHandles ? renderHandles(object, object.id) : null}
       </g>
     );
@@ -871,11 +947,29 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
     const showSelection = selected && !isInteractiveRuntime;
     const showHandles = canMutateGeometry && showSelection && solo?.id === object.id && !object.locked;
     const sym = symbolBindings[object.id];
+    const role = classifyHmiObjectRole(object);
     const liveEval = evaluateElementLiveRender(sym, entityAliases, liveValues);
-    const pausedByIdle = Boolean(sym?.styleConfig?.hideWhenIdle && liveEval?.isRunning === false);
+    const underlyingDevId =
+      !sym && object.kind === "animation" && role === "flow_anim"
+        ? findUnderlyingDeviceIdForAnimation(object, editing.objects)
+        : null;
+    const inheritedIdle =
+      underlyingDevId !== null && deviceRunningByCanvasId.get(underlyingDevId) === false;
+    const pausedByIdle =
+      Boolean(sym?.styleConfig?.hideWhenIdle && liveEval?.isRunning === false) || inheritedIdle;
+    const liveLevelNum =
+      object.kind === "animation" && sym?.dataKeys?.length
+        ? readPrimarySlotNumericValue(sym, entityAliases, liveValues)
+        : undefined;
     const effectiveEffect: SgueObject =
-      pausedByIdle && object.kind === "animation"
-        ? { ...object, playing: false }
+      object.kind === "animation"
+        ? {
+            ...object,
+            ...(pausedByIdle ? { playing: false } : {}),
+            ...(liveLevelNum !== undefined
+              ? { liquidLevel: Math.max(0, Math.min(100, liveLevelNum)) }
+              : {}),
+          }
         : object;
     const allowHit = isInteractiveRuntime
       ? Boolean(liveEval?.hasInteractiveAction)
@@ -904,8 +998,14 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
         />
         <AnimationEffectGroup effect={effectiveEffect} />
         {liveEval?.hasTargetOrAction
-          ? renderBindingMarker(body.x + body.width - 7, body.y + 7, liveEval.hasInteractiveAction)
-          : null}
+          ? renderBindingMarker(
+              body.x + body.width - 7,
+              body.y + 7,
+              liveEval.hasInteractiveAction ? "action" : "bound",
+            )
+          : !canMutateGeometry && role === "level_anim"
+            ? renderBindingMarker(body.x + body.width - 7, body.y + 7, "pending")
+            : null}
         {showSelection ? (
           <g className="effect-selection" style={{ cursor: canMutateGeometry ? ANIM_TIER_CURSOR : "pointer" }}>
             <polygon
@@ -1001,8 +1101,19 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
 
     const sym = symbolBindings[object.id];
     const liveEval = evaluateElementLiveRender(sym, entityAliases, liveValues);
+    let inheritedStopFlow = false;
+    if (!sym) {
+      const connectedIds = findConnectedDeviceIdsForPipe(object, editing.objects);
+      const knownStates = connectedIds
+        .map((id) => deviceRunningByCanvasId.get(id))
+        .filter((v): v is boolean => v !== undefined);
+      if (knownStates.length > 0 && knownStates.every((v) => v === false)) {
+        inheritedStopFlow = true;
+      }
+    }
     const shouldStopFlow =
-      sym?.styleConfig?.stopFlowWhenIdle !== false && liveEval?.isRunning === false;
+      (sym?.styleConfig?.stopFlowWhenIdle !== false && liveEval?.isRunning === false) ||
+      inheritedStopFlow;
 
     const effectivePipe: SgueObject = shouldStopFlow
       ? {
@@ -1074,7 +1185,11 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
         ) : null}
 
         {liveEval?.hasTargetOrAction
-          ? renderBindingMarker(midPt.x, midPt.y - 16, liveEval.hasInteractiveAction)
+          ? renderBindingMarker(
+              midPt.x,
+              midPt.y - 16,
+              liveEval.hasInteractiveAction ? "action" : "bound",
+            )
           : null}
 
         {showSelection && selectTool ? (
@@ -1119,8 +1234,14 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
           {displayText}
         </text>
         {liveEval?.hasTargetOrAction
-          ? renderBindingMarker(object.x - 10, object.y + object.fontSize / 2, liveEval.hasInteractiveAction)
-          : null}
+          ? renderBindingMarker(
+              object.x - 10,
+              object.y + object.fontSize / 2,
+              liveEval.hasInteractiveAction ? "action" : "bound",
+            )
+          : !canMutateGeometry && isPrimaryBindableTarget(object)
+            ? renderBindingMarker(object.x - 10, object.y + object.fontSize / 2, "pending")
+            : null}
       </g>
     );
   };
@@ -1138,10 +1259,15 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
           return;
         }
         applyImportedProject(store, check.project, text);
+        const autoRes = await runSilentAutoMatchAfterImport(check.project.objects, busAuth);
         const repairNotice = importRepairNotice(check.repairs);
+        const autoSummary =
+          autoRes.matchedDeviceCount + autoRes.matchedTextCount > 0
+            ? `，已自动配对 ${autoRes.matchedDeviceCount + autoRes.matchedTextCount} 项`
+            : "";
         setStatusMessage(
           repairNotice ||
-            `已渲染 JSON 工程「${file.name}」（共 ${check.project.objects.length} 个元素），点击任意元素即可在右侧绑定数据与动作`,
+            `已加载「${file.name}」（${check.project.objects.length} 个元素${autoSummary}）`,
         );
         return;
       }
@@ -1258,7 +1384,12 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
 
           if (!canMutateGeometry) {
             if (event.button !== 0) return;
-            const hitId = resolveHitObjectId(event.target, store.project.objects);
+            const hitId = resolveHitObjectId(
+              event.target,
+              store.project.objects,
+              true,
+              symbolBindings,
+            );
             if (hitId) {
               store.select([hitId]);
               store.setPrimary(hitId);

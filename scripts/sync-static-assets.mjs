@@ -68,8 +68,8 @@ const REMOTE_ROOT = process.env.GUARD_STATIC_ROOT || "/opt/demo-app/3d-ngx/apps/
 /** 本地源目录。 */
 const LOCAL_ROOT = new URL("../apps/web/public/", import.meta.url).pathname;
 
-/** 参与同步的四个目录 —— 与 `asset-base.ts` 的前缀白名单一致。 */
-const ALL_DIRS = ["models", "sites", "docs", "template-packs", "seed", "vendor"];
+/** 参与同步的静态目录 —— 与 `asset-base.ts` 的前缀白名单一致。 */
+const ALL_DIRS = ["models", "sites", "docs", "template-packs", "seed", "vendor", "dictionaries"];
 
 /**
  * 排除规则。

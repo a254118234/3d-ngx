@@ -1,10 +1,11 @@
 import { getConnectedGuardClient } from "@idt/data-adapter";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
 import { customerScopePath } from "../../auth/access";
 import { readLastCustomerId, usableCustomerId, writeLastCustomerId } from "../../auth/customer-scope";
 import { routes, withBasePath } from "../../constants/routes";
+import { twinStatsBus } from "../../services/stats-bus/statsBus";
 
 export interface Original3dVisualHostProps {
   mode: "login" | "console" | "runtime" | "studio";
@@ -74,9 +75,10 @@ export function Original3dVisualHost({
   customerIdParam,
 }: Original3dVisualHostProps) {
   const nav = useNavigate();
+  const location = useLocation();
   const { role, authority, username, customerId, login, logout } = useAuthSession();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const initialConfigRef = useRef({ mode, sceneId, consoleView, customerIdParam });
+  const initialConfigRef = useRef({ mode, sceneId, consoleView, customerIdParam, search: location.search });
   const lastLoadedSceneRef = useRef(sceneId || "");
   const [readyStats, setReadyStats] = useState<{
     sceneId: string;
@@ -86,13 +88,26 @@ export function Original3dVisualHost({
 
   syncEngineSessionToSessionStorage({ mode, role, authority, username, customerId: customerIdParam || customerId });
 
-  const engineRev = "20261205v20";
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      (window as unknown as { __NGX_STATS_BUS?: typeof twinStatsBus }).__NGX_STATS_BUS = twinStatsBus;
+    }
+  }, []);
+
+  const engineRev = "20261206v25";
   const iframeSrc = useMemo(() => {
     const initCfg = initialConfigRef.current;
+    const outerSearch = new URLSearchParams(initCfg.search || "");
     const qs = new URLSearchParams({ embedMode: initCfg.mode });
     if (initCfg.sceneId) qs.set("nextDash", initCfg.sceneId);
     if (initCfg.consoleView) qs.set("consoleView", initCfg.consoleView);
     if (initCfg.customerIdParam) qs.set("customerId", initCfg.customerIdParam);
+    const trail = outerSearch.get("trail");
+    if (trail) qs.set("trail", trail);
+    const viewProfile = outerSearch.get("viewProfile");
+    if (viewProfile) qs.set("viewProfile", viewProfile);
+    const debugFps = outerSearch.get("debugFps");
+    if (debugFps) qs.set("debugFps", debugFps);
     const base = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
     qs.set("_v", engineRev);
     return `${base}/twin-visual-v3.html?${qs.toString()}`;
@@ -114,13 +129,25 @@ export function Original3dVisualHost({
       return;
     }
     if (mode === "runtime" || mode === "studio") {
+      const searchParams = new URLSearchParams(location.search);
       win.postMessage({ type: "3d-visual-set-mode", mode }, "*");
       if (sceneId && sceneId !== lastLoadedSceneRef.current) {
+        if (lastLoadedSceneRef.current) {
+          twinStatsBus.disposeScene(lastLoadedSceneRef.current);
+        }
         lastLoadedSceneRef.current = sceneId;
-        win.postMessage({ type: "3d-visual-load-scene", sceneId }, "*");
+        win.postMessage(
+          {
+            type: "3d-visual-load-scene",
+            sceneId,
+            trail: searchParams.get("trail") || "",
+            viewProfile: searchParams.get("viewProfile") || "",
+          },
+          "*",
+        );
       }
     }
-  }, [mode, sceneId, consoleView, customerIdParam]);
+  }, [mode, sceneId, consoleView, customerIdParam, location.search]);
 
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
@@ -131,12 +158,21 @@ export function Original3dVisualHost({
       } else if (msg.type === "3d-visual-open-hmi") {
         const targetId = typeof msg.hmiId === "string" ? msg.hmiId.trim() : "";
         const targetCid = usableCustomerId(typeof msg.customerId === "string" ? msg.customerId : undefined);
+        const trail = typeof msg.trail === "string" ? msg.trail.trim() : "";
+        const viewProfile = typeof msg.viewProfile === "string" ? msg.viewProfile.trim() : "";
         if (targetCid) writeLastCustomerId(targetCid);
+        if (lastLoadedSceneRef.current) {
+          twinStatsBus.disposeScene(lastLoadedSceneRef.current);
+        }
         window.dispatchEvent(new Event("idt-provider-changed"));
+        const extraQs = new URLSearchParams();
+        if (trail) extraQs.set("trail", trail);
+        if (viewProfile) extraQs.set("viewProfile", viewProfile);
+        const suffix = extraQs.toString() ? `?${extraQs.toString()}` : "";
         if (msg.mode === "runtime" && targetId) {
-          nav(routes.twinHmiRuntime(targetId));
+          nav(`${routes.twinHmiRuntime(targetId)}${suffix}`);
         } else if (targetId) {
-          nav(routes.studioHmiProject(targetId));
+          nav(`${routes.studioHmiProject(targetId)}${suffix}`);
         } else {
           nav(routes.studioHmi);
         }
@@ -159,6 +195,9 @@ export function Original3dVisualHost({
           nav(routes.login, { replace: true });
         });
       } else if (msg.type === "3d-visual-ready" && typeof msg.sceneId === "string") {
+        if (lastLoadedSceneRef.current && lastLoadedSceneRef.current !== msg.sceneId) {
+          twinStatsBus.disposeScene(lastLoadedSceneRef.current);
+        }
         lastLoadedSceneRef.current = msg.sceneId;
         setReadyStats({
           sceneId: msg.sceneId,
@@ -167,6 +206,9 @@ export function Original3dVisualHost({
         });
       } else if (msg.type === "3d-visual-route-changed" && typeof msg.path === "string") {
         if (typeof msg.sceneId === "string") {
+          if (lastLoadedSceneRef.current && lastLoadedSceneRef.current !== msg.sceneId) {
+            twinStatsBus.disposeScene(lastLoadedSceneRef.current);
+          }
           lastLoadedSceneRef.current = msg.sceneId;
         }
         const routeCid = usableCustomerId(typeof msg.customerId === "string" ? msg.customerId : undefined);
