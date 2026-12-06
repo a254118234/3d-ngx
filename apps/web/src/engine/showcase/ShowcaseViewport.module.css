@@ -4,7 +4,6 @@
   height: 100%;
   overflow: hidden;
   background: #0b1728;
-  user-select: none;
 }
 
 .glCanvas {
@@ -14,6 +13,8 @@
   height: 100%;
   display: block;
   outline: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .hudCanvas {

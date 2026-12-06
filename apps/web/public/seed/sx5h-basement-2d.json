@@ -1,0 +1,1861 @@
+{
+  "app": "industrial-config-editor",
+  "version": 1,
+  "savedAt": "2026-12-05T18:42:03.995Z",
+  "devices": [
+    {
+      "id": "zone-ctrl",
+      "name": "群控与配电监测区",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22304%22%20height%3D%22412%22%20viewBox%3D%220%200%20304%20412%22%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22302%22%20height%3D%22410%22%20rx%3D%2214%22%20fill%3D%22%23091322%22%20fill-opacity%3D%220.72%22%20stroke%3D%22%231e3552%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22302%22%20height%3D%2234%22%20rx%3D%2214%22%20fill%3D%22%230f2038%22%20fill-opacity%3D%220.85%22/%3E%20%3Ccircle%20cx%3D%2220%22%20cy%3D%2218%22%20r%3D%224%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ctext%20x%3D%2234%22%20y%3D%2223%22%20fill%3D%22%23cbd5e1%22%20font-family%3D%22Microsoft%20YaHei,sans-serif%22%20font-size%3D%2213%22%20font-weight%3D%22700%22%3E%E7%BE%A4%E6%8E%A7%E4%B8%8E%E9%85%8D%E7%94%B5%E7%9B%91%E6%B5%8B%E5%8C%BA%3C/text%3E%20%3C/svg%3E",
+      "x": 32,
+      "y": 156,
+      "w": 304,
+      "h": 412,
+      "rotation": 0,
+      "locked": true,
+      "ui": {
+        "kind": "panel",
+        "opacity": 1,
+        "fill": "transparent",
+        "stroke": "transparent",
+        "strokeWidth": 0
+      }
+    },
+    {
+      "id": "zone-pumps",
+      "name": "立式管道离心泵组 (水力增压区)",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22382%22%20height%3D%22444%22%20viewBox%3D%220%200%20382%20444%22%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22380%22%20height%3D%22442%22%20rx%3D%2214%22%20fill%3D%22%23091322%22%20fill-opacity%3D%220.72%22%20stroke%3D%22%231e3552%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22380%22%20height%3D%2234%22%20rx%3D%2214%22%20fill%3D%22%230f2038%22%20fill-opacity%3D%220.85%22/%3E%20%3Ccircle%20cx%3D%2220%22%20cy%3D%2218%22%20r%3D%224%22%20fill%3D%22%2334d399%22/%3E%20%3Ctext%20x%3D%2234%22%20y%3D%2223%22%20fill%3D%22%23cbd5e1%22%20font-family%3D%22Microsoft%20YaHei,sans-serif%22%20font-size%3D%2213%22%20font-weight%3D%22700%22%3E%E7%AB%8B%E5%BC%8F%E7%AE%A1%E9%81%93%E7%A6%BB%E5%BF%83%E6%B3%B5%E7%BB%84%20(%E6%B0%B4%E5%8A%9B%E5%A2%9E%E5%8E%8B%E5%8C%BA)%3C/text%3E%20%3C/svg%3E",
+      "x": 32,
+      "y": 586,
+      "w": 382,
+      "h": 444,
+      "rotation": 0,
+      "locked": true,
+      "ui": {
+        "kind": "panel",
+        "opacity": 1,
+        "fill": "transparent",
+        "stroke": "transparent",
+        "strokeWidth": 0
+      }
+    },
+    {
+      "id": "zone-chillers",
+      "name": "五院10号楼地下机房 · 五院冷热源主机群与循环水力系统工艺流程图 (1# ~ 9#)",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%221454%22%20height%3D%22430%22%20viewBox%3D%220%200%201454%20430%22%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221452%22%20height%3D%22428%22%20rx%3D%2214%22%20fill%3D%22%23091322%22%20fill-opacity%3D%220.72%22%20stroke%3D%22%231e3552%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221452%22%20height%3D%2234%22%20rx%3D%2214%22%20fill%3D%22%230f2038%22%20fill-opacity%3D%220.85%22/%3E%20%3Ccircle%20cx%3D%2220%22%20cy%3D%2218%22%20r%3D%224%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ctext%20x%3D%2234%22%20y%3D%2223%22%20fill%3D%22%23cbd5e1%22%20font-family%3D%22Microsoft%20YaHei,sans-serif%22%20font-size%3D%2213%22%20font-weight%3D%22700%22%3E%E4%BA%94%E9%99%A210%E5%8F%B7%E6%A5%BCB1%E5%86%B7%E7%83%AD%E6%BA%90%E6%9C%BA%E6%88%BF%20%C2%B7%20%E5%BC%80%E5%88%A9%2030RBRQ%20%E5%8F%8C%E8%BD%B4%E6%B5%81%E9%A3%8E%E5%86%B7%E7%83%AD%E6%B3%B5%E6%9C%BA%E7%BB%84%E9%98%B5%E5%88%97%20(1%23%20~%209%23)%3C/text%3E%20%3C/svg%3E",
+      "x": 434,
+      "y": 156,
+      "w": 1454,
+      "h": 430,
+      "rotation": 0,
+      "locked": true,
+      "ui": {
+        "kind": "panel",
+        "opacity": 1,
+        "fill": "transparent",
+        "stroke": "transparent",
+        "strokeWidth": 0
+      }
+    },
+    {
+      "id": "zone-headers",
+      "name": "供回水总母管与支管汇流区 (L-101 ~ L-122 · 点击右侧可跳转 3D 实景)",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%221454%22%20height%3D%22426%22%20viewBox%3D%220%200%201454%20426%22%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221452%22%20height%3D%22424%22%20rx%3D%2214%22%20fill%3D%22%23091322%22%20fill-opacity%3D%220.72%22%20stroke%3D%22%231e3552%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221452%22%20height%3D%2234%22%20rx%3D%2214%22%20fill%3D%22%230f2038%22%20fill-opacity%3D%220.85%22/%3E%20%3Ccircle%20cx%3D%2220%22%20cy%3D%2218%22%20r%3D%224%22%20fill%3D%22%230ea5e9%22/%3E%20%3Ctext%20x%3D%2234%22%20y%3D%2223%22%20fill%3D%22%23cbd5e1%22%20font-family%3D%22Microsoft%20YaHei,sans-serif%22%20font-size%3D%2213%22%20font-weight%3D%22700%22%3E%E4%BE%9B%E5%9B%9E%E6%B0%B4%E6%80%BB%E6%AF%8D%E7%AE%A1%E4%B8%8E%E6%94%AF%E7%AE%A1%E6%B1%87%E6%B5%81%E5%8C%BA%20(L-101%20~%20L-122%20%C2%B7%20%E7%82%B9%E5%87%BB%E5%8F%B3%E4%BE%A7%E5%8F%AF%E8%B7%B3%E8%BD%AC%203D%20%E5%AE%9E%E6%99%AF)%3C/text%3E%20%3C/svg%3E",
+      "x": 434,
+      "y": 604,
+      "w": 1454,
+      "h": 426,
+      "rotation": 0,
+      "locked": true,
+      "ui": {
+        "kind": "panel",
+        "opacity": 1,
+        "fill": "transparent",
+        "stroke": "transparent",
+        "strokeWidth": 0
+      }
+    },
+    {
+      "id": "ui-header-banner",
+      "name": "智慧能源管理平台 · 数据分析可视化大屏（点击可切至3D孪生）",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%221856%22%20height%3D%2264%22%20viewBox%3D%220%200%201856%2064%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id%3D%22hdrBg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%220%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%230a182d%22/%3E%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23132d52%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230a182d%22/%3E%20%3C/linearGradient%3E%20%3C/defs%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221854%22%20height%3D%2262%22%20rx%3D%2212%22%20fill%3D%22url(%23hdrBg)%22%20stroke%3D%22%232d527c%22%20stroke-width%3D%221.6%22/%3E%20%3Cline%20x1%3D%22560%22%20y1%3D%2263%22%20x2%3D%221296%22%20y2%3D%2263%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%222.5%22/%3E%20%3Ctext%20x%3D%22928%22%20y%3D%2229%22%20fill%3D%22%23f8fafc%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%2221%22%20font-weight%3D%22700%22%20letter-spacing%3D%222.5%22%20text-anchor%3D%22middle%22%3E%E6%99%BA%E6%85%A7%E8%83%BD%E6%BA%90%E7%AE%A1%E7%90%86%E5%B9%B3%E5%8F%B0%3C/text%3E%20%3Ctext%20x%3D%22928%22%20y%3D%2251%22%20fill%3D%22%237dd3fc%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%2213.5%22%20font-weight%3D%22600%22%20letter-spacing%3D%221.5%22%20text-anchor%3D%22middle%22%3E%E6%95%B0%E6%8D%AE%E5%88%86%E6%9E%90%E5%8F%AF%E8%A7%86%E5%8C%96%E5%A4%A7%E5%B1%8F%20%C2%B7%20%E4%BA%94%E9%99%A210%E5%8F%B7%E6%A5%BCB1%E5%86%B7%E7%83%AD%E6%BA%90%E6%9C%BA%E6%88%BF%E9%A3%8E%E5%86%B7%E7%83%AD%E6%B3%B5%E5%86%B7%E7%83%AD%E6%9C%BA%E6%9F%9C%E7%BB%84%20(2D%20%E5%B7%A5%E8%89%BA%E7%BB%84%E6%80%81)%3C/text%3E%20%3C/svg%3E",
+      "x": 32,
+      "y": 14,
+      "w": 1856,
+      "h": 64,
+      "rotation": 0,
+      "ui": {
+        "kind": "panel",
+        "opacity": 1
+      }
+    },
+    {
+      "id": "kpi-total-power",
+      "name": "总进线有功功率",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22296%22%20height%3D%2248%22%20viewBox%3D%220%200%20296%2048%22%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22294%22%20height%3D%2246%22%20rx%3D%229%22%20fill%3D%22%230b1729%22%20fill-opacity%3D%220.92%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.5%22%20stroke-opacity%3D%220.6%22/%3E%20%3Cline%20x1%3D%2212%22%20y1%3D%221%22%20x2%3D%2284%22%20y2%3D%221%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%223%22/%3E%20%3Ctext%20x%3D%22148.0%22%20y%3D%2230.0%22%20fill%3D%22%23e0f2fe%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E%E6%80%BB%E6%9C%89%E5%8A%9F%E5%8A%9F%E7%8E%87%20312.6%20kW%3C/text%3E%20%3C/svg%3E",
+      "x": 32,
+      "y": 92,
+      "w": 296,
+      "h": 48,
+      "rotation": 0,
+      "ui": {
+        "kind": "text",
+        "opacity": 1,
+        "text": "总有功功率  312.6 kW",
+        "fontSize": 15,
+        "fontFamily": "Microsoft YaHei,Segoe UI,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "textColor": "#e0f2fe",
+        "textColorAlpha": 100,
+        "fill": "#0b1729",
+        "fillAlpha": 92,
+        "stroke": "#38bdf8",
+        "strokeWidth": 1.5,
+        "strokeAlpha": 65,
+        "radius": 9
+      }
+    },
+    {
+      "id": "kpi-ambient-temp",
+      "name": "室外环境干球温度",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22296%22%20height%3D%2248%22%20viewBox%3D%220%200%20296%2048%22%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22294%22%20height%3D%2246%22%20rx%3D%229%22%20fill%3D%22%230b1729%22%20fill-opacity%3D%220.92%22%20stroke%3D%22%23f59e0b%22%20stroke-width%3D%221.5%22%20stroke-opacity%3D%220.6%22/%3E%20%3Cline%20x1%3D%2212%22%20y1%3D%221%22%20x2%3D%2284%22%20y2%3D%221%22%20stroke%3D%22%23f59e0b%22%20stroke-width%3D%223%22/%3E%20%3Ctext%20x%3D%22148.0%22%20y%3D%2230.0%22%20fill%3D%22%23fef3c7%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E%E5%AE%A4%E5%A4%96%E7%8E%AF%E5%A2%83%E6%B8%A9%E5%BA%A6%2026.4%20%E2%84%83%3C/text%3E%20%3C/svg%3E",
+      "x": 344,
+      "y": 92,
+      "w": 296,
+      "h": 48,
+      "rotation": 0,
+      "ui": {
+        "kind": "text",
+        "opacity": 1,
+        "text": "室外环境温度  26.4 ℃",
+        "fontSize": 15,
+        "fontFamily": "Microsoft YaHei,Segoe UI,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "textColor": "#fef3c7",
+        "textColorAlpha": 100,
+        "fill": "#0b1729",
+        "fillAlpha": 92,
+        "stroke": "#f59e0b",
+        "strokeWidth": 1.5,
+        "strokeAlpha": 65,
+        "radius": 9
+      }
+    },
+    {
+      "id": "kpi-supply-temp",
+      "name": "总管供水温度",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22296%22%20height%3D%2248%22%20viewBox%3D%220%200%20296%2048%22%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22294%22%20height%3D%2246%22%20rx%3D%229%22%20fill%3D%22%230b1729%22%20fill-opacity%3D%220.92%22%20stroke%3D%22%230ea5e9%22%20stroke-width%3D%221.5%22%20stroke-opacity%3D%220.6%22/%3E%20%3Cline%20x1%3D%2212%22%20y1%3D%221%22%20x2%3D%2284%22%20y2%3D%221%22%20stroke%3D%22%230ea5e9%22%20stroke-width%3D%223%22/%3E%20%3Ctext%20x%3D%22148.0%22%20y%3D%2230.0%22%20fill%3D%22%23bae6fd%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E%E4%BE%9B%E6%B0%B4%E6%80%BB%E7%AE%A1%E6%B8%A9%E5%BA%A6%207.2%20%E2%84%83%3C/text%3E%20%3C/svg%3E",
+      "x": 656,
+      "y": 92,
+      "w": 296,
+      "h": 48,
+      "rotation": 0,
+      "ui": {
+        "kind": "text",
+        "opacity": 1,
+        "text": "供水总管温度  7.2 ℃",
+        "fontSize": 15,
+        "fontFamily": "Microsoft YaHei,Segoe UI,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "textColor": "#bae6fd",
+        "textColorAlpha": 100,
+        "fill": "#0b1729",
+        "fillAlpha": 92,
+        "stroke": "#0ea5e9",
+        "strokeWidth": 1.5,
+        "strokeAlpha": 65,
+        "radius": 9
+      }
+    },
+    {
+      "id": "kpi-return-temp",
+      "name": "总管回水温度",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22296%22%20height%3D%2248%22%20viewBox%3D%220%200%20296%2048%22%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22294%22%20height%3D%2246%22%20rx%3D%229%22%20fill%3D%22%230b1729%22%20fill-opacity%3D%220.92%22%20stroke%3D%22%2310b981%22%20stroke-width%3D%221.5%22%20stroke-opacity%3D%220.6%22/%3E%20%3Cline%20x1%3D%2212%22%20y1%3D%221%22%20x2%3D%2284%22%20y2%3D%221%22%20stroke%3D%22%2310b981%22%20stroke-width%3D%223%22/%3E%20%3Ctext%20x%3D%22148.0%22%20y%3D%2230.0%22%20fill%3D%22%23d1fae5%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E%E5%9B%9E%E6%B0%B4%E6%80%BB%E7%AE%A1%E6%B8%A9%E5%BA%A6%2012.1%20%E2%84%83%3C/text%3E%20%3C/svg%3E",
+      "x": 968,
+      "y": 92,
+      "w": 296,
+      "h": 48,
+      "rotation": 0,
+      "ui": {
+        "kind": "text",
+        "opacity": 1,
+        "text": "回水总管温度  12.1 ℃",
+        "fontSize": 15,
+        "fontFamily": "Microsoft YaHei,Segoe UI,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "textColor": "#d1fae5",
+        "textColorAlpha": 100,
+        "fill": "#0b1729",
+        "fillAlpha": 92,
+        "stroke": "#10b981",
+        "strokeWidth": 1.5,
+        "strokeAlpha": 65,
+        "radius": 9
+      }
+    },
+    {
+      "id": "kpi-delta-t",
+      "name": "板换温差 ΔT",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22296%22%20height%3D%2248%22%20viewBox%3D%220%200%20296%2048%22%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22294%22%20height%3D%2246%22%20rx%3D%229%22%20fill%3D%22%230b1729%22%20fill-opacity%3D%220.92%22%20stroke%3D%22%236366f1%22%20stroke-width%3D%221.5%22%20stroke-opacity%3D%220.6%22/%3E%20%3Cline%20x1%3D%2212%22%20y1%3D%221%22%20x2%3D%2284%22%20y2%3D%221%22%20stroke%3D%22%236366f1%22%20stroke-width%3D%223%22/%3E%20%3Ctext%20x%3D%22148.0%22%20y%3D%2230.0%22%20fill%3D%22%23e0e7ff%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E%E6%9D%BF%E6%8D%A2%E6%B8%A9%E5%B7%AE%20%CE%94T%204.9%20%E2%84%83%3C/text%3E%20%3C/svg%3E",
+      "x": 1280,
+      "y": 92,
+      "w": 296,
+      "h": 48,
+      "rotation": 0,
+      "ui": {
+        "kind": "text",
+        "opacity": 1,
+        "text": "板换温差 ΔT  4.9 ℃",
+        "fontSize": 15,
+        "fontFamily": "Microsoft YaHei,Segoe UI,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "textColor": "#e0e7ff",
+        "textColorAlpha": 100,
+        "fill": "#0b1729",
+        "fillAlpha": 92,
+        "stroke": "#6366f1",
+        "strokeWidth": 1.5,
+        "strokeAlpha": 65,
+        "radius": 9
+      }
+    },
+    {
+      "id": "kpi-delta-p",
+      "name": "水侧压降 ΔP",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22296%22%20height%3D%2248%22%20viewBox%3D%220%200%20296%2048%22%3E%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22294%22%20height%3D%2246%22%20rx%3D%229%22%20fill%3D%22%230b1729%22%20fill-opacity%3D%220.92%22%20stroke%3D%22%23ec4899%22%20stroke-width%3D%221.5%22%20stroke-opacity%3D%220.6%22/%3E%20%3Cline%20x1%3D%2212%22%20y1%3D%221%22%20x2%3D%2284%22%20y2%3D%221%22%20stroke%3D%22%23ec4899%22%20stroke-width%3D%223%22/%3E%20%3Ctext%20x%3D%22148.0%22%20y%3D%2230.0%22%20fill%3D%22%23fce7f3%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E%E6%B0%B4%E4%BE%A7%E5%8E%8B%E9%99%8D%20%CE%94P%2048.5%20kPa%3C/text%3E%20%3C/svg%3E",
+      "x": 1592,
+      "y": 92,
+      "w": 296,
+      "h": 48,
+      "rotation": 0,
+      "ui": {
+        "kind": "text",
+        "opacity": 1,
+        "text": "水侧压降 ΔP  48.5 kPa",
+        "fontSize": 15,
+        "fontFamily": "Microsoft YaHei,Segoe UI,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "textColor": "#fce7f3",
+        "textColorAlpha": 100,
+        "fill": "#0b1729",
+        "fillAlpha": 92,
+        "stroke": "#ec4899",
+        "strokeWidth": 1.5,
+        "strokeAlpha": 65,
+        "radius": 9
+      }
+    },
+    {
+      "id": "tj-plc-01",
+      "name": "1# 群控主站 PLC 控制柜",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22128%22%20height%3D%22176%22%20viewBox%3D%220%200%20128%20176%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id%3D%22plcCab%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231b2e47%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230d1829%22/%3E%20%3C/linearGradient%3E%20%3C/defs%3E%20%3Crect%20x%3D%2214%22%20y%3D%22160%22%20width%3D%22100%22%20height%3D%2210%22%20rx%3D%222%22%20fill%3D%22%2309111d%22%20stroke%3D%22%232f4a6d%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%2212%22%20y%3D%228%22%20width%3D%22104%22%20height%3D%22152%22%20rx%3D%226%22%20fill%3D%22url(%23plcCab)%22%20stroke%3D%22%233f6491%22%20stroke-width%3D%222%22/%3E%20%3Crect%20x%3D%2218%22%20y%3D%2214%22%20width%3D%2292%22%20height%3D%22140%22%20rx%3D%224%22%20fill%3D%22none%22%20stroke%3D%22%23284261%22%20stroke-width%3D%221.2%22/%3E%20%3Ccircle%20cx%3D%2238%22%20cy%3D%2226%22%20r%3D%224.5%22%20fill%3D%22%2322c55e%22/%3E%20%3Ccircle%20cx%3D%2256%22%20cy%3D%2226%22%20r%3D%224.5%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ccircle%20cx%3D%2274%22%20cy%3D%2226%22%20r%3D%224.5%22%20fill%3D%22%23f59e0b%22%20opacity%3D%220.5%22/%3E%20%3Crect%20x%3D%2288%22%20y%3D%2221%22%20width%3D%2214%22%20height%3D%2210%22%20rx%3D%222%22%20fill%3D%22%23ef4444%22%20stroke%3D%22%23fca5a5%22%20stroke-width%3D%220.8%22/%3E%20%3Crect%20x%3D%2226%22%20y%3D%2238%22%20width%3D%2276%22%20height%3D%2248%22%20rx%3D%224%22%20fill%3D%22%23061322%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2230%22%20y%3D%2242%22%20width%3D%2268%22%20height%3D%2240%22%20rx%3D%222%22%20fill%3D%22%230a1e36%22/%3E%20%3Cpolyline%20points%3D%2234,72%2045,62%2056,66%2068,52%2080,56%2092,48%22%20fill%3D%22none%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.8%22/%3E%20%3Cline%20x1%3D%2234%22%20y1%3D%2249%22%20x2%3D%2262%22%20y2%3D%2249%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2298%22%20y%3D%2294%22%20width%3D%226%22%20height%3D%2222%22%20rx%3D%222%22%20fill%3D%22%2364748b%22%20stroke%3D%22%23cbd5e1%22%20stroke-width%3D%220.8%22/%3E%20%3Ctext%20x%3D%2264%22%20y%3D%22106%22%20fill%3D%22%23bae6fd%22%20font-family%3D%22Microsoft%20YaHei,sans-serif%22%20font-size%3D%2210.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E1%23%20%E7%BE%A4%E6%8E%A7%E4%B8%BB%E7%AB%99PLC%3C/text%3E%20%3Cg%20stroke%3D%22%232c4869%22%20stroke-width%3D%221.6%22%3E%20%3Cline%20x1%3D%2228%22%20y1%3D%22120%22%20x2%3D%2288%22%20y2%3D%22120%22/%3E%20%3Cline%20x1%3D%2228%22%20y1%3D%22127%22%20x2%3D%2288%22%20y2%3D%22127%22/%3E%20%3Cline%20x1%3D%2228%22%20y1%3D%22134%22%20x2%3D%2288%22%20y2%3D%22134%22/%3E%20%3Cline%20x1%3D%2228%22%20y1%3D%22141%22%20x2%3D%2288%22%20y2%3D%22141%22/%3E%20%3C/g%3E%20%3C/svg%3E",
+      "x": 50,
+      "y": 204,
+      "w": 128,
+      "h": 176,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-plc-02",
+      "name": "2# 水力联锁 PLC 控制柜",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22128%22%20height%3D%22176%22%20viewBox%3D%220%200%20128%20176%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id%3D%22plcCab%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231b2e47%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230d1829%22/%3E%20%3C/linearGradient%3E%20%3C/defs%3E%20%3Crect%20x%3D%2214%22%20y%3D%22160%22%20width%3D%22100%22%20height%3D%2210%22%20rx%3D%222%22%20fill%3D%22%2309111d%22%20stroke%3D%22%232f4a6d%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%2212%22%20y%3D%228%22%20width%3D%22104%22%20height%3D%22152%22%20rx%3D%226%22%20fill%3D%22url(%23plcCab)%22%20stroke%3D%22%233f6491%22%20stroke-width%3D%222%22/%3E%20%3Crect%20x%3D%2218%22%20y%3D%2214%22%20width%3D%2292%22%20height%3D%22140%22%20rx%3D%224%22%20fill%3D%22none%22%20stroke%3D%22%23284261%22%20stroke-width%3D%221.2%22/%3E%20%3Ccircle%20cx%3D%2238%22%20cy%3D%2226%22%20r%3D%224.5%22%20fill%3D%22%2322c55e%22/%3E%20%3Ccircle%20cx%3D%2256%22%20cy%3D%2226%22%20r%3D%224.5%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ccircle%20cx%3D%2274%22%20cy%3D%2226%22%20r%3D%224.5%22%20fill%3D%22%23f59e0b%22%20opacity%3D%220.5%22/%3E%20%3Crect%20x%3D%2288%22%20y%3D%2221%22%20width%3D%2214%22%20height%3D%2210%22%20rx%3D%222%22%20fill%3D%22%23ef4444%22%20stroke%3D%22%23fca5a5%22%20stroke-width%3D%220.8%22/%3E%20%3Crect%20x%3D%2226%22%20y%3D%2238%22%20width%3D%2276%22%20height%3D%2248%22%20rx%3D%224%22%20fill%3D%22%23061322%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2230%22%20y%3D%2242%22%20width%3D%2268%22%20height%3D%2240%22%20rx%3D%222%22%20fill%3D%22%230a1e36%22/%3E%20%3Cpolyline%20points%3D%2234,72%2045,62%2056,66%2068,52%2080,56%2092,48%22%20fill%3D%22none%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.8%22/%3E%20%3Cline%20x1%3D%2234%22%20y1%3D%2249%22%20x2%3D%2262%22%20y2%3D%2249%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2298%22%20y%3D%2294%22%20width%3D%226%22%20height%3D%2222%22%20rx%3D%222%22%20fill%3D%22%2364748b%22%20stroke%3D%22%23cbd5e1%22%20stroke-width%3D%220.8%22/%3E%20%3Ctext%20x%3D%2264%22%20y%3D%22106%22%20fill%3D%22%23bae6fd%22%20font-family%3D%22Microsoft%20YaHei,sans-serif%22%20font-size%3D%2210.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E2%23%20%E6%B0%B4%E5%8A%9B%E8%81%94%E9%94%81PLC%3C/text%3E%20%3Cg%20stroke%3D%22%232c4869%22%20stroke-width%3D%221.6%22%3E%20%3Cline%20x1%3D%2228%22%20y1%3D%22120%22%20x2%3D%2288%22%20y2%3D%22120%22/%3E%20%3Cline%20x1%3D%2228%22%20y1%3D%22127%22%20x2%3D%2288%22%20y2%3D%22127%22/%3E%20%3Cline%20x1%3D%2228%22%20y1%3D%22134%22%20x2%3D%2288%22%20y2%3D%22134%22/%3E%20%3Cline%20x1%3D%2228%22%20y1%3D%22141%22%20x2%3D%2288%22%20y2%3D%22141%22/%3E%20%3C/g%3E%20%3C/svg%3E",
+      "x": 192,
+      "y": 204,
+      "w": 128,
+      "h": 176,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-meter-01",
+      "name": "冷热源中心总进线电表",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22128%22%20height%3D%22148%22%20viewBox%3D%220%200%20128%20148%22%3E%20%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%22104%22%20height%3D%22128%22%20rx%3D%228%22%20fill%3D%22%23122238%22%20stroke%3D%22%23426a99%22%20stroke-width%3D%222%22/%3E%20%3Crect%20x%3D%2220%22%20y%3D%2220%22%20width%3D%2288%22%20height%3D%2252%22%20rx%3D%224%22%20fill%3D%22%23061322%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.5%22/%3E%20%3Ctext%20x%3D%2264%22%20y%3D%2237%22%20fill%3D%22%2338bdf8%22%20font-family%3D%22Consolas,monospace%22%20font-size%3D%2211%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3EUa%20231V%20Ia%20462A%3C/text%3E%20%3Ctext%20x%3D%2264%22%20y%3D%2253%22%20fill%3D%22%2334d399%22%20font-family%3D%22Consolas,monospace%22%20font-size%3D%2211.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3EP%20%3D%20312.6%20kW%3C/text%3E%20%3Ctext%20x%3D%2264%22%20y%3D%2266%22%20fill%3D%22%2394a3b8%22%20font-family%3D%22Consolas,monospace%22%20font-size%3D%229.5%22%20text-anchor%3D%22middle%22%3ECOS%CF%86%200.96%20%C2%B7%2050.0Hz%3C/text%3E%20%3Ccircle%20cx%3D%2234%22%20cy%3D%2290%22%20r%3D%225%22%20fill%3D%22%23eab308%22/%3E%20%3Ccircle%20cx%3D%2254%22%20cy%3D%2290%22%20r%3D%225%22%20fill%3D%22%2322c55e%22/%3E%20%3Ccircle%20cx%3D%2274%22%20cy%3D%2290%22%20r%3D%225%22%20fill%3D%22%23ef4444%22/%3E%20%3Crect%20x%3D%2288%22%20y%3D%2284%22%20width%3D%2218%22%20height%3D%2212%22%20rx%3D%222%22%20fill%3D%22%231e3a5f%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221%22/%3E%20%3Ctext%20x%3D%2264%22%20y%3D%22118%22%20fill%3D%22%23e2e8f0%22%20font-family%3D%22Microsoft%20YaHei,sans-serif%22%20font-size%3D%2210.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E%E6%80%BB%E8%BF%9B%E7%BA%BF%E6%99%BA%E8%83%BD%E7%94%B5%E8%A1%A8%3C/text%3E%20%3C/svg%3E",
+      "x": 50,
+      "y": 400,
+      "w": 128,
+      "h": 148,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-env-01",
+      "name": "院区屋顶室外气象站",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22128%22%20height%3D%22148%22%20viewBox%3D%220%200%20128%20148%22%3E%20%3Crect%20x%3D%2214%22%20y%3D%2212%22%20width%3D%22100%22%20height%3D%22124%22%20rx%3D%228%22%20fill%3D%22%23102034%22%20stroke%3D%22%2338618c%22%20stroke-width%3D%221.8%22/%3E%20%3Cline%20x1%3D%2264%22%20y1%3D%2228%22%20x2%3D%2264%22%20y2%3D%22104%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%223%22/%3E%20%3Cline%20x1%3D%2238%22%20y1%3D%2242%22%20x2%3D%2290%22%20y2%3D%2242%22%20stroke%3D%22%2394a3b8%22%20stroke-width%3D%222.2%22/%3E%20%3Ccircle%20cx%3D%2236%22%20cy%3D%2242%22%20r%3D%225%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ccircle%20cx%3D%2292%22%20cy%3D%2242%22%20r%3D%225%22%20fill%3D%22%2338bdf8%22/%3E%20%3Cpolygon%20points%3D%2264,22%2057,30%2071,30%22%20fill%3D%22%23fbbf24%22/%3E%20%3Crect%20x%3D%2252%22%20y%3D%2254%22%20width%3D%2224%22%20height%3D%225%22%20rx%3D%222%22%20fill%3D%22%23cbd5e1%22/%3E%20%3Crect%20x%3D%2252%22%20y%3D%2261%22%20width%3D%2224%22%20height%3D%225%22%20rx%3D%222%22%20fill%3D%22%23cbd5e1%22/%3E%20%3Crect%20x%3D%2252%22%20y%3D%2268%22%20width%3D%2224%22%20height%3D%225%22%20rx%3D%222%22%20fill%3D%22%23cbd5e1%22/%3E%20%3Crect%20x%3D%2244%22%20y%3D%22102%22%20width%3D%2240%22%20height%3D%228%22%20rx%3D%222%22%20fill%3D%22%23334155%22/%3E%20%3Ctext%20x%3D%2264%22%20y%3D%22124%22%20fill%3D%22%23bae6fd%22%20font-family%3D%22Microsoft%20YaHei,sans-serif%22%20font-size%3D%2210.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E%E5%AE%A4%E5%A4%96%E7%8E%AF%E5%A2%83%E6%B0%94%E8%B1%A1%E7%AB%99%3C/text%3E%20%3C/svg%3E",
+      "x": 192,
+      "y": 400,
+      "w": 128,
+      "h": 148,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-return-inlet",
+      "name": "园区空调末端回水端",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22168%22%20height%3D%22112%22%20viewBox%3D%220%200%20168%20112%22%3E%20%3Crect%20x%3D%226%22%20y%3D%2210%22%20width%3D%22156%22%20height%3D%2292%22%20rx%3D%2210%22%20fill%3D%22%230d1b2e%22%20stroke%3D%22%2322c55e%22%20stroke-width%3D%222%22%20stroke-opacity%3D%220.75%22/%3E%20%3Crect%20x%3D%2216%22%20y%3D%2224%22%20width%3D%22136%22%20height%3D%2226%22%20rx%3D%2212%22%20fill%3D%22%23132944%22%20stroke%3D%22%2322c55e%22%20stroke-width%3D%221.6%22/%3E%20%3Ccircle%20cx%3D%2238%22%20cy%3D%2237%22%20r%3D%225%22%20fill%3D%22%2322c55e%22/%3E%20%3Ccircle%20cx%3D%2284%22%20cy%3D%2237%22%20r%3D%225%22%20fill%3D%22%2322c55e%22/%3E%20%3Ccircle%20cx%3D%22130%22%20cy%3D%2237%22%20r%3D%225%22%20fill%3D%22%2322c55e%22/%3E%20%3Ctext%20x%3D%2284%22%20y%3D%2272%22%20fill%3D%22%23f1f5f9%22%20font-family%3D%22Microsoft%20YaHei,sans-serif%22%20font-size%3D%2212%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E%E5%9B%AD%E5%8C%BA%E6%9C%AB%E7%AB%AF%E5%9B%9E%E6%B0%B4%E6%80%BB%E7%AE%A1%3C/text%3E%20%3Ctext%20x%3D%2284%22%20y%3D%2290%22%20fill%3D%22%2322c55e%22%20font-family%3D%22Microsoft%20YaHei,sans-serif%22%20font-size%3D%2210.5%22%20font-weight%3D%22600%22%20text-anchor%3D%22middle%22%3EDN250%20%C2%B7%20%E8%BF%9B%E7%AB%99%E5%9B%9E%E6%B0%B4%3C/text%3E%20%3C/svg%3E",
+      "x": 476,
+      "y": 892,
+      "w": 168,
+      "h": 112,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-supply-outlet",
+      "name": "园区空调末端供水端",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22168%22%20height%3D%22112%22%20viewBox%3D%220%200%20168%20112%22%3E%20%3Crect%20x%3D%226%22%20y%3D%2210%22%20width%3D%22156%22%20height%3D%2292%22%20rx%3D%2210%22%20fill%3D%22%230d1b2e%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%222%22%20stroke-opacity%3D%220.75%22/%3E%20%3Crect%20x%3D%2216%22%20y%3D%2224%22%20width%3D%22136%22%20height%3D%2226%22%20rx%3D%2212%22%20fill%3D%22%23132944%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22/%3E%20%3Ccircle%20cx%3D%2238%22%20cy%3D%2237%22%20r%3D%225%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ccircle%20cx%3D%2284%22%20cy%3D%2237%22%20r%3D%225%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ccircle%20cx%3D%22130%22%20cy%3D%2237%22%20r%3D%225%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ctext%20x%3D%2284%22%20y%3D%2272%22%20fill%3D%22%23f1f5f9%22%20font-family%3D%22Microsoft%20YaHei,sans-serif%22%20font-size%3D%2212%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E%E5%9B%AD%E5%8C%BA%E6%9C%AB%E7%AB%AF%E4%BE%9B%E6%B0%B4%E6%80%BB%E7%AE%A1%3C/text%3E%20%3Ctext%20x%3D%2284%22%20y%3D%2290%22%20fill%3D%22%2338bdf8%22%20font-family%3D%22Microsoft%20YaHei,sans-serif%22%20font-size%3D%2210.5%22%20font-weight%3D%22600%22%20text-anchor%3D%22middle%22%3EDN250%20%C2%B7%20%E5%87%BA%E7%AB%99%E4%BE%9B%E6%B0%B4%3C/text%3E%20%3C/svg%3E",
+      "x": 1684,
+      "y": 892,
+      "w": 168,
+      "h": 112,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-pump-01",
+      "name": "1# 立式管道离心泵",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22126%22%20height%3D%22176%22%20viewBox%3D%220%200%20126%20176%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id%3D%22motorGrad%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%220%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23193454%22/%3E%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23285282%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%2313263f%22/%3E%20%3C/linearGradient%3E%20%3ClinearGradient%20id%3D%22voluteGrad%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231e4268%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230d2036%22/%3E%20%3C/linearGradient%3E%20%3C/defs%3E%20%3Cpath%20d%3D%22M40%2016%20C40%208,%2086%208,%2086%2016%20L88%2028%20L38%2028%20Z%22%20fill%3D%22%231f3f66%22%20stroke%3D%22%234f83b8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2286%22%20y%3D%2234%22%20width%3D%2216%22%20height%3D%2222%22%20rx%3D%223%22%20fill%3D%22%23162c47%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.3%22/%3E%20%3Crect%20x%3D%2238%22%20y%3D%2228%22%20width%3D%2250%22%20height%3D%2258%22%20rx%3D%224%22%20fill%3D%22url(%23motorGrad)%22%20stroke%3D%22%234d80b3%22%20stroke-width%3D%221.8%22/%3E%20%3Cg%20stroke%3D%22%235d96ce%22%20stroke-width%3D%221.3%22%20opacity%3D%220.65%22%3E%20%3Cline%20x1%3D%2245%22%20y1%3D%2232%22%20x2%3D%2245%22%20y2%3D%2282%22/%3E%20%3Cline%20x1%3D%2252%22%20y1%3D%2232%22%20x2%3D%2252%22%20y2%3D%2282%22/%3E%20%3Cline%20x1%3D%2259%22%20y1%3D%2232%22%20x2%3D%2259%22%20y2%3D%2282%22/%3E%20%3Cline%20x1%3D%2267%22%20y1%3D%2232%22%20x2%3D%2267%22%20y2%3D%2282%22/%3E%20%3Cline%20x1%3D%2274%22%20y1%3D%2232%22%20x2%3D%2274%22%20y2%3D%2282%22/%3E%20%3Cline%20x1%3D%2281%22%20y1%3D%2232%22%20x2%3D%2281%22%20y2%3D%2282%22/%3E%20%3C/g%3E%20%3Crect%20x%3D%2247%22%20y%3D%2286%22%20width%3D%2232%22%20height%3D%2224%22%20rx%3D%222%22%20fill%3D%22%23102033%22%20stroke%3D%22%233c628c%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%2257%22%20y%3D%2288%22%20width%3D%2212%22%20height%3D%2220%22%20rx%3D%221%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.35%22/%3E%20%3Cline%20x1%3D%2234%22%20y1%3D%22126%22%20x2%3D%2222%22%20y2%3D%22104%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%222%22/%3E%20%3Ccircle%20cx%3D%2220%22%20cy%3D%2298%22%20r%3D%2210%22%20fill%3D%22%23091526%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.8%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%2298%22%20x2%3D%2225%22%20y2%3D%2293%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.6%22/%3E%20%3Cline%20x1%3D%2292%22%20y1%3D%22126%22%20x2%3D%22104%22%20y2%3D%22104%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%222%22/%3E%20%3Ccircle%20cx%3D%22106%22%20cy%3D%2298%22%20r%3D%2210%22%20fill%3D%22%23091526%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.8%22/%3E%20%3Cline%20x1%3D%22106%22%20y1%3D%2298%22%20x2%3D%22111%22%20y2%3D%2293%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%228%22%20y%3D%22122%22%20width%3D%22110%22%20height%3D%2224%22%20rx%3D%224%22%20fill%3D%22%23173352%22%20stroke%3D%22%234879ab%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%226%22%20y%3D%22116%22%20width%3D%228%22%20height%3D%2236%22%20rx%3D%222%22%20fill%3D%22%2322c55e%22/%3E%20%3Crect%20x%3D%22112%22%20y%3D%22116%22%20width%3D%228%22%20height%3D%2236%22%20rx%3D%222%22%20fill%3D%22%2338bdf8%22/%3E%20%3Cellipse%20cx%3D%2263%22%20cy%3D%22134%22%20rx%3D%2228%22%20ry%3D%2222%22%20fill%3D%22url(%23voluteGrad)%22%20stroke%3D%22%235897d4%22%20stroke-width%3D%222%22/%3E%20%3Ccircle%20cx%3D%2263%22%20cy%3D%22134%22%20r%3D%229%22%20fill%3D%22%230b1829%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.5%22/%3E%20%3Cpath%20d%3D%22M36%20156%20L90%20156%20L98%20168%20L28%20168%20Z%22%20fill%3D%22%23101f33%22%20stroke%3D%22%2336567a%22%20stroke-width%3D%221.6%22/%3E%20%3Ctext%20x%3D%2263%22%20y%3D%22138%22%20fill%3D%22%23e0f2fe%22%20font-family%3D%22Microsoft%20YaHei,sans-serif%22%20font-size%3D%229.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E1%23%E6%B3%B5%3C/text%3E%20%3C/svg%3E",
+      "x": 66,
+      "y": 636,
+      "w": 126,
+      "h": 176,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-pump-02",
+      "name": "2# 立式管道离心泵",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22126%22%20height%3D%22176%22%20viewBox%3D%220%200%20126%20176%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id%3D%22motorGrad%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%220%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23193454%22/%3E%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23285282%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%2313263f%22/%3E%20%3C/linearGradient%3E%20%3ClinearGradient%20id%3D%22voluteGrad%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231e4268%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230d2036%22/%3E%20%3C/linearGradient%3E%20%3C/defs%3E%20%3Cpath%20d%3D%22M40%2016%20C40%208,%2086%208,%2086%2016%20L88%2028%20L38%2028%20Z%22%20fill%3D%22%231f3f66%22%20stroke%3D%22%234f83b8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2286%22%20y%3D%2234%22%20width%3D%2216%22%20height%3D%2222%22%20rx%3D%223%22%20fill%3D%22%23162c47%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.3%22/%3E%20%3Crect%20x%3D%2238%22%20y%3D%2228%22%20width%3D%2250%22%20height%3D%2258%22%20rx%3D%224%22%20fill%3D%22url(%23motorGrad)%22%20stroke%3D%22%234d80b3%22%20stroke-width%3D%221.8%22/%3E%20%3Cg%20stroke%3D%22%235d96ce%22%20stroke-width%3D%221.3%22%20opacity%3D%220.65%22%3E%20%3Cline%20x1%3D%2245%22%20y1%3D%2232%22%20x2%3D%2245%22%20y2%3D%2282%22/%3E%20%3Cline%20x1%3D%2252%22%20y1%3D%2232%22%20x2%3D%2252%22%20y2%3D%2282%22/%3E%20%3Cline%20x1%3D%2259%22%20y1%3D%2232%22%20x2%3D%2259%22%20y2%3D%2282%22/%3E%20%3Cline%20x1%3D%2267%22%20y1%3D%2232%22%20x2%3D%2267%22%20y2%3D%2282%22/%3E%20%3Cline%20x1%3D%2274%22%20y1%3D%2232%22%20x2%3D%2274%22%20y2%3D%2282%22/%3E%20%3Cline%20x1%3D%2281%22%20y1%3D%2232%22%20x2%3D%2281%22%20y2%3D%2282%22/%3E%20%3C/g%3E%20%3Crect%20x%3D%2247%22%20y%3D%2286%22%20width%3D%2232%22%20height%3D%2224%22%20rx%3D%222%22%20fill%3D%22%23102033%22%20stroke%3D%22%233c628c%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%2257%22%20y%3D%2288%22%20width%3D%2212%22%20height%3D%2220%22%20rx%3D%221%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.35%22/%3E%20%3Cline%20x1%3D%2234%22%20y1%3D%22126%22%20x2%3D%2222%22%20y2%3D%22104%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%222%22/%3E%20%3Ccircle%20cx%3D%2220%22%20cy%3D%2298%22%20r%3D%2210%22%20fill%3D%22%23091526%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.8%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%2298%22%20x2%3D%2225%22%20y2%3D%2293%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.6%22/%3E%20%3Cline%20x1%3D%2292%22%20y1%3D%22126%22%20x2%3D%22104%22%20y2%3D%22104%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%222%22/%3E%20%3Ccircle%20cx%3D%22106%22%20cy%3D%2298%22%20r%3D%2210%22%20fill%3D%22%23091526%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.8%22/%3E%20%3Cline%20x1%3D%22106%22%20y1%3D%2298%22%20x2%3D%22111%22%20y2%3D%2293%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%228%22%20y%3D%22122%22%20width%3D%22110%22%20height%3D%2224%22%20rx%3D%224%22%20fill%3D%22%23173352%22%20stroke%3D%22%234879ab%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%226%22%20y%3D%22116%22%20width%3D%228%22%20height%3D%2236%22%20rx%3D%222%22%20fill%3D%22%2322c55e%22/%3E%20%3Crect%20x%3D%22112%22%20y%3D%22116%22%20width%3D%228%22%20height%3D%2236%22%20rx%3D%222%22%20fill%3D%22%2338bdf8%22/%3E%20%3Cellipse%20cx%3D%2263%22%20cy%3D%22134%22%20rx%3D%2228%22%20ry%3D%2222%22%20fill%3D%22url(%23voluteGrad)%22%20stroke%3D%22%235897d4%22%20stroke-width%3D%222%22/%3E%20%3Ccircle%20cx%3D%2263%22%20cy%3D%22134%22%20r%3D%229%22%20fill%3D%22%230b1829%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.5%22/%3E%20%3Cpath%20d%3D%22M36%20156%20L90%20156%20L98%20168%20L28%20168%20Z%22%20fill%3D%22%23101f33%22%20stroke%3D%22%2336567a%22%20stroke-width%3D%221.6%22/%3E%20%3Ctext%20x%3D%2263%22%20y%3D%22138%22%20fill%3D%22%23e0f2fe%22%20font-family%3D%22Microsoft%20YaHei,sans-serif%22%20font-size%3D%229.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E2%23%E6%B3%B5%3C/text%3E%20%3C/svg%3E",
+      "x": 248,
+      "y": 636,
+      "w": 126,
+      "h": 176,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-hp-01",
+      "name": "模块机 1#",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22144%22%20height%3D%22228%22%20viewBox%3D%220%200%20144%20228%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id%3D%22cabBody%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231e324a%22/%3E%20%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23132235%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230b1523%22/%3E%20%3C/linearGradient%3E%20%3ClinearGradient%20id%3D%22metalTrim%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%233b587a%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231b2d44%22/%3E%20%3C/linearGradient%3E%20%3CradialGradient%20id%3D%22fanWell%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2307101c%22/%3E%20%3Cstop%20offset%3D%2275%25%22%20stop-color%3D%22%230d1b2e%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23274363%22/%3E%20%3C/radialGradient%3E%20%3C/defs%3E%20%3Crect%20x%3D%228%22%20y%3D%22204%22%20width%3D%22128%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%230d1826%22%20stroke%3D%22%23355273%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%2216%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2265%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%22114%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%22124%22%20height%3D%22196%22%20rx%3D%229%22%20fill%3D%22url(%23cabBody)%22%20stroke%3D%22%233e6188%22%20stroke-width%3D%222%22/%3E%20%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%22116%22%20height%3D%2296%22%20rx%3D%226%22%20fill%3D%22%230c1727%22%20stroke%3D%22%23263f5c%22%20stroke-width%3D%221.2%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(0%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(60%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(120%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(180%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(240%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(300%2045%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(15%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(75%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(135%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(195%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(255%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(315%2099%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Crect%20x%3D%2234%22%20y%3D%2292%22%20width%3D%2276%22%20height%3D%2215%22%20rx%3D%224%22%20fill%3D%22%230f233b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221%22%20stroke-opacity%3D%220.65%22/%3E%20%3Ctext%20x%3D%2272%22%20y%3D%22103%22%20fill%3D%22%23bae6fd%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%229.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E1%23%20%E9%A3%8E%E5%86%B7%E7%83%AD%E6%B3%B5%E6%9C%BA%E7%BB%84%3C/text%3E%20%3Crect%20x%3D%2216%22%20y%3D%22116%22%20width%3D%2256%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22%230a1422%22%20stroke%3D%22%23243c58%22%20stroke-width%3D%221.2%22/%3E%20%3Cg%20stroke%3D%22%2329486b%22%20stroke-width%3D%221.6%22%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22124%22%20x2%3D%2268%22%20y2%3D%22124%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22132%22%20x2%3D%2268%22%20y2%3D%22132%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22140%22%20x2%3D%2268%22%20y2%3D%22140%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22148%22%20x2%3D%2268%22%20y2%3D%22148%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22156%22%20x2%3D%2268%22%20y2%3D%22156%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22164%22%20x2%3D%2268%22%20y2%3D%22164%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22172%22%20x2%3D%2268%22%20y2%3D%22172%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22180%22%20x2%3D%2268%22%20y2%3D%22180%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22188%22%20x2%3D%2268%22%20y2%3D%22188%22/%3E%20%3C/g%3E%20%3Crect%20x%3D%2278%22%20y%3D%22116%22%20width%3D%2248%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22url(%23metalTrim)%22%20stroke%3D%22%233b5e85%22%20stroke-width%3D%221.2%22/%3E%20%3Crect%20x%3D%2283%22%20y%3D%22123%22%20width%3D%2238%22%20height%3D%2224%22%20rx%3D%222.5%22%20fill%3D%22%2307192b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.1%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22131%22%20x2%3D%22115%22%20y2%3D%22131%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22138%22%20x2%3D%22108%22%20y2%3D%22138%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Ccircle%20cx%3D%2290%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2322c55e%22/%3E%20%3Ccircle%20cx%3D%22102%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ccircle%20cx%3D%22114%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%23475569%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22166%22%20width%3D%2234%22%20height%3D%2220%22%20rx%3D%222%22%20fill%3D%22%230e1b2d%22%20stroke%3D%22%232c4666%22%20stroke-width%3D%221%22/%3E%20%3Ctext%20x%3D%22102%22%20y%3D%22179%22%20fill%3D%22%237dd3fc%22%20font-family%3D%22Consolas,monospace%22%20font-size%3D%228.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E30RBRQ%3C/text%3E%20%3Crect%20x%3D%2240%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2237%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2310b981%22/%3E%20%3Crect%20x%3D%2288%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%230ea5e9%22/%3E%20%3C/svg%3E",
+      "x": 452,
+      "y": 206,
+      "w": 144,
+      "h": 228,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-hp-02",
+      "name": "模块机 2#",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22144%22%20height%3D%22228%22%20viewBox%3D%220%200%20144%20228%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id%3D%22cabBody%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231e324a%22/%3E%20%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23132235%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230b1523%22/%3E%20%3C/linearGradient%3E%20%3ClinearGradient%20id%3D%22metalTrim%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%233b587a%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231b2d44%22/%3E%20%3C/linearGradient%3E%20%3CradialGradient%20id%3D%22fanWell%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2307101c%22/%3E%20%3Cstop%20offset%3D%2275%25%22%20stop-color%3D%22%230d1b2e%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23274363%22/%3E%20%3C/radialGradient%3E%20%3C/defs%3E%20%3Crect%20x%3D%228%22%20y%3D%22204%22%20width%3D%22128%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%230d1826%22%20stroke%3D%22%23355273%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%2216%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2265%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%22114%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%22124%22%20height%3D%22196%22%20rx%3D%229%22%20fill%3D%22url(%23cabBody)%22%20stroke%3D%22%233e6188%22%20stroke-width%3D%222%22/%3E%20%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%22116%22%20height%3D%2296%22%20rx%3D%226%22%20fill%3D%22%230c1727%22%20stroke%3D%22%23263f5c%22%20stroke-width%3D%221.2%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(0%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(60%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(120%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(180%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(240%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(300%2045%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(15%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(75%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(135%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(195%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(255%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(315%2099%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Crect%20x%3D%2234%22%20y%3D%2292%22%20width%3D%2276%22%20height%3D%2215%22%20rx%3D%224%22%20fill%3D%22%230f233b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221%22%20stroke-opacity%3D%220.65%22/%3E%20%3Ctext%20x%3D%2272%22%20y%3D%22103%22%20fill%3D%22%23bae6fd%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%229.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E2%23%20%E9%A3%8E%E5%86%B7%E7%83%AD%E6%B3%B5%E6%9C%BA%E7%BB%84%3C/text%3E%20%3Crect%20x%3D%2216%22%20y%3D%22116%22%20width%3D%2256%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22%230a1422%22%20stroke%3D%22%23243c58%22%20stroke-width%3D%221.2%22/%3E%20%3Cg%20stroke%3D%22%2329486b%22%20stroke-width%3D%221.6%22%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22124%22%20x2%3D%2268%22%20y2%3D%22124%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22132%22%20x2%3D%2268%22%20y2%3D%22132%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22140%22%20x2%3D%2268%22%20y2%3D%22140%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22148%22%20x2%3D%2268%22%20y2%3D%22148%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22156%22%20x2%3D%2268%22%20y2%3D%22156%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22164%22%20x2%3D%2268%22%20y2%3D%22164%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22172%22%20x2%3D%2268%22%20y2%3D%22172%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22180%22%20x2%3D%2268%22%20y2%3D%22180%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22188%22%20x2%3D%2268%22%20y2%3D%22188%22/%3E%20%3C/g%3E%20%3Crect%20x%3D%2278%22%20y%3D%22116%22%20width%3D%2248%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22url(%23metalTrim)%22%20stroke%3D%22%233b5e85%22%20stroke-width%3D%221.2%22/%3E%20%3Crect%20x%3D%2283%22%20y%3D%22123%22%20width%3D%2238%22%20height%3D%2224%22%20rx%3D%222.5%22%20fill%3D%22%2307192b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.1%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22131%22%20x2%3D%22115%22%20y2%3D%22131%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22138%22%20x2%3D%22108%22%20y2%3D%22138%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Ccircle%20cx%3D%2290%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2322c55e%22/%3E%20%3Ccircle%20cx%3D%22102%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ccircle%20cx%3D%22114%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%23475569%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22166%22%20width%3D%2234%22%20height%3D%2220%22%20rx%3D%222%22%20fill%3D%22%230e1b2d%22%20stroke%3D%22%232c4666%22%20stroke-width%3D%221%22/%3E%20%3Ctext%20x%3D%22102%22%20y%3D%22179%22%20fill%3D%22%237dd3fc%22%20font-family%3D%22Consolas,monospace%22%20font-size%3D%228.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E30RBRQ%3C/text%3E%20%3Crect%20x%3D%2240%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2237%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2310b981%22/%3E%20%3Crect%20x%3D%2288%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%230ea5e9%22/%3E%20%3C/svg%3E",
+      "x": 610,
+      "y": 206,
+      "w": 144,
+      "h": 228,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-hp-03",
+      "name": "模块机 3#",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22144%22%20height%3D%22228%22%20viewBox%3D%220%200%20144%20228%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id%3D%22cabBody%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231e324a%22/%3E%20%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23132235%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230b1523%22/%3E%20%3C/linearGradient%3E%20%3ClinearGradient%20id%3D%22metalTrim%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%233b587a%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231b2d44%22/%3E%20%3C/linearGradient%3E%20%3CradialGradient%20id%3D%22fanWell%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2307101c%22/%3E%20%3Cstop%20offset%3D%2275%25%22%20stop-color%3D%22%230d1b2e%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23274363%22/%3E%20%3C/radialGradient%3E%20%3C/defs%3E%20%3Crect%20x%3D%228%22%20y%3D%22204%22%20width%3D%22128%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%230d1826%22%20stroke%3D%22%23355273%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%2216%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2265%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%22114%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%22124%22%20height%3D%22196%22%20rx%3D%229%22%20fill%3D%22url(%23cabBody)%22%20stroke%3D%22%233e6188%22%20stroke-width%3D%222%22/%3E%20%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%22116%22%20height%3D%2296%22%20rx%3D%226%22%20fill%3D%22%230c1727%22%20stroke%3D%22%23263f5c%22%20stroke-width%3D%221.2%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(0%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(60%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(120%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(180%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(240%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(300%2045%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(15%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(75%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(135%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(195%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(255%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(315%2099%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Crect%20x%3D%2234%22%20y%3D%2292%22%20width%3D%2276%22%20height%3D%2215%22%20rx%3D%224%22%20fill%3D%22%230f233b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221%22%20stroke-opacity%3D%220.65%22/%3E%20%3Ctext%20x%3D%2272%22%20y%3D%22103%22%20fill%3D%22%23bae6fd%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%229.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E3%23%20%E9%A3%8E%E5%86%B7%E7%83%AD%E6%B3%B5%E6%9C%BA%E7%BB%84%3C/text%3E%20%3Crect%20x%3D%2216%22%20y%3D%22116%22%20width%3D%2256%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22%230a1422%22%20stroke%3D%22%23243c58%22%20stroke-width%3D%221.2%22/%3E%20%3Cg%20stroke%3D%22%2329486b%22%20stroke-width%3D%221.6%22%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22124%22%20x2%3D%2268%22%20y2%3D%22124%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22132%22%20x2%3D%2268%22%20y2%3D%22132%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22140%22%20x2%3D%2268%22%20y2%3D%22140%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22148%22%20x2%3D%2268%22%20y2%3D%22148%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22156%22%20x2%3D%2268%22%20y2%3D%22156%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22164%22%20x2%3D%2268%22%20y2%3D%22164%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22172%22%20x2%3D%2268%22%20y2%3D%22172%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22180%22%20x2%3D%2268%22%20y2%3D%22180%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22188%22%20x2%3D%2268%22%20y2%3D%22188%22/%3E%20%3C/g%3E%20%3Crect%20x%3D%2278%22%20y%3D%22116%22%20width%3D%2248%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22url(%23metalTrim)%22%20stroke%3D%22%233b5e85%22%20stroke-width%3D%221.2%22/%3E%20%3Crect%20x%3D%2283%22%20y%3D%22123%22%20width%3D%2238%22%20height%3D%2224%22%20rx%3D%222.5%22%20fill%3D%22%2307192b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.1%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22131%22%20x2%3D%22115%22%20y2%3D%22131%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22138%22%20x2%3D%22108%22%20y2%3D%22138%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Ccircle%20cx%3D%2290%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2322c55e%22/%3E%20%3Ccircle%20cx%3D%22102%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ccircle%20cx%3D%22114%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%23475569%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22166%22%20width%3D%2234%22%20height%3D%2220%22%20rx%3D%222%22%20fill%3D%22%230e1b2d%22%20stroke%3D%22%232c4666%22%20stroke-width%3D%221%22/%3E%20%3Ctext%20x%3D%22102%22%20y%3D%22179%22%20fill%3D%22%237dd3fc%22%20font-family%3D%22Consolas,monospace%22%20font-size%3D%228.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E30RBRQ%3C/text%3E%20%3Crect%20x%3D%2240%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2237%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2310b981%22/%3E%20%3Crect%20x%3D%2288%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%230ea5e9%22/%3E%20%3C/svg%3E",
+      "x": 768,
+      "y": 206,
+      "w": 144,
+      "h": 228,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-hp-04",
+      "name": "模块机 4#",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22144%22%20height%3D%22228%22%20viewBox%3D%220%200%20144%20228%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id%3D%22cabBody%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231e324a%22/%3E%20%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23132235%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230b1523%22/%3E%20%3C/linearGradient%3E%20%3ClinearGradient%20id%3D%22metalTrim%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%233b587a%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231b2d44%22/%3E%20%3C/linearGradient%3E%20%3CradialGradient%20id%3D%22fanWell%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2307101c%22/%3E%20%3Cstop%20offset%3D%2275%25%22%20stop-color%3D%22%230d1b2e%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23274363%22/%3E%20%3C/radialGradient%3E%20%3C/defs%3E%20%3Crect%20x%3D%228%22%20y%3D%22204%22%20width%3D%22128%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%230d1826%22%20stroke%3D%22%23355273%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%2216%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2265%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%22114%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%22124%22%20height%3D%22196%22%20rx%3D%229%22%20fill%3D%22url(%23cabBody)%22%20stroke%3D%22%233e6188%22%20stroke-width%3D%222%22/%3E%20%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%22116%22%20height%3D%2296%22%20rx%3D%226%22%20fill%3D%22%230c1727%22%20stroke%3D%22%23263f5c%22%20stroke-width%3D%221.2%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(0%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(60%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(120%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(180%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(240%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(300%2045%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(15%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(75%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(135%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(195%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(255%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(315%2099%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Crect%20x%3D%2234%22%20y%3D%2292%22%20width%3D%2276%22%20height%3D%2215%22%20rx%3D%224%22%20fill%3D%22%230f233b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221%22%20stroke-opacity%3D%220.65%22/%3E%20%3Ctext%20x%3D%2272%22%20y%3D%22103%22%20fill%3D%22%23bae6fd%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%229.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E4%23%20%E9%A3%8E%E5%86%B7%E7%83%AD%E6%B3%B5%E6%9C%BA%E7%BB%84%3C/text%3E%20%3Crect%20x%3D%2216%22%20y%3D%22116%22%20width%3D%2256%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22%230a1422%22%20stroke%3D%22%23243c58%22%20stroke-width%3D%221.2%22/%3E%20%3Cg%20stroke%3D%22%2329486b%22%20stroke-width%3D%221.6%22%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22124%22%20x2%3D%2268%22%20y2%3D%22124%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22132%22%20x2%3D%2268%22%20y2%3D%22132%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22140%22%20x2%3D%2268%22%20y2%3D%22140%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22148%22%20x2%3D%2268%22%20y2%3D%22148%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22156%22%20x2%3D%2268%22%20y2%3D%22156%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22164%22%20x2%3D%2268%22%20y2%3D%22164%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22172%22%20x2%3D%2268%22%20y2%3D%22172%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22180%22%20x2%3D%2268%22%20y2%3D%22180%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22188%22%20x2%3D%2268%22%20y2%3D%22188%22/%3E%20%3C/g%3E%20%3Crect%20x%3D%2278%22%20y%3D%22116%22%20width%3D%2248%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22url(%23metalTrim)%22%20stroke%3D%22%233b5e85%22%20stroke-width%3D%221.2%22/%3E%20%3Crect%20x%3D%2283%22%20y%3D%22123%22%20width%3D%2238%22%20height%3D%2224%22%20rx%3D%222.5%22%20fill%3D%22%2307192b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.1%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22131%22%20x2%3D%22115%22%20y2%3D%22131%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22138%22%20x2%3D%22108%22%20y2%3D%22138%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Ccircle%20cx%3D%2290%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2322c55e%22/%3E%20%3Ccircle%20cx%3D%22102%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ccircle%20cx%3D%22114%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%23475569%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22166%22%20width%3D%2234%22%20height%3D%2220%22%20rx%3D%222%22%20fill%3D%22%230e1b2d%22%20stroke%3D%22%232c4666%22%20stroke-width%3D%221%22/%3E%20%3Ctext%20x%3D%22102%22%20y%3D%22179%22%20fill%3D%22%237dd3fc%22%20font-family%3D%22Consolas,monospace%22%20font-size%3D%228.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E30RBRQ%3C/text%3E%20%3Crect%20x%3D%2240%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2237%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2310b981%22/%3E%20%3Crect%20x%3D%2288%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%230ea5e9%22/%3E%20%3C/svg%3E",
+      "x": 926,
+      "y": 206,
+      "w": 144,
+      "h": 228,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-hp-05",
+      "name": "模块机 5#",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22144%22%20height%3D%22228%22%20viewBox%3D%220%200%20144%20228%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id%3D%22cabBody%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231e324a%22/%3E%20%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23132235%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230b1523%22/%3E%20%3C/linearGradient%3E%20%3ClinearGradient%20id%3D%22metalTrim%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%233b587a%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231b2d44%22/%3E%20%3C/linearGradient%3E%20%3CradialGradient%20id%3D%22fanWell%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2307101c%22/%3E%20%3Cstop%20offset%3D%2275%25%22%20stop-color%3D%22%230d1b2e%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23274363%22/%3E%20%3C/radialGradient%3E%20%3C/defs%3E%20%3Crect%20x%3D%228%22%20y%3D%22204%22%20width%3D%22128%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%230d1826%22%20stroke%3D%22%23355273%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%2216%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2265%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%22114%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%22124%22%20height%3D%22196%22%20rx%3D%229%22%20fill%3D%22url(%23cabBody)%22%20stroke%3D%22%233e6188%22%20stroke-width%3D%222%22/%3E%20%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%22116%22%20height%3D%2296%22%20rx%3D%226%22%20fill%3D%22%230c1727%22%20stroke%3D%22%23263f5c%22%20stroke-width%3D%221.2%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(0%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(60%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(120%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(180%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(240%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(300%2045%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(15%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(75%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(135%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(195%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(255%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(315%2099%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Crect%20x%3D%2234%22%20y%3D%2292%22%20width%3D%2276%22%20height%3D%2215%22%20rx%3D%224%22%20fill%3D%22%230f233b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221%22%20stroke-opacity%3D%220.65%22/%3E%20%3Ctext%20x%3D%2272%22%20y%3D%22103%22%20fill%3D%22%23bae6fd%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%229.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E5%23%20%E9%A3%8E%E5%86%B7%E7%83%AD%E6%B3%B5%E6%9C%BA%E7%BB%84%3C/text%3E%20%3Crect%20x%3D%2216%22%20y%3D%22116%22%20width%3D%2256%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22%230a1422%22%20stroke%3D%22%23243c58%22%20stroke-width%3D%221.2%22/%3E%20%3Cg%20stroke%3D%22%2329486b%22%20stroke-width%3D%221.6%22%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22124%22%20x2%3D%2268%22%20y2%3D%22124%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22132%22%20x2%3D%2268%22%20y2%3D%22132%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22140%22%20x2%3D%2268%22%20y2%3D%22140%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22148%22%20x2%3D%2268%22%20y2%3D%22148%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22156%22%20x2%3D%2268%22%20y2%3D%22156%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22164%22%20x2%3D%2268%22%20y2%3D%22164%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22172%22%20x2%3D%2268%22%20y2%3D%22172%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22180%22%20x2%3D%2268%22%20y2%3D%22180%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22188%22%20x2%3D%2268%22%20y2%3D%22188%22/%3E%20%3C/g%3E%20%3Crect%20x%3D%2278%22%20y%3D%22116%22%20width%3D%2248%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22url(%23metalTrim)%22%20stroke%3D%22%233b5e85%22%20stroke-width%3D%221.2%22/%3E%20%3Crect%20x%3D%2283%22%20y%3D%22123%22%20width%3D%2238%22%20height%3D%2224%22%20rx%3D%222.5%22%20fill%3D%22%2307192b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.1%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22131%22%20x2%3D%22115%22%20y2%3D%22131%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22138%22%20x2%3D%22108%22%20y2%3D%22138%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Ccircle%20cx%3D%2290%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2322c55e%22/%3E%20%3Ccircle%20cx%3D%22102%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ccircle%20cx%3D%22114%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%23475569%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22166%22%20width%3D%2234%22%20height%3D%2220%22%20rx%3D%222%22%20fill%3D%22%230e1b2d%22%20stroke%3D%22%232c4666%22%20stroke-width%3D%221%22/%3E%20%3Ctext%20x%3D%22102%22%20y%3D%22179%22%20fill%3D%22%237dd3fc%22%20font-family%3D%22Consolas,monospace%22%20font-size%3D%228.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E30RBRQ%3C/text%3E%20%3Crect%20x%3D%2240%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2237%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2310b981%22/%3E%20%3Crect%20x%3D%2288%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%230ea5e9%22/%3E%20%3C/svg%3E",
+      "x": 1084,
+      "y": 206,
+      "w": 144,
+      "h": 228,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-hp-06",
+      "name": "模块机 6#",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22144%22%20height%3D%22228%22%20viewBox%3D%220%200%20144%20228%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id%3D%22cabBody%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231e324a%22/%3E%20%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23132235%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230b1523%22/%3E%20%3C/linearGradient%3E%20%3ClinearGradient%20id%3D%22metalTrim%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%233b587a%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231b2d44%22/%3E%20%3C/linearGradient%3E%20%3CradialGradient%20id%3D%22fanWell%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2307101c%22/%3E%20%3Cstop%20offset%3D%2275%25%22%20stop-color%3D%22%230d1b2e%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23274363%22/%3E%20%3C/radialGradient%3E%20%3C/defs%3E%20%3Crect%20x%3D%228%22%20y%3D%22204%22%20width%3D%22128%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%230d1826%22%20stroke%3D%22%23355273%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%2216%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2265%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%22114%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%22124%22%20height%3D%22196%22%20rx%3D%229%22%20fill%3D%22url(%23cabBody)%22%20stroke%3D%22%233e6188%22%20stroke-width%3D%222%22/%3E%20%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%22116%22%20height%3D%2296%22%20rx%3D%226%22%20fill%3D%22%230c1727%22%20stroke%3D%22%23263f5c%22%20stroke-width%3D%221.2%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(0%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(60%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(120%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(180%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(240%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(300%2045%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(15%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(75%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(135%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(195%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(255%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(315%2099%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Crect%20x%3D%2234%22%20y%3D%2292%22%20width%3D%2276%22%20height%3D%2215%22%20rx%3D%224%22%20fill%3D%22%230f233b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221%22%20stroke-opacity%3D%220.65%22/%3E%20%3Ctext%20x%3D%2272%22%20y%3D%22103%22%20fill%3D%22%23bae6fd%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%229.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E6%23%20%E9%A3%8E%E5%86%B7%E7%83%AD%E6%B3%B5%E6%9C%BA%E7%BB%84%3C/text%3E%20%3Crect%20x%3D%2216%22%20y%3D%22116%22%20width%3D%2256%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22%230a1422%22%20stroke%3D%22%23243c58%22%20stroke-width%3D%221.2%22/%3E%20%3Cg%20stroke%3D%22%2329486b%22%20stroke-width%3D%221.6%22%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22124%22%20x2%3D%2268%22%20y2%3D%22124%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22132%22%20x2%3D%2268%22%20y2%3D%22132%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22140%22%20x2%3D%2268%22%20y2%3D%22140%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22148%22%20x2%3D%2268%22%20y2%3D%22148%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22156%22%20x2%3D%2268%22%20y2%3D%22156%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22164%22%20x2%3D%2268%22%20y2%3D%22164%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22172%22%20x2%3D%2268%22%20y2%3D%22172%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22180%22%20x2%3D%2268%22%20y2%3D%22180%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22188%22%20x2%3D%2268%22%20y2%3D%22188%22/%3E%20%3C/g%3E%20%3Crect%20x%3D%2278%22%20y%3D%22116%22%20width%3D%2248%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22url(%23metalTrim)%22%20stroke%3D%22%233b5e85%22%20stroke-width%3D%221.2%22/%3E%20%3Crect%20x%3D%2283%22%20y%3D%22123%22%20width%3D%2238%22%20height%3D%2224%22%20rx%3D%222.5%22%20fill%3D%22%2307192b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.1%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22131%22%20x2%3D%22115%22%20y2%3D%22131%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22138%22%20x2%3D%22108%22%20y2%3D%22138%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Ccircle%20cx%3D%2290%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2322c55e%22/%3E%20%3Ccircle%20cx%3D%22102%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ccircle%20cx%3D%22114%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%23475569%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22166%22%20width%3D%2234%22%20height%3D%2220%22%20rx%3D%222%22%20fill%3D%22%230e1b2d%22%20stroke%3D%22%232c4666%22%20stroke-width%3D%221%22/%3E%20%3Ctext%20x%3D%22102%22%20y%3D%22179%22%20fill%3D%22%237dd3fc%22%20font-family%3D%22Consolas,monospace%22%20font-size%3D%228.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E30RBRQ%3C/text%3E%20%3Crect%20x%3D%2240%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2237%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2310b981%22/%3E%20%3Crect%20x%3D%2288%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%230ea5e9%22/%3E%20%3C/svg%3E",
+      "x": 1242,
+      "y": 206,
+      "w": 144,
+      "h": 228,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-hp-07",
+      "name": "模块机 7#",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22144%22%20height%3D%22228%22%20viewBox%3D%220%200%20144%20228%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id%3D%22cabBody%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231e324a%22/%3E%20%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23132235%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230b1523%22/%3E%20%3C/linearGradient%3E%20%3ClinearGradient%20id%3D%22metalTrim%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%233b587a%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231b2d44%22/%3E%20%3C/linearGradient%3E%20%3CradialGradient%20id%3D%22fanWell%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2307101c%22/%3E%20%3Cstop%20offset%3D%2275%25%22%20stop-color%3D%22%230d1b2e%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23274363%22/%3E%20%3C/radialGradient%3E%20%3C/defs%3E%20%3Crect%20x%3D%228%22%20y%3D%22204%22%20width%3D%22128%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%230d1826%22%20stroke%3D%22%23355273%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%2216%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2265%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%22114%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%22124%22%20height%3D%22196%22%20rx%3D%229%22%20fill%3D%22url(%23cabBody)%22%20stroke%3D%22%233e6188%22%20stroke-width%3D%222%22/%3E%20%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%22116%22%20height%3D%2296%22%20rx%3D%226%22%20fill%3D%22%230c1727%22%20stroke%3D%22%23263f5c%22%20stroke-width%3D%221.2%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(0%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(60%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(120%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(180%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(240%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(300%2045%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(15%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(75%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(135%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(195%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(255%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(315%2099%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Crect%20x%3D%2234%22%20y%3D%2292%22%20width%3D%2276%22%20height%3D%2215%22%20rx%3D%224%22%20fill%3D%22%230f233b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221%22%20stroke-opacity%3D%220.65%22/%3E%20%3Ctext%20x%3D%2272%22%20y%3D%22103%22%20fill%3D%22%23bae6fd%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%229.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E7%23%20%E9%A3%8E%E5%86%B7%E7%83%AD%E6%B3%B5%E6%9C%BA%E7%BB%84%3C/text%3E%20%3Crect%20x%3D%2216%22%20y%3D%22116%22%20width%3D%2256%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22%230a1422%22%20stroke%3D%22%23243c58%22%20stroke-width%3D%221.2%22/%3E%20%3Cg%20stroke%3D%22%2329486b%22%20stroke-width%3D%221.6%22%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22124%22%20x2%3D%2268%22%20y2%3D%22124%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22132%22%20x2%3D%2268%22%20y2%3D%22132%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22140%22%20x2%3D%2268%22%20y2%3D%22140%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22148%22%20x2%3D%2268%22%20y2%3D%22148%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22156%22%20x2%3D%2268%22%20y2%3D%22156%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22164%22%20x2%3D%2268%22%20y2%3D%22164%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22172%22%20x2%3D%2268%22%20y2%3D%22172%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22180%22%20x2%3D%2268%22%20y2%3D%22180%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22188%22%20x2%3D%2268%22%20y2%3D%22188%22/%3E%20%3C/g%3E%20%3Crect%20x%3D%2278%22%20y%3D%22116%22%20width%3D%2248%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22url(%23metalTrim)%22%20stroke%3D%22%233b5e85%22%20stroke-width%3D%221.2%22/%3E%20%3Crect%20x%3D%2283%22%20y%3D%22123%22%20width%3D%2238%22%20height%3D%2224%22%20rx%3D%222.5%22%20fill%3D%22%2307192b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.1%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22131%22%20x2%3D%22115%22%20y2%3D%22131%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22138%22%20x2%3D%22108%22%20y2%3D%22138%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Ccircle%20cx%3D%2290%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2322c55e%22/%3E%20%3Ccircle%20cx%3D%22102%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ccircle%20cx%3D%22114%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%23475569%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22166%22%20width%3D%2234%22%20height%3D%2220%22%20rx%3D%222%22%20fill%3D%22%230e1b2d%22%20stroke%3D%22%232c4666%22%20stroke-width%3D%221%22/%3E%20%3Ctext%20x%3D%22102%22%20y%3D%22179%22%20fill%3D%22%237dd3fc%22%20font-family%3D%22Consolas,monospace%22%20font-size%3D%228.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E30RBRQ%3C/text%3E%20%3Crect%20x%3D%2240%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2237%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2310b981%22/%3E%20%3Crect%20x%3D%2288%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%230ea5e9%22/%3E%20%3C/svg%3E",
+      "x": 1400,
+      "y": 206,
+      "w": 144,
+      "h": 228,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-hp-08",
+      "name": "模块机 8#",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22144%22%20height%3D%22228%22%20viewBox%3D%220%200%20144%20228%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id%3D%22cabBody%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231e324a%22/%3E%20%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23132235%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230b1523%22/%3E%20%3C/linearGradient%3E%20%3ClinearGradient%20id%3D%22metalTrim%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%233b587a%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231b2d44%22/%3E%20%3C/linearGradient%3E%20%3CradialGradient%20id%3D%22fanWell%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2307101c%22/%3E%20%3Cstop%20offset%3D%2275%25%22%20stop-color%3D%22%230d1b2e%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23274363%22/%3E%20%3C/radialGradient%3E%20%3C/defs%3E%20%3Crect%20x%3D%228%22%20y%3D%22204%22%20width%3D%22128%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%230d1826%22%20stroke%3D%22%23355273%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%2216%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2265%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%22114%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%22124%22%20height%3D%22196%22%20rx%3D%229%22%20fill%3D%22url(%23cabBody)%22%20stroke%3D%22%233e6188%22%20stroke-width%3D%222%22/%3E%20%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%22116%22%20height%3D%2296%22%20rx%3D%226%22%20fill%3D%22%230c1727%22%20stroke%3D%22%23263f5c%22%20stroke-width%3D%221.2%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(0%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(60%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(120%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(180%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(240%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(300%2045%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(15%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(75%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(135%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(195%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(255%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(315%2099%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Crect%20x%3D%2234%22%20y%3D%2292%22%20width%3D%2276%22%20height%3D%2215%22%20rx%3D%224%22%20fill%3D%22%230f233b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221%22%20stroke-opacity%3D%220.65%22/%3E%20%3Ctext%20x%3D%2272%22%20y%3D%22103%22%20fill%3D%22%23bae6fd%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%229.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E8%23%20%E9%A3%8E%E5%86%B7%E7%83%AD%E6%B3%B5%E6%9C%BA%E7%BB%84%3C/text%3E%20%3Crect%20x%3D%2216%22%20y%3D%22116%22%20width%3D%2256%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22%230a1422%22%20stroke%3D%22%23243c58%22%20stroke-width%3D%221.2%22/%3E%20%3Cg%20stroke%3D%22%2329486b%22%20stroke-width%3D%221.6%22%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22124%22%20x2%3D%2268%22%20y2%3D%22124%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22132%22%20x2%3D%2268%22%20y2%3D%22132%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22140%22%20x2%3D%2268%22%20y2%3D%22140%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22148%22%20x2%3D%2268%22%20y2%3D%22148%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22156%22%20x2%3D%2268%22%20y2%3D%22156%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22164%22%20x2%3D%2268%22%20y2%3D%22164%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22172%22%20x2%3D%2268%22%20y2%3D%22172%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22180%22%20x2%3D%2268%22%20y2%3D%22180%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22188%22%20x2%3D%2268%22%20y2%3D%22188%22/%3E%20%3C/g%3E%20%3Crect%20x%3D%2278%22%20y%3D%22116%22%20width%3D%2248%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22url(%23metalTrim)%22%20stroke%3D%22%233b5e85%22%20stroke-width%3D%221.2%22/%3E%20%3Crect%20x%3D%2283%22%20y%3D%22123%22%20width%3D%2238%22%20height%3D%2224%22%20rx%3D%222.5%22%20fill%3D%22%2307192b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.1%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22131%22%20x2%3D%22115%22%20y2%3D%22131%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22138%22%20x2%3D%22108%22%20y2%3D%22138%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Ccircle%20cx%3D%2290%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2322c55e%22/%3E%20%3Ccircle%20cx%3D%22102%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ccircle%20cx%3D%22114%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%23475569%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22166%22%20width%3D%2234%22%20height%3D%2220%22%20rx%3D%222%22%20fill%3D%22%230e1b2d%22%20stroke%3D%22%232c4666%22%20stroke-width%3D%221%22/%3E%20%3Ctext%20x%3D%22102%22%20y%3D%22179%22%20fill%3D%22%237dd3fc%22%20font-family%3D%22Consolas,monospace%22%20font-size%3D%228.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E30RBRQ%3C/text%3E%20%3Crect%20x%3D%2240%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2237%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2310b981%22/%3E%20%3Crect%20x%3D%2288%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%230ea5e9%22/%3E%20%3C/svg%3E",
+      "x": 1558,
+      "y": 206,
+      "w": 144,
+      "h": 228,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "tj-hp-09",
+      "name": "模块机 9#",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22144%22%20height%3D%22228%22%20viewBox%3D%220%200%20144%20228%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id%3D%22cabBody%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231e324a%22/%3E%20%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23132235%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230b1523%22/%3E%20%3C/linearGradient%3E%20%3ClinearGradient%20id%3D%22metalTrim%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%233b587a%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231b2d44%22/%3E%20%3C/linearGradient%3E%20%3CradialGradient%20id%3D%22fanWell%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2307101c%22/%3E%20%3Cstop%20offset%3D%2275%25%22%20stop-color%3D%22%230d1b2e%22/%3E%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23274363%22/%3E%20%3C/radialGradient%3E%20%3C/defs%3E%20%3Crect%20x%3D%228%22%20y%3D%22204%22%20width%3D%22128%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%230d1826%22%20stroke%3D%22%23355273%22%20stroke-width%3D%221.5%22/%3E%20%3Crect%20x%3D%2216%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2265%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%22114%22%20y%3D%22213%22%20width%3D%2214%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.7%22/%3E%20%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%22124%22%20height%3D%22196%22%20rx%3D%229%22%20fill%3D%22url(%23cabBody)%22%20stroke%3D%22%233e6188%22%20stroke-width%3D%222%22/%3E%20%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%22116%22%20height%3D%2296%22%20rx%3D%226%22%20fill%3D%22%230c1727%22%20stroke%3D%22%23263f5c%22%20stroke-width%3D%221.2%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(0%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(60%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(120%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(180%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(240%2045%2054)%22/%3E%20%3Cellipse%20cx%3D%2245%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(300%2045%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2245%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2226%22%20fill%3D%22url(%23fanWell)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22%20stroke-opacity%3D%220.75%22/%3E%20%3Cg%20fill%3D%22%232b4c70%22%20stroke%3D%22%2367c7ff%22%20stroke-width%3D%220.9%22%20opacity%3D%220.92%22%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(15%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(75%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(135%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(195%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(255%2099%2054)%22/%3E%20%3Cellipse%20cx%3D%2299%22%20cy%3D%2236%22%20rx%3D%225.5%22%20ry%3D%2213%22%20transform%3D%22rotate(315%2099%2054)%22/%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%2218%22%20fill%3D%22none%22%20stroke%3D%22%23466c95%22%20stroke-width%3D%220.8%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Ccircle%20cx%3D%2299%22%20cy%3D%2254%22%20r%3D%226.5%22%20fill%3D%22%2318304c%22%20stroke%3D%22%237dd3fc%22%20stroke-width%3D%221.3%22/%3E%20%3Crect%20x%3D%2234%22%20y%3D%2292%22%20width%3D%2276%22%20height%3D%2215%22%20rx%3D%224%22%20fill%3D%22%230f233b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221%22%20stroke-opacity%3D%220.65%22/%3E%20%3Ctext%20x%3D%2272%22%20y%3D%22103%22%20fill%3D%22%23bae6fd%22%20font-family%3D%22Microsoft%20YaHei,Segoe%20UI,sans-serif%22%20font-size%3D%229.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E9%23%20%E9%A3%8E%E5%86%B7%E7%83%AD%E6%B3%B5%E6%9C%BA%E7%BB%84%3C/text%3E%20%3Crect%20x%3D%2216%22%20y%3D%22116%22%20width%3D%2256%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22%230a1422%22%20stroke%3D%22%23243c58%22%20stroke-width%3D%221.2%22/%3E%20%3Cg%20stroke%3D%22%2329486b%22%20stroke-width%3D%221.6%22%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22124%22%20x2%3D%2268%22%20y2%3D%22124%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22132%22%20x2%3D%2268%22%20y2%3D%22132%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22140%22%20x2%3D%2268%22%20y2%3D%22140%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22148%22%20x2%3D%2268%22%20y2%3D%22148%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22156%22%20x2%3D%2268%22%20y2%3D%22156%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22164%22%20x2%3D%2268%22%20y2%3D%22164%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22172%22%20x2%3D%2268%22%20y2%3D%22172%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22180%22%20x2%3D%2268%22%20y2%3D%22180%22/%3E%20%3Cline%20x1%3D%2220%22%20y1%3D%22188%22%20x2%3D%2268%22%20y2%3D%22188%22/%3E%20%3C/g%3E%20%3Crect%20x%3D%2278%22%20y%3D%22116%22%20width%3D%2248%22%20height%3D%2278%22%20rx%3D%224%22%20fill%3D%22url(%23metalTrim)%22%20stroke%3D%22%233b5e85%22%20stroke-width%3D%221.2%22/%3E%20%3Crect%20x%3D%2283%22%20y%3D%22123%22%20width%3D%2238%22%20height%3D%2224%22%20rx%3D%222.5%22%20fill%3D%22%2307192b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.1%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22131%22%20x2%3D%22115%22%20y2%3D%22131%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Cline%20x1%3D%2287%22%20y1%3D%22138%22%20x2%3D%22108%22%20y2%3D%22138%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.4%22%20opacity%3D%220.85%22/%3E%20%3Ccircle%20cx%3D%2290%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2322c55e%22/%3E%20%3Ccircle%20cx%3D%22102%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%2338bdf8%22/%3E%20%3Ccircle%20cx%3D%22114%22%20cy%3D%22156%22%20r%3D%223.5%22%20fill%3D%22%23475569%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22166%22%20width%3D%2234%22%20height%3D%2220%22%20rx%3D%222%22%20fill%3D%22%230e1b2d%22%20stroke%3D%22%232c4666%22%20stroke-width%3D%221%22/%3E%20%3Ctext%20x%3D%22102%22%20y%3D%22179%22%20fill%3D%22%237dd3fc%22%20font-family%3D%22Consolas,monospace%22%20font-size%3D%228.5%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E30RBRQ%3C/text%3E%20%3Crect%20x%3D%2240%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2237%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%2310b981%22/%3E%20%3Crect%20x%3D%2288%22%20y%3D%22206%22%20width%3D%2216%22%20height%3D%2218%22%20rx%3D%222%22%20fill%3D%22%23173552%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.6%22/%3E%20%3Crect%20x%3D%2285%22%20y%3D%22220%22%20width%3D%2222%22%20height%3D%225%22%20rx%3D%221.5%22%20fill%3D%22%230ea5e9%22/%3E%20%3C/svg%3E",
+      "x": 1716,
+      "y": 206,
+      "w": 144,
+      "h": 228,
+      "rotation": 0,
+      "status": "original"
+    },
+    {
+      "id": "btn-jump-3d-basement",
+      "name": "返回三维地下机房大屏",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22184%22%20height%3D%2238%22%20viewBox%3D%220%200%20184%2038%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22182%22%20height%3D%2236%22%20rx%3D%229%22%20fill%3D%22%230c223b%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%2292%22%20y%3D%2224%22%20text-anchor%3D%22middle%22%20fill%3D%22%23e0f2fe%22%20font-family%3D%22PingFang%20SC%2CMicrosoft%20YaHei%2Csans-serif%22%20font-size%3D%2213%22%20font-weight%3D%22700%22%3E%E2%87%84%20%E5%88%87%E6%8D%A2%203D%20%E6%9C%BA%E6%88%BF%E7%A9%BA%E9%97%B4%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "x": 1704,
+      "y": 28,
+      "w": 184,
+      "h": 38,
+      "rotation": 0,
+      "locked": true,
+      "ui": {
+        "kind": "button",
+        "opacity": 1,
+        "fill": "transparent",
+        "stroke": "transparent",
+        "strokeWidth": 0
+      }
+    }
+  ],
+  "pipes": [
+    {
+      "id": "L-105-1",
+      "points": [
+        {
+          "x": 560,
+          "y": 892
+        },
+        {
+          "x": 560,
+          "y": 856
+        },
+        {
+          "x": 48,
+          "y": 856
+        },
+        {
+          "x": 48,
+          "y": 770
+        },
+        {
+          "x": 72,
+          "y": 770
+        }
+      ],
+      "kind": "return",
+      "style": "glass",
+      "color": "#22c55e",
+      "glow": "#86efac",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 11,
+      "opacity": 0.92,
+      "speed": 0.95,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 16,
+      "segmentColor": "#22c55e",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-105-2",
+      "points": [
+        {
+          "x": 226,
+          "y": 856
+        },
+        {
+          "x": 226,
+          "y": 770
+        },
+        {
+          "x": 254,
+          "y": 770
+        }
+      ],
+      "kind": "return",
+      "style": "glass",
+      "color": "#22c55e",
+      "glow": "#86efac",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 9,
+      "opacity": 0.92,
+      "speed": 0.95,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 16,
+      "segmentColor": "#22c55e",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-111-1",
+      "points": [
+        {
+          "x": 186,
+          "y": 770
+        },
+        {
+          "x": 206,
+          "y": 770
+        },
+        {
+          "x": 206,
+          "y": 668
+        },
+        {
+          "x": 498,
+          "y": 668
+        }
+      ],
+      "kind": "return",
+      "style": "glass",
+      "color": "#2dd4bf",
+      "glow": "#99f6e4",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 10,
+      "opacity": 0.92,
+      "speed": 1.05,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 16,
+      "segmentColor": "#2dd4bf",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-111-2",
+      "points": [
+        {
+          "x": 368,
+          "y": 770
+        },
+        {
+          "x": 396,
+          "y": 770
+        },
+        {
+          "x": 396,
+          "y": 668
+        },
+        {
+          "x": 1764,
+          "y": 668
+        }
+      ],
+      "kind": "return",
+      "style": "glass",
+      "color": "#22c55e",
+      "glow": "#86efac",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 12,
+      "opacity": 0.92,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 16,
+      "segmentColor": "#22c55e",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-120",
+      "points": [
+        {
+          "x": 500,
+          "y": 668
+        },
+        {
+          "x": 500,
+          "y": 432
+        }
+      ],
+      "kind": "return",
+      "style": "classic",
+      "color": "#22c55e",
+      "glow": "#86efac",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 0.95,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#22c55e",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-112",
+      "points": [
+        {
+          "x": 658,
+          "y": 668
+        },
+        {
+          "x": 658,
+          "y": 432
+        }
+      ],
+      "kind": "return",
+      "style": "classic",
+      "color": "#22c55e",
+      "glow": "#86efac",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 0.95,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#22c55e",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-113",
+      "points": [
+        {
+          "x": 816,
+          "y": 668
+        },
+        {
+          "x": 816,
+          "y": 432
+        }
+      ],
+      "kind": "return",
+      "style": "classic",
+      "color": "#22c55e",
+      "glow": "#86efac",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 0.95,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#22c55e",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-114",
+      "points": [
+        {
+          "x": 974,
+          "y": 668
+        },
+        {
+          "x": 974,
+          "y": 432
+        }
+      ],
+      "kind": "return",
+      "style": "classic",
+      "color": "#22c55e",
+      "glow": "#86efac",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 0.95,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#22c55e",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-115",
+      "points": [
+        {
+          "x": 1132,
+          "y": 668
+        },
+        {
+          "x": 1132,
+          "y": 432
+        }
+      ],
+      "kind": "return",
+      "style": "classic",
+      "color": "#22c55e",
+      "glow": "#86efac",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 0.95,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#22c55e",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-116",
+      "points": [
+        {
+          "x": 1290,
+          "y": 668
+        },
+        {
+          "x": 1290,
+          "y": 432
+        }
+      ],
+      "kind": "return",
+      "style": "classic",
+      "color": "#22c55e",
+      "glow": "#86efac",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 0.95,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#22c55e",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-117",
+      "points": [
+        {
+          "x": 1448,
+          "y": 668
+        },
+        {
+          "x": 1448,
+          "y": 432
+        }
+      ],
+      "kind": "return",
+      "style": "classic",
+      "color": "#22c55e",
+      "glow": "#86efac",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 0.95,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#22c55e",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-118",
+      "points": [
+        {
+          "x": 1606,
+          "y": 668
+        },
+        {
+          "x": 1606,
+          "y": 432
+        }
+      ],
+      "kind": "return",
+      "style": "classic",
+      "color": "#22c55e",
+      "glow": "#86efac",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 0.95,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#22c55e",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-119",
+      "points": [
+        {
+          "x": 1764,
+          "y": 668
+        },
+        {
+          "x": 1764,
+          "y": 432
+        }
+      ],
+      "kind": "return",
+      "style": "classic",
+      "color": "#22c55e",
+      "glow": "#86efac",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 0.95,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#22c55e",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-109",
+      "points": [
+        {
+          "x": 548,
+          "y": 432
+        },
+        {
+          "x": 548,
+          "y": 748
+        }
+      ],
+      "kind": "supply",
+      "style": "classic",
+      "color": "#149cff",
+      "glow": "#80d9ff",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 1.1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#149cff",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-108",
+      "points": [
+        {
+          "x": 706,
+          "y": 432
+        },
+        {
+          "x": 706,
+          "y": 748
+        }
+      ],
+      "kind": "supply",
+      "style": "classic",
+      "color": "#149cff",
+      "glow": "#80d9ff",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 1.1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#149cff",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-107",
+      "points": [
+        {
+          "x": 864,
+          "y": 432
+        },
+        {
+          "x": 864,
+          "y": 748
+        }
+      ],
+      "kind": "supply",
+      "style": "classic",
+      "color": "#149cff",
+      "glow": "#80d9ff",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 1.1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#149cff",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-106",
+      "points": [
+        {
+          "x": 1022,
+          "y": 432
+        },
+        {
+          "x": 1022,
+          "y": 748
+        }
+      ],
+      "kind": "supply",
+      "style": "classic",
+      "color": "#149cff",
+      "glow": "#80d9ff",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 1.1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#149cff",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-110",
+      "points": [
+        {
+          "x": 1180,
+          "y": 432
+        },
+        {
+          "x": 1180,
+          "y": 748
+        }
+      ],
+      "kind": "supply",
+      "style": "classic",
+      "color": "#149cff",
+      "glow": "#80d9ff",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 1.1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#149cff",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-104",
+      "points": [
+        {
+          "x": 1338,
+          "y": 432
+        },
+        {
+          "x": 1338,
+          "y": 748
+        }
+      ],
+      "kind": "supply",
+      "style": "classic",
+      "color": "#149cff",
+      "glow": "#80d9ff",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 1.1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#149cff",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-103",
+      "points": [
+        {
+          "x": 1496,
+          "y": 432
+        },
+        {
+          "x": 1496,
+          "y": 748
+        }
+      ],
+      "kind": "supply",
+      "style": "classic",
+      "color": "#149cff",
+      "glow": "#80d9ff",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 1.1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#149cff",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-102",
+      "points": [
+        {
+          "x": 1654,
+          "y": 432
+        },
+        {
+          "x": 1654,
+          "y": 748
+        }
+      ],
+      "kind": "supply",
+      "style": "classic",
+      "color": "#149cff",
+      "glow": "#80d9ff",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 1.1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#149cff",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-101-4",
+      "points": [
+        {
+          "x": 1812,
+          "y": 432
+        },
+        {
+          "x": 1812,
+          "y": 748
+        }
+      ],
+      "kind": "supply",
+      "style": "classic",
+      "color": "#149cff",
+      "glow": "#80d9ff",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 7,
+      "opacity": 0.92,
+      "speed": 1.1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 8,
+      "segmentColor": "#149cff",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "L-122",
+      "points": [
+        {
+          "x": 548,
+          "y": 748
+        },
+        {
+          "x": 1768,
+          "y": 748
+        },
+        {
+          "x": 1768,
+          "y": 892
+        }
+      ],
+      "kind": "supply",
+      "style": "glass",
+      "color": "#149cff",
+      "glow": "#80d9ff",
+      "innerColor": "#ffffff",
+      "innerOpacity": 0.95,
+      "width": 13,
+      "opacity": 0.92,
+      "speed": 1.15,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 26,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "cornerRadius": 16,
+      "segmentColor": "#149cff",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 50,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    }
+  ],
+  "effects": [],
+  "texts": [
+    {
+      "id": "txt-hp-01",
+      "text": "1#出水 7.1℃ · 运行",
+      "x": 462,
+      "y": 546,
+      "fontSize": 13,
+      "color": "#7dd3fc",
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "txt-hp-02",
+      "text": "2#出水 7.2℃ · 运行",
+      "x": 620,
+      "y": 546,
+      "fontSize": 13,
+      "color": "#7dd3fc",
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "txt-hp-03",
+      "text": "3#出水 7.3℃ · 运行",
+      "x": 778,
+      "y": 546,
+      "fontSize": 13,
+      "color": "#7dd3fc",
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "txt-hp-04",
+      "text": "4#出水 7.4℃ · 运行",
+      "x": 936,
+      "y": 546,
+      "fontSize": 13,
+      "color": "#7dd3fc",
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "txt-hp-05",
+      "text": "5#出水 7.1℃ · 运行",
+      "x": 1094,
+      "y": 546,
+      "fontSize": 13,
+      "color": "#7dd3fc",
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "txt-hp-06",
+      "text": "6#出水 7.2℃ · 运行",
+      "x": 1252,
+      "y": 546,
+      "fontSize": 13,
+      "color": "#7dd3fc",
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "txt-hp-07",
+      "text": "7#出水 7.3℃ · 运行",
+      "x": 1410,
+      "y": 546,
+      "fontSize": 13,
+      "color": "#7dd3fc",
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "txt-hp-08",
+      "text": "8#出水 7.4℃ · 运行",
+      "x": 1568,
+      "y": 546,
+      "fontSize": 13,
+      "color": "#7dd3fc",
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "txt-hp-09",
+      "text": "9#出水 7.1℃ · 运行",
+      "x": 1726,
+      "y": 546,
+      "fontSize": 13,
+      "color": "#7dd3fc",
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "txt-pump-01",
+      "text": "1#离心泵  48.5 Hz · 运行",
+      "x": 54,
+      "y": 962,
+      "fontSize": 13.5,
+      "color": "#6ee7b7",
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "txt-pump-02",
+      "text": "2#离心泵  0.0 Hz · 备用",
+      "x": 236,
+      "y": 962,
+      "fontSize": 13.5,
+      "color": "#94a3b8",
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "txt-header-ret",
+      "text": "回水母管 (L-111)  12.1 ℃ / 0.32 MPa",
+      "x": 730,
+      "y": 636,
+      "fontSize": 13.5,
+      "color": "#86efac",
+      "opacity": 1,
+      "rotation": 0
+    },
+    {
+      "id": "txt-header-sup",
+      "text": "供水总母管 (L-122)  7.2 ℃ / 0.45 MPa",
+      "x": 1090,
+      "y": 774,
+      "fontSize": 13.5,
+      "color": "#7dd3fc",
+      "opacity": 1,
+      "rotation": 0
+    }
+  ],
+  "layerOrder": [
+    {
+      "kind": "device",
+      "id": "zone-ctrl"
+    },
+    {
+      "kind": "device",
+      "id": "zone-pumps"
+    },
+    {
+      "kind": "device",
+      "id": "zone-chillers"
+    },
+    {
+      "kind": "device",
+      "id": "zone-headers"
+    },
+    {
+      "kind": "device",
+      "id": "ui-header-banner"
+    },
+    {
+      "kind": "device",
+      "id": "kpi-total-power"
+    },
+    {
+      "kind": "device",
+      "id": "kpi-ambient-temp"
+    },
+    {
+      "kind": "device",
+      "id": "kpi-supply-temp"
+    },
+    {
+      "kind": "device",
+      "id": "kpi-return-temp"
+    },
+    {
+      "kind": "device",
+      "id": "kpi-delta-t"
+    },
+    {
+      "kind": "device",
+      "id": "kpi-delta-p"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-105-1"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-105-2"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-111-1"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-111-2"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-120"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-112"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-113"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-114"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-115"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-116"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-117"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-118"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-119"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-109"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-108"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-107"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-106"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-110"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-104"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-103"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-102"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-101-4"
+    },
+    {
+      "kind": "pipe",
+      "id": "L-122"
+    },
+    {
+      "kind": "device",
+      "id": "tj-plc-01"
+    },
+    {
+      "kind": "device",
+      "id": "tj-plc-02"
+    },
+    {
+      "kind": "device",
+      "id": "tj-meter-01"
+    },
+    {
+      "kind": "device",
+      "id": "tj-env-01"
+    },
+    {
+      "kind": "device",
+      "id": "tj-return-inlet"
+    },
+    {
+      "kind": "device",
+      "id": "tj-supply-outlet"
+    },
+    {
+      "kind": "device",
+      "id": "tj-pump-01"
+    },
+    {
+      "kind": "device",
+      "id": "tj-pump-02"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-01"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-02"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-03"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-04"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-05"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-06"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-07"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-08"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-09"
+    },
+    {
+      "kind": "text",
+      "id": "txt-hp-01"
+    },
+    {
+      "kind": "text",
+      "id": "txt-hp-02"
+    },
+    {
+      "kind": "text",
+      "id": "txt-hp-03"
+    },
+    {
+      "kind": "text",
+      "id": "txt-hp-04"
+    },
+    {
+      "kind": "text",
+      "id": "txt-hp-05"
+    },
+    {
+      "kind": "text",
+      "id": "txt-hp-06"
+    },
+    {
+      "kind": "text",
+      "id": "txt-hp-07"
+    },
+    {
+      "kind": "text",
+      "id": "txt-hp-08"
+    },
+    {
+      "kind": "text",
+      "id": "txt-hp-09"
+    },
+    {
+      "kind": "text",
+      "id": "txt-pump-01"
+    },
+    {
+      "kind": "text",
+      "id": "txt-pump-02"
+    },
+    {
+      "kind": "text",
+      "id": "txt-header-ret"
+    },
+    {
+      "kind": "text",
+      "id": "txt-header-sup"
+    },
+    "btn-jump-3d-basement"
+  ],
+  "backgroundSrc": null,
+  "canvasSize": {
+    "width": 1920,
+    "height": 1080
+  }
+}

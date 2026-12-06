@@ -19,6 +19,7 @@ import { saveHmiProject } from "../api/projects";
 import { useHmiBindingStore } from "../stores/binding.store";
 import { CanvasScene } from "./CanvasScene";
 import { applyImportedProject } from "./ExportMenu";
+import { runSilentAutoMatchAfterImport } from "./lightweightBindingHelper";
 import { useStudio } from "./StudioContext";
 
 export interface CanvasShellProps {
@@ -45,6 +46,7 @@ function EmptyCanvasLaunchpad({ runtimeOnly }: { runtimeOnly: boolean }) {
     }
     applyImportedProject(store, check.project, text);
     setZoom(100);
+    const autoRes = await runSilentAutoMatchAfterImport(check.project.objects, busAuth);
 
     const effectiveId = hmiId || screenMeta.id || null;
     const targetCustomerId =
@@ -74,9 +76,13 @@ function EmptyCanvasLaunchpad({ runtimeOnly }: { runtimeOnly: boolean }) {
     }
 
     const repairNotice = importRepairNotice(check.repairs);
+    const autoNote =
+      autoRes.matchedDeviceCount + autoRes.matchedTextCount > 0
+        ? `，自动配对 ${autoRes.matchedDeviceCount + autoRes.matchedTextCount} 项`
+        : "";
     setStatusMessage(
       repairNotice ||
-        `已加载「${inferredTitle}」（${check.project.objects.length} 个元素）`,
+        `已加载「${inferredTitle}」（${check.project.objects.length} 个元素${autoNote}）`,
     );
   };
 

@@ -95,6 +95,8 @@ export interface TbDataKey {
   name: string;
   type: TbDataKeyType;
   label: string;
+  /** 可选单槽位独立实体别名 ID（未设置时默认继承图元 targetDevice） */
+  entityAliasId?: string;
   units?: string;
   decimals?: number;
   color?: string;
@@ -258,6 +260,99 @@ export function isTargetDeviceValid(target?: TbTargetDevice | null): boolean {
   return false;
 }
 
+function extractIndexToken(text: string): string | null {
+  const m = text.match(/(\d+)\s*#|#\s*(\d+)|第?\s*(\d+)\s*[台号]/);
+  const raw = m?.[1] || m?.[2] || m?.[3];
+  return raw ? String(Number(raw)) : null;
+}
+
+const FAMILY_KEYWORDS: ReadonlyArray<readonly string[]> = [
+  ["磁悬浮", "离心式冷水"],
+  ["锅炉"],
+  ["模块机", "热泵", "冷热源", "风冷冷水"],
+  ["冷冻水泵", "循环水泵", "立式循环", "管道离心泵", "水泵"],
+  ["群控主站", "水力联锁", "水处理联锁", "联锁柜", "控制柜", "plc"],
+  ["总进线电表", "总电表", "电能表", "电表"],
+  ["气象站", "室外气象", "温湿度", "环境"],
+];
+
+function matchCandidateByAliasSemantics(
+  aliasText: string,
+  nameHint: string | undefined,
+  pool: CandidatePlatformEntity[],
+): CandidatePlatformEntity | null {
+  if (pool.length === 0) return null;
+  const cleanAlias = aliasText.trim().toLowerCase();
+  if (!cleanAlias) return null;
+
+  const exact = pool.find((c) => {
+    const n = c.name.trim().toLowerCase();
+    const l = (c.label ?? "").trim().toLowerCase();
+    return n === cleanAlias || l === cleanAlias;
+  });
+  if (exact) return exact;
+
+  const idxToken = extractIndexToken(`${nameHint ?? ""} ${aliasText}`);
+  const matchedFamily = FAMILY_KEYWORDS.find((kws) =>
+    kws.some((kw) => cleanAlias.includes(kw)),
+  );
+
+  const familyPool = matchedFamily
+    ? pool.filter((c) => {
+        const hay = `${c.name} ${c.label ?? ""} ${c.type ?? ""}`.toLowerCase();
+        return matchedFamily.some((kw) => hay.includes(kw));
+      })
+    : pool;
+
+  if (idxToken) {
+    const byIdx = familyPool.find((c) => extractIndexToken(`${c.name} ${c.label ?? ""}`) === idxToken);
+    if (byIdx) return byIdx;
+  }
+
+  if (matchedFamily && !idxToken && familyPool.length > 0) {
+    const subHit = familyPool.find((c) => {
+      const hay = `${c.name} ${c.label ?? ""}`.toLowerCase();
+      return (
+        (cleanAlias.includes("群控") && hay.includes("群控")) ||
+        (cleanAlias.includes("联锁") && hay.includes("联锁")) ||
+        (cleanAlias.includes("总") && hay.includes("总")) ||
+        (cleanAlias.includes("气象") && hay.includes("气象"))
+      );
+    });
+    return subHit ?? familyPool[0] ?? null;
+  }
+
+  return null;
+}
+
+/**
+ * 为单实体槽位别名解析当前场站候选列表中的具体设备/资产（支持种子语义 ID 与云端真实 UUID 自动对齐回显）。
+ */
+export function matchConcreteEntityForAlias(
+  alias: TbEntityAlias | undefined,
+  candidates: CandidatePlatformEntity[],
+): CandidatePlatformEntity | null {
+  if (!alias?.filter || candidates.length === 0) return null;
+  const f = alias.filter;
+  if (f.type === "singleEntity") {
+    const ref = f.singleEntity;
+    const targetType = ref?.entityType ?? "DEVICE";
+    if (ref?.id) {
+      const direct = candidates.find((c) => c.id === ref.id);
+      if (direct) return direct;
+    }
+    const pool = candidates.filter((c) => c.entityType === targetType);
+    return matchCandidateByAliasSemantics(alias.alias, f.deviceNameFilter, pool);
+  }
+  if (f.type === "deviceType" && f.resolveMultiple === false) {
+    const pool = candidates.filter((c) => c.entityType === "DEVICE");
+    const byRule = resolveTbEntityAlias(alias, candidates);
+    if (byRule[0]) return byRule[0];
+    return matchCandidateByAliasSemantics(alias.alias, f.deviceNameFilter, pool);
+  }
+  return null;
+}
+
 /** 解析 ThingsBoard EntityAlias 为匹配的平台实体列表 */
 export function resolveTbEntityAlias(
   alias: TbEntityAlias | undefined,
@@ -269,30 +364,52 @@ export function resolveTbEntityAlias(
     case "singleEntity": {
       const ref = f.singleEntity;
       if (!ref?.id) return [];
-      const hit = candidates.find((c) => c.id === ref.id);
-      return hit
-        ? [hit]
-        : [{ id: ref.id, entityType: ref.entityType, name: alias.alias, label: alias.alias }];
+      const hit = matchConcreteEntityForAlias(alias, candidates);
+      if (hit) return [hit];
+      if (candidates.length === 0) {
+        return [{ id: ref.id, entityType: ref.entityType, name: alias.alias, label: alias.alias }];
+      }
+      return [];
     }
     case "entityList": {
       const ids = new Set(f.entityList ?? []);
       const hits = candidates.filter((c) => ids.has(c.id));
       if (hits.length > 0) return hits;
-      return (f.entityList ?? []).map((id) => ({
-        id,
-        entityType: f.entityType ?? "DEVICE",
-        name: id,
-      }));
+      if (candidates.length === 0) {
+        return (f.entityList ?? []).map((id) => ({
+          id,
+          entityType: f.entityType ?? "DEVICE",
+          name: id,
+        }));
+      }
+      return [];
     }
     case "deviceType": {
       const types = new Set((f.deviceTypes ?? []).map((t) => t.toLowerCase()));
       const kw = (f.deviceNameFilter ?? "").trim().toLowerCase();
-      return candidates.filter((c) => {
+      const directHits = candidates.filter((c) => {
         if (c.entityType !== "DEVICE") return false;
-        if (types.size > 0 && !types.has((c.type ?? "").toLowerCase())) return false;
+        if (
+          types.size > 0 &&
+          !Array.from(types).some((t) => `${c.type ?? ""} ${c.name} ${c.label ?? ""}`.toLowerCase().includes(t))
+        ) {
+          return false;
+        }
         if (kw && !`${c.name} ${c.label ?? ""}`.toLowerCase().includes(kw)) return false;
         return true;
       });
+      if (directHits.length > 0) {
+        return f.resolveMultiple === false ? [directHits[0]!] : directHits;
+      }
+      if (f.resolveMultiple === false && candidates.length > 0) {
+        const fallback = matchCandidateByAliasSemantics(
+          alias.alias,
+          f.deviceNameFilter,
+          candidates.filter((c) => c.entityType === "DEVICE"),
+        );
+        return fallback ? [fallback] : [];
+      }
+      return [];
     }
     case "relationsQuery": {
       const allowedTypes = new Set(
@@ -334,13 +451,17 @@ export function resolveTbTargetEntity(
   return null;
 }
 
-/** 校验并归一化从平台读取的 `hmiBindings` 文档（兼容早期扁平结构自动升级） */
+/** 校验并归一化从平台读取的 `hmiBindings` 文档（兼容 tb-scada/1.0、tb-scada/2.0 与早期扁平结构自动升级） */
 export function parseTbHmiBindingDocument(raw: unknown): TbHmiBindingDocument {
   if (!raw || typeof raw !== "object") {
     return { schemaVersion: "tb-scada/1.0", entityAliases: {}, symbolBindings: {} };
   }
   const obj = raw as Record<string, unknown>;
-  if (obj.schemaVersion === "tb-scada/1.0") {
+  if (
+    (typeof obj.schemaVersion === "string" && obj.schemaVersion.startsWith("tb-scada/")) ||
+    ("entityAliases" in obj && typeof obj.entityAliases === "object") ||
+    ("symbolBindings" in obj && typeof obj.symbolBindings === "object")
+  ) {
     const entityAliases =
       obj.entityAliases && typeof obj.entityAliases === "object"
         ? (obj.entityAliases as Record<string, TbEntityAlias>)

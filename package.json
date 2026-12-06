@@ -19,6 +19,8 @@
     "cutover:cloud": "NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/cutover-cloud-ngx.mjs",
     "cutover:cloud:apply": "NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/cutover-cloud-ngx.mjs --apply",
     "verify:cloud": "NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/verify-cloud-ngx-browser.mjs",
+    "deploy:v2": "bash scripts/deploy-sx5h-v2-cloud.sh",
+    "smoke:v2": "bash scripts/smoke-check-sx5h-v2.sh",
     "setup:tianjiao": "bash scripts/run-tianjiao-setup.sh"
   },
   "engines": {

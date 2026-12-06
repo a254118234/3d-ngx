@@ -526,65 +526,65 @@ export function InspectorPanel({
 
   return (
     <aside
-      className={`panel inspector-panel sgue-scroll relative h-full shrink-0 overflow-y-auto border-l border-sgue-line-2 bg-sgue-panel px-3.5 pb-6 ${
-        designEnabled ? "w-[312px]" : "w-[368px]"
+      className={`panel inspector-panel sgue-scroll relative h-full shrink-0 overflow-y-auto border-l border-sgue-line-2 bg-sgue-panel px-4 pb-8 ${
+        designEnabled ? "w-[440px]" : "w-[480px]"
       }`}
     >
       <button
         type="button"
-        className="inspector-collapse-button sticky top-2.5 z-[4] ml-auto grid h-8 w-[30px] cursor-pointer place-items-center rounded-[7px] border border-sgue-line-3 bg-[#162336] text-sgue-fg-btn transition hover:border-sky-400/55 hover:bg-[#1e314b]"
+        className="inspector-collapse-button sticky top-3 z-[4] ml-auto grid h-9 w-9 cursor-pointer place-items-center rounded-[9px] border border-sgue-line-3 bg-[#16253b] text-sgue-fg-btn transition hover:border-sky-400/60 hover:bg-[#1e3350]"
         title="收起"
         aria-label="收起面板"
         onClick={() => setInspectorOpen(false)}
       >
-        <PanelRightClose size={19} />
+        <PanelRightClose size={20} />
       </button>
 
-      <div className="inspector-heading -mt-8 sticky top-0 z-[2] mr-[34px] flex h-12 items-center gap-2 border-b border-sgue-line-2 bg-sgue-panel pt-3.5 pr-2 pb-3.5 pl-0">
-        <strong className="truncate text-[14px] font-semibold text-white">
-          {target.object ? target.object.name || "选中元素" : "元素配置"}
+      <div className="inspector-heading -mt-9 sticky top-0 z-[2] mr-[44px] flex h-14 items-center gap-2.5 border-b border-sgue-line-2 bg-sgue-panel pt-3.5 pr-2 pb-3.5 pl-0">
+        <strong className="truncate text-[16px] font-semibold text-white">
+          {target.object ? target.object.name || "选中元素" : "大屏配置"}
         </strong>
-        <span className="ml-auto shrink-0 rounded-md border border-sky-400/25 bg-sky-500/12 px-2 py-0.5 text-[11px] font-medium text-sky-300">
+        <span className="ml-auto shrink-0 rounded-md border border-sky-400/30 bg-sky-500/15 px-2.5 py-1 text-[12px] font-semibold text-sky-200">
           {tagCn}
         </span>
       </div>
 
-      <div className="sticky top-12 z-[3] mb-3.5 border-b border-sgue-line-2 bg-sgue-panel py-2.5">
-        <div className="grid grid-cols-3 gap-1 rounded-[10px] border border-[#233752] bg-[#0a1424] p-1">
+      <div className="sticky top-14 z-[3] mb-4 border-b border-sgue-line-2 bg-sgue-panel py-3">
+        <div className="grid grid-cols-3 gap-1.5 rounded-[11px] border border-[#263d5b] bg-[#091322] p-1.5">
           <button
             type="button"
             onClick={() => setActiveTab("style")}
-            className={`flex h-[34px] cursor-pointer items-center justify-center gap-1.5 rounded-[7px] text-[12.5px] font-semibold transition-all ${
+            className={`flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[8px] text-[14px] font-semibold transition-all ${
               activeTab === "style"
-                ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow-[0_2px_8px_rgba(14,165,233,0.3)]"
-                : "text-[#98adca] hover:bg-[#132238] hover:text-white"
+                ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow-[0_2px_10px_rgba(14,165,233,0.35)]"
+                : "text-[#a4b8d4] hover:bg-[#14253d] hover:text-white"
             }`}
           >
-            <Palette size={16.5} />
+            <Palette size={18} />
             样式
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("data")}
-            className={`flex h-[34px] cursor-pointer items-center justify-center gap-1.5 rounded-[7px] text-[12.5px] font-semibold transition-all ${
+            className={`flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[8px] text-[14px] font-semibold transition-all ${
               activeTab === "data"
-                ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow-[0_2px_8px_rgba(14,165,233,0.3)]"
-                : "text-[#98adca] hover:bg-[#132238] hover:text-white"
+                ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow-[0_2px_10px_rgba(14,165,233,0.35)]"
+                : "text-[#a4b8d4] hover:bg-[#14253d] hover:text-white"
             }`}
           >
-            <Database size={16.5} />
+            <Database size={18} />
             数据
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("action")}
-            className={`flex h-[34px] cursor-pointer items-center justify-center gap-1.5 rounded-[7px] text-[12.5px] font-semibold transition-all ${
+            className={`flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[8px] text-[14px] font-semibold transition-all ${
               activeTab === "action"
-                ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow-[0_2px_8px_rgba(14,165,233,0.3)]"
-                : "text-[#98adca] hover:bg-[#132238] hover:text-white"
+                ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow-[0_2px_10px_rgba(14,165,233,0.35)]"
+                : "text-[#a4b8d4] hover:bg-[#14253d] hover:text-white"
             }`}
           >
-            <Zap size={16.5} />
+            <Zap size={18} />
             动作
           </button>
         </div>

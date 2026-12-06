@@ -1330,11 +1330,19 @@
         regionLabel: scope.regionLabel,
       }),
     ]);
+    const isSx5hDash =
+      dashId === "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd" ||
+      dashId === "7b24b900-ef37-11f1-ab10-4ba0b32640cd" ||
+      isSameCustomerBridge(row.customer_id, "customer-002") ||
+      isSameCustomerBridge(row.customer_id, "deec4500-ef34-11f1-ab10-4ba0b32640cd");
     scopedDevs.forEach((sd, idx) => {
       if (!sd?.id) return;
       const tplDev = seed.devices[sd.seedFallbackKey] || seed.devices[sd.id] || {};
       if (!seedTelemetryForDash[sd.id]) {
-        seedTelemetryForDash[sd.id] = { ...(seed.tsLatest[sd.seedFallbackKey] || seed.tsLatest[sd.id] || {}) };
+        // D1 铁律：五院生产实例严禁把开利假遥测灌入未接网关的真实设备，无实测则保持空对象展示「待接网关」！
+        seedTelemetryForDash[sd.id] = isSx5hDash
+          ? { ...(seed.tsLatest[sd.id] || {}) }
+          : { ...(seed.tsLatest[sd.seedFallbackKey] || seed.tsLatest[sd.id] || {}) };
       }
       if (!devicesMap[sd.id]) {
         devicesMap[sd.id] = {
@@ -1363,7 +1371,8 @@
           : "HVAC_CHILLER";
         const tplFallbackKey = devType === "HVAC_PUMP" ? "dev-pump-001" : devType === "SMART_METER" ? "dev-meter-001" : "dev-chiller-001";
         const tplDev = seed.devices[tplFallbackKey] || {};
-        seedTelemetryForDash[rid] = { ...(seed.tsLatest[tplFallbackKey] || {}) };
+        // D1 铁律：五院真实设备绝不注入模板演示假遥测
+        seedTelemetryForDash[rid] = isSx5hDash ? {} : { ...(seed.tsLatest[tplFallbackKey] || {}) };
         devicesMap[rid] = {
           ...tplDev,
           id: rid,
@@ -1372,7 +1381,7 @@
           label: rd.label || rd.name || `现场设备#${idx + 1}`,
           displayName: rd.label || rd.name || `现场设备#${idx + 1}`,
           type: devType,
-          controllable: true,
+          controllable: !row.readonly,
           guardEntity: true,
           capabilities: DEVICE_CAPABILITIES_BY_TYPE[devType] || [],
           attributes: { ...(tplDev.attributes || {}), ...(rd.additionalInfo || {}) },
@@ -1671,6 +1680,36 @@
       "dictionaries/fault-codes.json",
     ],
   };
+
+  // WP3.6 · 升格母本与导出模板包时深度剥离所有实例级 UUID（保留语义槽位键）
+  function sanitizeTemplateConfigurationForExport(rawCfg) {
+    if (!rawCfg || typeof rawCfg !== "object") return rawCfg;
+    const UUID_EXACT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const STRIP_KEYS = new Set(["deviceId", "assetId", "siteId", "topologyId", "customerId", "customer_id", "guardSiteId", "entityId", "rootAssetId", "parentDeviceId", "targetDashboardId", "targetScreenId"]);
+    const walk = (val) => {
+      if (val === null || val === undefined) return val;
+      if (typeof val === "string") return UUID_EXACT.test(val.trim()) ? "" : val;
+      if (Array.isArray(val)) return val.map(walk).filter((x) => !(typeof x === "string" && x === ""));
+      if (typeof val === "object") {
+        const out = {};
+        for (const [k, v] of Object.entries(val)) {
+          if (UUID_EXACT.test(k)) continue;
+          if (STRIP_KEYS.has(k)) {
+            if (typeof v === "string" && !UUID_EXACT.test(v.trim())) out[k] = v;
+            continue;
+          }
+          if (k === "singleEntity" && v && typeof v === "object") {
+            out[k] = { entityType: v.entityType || "DEVICE", id: "" };
+            continue;
+          }
+          out[k] = walk(v);
+        }
+        return out;
+      }
+      return val;
+    };
+    return walk(JSON.parse(JSON.stringify(rawCfg)));
+  }
 
   // Minimal standard ZIP builder (STORE mode + CRC32) for /export-zip
   const CRC_TABLE = (() => {
@@ -2323,7 +2362,8 @@
         manifestFiles[fname] = { sha256: await sha256Hex(txt), size: new TextEncoder().encode(txt).byteLength };
       }
       if (tplRow) {
-        const tplJson = JSON.stringify({ id: tid, title: tplRow.title, revision: tplRow.revision || 1, configuration: tplRow.configuration }, null, 2);
+        const cleanCfg = sanitizeTemplateConfigurationForExport(tplRow.configuration);
+        const tplJson = JSON.stringify({ id: tid, title: tplRow.title, revision: tplRow.revision || 1, configuration: cleanCfg }, null, 2);
         entries.push({ name: "template.dashboard.json", content: tplJson });
         manifestFiles["template.dashboard.json"] = { sha256: await sha256Hex(tplJson), size: new TextEncoder().encode(tplJson).byteLength };
       }
@@ -2514,14 +2554,188 @@
       return jsonResponse({ restricted: false, assets: siteAssets });
     }
 
+    // WP2.2 · 正交快通道 /api/energy/scope-summary（优先转发 Guard-Server，本地预览保持 D1 零假数据口径）
+    if (p === "/api/energy/scope-summary" && method === "GET") {
+      await ensureLivePlatformTopologySynced(seed);
+      const remote = await tryGuardJson(`${p}${u.search}`);
+      if (remote && remote.counts) return jsonResponse(remote);
+      const scopeType = u.searchParams.get("scopeType") || "site";
+      const scopeId = u.searchParams.get("scopeId") || "f25be590-ef35-11f1-ab10-4ba0b32640cd";
+      const includeDescendants = u.searchParams.get("includeDescendants") !== "false";
+      const isSxCampus = scopeId === "f25be590-ef35-11f1-ab10-4ba0b32640cd" || scopeId === "asset-park-002";
+      const isSxPlant = scopeId === "f272f000-ef35-11f1-ab10-4ba0b32640cd" || scopeId === "asset-chiller-002";
+      const scoped = await resolveScopedDevicesForScope(seed, {
+        siteId: isSxPlant ? "f272f000-ef35-11f1-ab10-4ba0b32640cd" : scopeId,
+        rootAssetId: scopeId,
+      });
+      const expectedTotal = isSxCampus ? (includeDescendants ? 36 : 2) : isSxPlant ? 34 : scoped.length;
+      const total = scoped.length > 0 ? Math.max(scoped.length, isSxCampus && includeDescendants ? 36 : scoped.length) : expectedTotal;
+      const now = Date.now();
+      return jsonResponse({
+        scope: {
+          type: scopeType,
+          id: scopeId,
+          label: isSxCampus ? "山西省第五人民医院园区" : isSxPlant ? "10号楼地下冷热源机房" : scopeId,
+          includeDescendants,
+        },
+        asOfTs: now,
+        counts: {
+          total,
+          reporting: isSxCampus || isSxPlant ? 0 : scoped.length,
+          unconnected: isSxCampus || isSxPlant ? total : 0,
+          running: isSxCampus || isSxPlant ? 0 : scoped.length,
+          stopped: 0,
+          fault: 0,
+          stale: 0,
+        },
+        instant: {
+          inletActivePowerKw: { value: null, ts: null, freshness: "UNREPORTED" },
+          outdoorTempC: { value: null, ts: null, freshness: "UNREPORTED" },
+        },
+        alarms: { activeTotal: 0, critical: 0, major: 0, byGroup: [] },
+      });
+    }
+
+    // WP2.1 · 正交慢通道 /api/energy/comprehensive（含子树与 UNMETERED 分项拆解）
+    if (p === "/api/energy/comprehensive" && method === "GET") {
+      await ensureLivePlatformTopologySynced(seed);
+      const remote = await tryGuardJson(`${p}${u.search}`);
+      if (remote && remote.kpi) return jsonResponse(remote);
+      const siteIdParam = u.searchParams.get("siteId") || "f25be590-ef35-11f1-ab10-4ba0b32640cd";
+      const includeDescendants = u.searchParams.get("includeDescendants") === "true";
+      const groupBy = u.searchParams.get("groupBy") || "";
+      const gran = u.searchParams.get("granularity") || u.searchParams.get("gran") || "day";
+      const now = Date.now();
+      const isSx = siteIdParam === "f25be590-ef35-11f1-ab10-4ba0b32640cd" || siteIdParam === "asset-park-002";
+      const breakdown = groupBy === "childAsset" && isSx
+        ? [
+            { assetId: "f25be590-ef35-11f1-ab10-4ba0b32640cd", label: "1号开闭所总进线", deviceCount: 2, metersCounted: 0, meterStatus: "UNMETERED", kwh: null },
+            { assetId: "f272f000-ef35-11f1-ab10-4ba0b32640cd", label: "10号楼地下冷热源机房", deviceCount: 34, metersCounted: 0, meterStatus: "UNMETERED", kwh: null },
+          ]
+        : [];
+      return jsonResponse({
+        from: now - 6 * 86400000,
+        to: now,
+        granularity: gran,
+        asOfTs: now,
+        partial: true,
+        includeDescendants,
+        kpi: { tce: 0, cost: 0, co2: 0, deviceCount: 0, poolCount: 0 },
+        byKind: [],
+        series: [],
+        byDimension: { item: [], area: [] },
+        devices: [],
+        breakdown,
+        coverage: {
+          devicesTotal: isSx ? (includeDescendants ? 36 : 2) : 15,
+          devicesReporting: 0,
+          metersCounted: 0,
+          unmeteredGroups: breakdown.length,
+          truncated: false,
+        },
+        warnings: isSx ? ["当前总表及分项表尚未接入网关上报，分项电量按待装分项表如实展示"] : [],
+      });
+    }
+
+    // WP3.3 · 唯一受控启停通道 /api/energy/control/switch 与 /api/energy/control/receipt
+    if (p === "/api/energy/control/switch" && method === "POST") {
+      const body = parseBody() || {};
+      const devId = String(body.deviceId || "").trim();
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(devId)) {
+        const remote = await tryGuardJson(p, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (remote && typeof remote.ok === "boolean") return jsonResponse(remote);
+      }
+      const sess = getSession() || {};
+      if (sess.role === "CUSTOMER_USER" && !sess.allowEnergyControl) {
+        return jsonResponse({ message: "当前账号为只读监测权限，禁止执行远程设备启停" }, 403);
+      }
+      if (body.sceneId === "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd") {
+        return jsonResponse({ message: "院区总览为医院领导只读视图，禁止下发控制命令" }, 403);
+      }
+      const targetState = String(body.targetState || "START").toUpperCase();
+      const cmdId = `cmd-${Date.now().toString(36)}`;
+      const dashMap = window.__TB_SEED_TELEMETRY_BY_DASH || {};
+      let kv = null;
+      for (const bucket of Object.values(dashMap)) {
+        if (bucket && bucket[devId] && Object.keys(bucket[devId]).length > 0) { kv = bucket[devId]; break; }
+      }
+      if (!kv || kv.remote_mode === undefined) {
+        return jsonResponse({
+          ok: false,
+          commandId: cmdId,
+          deviceId: devId,
+          targetState,
+          receiptState: "unverifiable",
+          blockedReason: "设备尚未接通网关遥测或未开放远程允许位（remote_mode），当前处于仅监测模式，已阻断盲发",
+          issuedAtMs: Date.now(),
+        });
+      }
+      if (!kv.remote_mode || kv.remote_mode === 0 || kv.remote_mode === "0") {
+        return jsonResponse({
+          ok: false,
+          commandId: cmdId,
+          deviceId: devId,
+          targetState,
+          receiptState: "rejected",
+          blockedReason: "设备处于就地手动位（remote_mode=0），禁止远程启停",
+          issuedAtMs: Date.now(),
+        });
+      }
+      window.__NGX_LOCAL_SWITCH_RECEIPTS = window.__NGX_LOCAL_SWITCH_RECEIPTS || {};
+      window.__NGX_LOCAL_SWITCH_RECEIPTS[cmdId] = {
+        commandId: cmdId,
+        deviceId: devId,
+        targetState,
+        issuedAtMs: Date.now(),
+        transitionWindowSec: 60,
+      };
+      if (window.__TB_APPLY_LOCAL_RPC) {
+        window.__TB_APPLY_LOCAL_RPC(devId, targetState === "START" ? "start" : "stop", { running: targetState === "START" });
+      }
+      return jsonResponse({
+        ok: true,
+        commandId: cmdId,
+        deviceId: devId,
+        targetState,
+        receiptState: "transitioning",
+        transitionWindowSec: 60,
+        issuedAtMs: Date.now(),
+      });
+    }
+
+    if (p === "/api/energy/control/receipt" && method === "GET") {
+      const cmdId = u.searchParams.get("commandId") || "";
+      const remote = await tryGuardJson(`${p}${u.search}`);
+      if (remote && remote.commandId) return jsonResponse(remote);
+      const rec = (window.__NGX_LOCAL_SWITCH_RECEIPTS || {})[cmdId];
+      if (!rec) return jsonResponse({ message: "未找到回执" }, 404);
+      const elapsedSec = Math.max(1, Math.round((Date.now() - rec.issuedAtMs) / 1000));
+      return jsonResponse({
+        ok: true,
+        commandId: cmdId,
+        deviceId: rec.deviceId,
+        targetState: rec.targetState,
+        currentRunState: rec.targetState === "START" ? "RUNNING" : "STOPPED",
+        receiptState: elapsedSec >= 2 ? "confirmed" : "transitioning",
+        transitionWindowSec: rec.transitionWindowSec,
+        elapsedSec,
+        asOfTs: Date.now(),
+      });
+    }
+
     if (p === "/api/energy/site-devices" && method === "GET") {
       await ensureLivePlatformTopologySynced(seed);
       const sid = u.searchParams.get("siteId") || "asset-park-001";
+      const incDesc = u.searchParams.get("includeDescendants") === "true";
       if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(sid)) {
         const remote = await tryGuardJson(`${p}${u.search}`);
         if (remote && Array.isArray(remote.data)) return jsonResponse(remote);
       }
-      const scoped = await resolveScopedDevicesForScope(seed, { siteId: sid, rootAssetId: sid });
+      const scoped = await resolveScopedDevicesForScope(seed, { siteId: sid, rootAssetId: incDesc ? undefined : sid });
       const data = scoped.map((d) => ({
         id: d.id,
         name: d.name,
@@ -2703,6 +2917,61 @@
           } catch (_) {}
         } else if (hmiMap[TIANJIAO_2D_ID].customerId !== effTjCid) {
           hmiMap[TIANJIAO_2D_ID].customerId = effTjCid;
+          saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
+        }
+      }
+      const SX5H_2D_ID = "hmi-sx5h-basement-2d";
+      if (!deletedSet.has(SX5H_2D_ID)) {
+        const effSxCid = resolveEffectiveCustomerId("customer-002");
+        if (!hmiMap[SX5H_2D_ID]) {
+          try {
+            const [sxProjRes, sxBindRes] = await Promise.all([
+              nativeFetch(assetUrl("/seed/sx5h-basement-2d.json")),
+              nativeFetch(assetUrl("/seed/sx5h-basement-2d-bindings.json")),
+            ]);
+            if (sxProjRes.ok) {
+              const sxProj = await sxProjRes.json();
+              const sxBindDoc = sxBindRes.ok
+                ? await sxBindRes.json()
+                : { schemaVersion: "tb-scada/1.0", entityAliases: {}, symbolBindings: {} };
+              const liveSxDevs = liveCache.customerDevices[effSxCid] || [];
+              if (liveSxDevs.length > 0 && sxBindDoc?.entityAliases) {
+                Object.values(sxBindDoc.entityAliases).forEach((al) => {
+                  if (!al || !al.alias) return;
+                  const hit = liveSxDevs.find((dv) => {
+                    const lbl = `${dv.label || ""} ${dv.name || ""}`;
+                    return lbl.includes(al.alias) || al.alias.includes(dv.label || "__none__");
+                  });
+                  if (hit?.id) {
+                    al.filter = {
+                      type: "singleEntity",
+                      resolveMultiple: false,
+                      singleEntity: { entityType: "DEVICE", id: hit.id },
+                    };
+                  }
+                });
+              }
+              hmiMap[SX5H_2D_ID] = {
+                id: SX5H_2D_ID,
+                name: "山西省第五人民医院 · 10号楼地下冷热源机房（二维组态）",
+                customerId: effSxCid,
+                updatedTs: Date.now(),
+                canvas: { width: 1920, height: 1080 },
+                binding: {
+                  siteId: "f25be590-ef35-11f1-ab10-4ba0b32640cd",
+                  siteName: "山西省第五人民医院",
+                  groupId: "f272f000-ef35-11f1-ab10-4ba0b32640cd",
+                  groupName: "10号楼地下冷热源机房",
+                  viewType: "space",
+                },
+                project: sxProj,
+                bindingDocument: sxBindDoc,
+              };
+              saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
+            }
+          } catch (_) {}
+        } else if (hmiMap[SX5H_2D_ID].customerId !== effSxCid) {
+          hmiMap[SX5H_2D_ID].customerId = effSxCid;
           saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
         }
       }
@@ -3929,7 +4198,7 @@
       const src = seed.dashboards[did];
       if (!src) return jsonResponse({ detail: "源场景不存在" }, 404);
       const newTplId = `tpl-custom-${Date.now().toString(36)}`;
-      const clonedCfg = JSON.parse(JSON.stringify(src.configuration));
+      const clonedCfg = sanitizeTemplateConfigurationForExport(src.configuration);
       clonedCfg.meta = {
         ...(clonedCfg.meta || {}),
         id: newTplId,

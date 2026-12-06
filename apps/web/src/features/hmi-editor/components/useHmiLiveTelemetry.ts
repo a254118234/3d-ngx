@@ -2,8 +2,8 @@
  * 2D 工艺组态运行态实时引擎 —— 100% 复用 `@idt/data-adapter` 的 ThingsBoard WebSocket (`WsTelemetryChannel`
  * `/api/ws` ENTITY_DATA v2 协议) + 低频自愈 REST 快照兜底（支持 `timeseries` 与 `attribute` 双源）。
  *
- * 支持全类型图元（设备、UI 卡片/按钮、管线、动画、文本）的实时值映射、枚举字典翻译、阈值变色闪烁、
- * 启停状态驱动（管线停流 / 动画启停）与交互动作状态位订阅。
+ * 支持全类型图元（设备、UI 卡片/按钮、管线、动画、文本）的实时值映射、单槽位独立别名（`dk.entityAliasId`）、
+ * 枚举字典翻译、阈值变色闪烁、启停状态驱动（管线停流 / 动画启停）与交互动作状态位订阅。
  */
 
 import { useEffect } from "react";
@@ -24,11 +24,42 @@ import {
   fetchScopedPlatformAlarms,
 } from "../api/platform";
 import { useHmiBindingStore, type HmiLiveValueMap } from "../stores/binding.store";
+import {
+  extractNumericSlotsFromText,
+  replaceNumericSlotsInTemplate,
+} from "./lightweightBindingHelper";
 
 const WS_OPEN_HEAL_MS = 20_000;
 const WS_CLOSED_POLL_MS = 5_000;
 
 const DEFAULT_STATUS_KEYS = ["sys_run_state", "sys_fault_level", "alarm_code"];
+
+function resolveSlotEntity(
+  dk: TbDataKey | undefined,
+  sym: TbScadaSymbolBinding,
+  aliases: Record<string, TbEntityAlias>,
+) {
+  if (dk?.entityAliasId) {
+    const bySlot = resolveTbTargetEntity(
+      { type: "entity", entityAliasId: dk.entityAliasId },
+      aliases,
+    );
+    if (bySlot) return bySlot;
+  }
+  return resolveTbTargetEntity(sym.targetDevice, aliases);
+}
+
+function readSlotRawValue(
+  dk: TbDataKey | undefined,
+  sym: TbScadaSymbolBinding,
+  aliases: Record<string, TbEntityAlias>,
+  liveValues: HmiLiveValueMap,
+): string | number | boolean | undefined {
+  if (!dk?.name) return undefined;
+  const ent = resolveSlotEntity(dk, sym, aliases);
+  if (!ent?.id) return undefined;
+  return liveValues[ent.id]?.[dk.name];
+}
 
 export function useHmiLiveTelemetry(): HmiLiveValueMap {
   const auth = useStudioBusStore((s) => s.auth as AuthHeadersConfig);
@@ -68,11 +99,6 @@ export function useHmiLiveTelemetry(): HmiLiveValueMap {
         if (entityType === "DEVICE") {
           for (const k of DEFAULT_STATUS_KEYS) bucket.tsKeys.add(k);
         }
-        for (const dk of sym.dataKeys ?? []) {
-          if (!dk.name) continue;
-          if (dk.type === "attribute") bucket.attrKeys.add(dk.name);
-          else if (dk.type === "timeseries") bucket.tsKeys.add(dk.name);
-        }
         for (const getter of [
           sym.behavior?.runningState,
           sym.behavior?.warningState,
@@ -85,6 +111,16 @@ export function useHmiLiveTelemetry(): HmiLiveValueMap {
             bucket.attrKeys.add(getter.getAttribute.key);
           }
         }
+      }
+
+      for (const dk of sym.dataKeys ?? []) {
+        if (!dk.name) continue;
+        const slotEnt = resolveSlotEntity(dk, sym, entityAliases);
+        if (!slotEnt?.id) continue;
+        const slotType = slotEnt.entityType === "ASSET" ? "ASSET" : "DEVICE";
+        const slotBucket = ensureBucket(slotType, slotEnt.id);
+        if (dk.type === "attribute") slotBucket.attrKeys.add(dk.name);
+        else if (dk.type === "timeseries") slotBucket.tsKeys.add(dk.name);
       }
 
       for (const act of [sym.interactions?.onClick, sym.interactions?.onDoubleClick]) {
@@ -382,7 +418,10 @@ export function evaluateElementLiveRender(
   const onDblType = sym.interactions?.onDoubleClick?.type ?? "NONE";
   const hasInteractiveAction = onClickType !== "NONE" || onDblType !== "NONE";
   const resolved = resolveTbTargetEntity(sym.targetDevice, aliases);
-  const hasTarget = Boolean(resolved?.id || sym.targetDevice.entityAliasId || sym.targetDevice.deviceId);
+  const hasSlotAlias = (sym.dataKeys ?? []).some((d) => Boolean(d.entityAliasId));
+  const hasTarget = Boolean(
+    resolved?.id || sym.targetDevice.entityAliasId || sym.targetDevice.deviceId || hasSlotAlias,
+  );
   if (!hasTarget && !hasInteractiveAction) return null;
 
   const entityData = resolved ? liveValues[resolved.id] : undefined;
@@ -390,12 +429,12 @@ export function evaluateElementLiveRender(
 
   const dk0 = sym.dataKeys[0];
   const dk1 = sym.dataKeys[1];
-  const raw0 = dk0?.name && entityData ? entityData[dk0.name] : undefined;
-  const raw1 = dk1?.name && entityData ? entityData[dk1.name] : undefined;
+  const raw0 = readSlotRawValue(dk0, sym, aliases, liveValues);
+  const raw1 = readSlotRawValue(dk1, sym, aliases, liveValues);
 
   const th0 = evaluateThresholdRules(raw0, dk0?.thresholds);
-  const primaryPrefix = dk0?.label ? `${dk0.label} ` : "";
-  const secondaryPrefix = dk1?.label ? `${dk1.label} ` : "";
+  const primaryPrefix = dk0?.label && dk0.label !== dk0.prefix ? `${dk0.label} ` : "";
+  const secondaryPrefix = dk1?.label && dk1.label !== dk1.prefix ? `${dk1.label} ` : "";
 
   const primaryLine = dk0?.name
     ? th0.badgeText
@@ -453,10 +492,12 @@ export function evaluateScadaSymbolState(
 
   const dk0 = sym.dataKeys[0];
   const dk1 = sym.dataKeys[1];
+  const raw0 = readSlotRawValue(dk0, sym, aliases, liveValues);
+  const raw1 = readSlotRawValue(dk1, sym, aliases, liveValues);
   const pLabel = dk0?.label || (isGateway ? "总功率" : "出水");
   const sLabel = dk1?.label || "";
 
-  if (!entityData || Object.keys(entityData).length === 0) {
+  if ((!entityData || Object.keys(entityData).length === 0) && raw0 === undefined && raw1 === undefined) {
     return {
       statusFilter: "original",
       stateText: "待接入",
@@ -468,10 +509,10 @@ export function evaluateScadaSymbolState(
     };
   }
 
-  const faultVal = Number(entityData.sys_fault_level ?? 0);
-  const alarmCode = String(entityData.alarm_code ?? "").trim();
+  const faultVal = Number(entityData?.sys_fault_level ?? 0);
+  const alarmCode = String(entityData?.alarm_code ?? "").trim();
   const runRaw =
-    readBehaviorValue(sym.behavior?.runningState, entityData) ?? entityData.sys_run_state;
+    readBehaviorValue(sym.behavior?.runningState, entityData) ?? entityData?.sys_run_state;
   const runNum = runRaw !== undefined ? Number(runRaw) : NaN;
   const explicitRunMatch = sym.behavior?.runningState
     ? matchesCondition(runRaw, sym.behavior.runningState)
@@ -534,7 +575,7 @@ export function evaluateScadaSymbolState(
     }
   }
 
-  const th0 = dk0 ? evaluateThresholdRules(entityData[dk0.name], dk0.thresholds) : { blink: false };
+  const th0 = dk0 ? evaluateThresholdRules(raw0, dk0.thresholds) : { blink: false };
   if (th0.color && statusFilter === "original") {
     stateColor = th0.color;
   }
@@ -543,12 +584,24 @@ export function evaluateScadaSymbolState(
     statusFilter,
     stateText: th0.badgeText || stateText,
     stateColor,
-    primaryText: dk0 ? `${pLabel} ${formatTbDataKeyValue(entityData[dk0.name], dk0)}` : "",
-    secondaryText: dk1 ? `${sLabel} ${formatTbDataKeyValue(entityData[dk1.name], dk1)}` : "",
+    primaryText: dk0 ? `${pLabel} ${formatTbDataKeyValue(raw0, dk0)}` : "",
+    secondaryText: dk1 ? `${sLabel} ${formatTbDataKeyValue(raw1, dk1)}` : "",
     resolvedLabel,
     blink: isCritical || th0.blink,
     ...(isRunning !== undefined ? { isRunning } : {}),
   };
+}
+
+export function readPrimarySlotNumericValue(
+  sym: TbScadaSymbolBinding | undefined,
+  aliases: Record<string, TbEntityAlias>,
+  liveValues: HmiLiveValueMap,
+): number | undefined {
+  if (!sym || sym.dataKeys.length === 0) return undefined;
+  const raw = readSlotRawValue(sym.dataKeys[0], sym, aliases, liveValues);
+  if (raw === undefined || raw === null || raw === "") return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
 }
 
 export function formatScadaBoundText(
@@ -559,10 +612,37 @@ export function formatScadaBoundText(
 ): string {
   const dk0 = sym.dataKeys[0];
   if (!dk0?.name) return fallbackContent;
-  const resolved = resolveTbTargetEntity(sym.targetDevice, aliases);
-  const entityData = resolved ? liveValues[resolved.id] : undefined;
-  const labelPrefix = dk0.label ? `${dk0.label} ` : "";
-  const raw = entityData ? entityData[dk0.name] : undefined;
+
+  const slots = extractNumericSlotsFromText(fallbackContent);
+  if (slots.length > 0) {
+    const formatted = slots.map((_, idx) => {
+      const dk = sym.dataKeys[idx];
+      if (!dk?.name) return undefined;
+      const raw = readSlotRawValue(dk, sym, aliases, liveValues);
+      const th = evaluateThresholdRules(raw, dk.thresholds);
+      const bareDk: TbDataKey = { ...dk, prefix: "" };
+      return th.badgeText && raw !== undefined
+        ? th.badgeText
+        : formatTbDataKeyValue(raw, bareDk);
+    });
+    const baseReplaced = replaceNumericSlotsInTemplate(
+      fallbackContent,
+      formatted,
+      sym.dataKeys.length === 1 ? dk0.label : undefined,
+    );
+    if (sym.dataKeys.length > slots.length) {
+      const extraLines = sym.dataKeys.slice(slots.length).map((dk) => {
+        const raw = readSlotRawValue(dk, sym, aliases, liveValues);
+        const pfx = dk.label && dk.label !== dk.prefix ? `${dk.label} ` : "";
+        return `${pfx}${formatTbDataKeyValue(raw, dk)}`;
+      });
+      return [baseReplaced, ...extraLines].join("\n");
+    }
+    return baseReplaced;
+  }
+
+  const raw = readSlotRawValue(dk0, sym, aliases, liveValues);
+  const labelPrefix = dk0.label && dk0.label !== dk0.prefix ? `${dk0.label} ` : "";
   const th0 = evaluateThresholdRules(raw, dk0.thresholds);
   if (th0.badgeText && raw !== undefined) {
     return `${labelPrefix}${th0.badgeText}`;

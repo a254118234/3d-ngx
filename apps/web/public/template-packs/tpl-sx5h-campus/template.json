@@ -2,13 +2,15 @@
   "schemaVersion": "2.0.0",
   "meta": {
     "id": "tpl-sx5h-campus",
-    "name": "山西省第五人民医院 · 院区冷热源可视化模板",
+    "name": "山西省第五人民医院 · 全院区领导总览模板",
     "kind": "template",
     "readonly": true,
-    "revision": 1,
+    "revision": 2,
     "sourceTemplateId": null,
-    "description": "全院区建筑群与室外空调供回水管网三维可视化模板（shanxi_5th_hospital.glb），支持楼宇冷热供需监测与一键科技感转场进入冷热机柜组。",
-    "tags": []
+    "description": "医院院区经营与后勤保障总览三维母本（面向院领导只读管理视角：全院用能总览、功能区用能分布、近7日趋势、后勤保障态势、安全简报与重点楼宇巡视）。",
+    "tags": [],
+    "defaultViewProfile": "leader",
+    "audience": "hospital_leadership"
   },
   "interfaces": [
     {
@@ -103,16 +105,16 @@
         "modelUrl": "/models/shanxi_5th_hospital.glb",
         "camera": {
           "position": [
-            0.0,
-            28.0,
-            52.0
+            0,
+            28,
+            52
           ],
           "target": [
-            0.0,
-            1.0,
-            0.0
+            0,
+            1,
+            0
           ],
-          "fov": 45.0
+          "fov": 45
         },
         "spatialProxies": [],
         "overlays": [
@@ -121,12 +123,12 @@
             "entityId": "",
             "role": "inlet_meter",
             "telemetryKey": "active_power_kw",
-            "label": "冷热站总功率",
+            "label": "全院总供电负荷",
             "unit": "kW",
             "anchor": [
-              -2.0,
+              -2,
               3.5,
-              0.0
+              0
             ]
           }
         ]
@@ -136,122 +138,147 @@
   },
   "widgets": [
     {
-      "id": "w-hydronic-env",
-      "type": "hvac-hydronic-envelope-card",
-      "title": "水侧换热温差 ΔT 与板换压降包络",
+      "id": "w-campus-energy-kpi",
+      "type": "hospital-energy-overview-card",
+      "title": "全院用能总览",
       "slot": "left",
       "layout": {
         "x": 0,
         "y": 0,
-        "w": 6,
-        "h": 8,
-        "zIndex": 2
-      },
-      "dataSourceIds": [],
-      "roleBindings": [
-        "heat_pump_units"
-      ],
-      "props": {
-        "deltaTMin": 2.8,
-        "deltaTMax": 8.0,
-        "dpRange": [
-          40.0,
-          85.0
-        ]
-      }
-    },
-    {
-      "id": "w-antifreeze-guard",
-      "type": "hvac-antifreeze-guard-card",
-      "title": "板换冬季防冻裕度与乙二醇校核",
-      "slot": "left",
-      "layout": {
-        "x": 0,
-        "y": 8,
         "w": 6,
         "h": 7,
         "zIndex": 2
       },
       "dataSourceIds": [],
       "roleBindings": [
-        "heat_pump_units",
-        "env_sensor"
+        "inlet_meter"
       ],
       "props": {
-        "minMarginK": 5.0
+        "includeDescendants": true,
+        "footnote": "1号开闭所总表实测 · 无分项表区域不作估算"
       }
     },
     {
-      "id": "w-pump-power-kpi",
-      "type": "kpi-card",
-      "title": "一次循环水泵群总功率",
+      "id": "w-campus-zone-breakdown",
+      "type": "hospital-zone-breakdown-card",
+      "title": "功能区用能分布",
       "slot": "left",
       "layout": {
         "x": 0,
-        "y": 15,
+        "y": 7,
         "w": 6,
-        "h": 5,
+        "h": 7,
         "zIndex": 2
       },
       "dataSourceIds": [],
       "roleBindings": [
-        "circulation_pumps"
+        "inlet_meter",
+        "env_sensor"
       ],
       "props": {
-        "slot": "left",
-        "role": "circulation_pumps",
-        "metricKey": "pv_power_kw",
-        "aggregation": "sum",
-        "unit": "kW",
-        "precision": 1,
-        "accentColor": "#38bdf8"
+        "zones": [
+          {
+            "id": "inpatient-surg",
+            "label": "住院与手术区",
+            "sub": "10号住院 / 6号手术ICU / 3号住院",
+            "meterStatus": "UNMETERED",
+            "focusNode": "10号住院楼"
+          },
+          {
+            "id": "outpatient-tech",
+            "label": "门诊与医技区",
+            "sub": "9号门诊 / 11号医技 / 8号放射",
+            "meterStatus": "UNMETERED",
+            "focusNode": "9号门诊楼"
+          },
+          {
+            "id": "basement-plant",
+            "label": "地下冷热源中心",
+            "sub": "10号楼 B1 机房 · 34台主机水泵",
+            "meterStatus": "UNMETERED",
+            "targetDashboardId": ""
+          },
+          {
+            "id": "campus-inlet",
+            "label": "公共配电与气象",
+            "sub": "1号开闭所总进线 + 屋面气象站",
+            "meterStatus": "METERED_ROOT",
+            "focusNode": "10号住院楼"
+          }
+        ]
       }
     },
     {
-      "id": "w-hvac-overview",
-      "type": "hvac-cluster-overview",
-      "title": "风冷热泵群控水温与能效",
-      "slot": "right",
+      "id": "w-campus-energy-trend",
+      "type": "hospital-energy-trend-card",
+      "title": "近7日用能趋势",
+      "slot": "left",
       "layout": {
-        "x": 18,
-        "y": 0,
+        "x": 0,
+        "y": 14,
         "w": 6,
         "h": 6,
         "zIndex": 2
       },
       "dataSourceIds": [],
       "roleBindings": [
-        "heat_pump_units"
+        "inlet_meter"
       ],
       "props": {
-        "showModeBadge": true
+        "windowDays": 7,
+        "granularity": "day"
       }
     },
     {
-      "id": "w-alarm-ticker",
-      "type": "alarm-ticker-card",
-      "title": "水力流量与防冻保护告警",
+      "id": "w-campus-assurance-posture",
+      "type": "hospital-assurance-posture-card",
+      "title": "后勤保障态势",
       "slot": "right",
       "layout": {
         "x": 18,
-        "y": 6,
+        "y": 0,
         "w": 6,
         "h": 7,
         "zIndex": 2
       },
       "dataSourceIds": [],
       "roleBindings": [
+        "inlet_meter",
+        "env_sensor"
+      ],
+      "props": {
+        "totalDevicesExpected": 36,
+        "buildingProtectedCount": 20
+      }
+    },
+    {
+      "id": "w-campus-safety-brief",
+      "type": "hospital-safety-brief-card",
+      "title": "全院安全简报",
+      "slot": "right",
+      "layout": {
+        "x": 18,
+        "y": 7,
+        "w": 6,
+        "h": 6,
+        "zIndex": 2
+      },
+      "dataSourceIds": [],
+      "roleBindings": [
+        "inlet_meter",
+        "env_sensor",
         "heat_pump_units",
         "circulation_pumps"
       ],
       "props": {
-        "maxItems": 8
+        "maxItems": 4,
+        "readonly": true
       }
     },
     {
-      "id": "w-controlled-devices",
-      "type": "controlled-devices-card",
-      "title": "水系统与热泵远程联锁控台",
+      "id": "w-campus-key-patrol",
+      "type": "hospital-patrol-nav-card",
+      "title": "重点区域巡视",
       "slot": "right",
       "layout": {
         "x": 18,
@@ -261,12 +288,39 @@
         "zIndex": 2
       },
       "dataSourceIds": [],
-      "roleBindings": [
-        "heat_pump_units",
-        "circulation_pumps"
-      ],
+      "roleBindings": [],
       "props": {
-        "onlyControllable": true
+        "readonly": true,
+        "patrolTargets": [
+          {
+            "id": "p-b10",
+            "label": "10号住院主楼",
+            "tag": "9层·住院核心",
+            "action": "focus_bldg",
+            "nodeName": "10号住院楼"
+          },
+          {
+            "id": "p-b6",
+            "label": "6号洁净手术楼",
+            "tag": "层流手术·ICU",
+            "action": "focus_bldg",
+            "nodeName": "6号手术楼"
+          },
+          {
+            "id": "p-b9",
+            "label": "9号门急诊大楼",
+            "tag": "急诊·综合门诊",
+            "action": "focus_bldg",
+            "nodeName": "9号门诊楼"
+          },
+          {
+            "id": "p-plant",
+            "label": "B1 地下冷热源机房",
+            "tag": "34台设备·进入机房",
+            "action": "scene_jump",
+            "targetDashboardId": ""
+          }
+        ]
       }
     }
   ],

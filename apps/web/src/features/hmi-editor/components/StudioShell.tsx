@@ -10,13 +10,14 @@ import {
 } from "@idt/hmi-core/draft";
 import { EgPanelRightOpen as PanelRightOpen } from "@/icons/energy-glyph";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, useInRouterContext, useNavigate, useParams } from "react-router-dom";
+import { Link, useInRouterContext, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { readEngineSessionFallback } from "@/auth/AuthSession";
 import { customerScopePath } from "@/auth/access";
 import { readLastCustomerId, usableCustomerId } from "@/auth/customer-scope";
 import { EnergyGlyph } from "@/components/EnergyGlyph";
 import { routes, withBasePath } from "@/constants/routes";
+import { parseScreenTrail, serializeScreenTrail } from "@/utils/screenTrail";
 
 import { is2dCanvasDesignEnabled } from "../api/platform";
 import { useHmiBindingStore } from "../stores/binding.store";
@@ -167,15 +168,32 @@ function OptionalRouterNavigate() {
   return inRouter ? useNavigate() : null;
 }
 
+function useOptionalSearch(): string {
+  const inRouter = useInRouterContext();
+  const loc = inRouter ? useLocation() : null;
+  if (loc) return loc.search;
+  return typeof window !== "undefined" ? window.location.search : "";
+}
+
 function RuntimeFloatingHud() {
   const inRouter = useInRouterContext();
   const navigate = OptionalRouterNavigate();
+  const search = useOptionalSearch();
   const { hmiId } = useParams<{ hmiId?: string }>();
   const snap = getAuthSnapshot();
   const engineSess = readEngineSessionFallback();
   const effRole = snap.connected ? snap.role : engineSess.active ? engineSess.role : "tenant";
   const screenMeta = useHmiBindingStore((s) => s.screenMeta);
   const wsStatus = useHmiBindingStore((s) => s.wsStatus);
+
+  const trailSteps = parseScreenTrail(new URLSearchParams(search).get("trail"));
+  const prevStep = trailSteps.length > 0 ? trailSteps[trailSteps.length - 1] : null;
+  const prevTrailParam = serializeScreenTrail(trailSteps.slice(0, -1));
+  const prevTrailPath = prevStep
+    ? prevStep.kind === "2d"
+      ? `${routes.twinHmiRuntime(prevStep.id)}${prevTrailParam ? `?trail=${prevTrailParam}` : ""}`
+      : `${routes.runtime}?sceneId=${encodeURIComponent(prevStep.id)}${prevTrailParam ? `&trail=${prevTrailParam}` : ""}`
+    : null;
 
   const isTenant = effRole !== "customer";
   const targetCid =
@@ -202,7 +220,7 @@ function RuntimeFloatingHud() {
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-40 flex items-center justify-between px-4 py-3">
       <div className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-slate-700/85 bg-[#081120]/92 px-3.5 py-1.5 shadow-lg backdrop-blur">
-        <EnergyGlyph name="scada" size={16} className="text-sky-400" />
+        <EnergyGlyph name="scada" size={17} className="text-sky-400" />
         <strong className="max-w-[360px] truncate text-[12.5px] font-semibold text-slate-100">
           智慧能源管理平台 · {screenMeta.title || "数据分析可视化大屏"}
         </strong>
@@ -223,12 +241,22 @@ function RuntimeFloatingHud() {
       </div>
 
       <div className="pointer-events-auto flex items-center gap-2">
+        {prevStep && prevTrailPath && inRouter ? (
+          <Link
+            to={prevTrailPath}
+            className="inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-400/55 bg-[#07211d]/92 px-3.5 text-xs font-semibold text-emerald-200 no-underline shadow-lg backdrop-blur hover:border-emerald-300 hover:bg-emerald-500/25"
+            title={`返回上级：${prevStep.title}`}
+          >
+            <EnergyGlyph name="underground-plant" size={16} className="text-emerald-300" />
+            返回：{prevStep.title.replace(/^山西省第五人民医院\s*·\s*/, "")}
+          </Link>
+        ) : null}
         {isTenant && inRouter ? (
           <Link
             to={editPath}
             className="inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-full border border-sky-400/50 bg-[#0b182d]/92 px-3.5 text-xs font-medium text-sky-200 no-underline shadow-lg backdrop-blur hover:border-sky-300 hover:bg-sky-500/20"
           >
-            <EnergyGlyph name="scada-editor" size={14} className="text-sky-400" />
+            <EnergyGlyph name="scada-editor" size={16} className="text-sky-400" />
             设计
           </Link>
         ) : null}
@@ -238,7 +266,7 @@ function RuntimeFloatingHud() {
               to={backPath}
               className="inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-700/90 bg-[#081120]/92 px-3.5 text-xs font-medium text-slate-200 no-underline shadow-lg backdrop-blur hover:border-slate-500 hover:text-white"
             >
-              <EnergyGlyph name="dashboard-kpi" size={14} className="text-slate-300" />
+              <EnergyGlyph name="dashboard-kpi" size={16} className="text-slate-300" />
               返回
             </Link>
           ) : (

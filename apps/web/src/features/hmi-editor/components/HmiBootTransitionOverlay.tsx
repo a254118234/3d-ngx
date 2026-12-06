@@ -10,6 +10,8 @@ export function resolveCachedHmiScreenTitle(hmiId?: string): string {
     if (m?.[1]) targetId = decodeURIComponent(m[1]);
   }
   if (!targetId) return "二维工艺组态";
+  if (targetId === "hmi-sx5h-basement-2d") return "山西省第五人民医院 · 10号楼地下冷热源机房";
+  if (targetId === "hmi-tianjiao-heatpump-2d") return "天骄科技园 · 风冷热泵冷热机柜组";
   try {
     const raw = localStorage.getItem("3dvisual.hmiScreens.v1");
     if (!raw) return "二维工艺组态";
