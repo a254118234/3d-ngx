@@ -13,14 +13,10 @@ import {
   type SgueTextObject,
 } from "@idt/hmi-core/model";
 import {
-  EgLayers as Layers,
   EgPalette as Palette,
   EgPanelRightClose as PanelRightClose,
   EgTimeSeriesDatabase as Database,
-  EgUndo as RotateCcw,
   EgZap as Zap,
-  EgZoomIn as ZoomIn,
-  EgZoomOut as ZoomOut,
 } from "@/icons/energy-glyph";
 import { useEffect, useState } from "react";
 
@@ -95,7 +91,7 @@ const TAG_CN_MAP: Record<string, string> = {
 };
 
 function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
-  const { store, zoom, setZoom } = useStudio();
+  const { store } = useStudio();
 
   if (!object) {
     const devCount = store.project.objects.filter((o) => o.kind === "device").length;
@@ -106,34 +102,10 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
       <div className="space-y-3.5 pt-1 text-[12.5px] text-[#9fb5d1]">
         <div className={NGX_CARD_CLS}>
           <div className="mb-3 flex items-center justify-between">
-            <strong className="text-[13px] font-semibold text-[#eaf2fd]">画布比例</strong>
+            <strong className="text-[13px] font-semibold text-[#eaf2fd]">画布概览</strong>
             <span className="rounded bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-300">
               {store.project.canvas.width} × {store.project.canvas.height}
             </span>
-          </div>
-
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setZoom(Math.max(40, zoom - 10))}
-              className="inline-flex h-[34px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-[8px] border border-[#283d59] bg-[#0c1728] text-[12px] text-[#dce8f8] transition hover:border-sky-400/50 hover:bg-[#13243d]"
-            >
-              <ZoomOut size={16} /> 缩小
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoom(100)}
-              className="inline-flex h-[34px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-[8px] border border-sky-400/45 bg-sky-500/15 font-mono text-[12px] font-semibold text-sky-200 transition hover:bg-sky-500/25"
-            >
-              <RotateCcw size={15} /> {zoom}%
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoom(Math.min(180, zoom + 10))}
-              className="inline-flex h-[34px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-[8px] border border-[#283d59] bg-[#0c1728] text-[12px] text-[#dce8f8] transition hover:border-sky-400/50 hover:bg-[#13243d]"
-            >
-              <ZoomIn size={16} /> 放大
-            </button>
           </div>
 
           <div className="grid grid-cols-3 gap-2 rounded-[9px] border border-[#1f324b] bg-[#08111f] p-2.5 text-center">
@@ -150,44 +122,11 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
               <div className="mt-0.5 text-[11px] text-[#7c95b6]">组件</div>
             </div>
           </div>
-        </div>
 
-        {store.project.objects.length > 0 ? (
-          <div className={NGX_CARD_CLS}>
-            <div className="mb-2.5 flex items-center gap-1.5 text-[13px] font-semibold text-[#eaf2fd]">
-              <Layers size={16} className="text-sky-400" />
-              元素列表（{store.project.objects.length}）
-            </div>
-            <div className="sgue-scroll max-h-72 space-y-1 overflow-y-auto pr-0.5">
-              {store.project.objects
-                .filter((o) => o.kind !== "group")
-                .map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      store.setPrimary(item.id);
-                      store.select([item.id]);
-                    }}
-                    className="flex w-full cursor-pointer items-center justify-between rounded-[8px] border border-[#22354e] bg-[#0a1424] px-2.5 py-2 text-left transition hover:border-sky-400/55 hover:bg-[#12223a]"
-                  >
-                    <span className="truncate text-[12.5px] font-medium text-[#dce8f8]">
-                      {item.name || "未命名图元"}
-                    </span>
-                    <span className="ml-2 shrink-0 rounded bg-[#162740] px-1.5 py-0.5 text-[10.5px] text-[#8db0dc]">
-                      {item.kind === "pipe"
-                        ? "管线"
-                        : item.kind === "device"
-                          ? "设备"
-                          : item.kind === "text"
-                            ? "文本"
-                            : "组件"}
-                    </span>
-                  </button>
-                ))}
-            </div>
-          </div>
-        ) : null}
+          <p className="mt-2.5 text-[11.5px] leading-relaxed text-[#7f9bc0]">
+            按住 <kbd className="rounded border border-[#2c4363] bg-[#0c182a] px-1 py-0.5 font-mono text-[10.5px] text-sky-200">Ctrl/⌘</kbd> + 鼠标滚轮可围绕光标缩放画布，点击左侧「元素树」可精准聚焦到对应锚点。
+          </p>
+        </div>
       </div>
     );
   }
@@ -532,7 +471,11 @@ export function InspectorPanel({
     }
   }, [requestedTab]);
 
-  const tagCn = TAG_CN_MAP[target.tag] || target.tag;
+  const selectedObjects = store.selection
+    .map((id) => store.project.objects.find((o) => o.id === id))
+    .filter((o): o is SgueObject => Boolean(o));
+  const isMultiSelect = selectedObjects.length > 1;
+  const tagCn = isMultiSelect ? "多选" : TAG_CN_MAP[target.tag] || target.tag;
 
   return (
     <aside
@@ -552,7 +495,11 @@ export function InspectorPanel({
 
       <div className="inspector-heading -mt-9 sticky top-0 z-[2] mr-[44px] flex h-14 items-center gap-2.5 border-b border-sgue-line-2 bg-sgue-panel pt-3.5 pr-2 pb-3.5 pl-0">
         <strong className="truncate text-[16px] font-semibold text-white">
-          {target.object ? target.object.name || "选中元素" : "大屏配置"}
+          {isMultiSelect
+            ? `已选 ${selectedObjects.length} 个图元`
+            : target.object
+              ? target.object.name || "选中元素"
+              : "大屏配置"}
         </strong>
         <span className="ml-auto shrink-0 rounded-md border border-sky-400/30 bg-sky-500/15 px-2.5 py-1 text-[12px] font-semibold text-sky-200">
           {tagCn}
@@ -616,6 +563,7 @@ export function InspectorPanel({
       ) : (
         <ElementDataAndActionTabs
           object={target.object}
+          selectedObjects={selectedObjects}
           tab={activeTab}
           onOpenAliasModal={() => onOpenAliasModal?.()}
           onOpenSummaryModal={() => onOpenSummaryModal?.()}

@@ -60,7 +60,9 @@ interface HmiBindingState {
   liveValues: HmiLiveValueMap;
   wsStatus: "idle" | "connecting" | "open" | "closed";
   screenBooting: boolean;
+  focusPulse: { objectId: string; seq: number } | null;
   setScreenBooting: (booting: boolean) => void;
+  triggerFocusPulse: (objectId: string) => void;
   setBinding: (next: Partial<HmiBinding>) => void;
   setScreenMeta: (next: Partial<HmiScreenMeta>) => void;
   selectSite: (siteId: string, siteName: string) => void;
@@ -95,7 +97,10 @@ export const useHmiBindingStore = create<HmiBindingState>((set, get) => ({
   liveValues: {},
   wsStatus: "idle",
   screenBooting: false,
+  focusPulse: null,
   setScreenBooting: (screenBooting) => set({ screenBooting }),
+  triggerFocusPulse: (objectId) =>
+    set((state) => ({ focusPulse: { objectId, seq: (state.focusPulse?.seq ?? 0) + 1 } })),
   setBinding: (next) => set((state) => ({ binding: { ...state.binding, ...next } })),
   setScreenMeta: (next) => set((state) => ({ screenMeta: { ...state.screenMeta, ...next } })),
   selectSite: (siteId, siteName) =>

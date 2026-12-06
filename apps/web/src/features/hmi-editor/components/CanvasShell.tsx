@@ -7,7 +7,7 @@ import {
 } from "@idt/hmi-core/project-json";
 import { sguePreviewHeading, useSguePreviewFlag } from "@idt/hmi-core/preview";
 import { EgCloudUpload as UploadCloud, EgFolderOpen as FolderOpen } from "@/icons/energy-glyph";
-import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { useParams } from "react-router-dom";
 
 import { readLastCustomerId, usableCustomerId } from "@/auth/customer-scope";
@@ -19,12 +19,14 @@ import { saveHmiProject } from "../api/projects";
 import { useHmiBindingStore } from "../stores/binding.store";
 import { CanvasScene } from "./CanvasScene";
 import { applyImportedProject } from "./ExportMenu";
+import { HmiElementTreePanel } from "./HmiElementTreePanel";
 import { runSilentAutoMatchAfterImport } from "./lightweightBindingHelper";
 import { useStudio } from "./StudioContext";
 
 export interface CanvasShellProps {
   runtimeOnly?: boolean;
   designEnabled?: boolean;
+  onOpenSummaryModal?: () => void;
 }
 
 function EmptyCanvasLaunchpad({ runtimeOnly }: { runtimeOnly: boolean }) {
@@ -172,10 +174,112 @@ function EmptyCanvasLaunchpad({ runtimeOnly }: { runtimeOnly: boolean }) {
   );
 }
 
-export function CanvasShell({ runtimeOnly = false, designEnabled = false }: CanvasShellProps) {
-  const { store, zoom } = useStudio();
+export function CanvasShell({
+  runtimeOnly = false,
+  designEnabled = false,
+  onOpenSummaryModal,
+}: CanvasShellProps) {
+  const { store, zoom, setZoom, setInspectorOpen } = useStudio();
   const preview = useSguePreviewFlag();
+  const focusPulse = useHmiBindingStore((s) => s.focusPulse);
+  const triggerFocusPulse = useHmiBindingStore((s) => s.triggerFocusPulse);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const zoomRef = useRef<number>(zoom);
+  zoomRef.current = zoom;
+  const [treeOpen, setTreeOpen] = useState<boolean>(true);
   const isEmpty = store.project.objects.length === 0;
+
+  // 键盘配合鼠标滚轮（Ctrl/Cmd + 滚轮或触控板捏合）围绕光标锚点平滑缩放画布（50% ~ 250%）
+  useEffect(() => {
+    if (runtimeOnly) return;
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const onWheel = (ev: WheelEvent) => {
+      if (!(ev.ctrlKey || ev.metaKey)) return;
+      ev.preventDefault();
+      const prevZoom = zoomRef.current;
+      const step = ev.deltaY < 0 ? 15 : -15;
+      const nextZoom = Math.max(50, Math.min(250, prevZoom + step));
+      if (nextZoom === prevZoom) return;
+      const rect = vp.getBoundingClientRect();
+      const relX = ev.clientX - rect.left;
+      const relY = ev.clientY - rect.top;
+      const anchorRatioX = (vp.scrollLeft + relX) / Math.max(1, vp.scrollWidth);
+      const anchorRatioY = (vp.scrollTop + relY) / Math.max(1, vp.scrollHeight);
+      setZoom(nextZoom);
+      window.requestAnimationFrame(() => {
+        vp.scrollLeft = Math.max(0, anchorRatioX * vp.scrollWidth - relX);
+        vp.scrollTop = Math.max(0, anchorRatioY * vp.scrollHeight - relY);
+      });
+    };
+    vp.addEventListener("wheel", onWheel, { passive: false });
+    return () => vp.removeEventListener("wheel", onWheel);
+  }, [runtimeOnly, setZoom]);
+
+  // 精准 DOM 锚点聚焦：读取实际渲染的 [data-object-id] 包围盒（彻底消除不同分辨率/留白比例导致的失焦偏移），
+  // 若目标元素尺寸偏小且当前未放大，自动温和放大至 135% 后居中锁定
+  useEffect(() => {
+    if (!focusPulse || !viewportRef.current) return;
+    const targetObj = store.project.objects.find((o) => o.id === focusPulse.objectId);
+    if (!targetObj) return;
+    const vp = viewportRef.current;
+
+    const isTinyTarget =
+      targetObj.kind !== "pipe" && Math.max(targetObj.width, targetObj.height) <= 160;
+    const needZoomBoost = isTinyTarget && zoomRef.current < 135;
+    if (needZoomBoost) {
+      setZoom(135);
+    }
+
+    const scrollToExactAnchor = () => {
+      const vpRect = vp.getBoundingClientRect();
+      const escapedId =
+        typeof CSS !== "undefined" && typeof CSS.escape === "function"
+          ? CSS.escape(focusPulse.objectId)
+          : focusPulse.objectId.replace(/"/g, '\\"');
+      const domEl = vp.querySelector<SVGElement>(`[data-object-id="${escapedId}"]`);
+      if (domEl && vpRect.width > 0 && vpRect.height > 0) {
+        const elRect = domEl.getBoundingClientRect();
+        if (elRect.width > 0 || elRect.height > 0) {
+          const deltaX = elRect.left + elRect.width / 2 - (vpRect.left + vpRect.width / 2);
+          const deltaY = elRect.top + elRect.height / 2 - (vpRect.top + vpRect.height / 2);
+          const targetLeft = Math.max(0, vp.scrollLeft + deltaX);
+          const targetTop = Math.max(0, vp.scrollTop + deltaY);
+          if (typeof vp.scrollTo === "function") {
+            vp.scrollTo({ left: targetLeft, top: targetTop, behavior: "smooth" });
+          } else {
+            vp.scrollLeft = targetLeft;
+            vp.scrollTop = targetTop;
+          }
+          return;
+        }
+      }
+      const cw = Math.max(1, store.project.canvas.width);
+      const ch = Math.max(1, store.project.canvas.height);
+      const zoomBox = vp.querySelector<HTMLElement>(".canvas-zoom");
+      const boxW = zoomBox?.clientWidth || vp.scrollWidth;
+      const boxH = zoomBox?.clientHeight || vp.scrollHeight;
+      const cxRatio = (targetObj.x + Math.max(1, targetObj.width) / 2) / cw;
+      const cyRatio = (targetObj.y + Math.max(1, targetObj.height) / 2) / ch;
+      const targetLeft = Math.max(0, cxRatio * boxW - vp.clientWidth / 2);
+      const targetTop = Math.max(0, cyRatio * boxH - vp.clientHeight / 2);
+      if (typeof vp.scrollTo === "function") {
+        vp.scrollTo({ left: targetLeft, top: targetTop, behavior: "smooth" });
+      } else {
+        vp.scrollLeft = targetLeft;
+        vp.scrollTop = targetTop;
+      }
+    };
+
+    const rafId = window.requestAnimationFrame(() => {
+      if (needZoomBoost) {
+        window.requestAnimationFrame(scrollToExactAnchor);
+      } else {
+        scrollToExactAnchor();
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [focusPulse, store.project.objects, store.project.canvas.width, store.project.canvas.height, setZoom]);
 
   if (runtimeOnly) {
     return (
@@ -194,31 +298,61 @@ export function CanvasShell({ runtimeOnly = false, designEnabled = false }: Canv
     ? "运行预览中，点击绑定元素可触发控制与跳转"
     : designEnabled
       ? sguePreviewHeading(false)
-      : "点选画布元素即可在右侧绑定样式、数据与动作";
+      : "Ctrl/⌘ + 滚轮缩放画布 · 点击左侧元素树精准聚焦锚点";
+
+  const showLeftTree = !designEnabled && !preview && !isEmpty;
 
   return (
-    <div className="canvas-shell relative flex min-w-0 flex-1 flex-col overflow-hidden bg-sgue-canvas">
-      <div className="canvas-heading flex h-[39px] shrink-0 items-center justify-between gap-2 border-b border-sgue-line-6 bg-sgue-canvas-head px-[15px] text-xs">
-        <span className="flex items-center gap-2 text-sgue-fg">
-          <span className="canvas-dot block h-1.5 w-1.5 rounded-full bg-sgue-canvas-dot" />
-          {designEnabled ? "自由设计" : "组态画面"}
-        </span>
-        <small className="truncate text-[11.5px] leading-[normal] text-sgue-caption">
-          {headingSub}
-        </small>
-      </div>
-      <div
-        className={`canvas-viewport sgue-scroll relative flex-1 overflow-auto [background-image:radial-gradient(rgb(42,58,78)_0.8px,rgba(0,0,0,0)_0.8px)] [background-size:18px_18px] [background-repeat:repeat] ${
-          preview ? "p-[12px]" : "p-[22px]"
-        }`}
-      >
-        <div
-          className="canvas-zoom transition-[width,height] duration-[120ms]"
-          style={{ width: `${zoom}%`, height: `${zoom}%` }}
-        >
-          <CanvasScene runtimeOnly={false} designEnabled={designEnabled} />
+    <div className="canvas-shell relative flex min-w-0 flex-1 overflow-hidden bg-sgue-canvas">
+      {showLeftTree ? (
+        <HmiElementTreePanel
+          open={treeOpen}
+          onToggleOpen={setTreeOpen}
+          onOpenSummaryModal={onOpenSummaryModal}
+          onSelectAndLocate={(id) => {
+            store.select([id]);
+            store.setPrimary(id);
+            setInspectorOpen(true);
+            triggerFocusPulse(id);
+          }}
+        />
+      ) : null}
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="canvas-heading flex h-[39px] shrink-0 items-center justify-between gap-2 border-b border-sgue-line-6 bg-sgue-canvas-head px-[15px] text-xs">
+          <span className="flex items-center gap-2 text-sgue-fg">
+            <span className="canvas-dot block h-1.5 w-1.5 rounded-full bg-sgue-canvas-dot" />
+            {designEnabled ? "自由设计" : "组态画面"}
+          </span>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <small className="truncate text-[11.5px] leading-[normal] text-sgue-caption">
+              {headingSub}
+            </small>
+            {zoom !== 100 ? (
+              <button
+                type="button"
+                onClick={() => setZoom(100)}
+                title="点击复位为 100% 适应视口"
+                className="shrink-0 cursor-pointer rounded-md border border-sky-400/40 bg-sky-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sky-200 transition hover:bg-sky-500/25"
+              >
+                {zoom}% 复位
+              </button>
+            ) : null}
+          </div>
         </div>
-        {isEmpty && !preview && !designEnabled ? <EmptyCanvasLaunchpad runtimeOnly={false} /> : null}
+        <div
+          ref={viewportRef}
+          className={`canvas-viewport sgue-scroll relative flex-1 overflow-auto [background-image:radial-gradient(rgb(42,58,78)_0.8px,rgba(0,0,0,0)_0.8px)] [background-size:18px_18px] [background-repeat:repeat] ${
+            preview ? "p-[12px]" : "p-[22px]"
+          }`}
+        >
+          <div
+            className="canvas-zoom transition-[width,height] duration-[120ms]"
+            style={{ width: `${zoom}%`, height: `${zoom}%` }}
+          >
+            <CanvasScene runtimeOnly={false} designEnabled={designEnabled} />
+          </div>
+          {isEmpty && !preview && !designEnabled ? <EmptyCanvasLaunchpad runtimeOnly={false} /> : null}
+        </div>
       </div>
     </div>
   );

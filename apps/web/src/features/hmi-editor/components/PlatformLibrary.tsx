@@ -678,8 +678,21 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
             <button
               key={device.id}
               type="button"
+              draggable
+              onDragStart={(ev) => {
+                ev.dataTransfer.effectAllowed = "copyLink";
+                ev.dataTransfer.setData(
+                  "application/hmi-bind-device",
+                  JSON.stringify({
+                    id: device.id,
+                    name: device.name,
+                    label: device.label || device.name,
+                    entityType: "DEVICE",
+                  }),
+                );
+              }}
               className={ROW}
-              title={`${device.label || device.name}（${device.type}）`}
+              title={`${device.label || device.name}（${device.type}）· 拖到画布图元上松手即绑，点击则放置新图元`}
               onClick={() => placeDevice(device)}
             >
               <EnergyGlyph name={resolveEquipmentGlyphName(`${device.type} ${device.label} ${device.name}`)} size={18} className="shrink-0 text-[#38bdf8]" />
@@ -687,7 +700,7 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
                 <span className="block truncate text-[#e0e9f4]">{device.label || device.name}</span>
                 <span className="block truncate text-[11px] text-sgue-small">{device.type}</span>
               </span>
-              <span className="shrink-0 text-[11px] text-sgue-primary">放置</span>
+              <span className="shrink-0 text-[11px] text-sgue-primary">拖绑</span>
             </button>
           ))}
         </div>

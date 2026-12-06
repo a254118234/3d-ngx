@@ -41,6 +41,7 @@ import { AnimationEffectGroup } from "./AnimationLayer";
 import { applyImportedProject } from "./ExportMenu";
 import { dispatchHmiElementInteraction } from "./HmiRuntimeActionHost";
 import {
+  applyGroupQuickBind,
   classifyHmiObjectRole,
   findConnectedDeviceIdsForPipe,
   findUnderlyingDeviceIdForAnimation,
@@ -484,7 +485,26 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
   const busAuth = useStudioBusStore((s) => s.auth as AuthHeadersConfig);
   const entityAliases = useHmiBindingStore((s) => s.entityAliases);
   const symbolBindings = useHmiBindingStore((s) => s.symbolBindings);
+  const focusPulse = useHmiBindingStore((s) => s.focusPulse);
   const liveValues = useHmiLiveTelemetry();
+  const [bindingMarquee, setBindingMarquee] = useState<{
+    startX: number;
+    startY: number;
+    curX: number;
+    curY: number;
+  } | null>(null);
+  const [dragBindHoverId, setDragBindHoverId] = useState<string | null>(null);
+  const [activePulseKey, setActivePulseKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!focusPulse) return;
+    const key = `${focusPulse.objectId}:${focusPulse.seq}`;
+    setActivePulseKey(key);
+    const timer = window.setTimeout(() => {
+      setActivePulseKey((cur) => (cur === key ? null : cur));
+    }, 2200);
+    return () => window.clearTimeout(timer);
+  }, [focusPulse]);
 
   // 派生每台已绑定工艺设备图元的运行态布尔值，供相连管线与上方叠加动画零配置联动
   const deviceRunningByCanvasId = useMemo(() => {
@@ -1260,8 +1280,8 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
             )
           : null}
 
-        {showSelection && selectTool ? (
-          <path className="pipe-selection-outline" d={d} pointerEvents="none" />
+        {canMutateGeometry && showSelection && selectTool ? (
+          <path className="pipe-selection-outline" d={d} fill="none" pointerEvents="none" />
         ) : null}
       </g>
     );
@@ -1318,6 +1338,49 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
   };
 
   const handleCanvasDrop = async (event: DragEvent<SVGSVGElement>) => {
+    setDragBindHoverId(null);
+    // 0) 支持从左侧「现场设备」列表直接拖到画布任意图元上松手即绑！
+    if (!isInteractiveRuntime && event.dataTransfer.types.includes("application/hmi-bind-device")) {
+      event.preventDefault();
+      const raw = event.dataTransfer.getData("application/hmi-bind-device");
+      if (!raw) return;
+      let dragged: { id?: string; name?: string; label?: string; entityType?: "DEVICE" | "ASSET" };
+      try {
+        dragged = JSON.parse(raw) as typeof dragged;
+      } catch {
+        return;
+      }
+      if (!dragged.id) return;
+      const hitId = resolveHitObjectId(event.target, store.project.objects, true, symbolBindings);
+      if (!hitId) {
+        setStatusMessage("请把现场设备拖到画布上的具体设备、标签、角标或管线上松手");
+        return;
+      }
+      const hitObj = store.project.objects.find((o) => o.id === hitId);
+      if (!hitObj) return;
+      const state = useHmiBindingStore.getState();
+      const res = applyGroupQuickBind(
+        [hitObj],
+        {
+          id: dragged.id,
+          label: dragged.label || dragged.name || "现场设备",
+          entityType: dragged.entityType ?? "DEVICE",
+        },
+        state.entityAliases,
+        state.symbolBindings,
+      );
+      if (res.boundCount > 0) {
+        state.setBindingDocument({
+          schemaVersion: "tb-scada/1.0",
+          entityAliases: res.aliases,
+          symbolBindings: res.symbols,
+        });
+        store.select([hitObj.id]);
+        store.setPrimary(hitObj.id);
+        setStatusMessage(res.summary);
+      }
+      return;
+    }
     // 1) 支持直接把 .json 组态工程文件拖进画布完成渲染！
     if (!isInteractiveRuntime && event.dataTransfer.files?.length > 0) {
       const file = event.dataTransfer.files[0];
@@ -1478,9 +1541,20 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
               symbolBindings,
             );
             if (hitId) {
-              store.select([hitId]);
-              store.setPrimary(hitId);
+              if (event.shiftKey) {
+                const cur = store.selection;
+                const next = cur.includes(hitId) ? cur.filter((id) => id !== hitId) : [...cur, hitId];
+                store.select(next);
+                store.setPrimary(next[next.length - 1] ?? null);
+              } else {
+                store.select([hitId]);
+                store.setPrimary(hitId);
+              }
             } else {
+              const pt = readCanvasPoint(event);
+              if (pt) {
+                setBindingMarquee({ startX: pt.x, startY: pt.y, curX: pt.x, curY: pt.y });
+              }
               store.clearSelection();
               store.setPrimary(null);
             }
@@ -1494,11 +1568,40 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
           editing.onPointerDown(event);
         }}
         onPointerMove={(event) => {
-          if (!canMutateGeometry) return;
+          if (!canMutateGeometry) {
+            if (bindingMarquee) {
+              const pt = readCanvasPoint(event);
+              if (pt) setBindingMarquee((prev) => (prev ? { ...prev, curX: pt.x, curY: pt.y } : null));
+            }
+            return;
+          }
           editing.onPointerMove(event);
         }}
         onPointerUp={(event) => {
-          if (!canMutateGeometry) return;
+          if (!canMutateGeometry) {
+            if (bindingMarquee) {
+              const minX = Math.min(bindingMarquee.startX, bindingMarquee.curX);
+              const maxX = Math.max(bindingMarquee.startX, bindingMarquee.curX);
+              const minY = Math.min(bindingMarquee.startY, bindingMarquee.curY);
+              const maxY = Math.max(bindingMarquee.startY, bindingMarquee.curY);
+              setBindingMarquee(null);
+              if (maxX - minX >= 8 || maxY - minY >= 8) {
+                const hits = store.project.objects.filter((obj) => {
+                  if (obj.hidden || obj.kind === "group") return false;
+                  if (classifyHmiObjectRole(obj) === "decorative") return false;
+                  const oMaxX = obj.x + Math.max(1, obj.width);
+                  const oMaxY = obj.y + Math.max(1, obj.height);
+                  return obj.x <= maxX && oMaxX >= minX && obj.y <= maxY && oMaxY >= minY;
+                });
+                if (hits.length > 0) {
+                  const hitIds = hits.map((o) => o.id);
+                  store.select(hitIds);
+                  store.setPrimary(hitIds[0] ?? null);
+                }
+              }
+            }
+            return;
+          }
           editing.onPointerUp(event);
           if (!liquidArmed || event.button !== 0 || liquidCountedRef.current) return;
           const point = readCanvasPoint(event);
@@ -1534,6 +1637,13 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
           editing.onDoubleClick(event);
         }}
         onDragOver={(event) => {
+          if (!isInteractiveRuntime && event.dataTransfer.types.includes("application/hmi-bind-device")) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "link";
+            const hitId = resolveHitObjectId(event.target, store.project.objects, true, symbolBindings);
+            if (hitId !== dragBindHoverId) setDragBindHoverId(hitId);
+            return;
+          }
           if (!isInteractiveRuntime && event.dataTransfer.types.includes("Files")) {
             event.preventDefault();
             event.dataTransfer.dropEffect = "copy";
@@ -1543,6 +1653,9 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
             event.preventDefault();
             event.dataTransfer.dropEffect = "copy";
           }
+        }}
+        onDragLeave={() => {
+          if (dragBindHoverId) setDragBindHoverId(null);
         }}
         onDrop={(event) => void handleCanvasDrop(event)}
       >
@@ -1620,6 +1733,152 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
             pointerEvents="none"
           />
         ) : null}
+
+        {!canMutateGeometry && bindingMarquee ? (
+          <rect
+            x={Math.min(bindingMarquee.startX, bindingMarquee.curX)}
+            y={Math.min(bindingMarquee.startY, bindingMarquee.curY)}
+            width={Math.abs(bindingMarquee.curX - bindingMarquee.startX)}
+            height={Math.abs(bindingMarquee.curY - bindingMarquee.startY)}
+            rx={6}
+            fill="rgba(56, 189, 248, 0.14)"
+            stroke="#38bdf8"
+            strokeWidth={1.5}
+            strokeDasharray="6 4"
+            pointerEvents="none"
+          />
+        ) : null}
+
+        {dragBindHoverId
+          ? (() => {
+              const hoverObj = store.project.objects.find((o) => o.id === dragBindHoverId);
+              if (!hoverObj) return null;
+              if (hoverObj.kind === "pipe") {
+                const pipeD = pipeObjectPathD(hoverObj, anchorableDevices);
+                if (!pipeD) return null;
+                return (
+                  <path
+                    d={pipeD}
+                    fill="none"
+                    stroke="#38bdf8"
+                    strokeOpacity={0.55}
+                    strokeWidth={Math.max(16, (hoverObj.style.width || 8) + 12)}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="animate-pulse"
+                    pointerEvents="none"
+                  />
+                );
+              }
+              return (
+                <rect
+                  x={hoverObj.x - 5}
+                  y={hoverObj.y - 5}
+                  width={Math.max(12, hoverObj.width) + 10}
+                  height={Math.max(12, hoverObj.height) + 10}
+                  rx={8}
+                  fill="rgba(14, 165, 233, 0.16)"
+                  stroke="#38bdf8"
+                  strokeWidth={2.5}
+                  className="animate-pulse"
+                  pointerEvents="none"
+                />
+              );
+            })()
+          : null}
+
+        {/* 绑定态醒目动态选中框（流动蚂蚁线 + 四角高亮角标 / 管线沿路径发光蚂蚁线）与聚焦定位雷达脉冲 */}
+        {!isInteractiveRuntime && !canMutateGeometry
+          ? store.selection.map((selId) => {
+              const selObj = store.project.objects.find((o) => o.id === selId);
+              if (!selObj || selObj.hidden || selObj.kind === "group") return null;
+              const isPulsing = activePulseKey?.startsWith(`${selObj.id}:`);
+
+              if (selObj.kind === "pipe") {
+                const pipeD = pipeObjectPathD(selObj, anchorableDevices);
+                if (!pipeD) return null;
+                const baseW = Math.max(6, selObj.style.width || 8);
+                return (
+                  <g key={`sel-fx-${selObj.id}`} pointerEvents="none">
+                    {isPulsing ? (
+                      <path
+                        key={activePulseKey}
+                        d={pipeD}
+                        fill="none"
+                        stroke="#38bdf8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="hmi-pipe-focus-pulse"
+                      />
+                    ) : null}
+                    <path
+                      d={pipeD}
+                      fill="none"
+                      stroke="#38bdf8"
+                      strokeOpacity={0.38}
+                      strokeWidth={baseW + 10}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d={pipeD}
+                      fill="none"
+                      stroke="#e0f2fe"
+                      strokeWidth={Math.max(3, Math.min(5, baseW * 0.45))}
+                      strokeDasharray="10 6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="hmi-selection-march"
+                    />
+                  </g>
+                );
+              }
+
+              const pad = 6;
+              const rx = selObj.x - pad;
+              const ry = selObj.y - pad;
+              const rw = Math.max(20, selObj.width) + pad * 2;
+              const rh = Math.max(20, selObj.height) + pad * 2;
+              const arm = Math.min(14, Math.max(8, Math.min(rw, rh) * 0.25));
+              return (
+                <g key={`sel-fx-${selObj.id}`} pointerEvents="none">
+                  {isPulsing ? (
+                    <rect
+                      key={activePulseKey}
+                      x={rx - 7}
+                      y={ry - 7}
+                      width={rw + 14}
+                      height={rh + 14}
+                      rx={12}
+                      fill="rgba(56, 189, 248, 0.14)"
+                      stroke="#38bdf8"
+                      className="hmi-focus-sonar-ring"
+                    />
+                  ) : null}
+                  <rect
+                    x={rx}
+                    y={ry}
+                    width={rw}
+                    height={rh}
+                    rx={8}
+                    fill="rgba(56, 189, 248, 0.08)"
+                    stroke="#38bdf8"
+                    strokeWidth={2.4}
+                    strokeDasharray="9 5"
+                    className="hmi-selection-march"
+                  />
+                  <path
+                    d={`M${rx} ${ry + arm} V${ry} H${rx + arm} M${rx + rw - arm} ${ry} H${rx + rw} V${ry + arm} M${rx + rw} ${ry + rh - arm} V${ry + rh} H${rx + rw - arm} M${rx + arm} ${ry + rh} H${rx} V${ry + rh - arm}`}
+                    fill="none"
+                    stroke="#bae6fd"
+                    strokeWidth={3}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </g>
+              );
+            })
+          : null}
 
         {canMutateGeometry && selectTool && solo?.kind === "pipe" ? renderPipeNodes(solo) : null}
       </svg>

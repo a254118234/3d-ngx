@@ -320,29 +320,19 @@ export function TopBar({
             <button
               type="button"
               className={TOP_ACTION}
-              onClick={onOpenHealthModal}
-              title="一键联调体检（检查未绑项、离线点位与跳转异常）"
+              onClick={onOpenSummaryModal || onOpenHealthModal}
+              title="打开绑定总表与联调体检（批量核对、查看异常并点击定位）"
             >
-              <EnergyGlyph name="asset-health" size={18} className="text-emerald-400" />
-              体检
+              <EnergyGlyph name="audit-trail" size={18} className="text-sky-400" />
+              总表体检
+              <span className="rounded-full bg-sky-500/20 px-1.5 py-0.2 text-[11px] font-semibold text-sky-300">
+                {boundCount}
+              </span>
               <span
                 className={`inline-block h-2 w-2 rounded-full ${
                   pendingPrimaryCount > 0 ? "bg-amber-400" : "bg-emerald-400"
                 }`}
               />
-            </button>
-
-            <button
-              type="button"
-              className={TOP_ACTION}
-              onClick={onOpenSummaryModal}
-              title="打开绑定总表批量核对"
-            >
-              <EnergyGlyph name="audit-trail" size={18} className="text-sky-400" />
-              总表
-              <span className="rounded-full bg-sky-500/20 px-1.5 py-0.2 text-[11px] font-semibold text-sky-300">
-                {boundCount}
-              </span>
             </button>
 
             <button
@@ -406,29 +396,19 @@ export function TopBar({
             <button
               type="button"
               className={TOP_ACTION}
-              onClick={onOpenHealthModal}
-              title="一键联调体检（检查未绑项、离线点位与跳转异常）"
+              onClick={onOpenSummaryModal || onOpenHealthModal}
+              title="打开绑定总表与联调体检（批量核对、查看异常并点击定位）"
             >
-              <EnergyGlyph name="asset-health" size={18} className="text-emerald-400" />
-              体检
+              <EnergyGlyph name="audit-trail" size={18} className="text-sky-400" />
+              总表体检
+              <span className="rounded-full bg-sky-500/20 px-1.5 py-0.2 text-[11px] font-semibold text-sky-300">
+                {boundCount}
+              </span>
               <span
                 className={`inline-block h-2 w-2 rounded-full ${
                   pendingPrimaryCount > 0 ? "bg-amber-400" : "bg-emerald-400"
                 }`}
               />
-            </button>
-
-            <button
-              type="button"
-              className={TOP_ACTION}
-              onClick={onOpenSummaryModal}
-              title="打开绑定总表批量核对"
-            >
-              <EnergyGlyph name="audit-trail" size={18} className="text-sky-400" />
-              总表
-              <span className="rounded-full bg-sky-500/20 px-1.5 py-0.2 text-[11px] font-semibold text-sky-300">
-                {boundCount}
-              </span>
             </button>
 
             <button
