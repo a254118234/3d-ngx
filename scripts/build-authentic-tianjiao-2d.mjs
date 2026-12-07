@@ -439,14 +439,16 @@ const CHILLERS = [
   { id: "tj-hp-04", uuid: "f3fb16a0-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 4#", temp: "7.3", load: "76.4" },
   { id: "tj-hp-05", uuid: "f413a7b0-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 5#", temp: "7.2", load: "77.8" },
   { id: "tj-hp-06", uuid: "f42e5ba0-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 6#", temp: "7.1", load: "81.0" },
-  { id: "tj-hp-07", uuid: "f446c5a0-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 7#", temp: "7.3", load: "75.6" },
-  { id: "tj-hp-08", uuid: "f45d81f0-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 8#", temp: "7.4", load: "74.2" },
-  { id: "tj-hp-09", uuid: "f476af40-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 9#", temp: "7.2", load: "78.5" },
+  { id: "tj-hp-07", uuid: "f446c5a0-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 7#", temp: "7.3", load: "75.6", presetState: "running" },
+  { id: "tj-hp-08", uuid: "f45d81f0-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 8#", temp: "14.8", load: "0.0", presetState: "fault" },
+  { id: "tj-hp-09", uuid: "f476af40-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 9#", temp: "15.6", load: "0.0", presetState: "stopped" },
 ];
 
 CHILLERS.forEach((ch, idx) => {
   const x = 468 + idx * 156;
   const y = 248;
+  const isFaultUnit = ch.presetState === "fault";
+  const isStoppedUnit = ch.presetState === "stopped";
   devices.push(
     makeProcessDevice({
       id: ch.id,
@@ -458,7 +460,7 @@ CHILLERS.forEach((ch, idx) => {
       h: 108,
     }),
   );
-  // 原版 2d-ngx 四叶风机旋转动画，叠放在风冷热泵冷凝风机位，停机自动停转
+  // 原版 2d-ngx 四叶风机旋转动画：1#~7# 冰青全速旋转、8# 绯红低速反转卡滞警示、9# 石板灰停机低速静止基线
   effects.push(
     makeEffect({
       id: `effect-179653500000${idx}-fan0${idx + 1}`,
@@ -467,8 +469,8 @@ CHILLERS.forEach((ch, idx) => {
       y: y + 18,
       w: 36,
       h: 36,
-      color: "#38bdf8",
-      speed: 1.4,
+      color: isFaultUnit ? "#ef4444" : isStoppedUnit ? "#64748b" : "#38bdf8",
+      speed: isFaultUnit ? 0.24 : isStoppedUnit ? 0.1 : 1.4,
     }),
   );
   // 右上角原生 2d-ngx 故障告警角标（配置「故障时显示」条件显隐：大屏正常态自动隐藏，编辑态半透明防丢）
@@ -504,14 +506,18 @@ CHILLERS.forEach((ch, idx) => {
       h: 38,
       uiPatch: {
         kind: "label",
-        text: `${idx + 1}# ${ch.temp} ℃ | ${ch.load}%`,
+        text: isFaultUnit
+          ? `${idx + 1}# 故障 TH702 | ${ch.temp} ℃`
+          : isStoppedUnit
+            ? `${idx + 1}# 停机冷备 | ${ch.load}%`
+            : `${idx + 1}# ${ch.temp} ℃ | ${ch.load}%`,
         fontSize: 13,
         fontWeight: 700,
-        fill: "#081523",
-        stroke: "#28b8ff",
-        strokeWidth: 1,
+        fill: isFaultUnit ? "#3b0a10" : isStoppedUnit ? "#0f172a" : "#081523",
+        stroke: isFaultUnit ? "#ef4444" : isStoppedUnit ? "#64748b" : "#28b8ff",
+        strokeWidth: isFaultUnit ? 1.5 : 1,
         radius: 5,
-        textColor: "#dff8ff",
+        textColor: isFaultUnit ? "#fecaca" : isStoppedUnit ? "#94a3b8" : "#dff8ff",
       },
     }),
   );
@@ -755,6 +761,7 @@ function bindProcessDev(canvasId, uuid, label, primaryMetric) {
     behavior: {
       runningState: { action: "GET_TIME_SERIES", getTimeSeries: { key: "running" } },
       warningState: { action: "GET_TIME_SERIES", getTimeSeries: { key: "alarm_active" }, operator: "gte", compareValue: 1 },
+      criticalState: { action: "GET_TIME_SERIES", getTimeSeries: { key: "sys_fault_level" }, operator: "gte", compareValue: 2 },
     },
     interactions: {
       onClick: { type: "OPEN_DEVICE_DRAWER" },

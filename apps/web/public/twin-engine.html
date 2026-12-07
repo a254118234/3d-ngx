@@ -1264,55 +1264,89 @@
       transform: translateX(2px);
     }
 
-    /* Capability-Driven Bottom Slide-Up Device Control Drawer */
+    /* Docked Full-Height Right-Side Runtime Device Inspector (ngx-inspector-ui-standard) */
     #deviceDrawer {
-      position: absolute;
-      left: 312px;
-      right: 312px;
-      bottom: 14px;
-      z-index: 20;
-      background: rgba(11, 18, 34, 0.95);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(56, 189, 248, 0.55);
-      border-radius: 12px;
-      padding: 14px 18px;
-      box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.65);
-      transform: translateY(125%);
+      position: fixed;
+      top: 50px;
+      right: 0;
+      bottom: 0;
+      width: min(88vw, 424px);
+      z-index: 44;
+      background: #0c1626;
+      border-left: 1px solid #253b59;
+      border-radius: 0;
+      padding: 0 16px 26px;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      box-shadow: -20px 0 48px rgba(2, 6, 23, 0.76);
+      transform: translateX(105%);
       opacity: 0;
       pointer-events: none;
-      transition: transform 0.25s ease, opacity 0.25s ease;
+      user-select: text;
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
     }
     #deviceDrawer.open {
-      transform: translateY(0);
+      transform: translateX(0);
       opacity: 1;
       pointer-events: auto;
     }
     .drawer-header {
+      position: sticky;
+      top: 0;
+      z-index: 8;
+      background: #0c1626;
+      border-bottom: 1px solid #1f324d;
+      padding: 12px 0 10px;
+      margin-bottom: 14px;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      gap: 10px;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
     }
     .drawer-metrics {
-      display: flex;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
-      max-height: 118px;
+      max-height: 232px;
       overflow-y: auto;
+      padding-right: 2px;
     }
     .drawer-chip {
-      background: #0f172a;
-      border: 1px solid #1e293b;
-      border-radius: 6px;
-      padding: 6px 10px;
-      min-width: 108px;
+      background: #0e1a2c;
+      border: 1px solid #1f3249;
+      border-radius: 9px;
+      padding: 8px 11px;
+      min-width: 0;
     }
-    .drawer-chip .lbl { font-size: 11px; color: #94a3b8; }
-    .drawer-chip .val { font-size: 15px; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+    .drawer-chip .lbl { font-size: 11.5px; color: #9fb5d1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .drawer-chip .val { font-size: 14.5px; font-weight: 700; color: #f8fafc; margin-top: 3px; font-variant-numeric: tabular-nums; }
     .drawer-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+    #deviceDrawer input:not([type="range"]):not([type="checkbox"]) {
+      height: 38px;
+      min-height: 38px;
+      width: 100%;
+      border-radius: 9px;
+      border: 1px solid #283d59;
+      background: linear-gradient(180deg, #0e1a2c 0%, #0a1322 100%);
+      padding: 0 11px;
+      font-size: 13px;
+      color: #e6f0fc;
+      box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.45);
+      outline: none;
+    }
+    #deviceDrawer input:not([type="range"]):not([type="checkbox"]):focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22);
+    }
+    .ngx-tune-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px; }
+    .ngx-tune-kpi { border-radius: 8px; border: 1px solid #223752; background: #0b1525; padding: 7px 9px; }
+    .ngx-tune-kpi .k-lbl { font-size: 11px; color: #86a0c2; }
+    .ngx-tune-kpi .k-val { margin-top: 2px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .ngx-tune-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+    .ngx-tune-step-btn { height: 34px; border-radius: 8px; border: 1px solid #283d59; background: #0d1829; color: #cbd9ec; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .ngx-tune-step-btn:hover { border-color: rgba(56, 189, 248, 0.65); background: #13243c; color: #ffffff; }
 
     /* Unified Dual-Track AI Studio Drawer */
     #studioRightCol {
@@ -12062,10 +12096,6 @@
     <select id="dashboardSelect" class="tenant-only" title="切换大屏实例"></select>
     <button id="btnPortalWarp" style="background:linear-gradient(90deg,#0284c7,#0d9488);border-color:#38bdf8;font-weight:600;"><svg class="eg-ico" style="width:17px;height:17px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-underground-plant"></use></svg> 机房</button>
     <button id="btnCompanion2d" style="display:none;background:rgba(14,165,233,0.18);border-color:rgba(56,189,248,0.58);color:#bae6fd;font-weight:600;" title="平级切换至当前机房配套二维工艺流程图"><svg class="eg-ico" style="width:17px;height:17px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-scada"></use></svg> 工艺组态</button>
-    <div id="viewProfileSwitchWrap" style="display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:8px;background:rgba(11,21,38,0.92);border:1px solid rgba(56,189,248,0.35);">
-      <button type="button" data-vp-mode="leader" style="padding:3px 9px;font-size:11.5px;border-radius:6px;border:0;background:transparent;color:#94a3b8;font-weight:600;">领导总览</button>
-      <button type="button" data-vp-mode="duty" style="padding:3px 9px;font-size:11.5px;border-radius:6px;border:0;background:transparent;color:#94a3b8;font-weight:600;">值班监控</button>
-    </div>
     <span class="hdr-spacer" aria-hidden="true"></span>
     <div class="geo-wx-wrap" id="geoWeatherWrap">
       <button type="button" id="btnGeoWeather" style="background:rgba(15,23,42,0.92);border-color:rgba(56,189,248,0.48);color:#e0f2fe;font-size:11.5px;" title="基于场站经纬度实时解算天文日照时段与13种气象环境"><svg class="eg-ico" style="width:17px;height:17px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-solar-noon"></use></svg> 晴 ▾</button>
@@ -12085,6 +12115,7 @@
       <button type="button" class="top-more-btn" id="btnTopMore" title="更多管理、微件库与机组手册" style="display:inline-flex;align-items:center;gap:4px;"><svg class="eg-ico" style="width:17px;height:17px;" viewBox="1 1 22 22"><use href="#eg-dropdown"></use></svg> 更多</button>
       <div class="top-more-menu" id="topMoreMenu">
         <button type="button" class="top-more-item tenant-only" id="btnToggleWidgetLib"><svg class="eg-ico" style="width:17px;height:17px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-kpi-card"></use></svg> 微件库 (<span id="widgetLibCount">0</span>)</button>
+        <button type="button" class="top-more-item" id="btnToggleReadonlyLock" style="display:none;" title="现场投屏汇报防误触开关：临时隐藏远程启停与参数微调入口"><svg class="eg-ico" style="width:17px;height:17px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-hospital-campus"></use></svg> <span id="lblToggleReadonlyLock">开启只读汇报锁</span></button>
         <button type="button" class="top-more-item" id="btnOpenManual"><svg class="eg-ico" style="width:17px;height:17px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-energy-report"></use></svg> 运行手册</button>
         <button type="button" class="top-more-item tenant-only" id="btnClone" style="display:none;"><svg class="eg-ico" style="width:17px;height:17px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-neural-network"></use></svg> 派生实例</button>
         <button type="button" class="top-more-item tenant-only" id="btnSetDefaultDash"><svg class="eg-ico" style="width:17px;height:17px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-energy-platform"></use></svg> 设为默认</button>
@@ -12214,12 +12245,10 @@
         <div id="plantBottomDock">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span style="font-size:11px;font-weight:700;color:#7dd3fc;"><svg class="eg-ico" style="width:16px;height:16px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-plc"></use></svg> 设备控制</span>
-              <span id="dockSelDevLabel" style="font-size:11.5px;color:#cbd5e1;">未选设备</span>
-              <button type="button" id="btnDockStart" class="btn-green" style="padding:3px 10px;font-size:11px;font-weight:700;">▶ 启动</button>
-              <button type="button" id="btnDockStop" class="btn-red" style="padding:3px 10px;font-size:11px;font-weight:700;">■ 停止</button>
+              <span style="font-size:11.5px;font-weight:700;color:#7dd3fc;display:inline-flex;align-items:center;gap:5px;"><svg class="eg-ico" style="width:16px;height:16px;flex-shrink:0;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-plc"></use></svg> 机房工况总览</span>
+              <span id="dockSelDevLabel" style="font-size:11.5px;color:#9fb5d1;">点击设备在右侧检查器查看参数与受控操作</span>
             </div>
-            <button type="button" id="btnTogglePlantDock" style="padding:2px 8px;font-size:10.5px;background:#1e293b;color:#94a3b8;">▾ 收起控台</button>
+            <button type="button" id="btnTogglePlantDock" style="padding:2px 8px;font-size:10.5px;background:#1e293b;color:#94a3b8;">▾ 收起总览</button>
           </div>
           <div class="dock-body" style="display:flex;flex-direction:column;gap:6px;">
             <div class="vp-pill-bar visible" id="equipStatusFilterBar" style="justify-content:flex-start;background:rgba(15,23,42,0.65);"></div>
@@ -12281,25 +12310,42 @@
         </div>
       </div>
 
-      <!-- Capability & TechSpec Driven Control Drawer (Zero Hardcoded Controls!) -->
-      <div id="deviceDrawer">
+      <!-- Docked Right-Side Runtime Device Inspector (ngx-inspector-ui-standard + Five-Guardrail Micro-Tuning) -->
+      <div id="deviceDrawer" data-testid="twin-runtime-device-inspector" data-allow-text-select="true">
         <div class="drawer-header">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <strong id="drawerDevName" style="font-size:15px;color:#38bdf8;display:inline-flex;align-items:center;gap:6px;"><svg class="eg-ico" style="width:19px;height:19px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-centrifugal-chiller"></use></svg> 设备控制</strong>
-            <span id="drawerModelSpec" style="font-size:11.5px;color:#94a3b8;"></span>
-            <span id="drawerStatusPill" class="badge" style="color:#4ade80;border-color:#16a34a;">● 运行中</span>
-            <span id="drawerCapBadge" class="badge" style="font-size:10px;">能力驱动</span>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div style="min-width:0;flex:1;">
+              <strong id="drawerDevName" style="font-size:15px;color:#ffffff;display:flex;align-items:center;gap:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><svg class="eg-ico" style="width:19px;height:19px;flex-shrink:0;color:#38bdf8;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-centrifugal-chiller"></use></svg> 设备检查器</strong>
+              <div id="drawerModelSpec" style="font-size:11.5px;color:#8ea8cb;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+            </div>
+            <button type="button" id="btnCloseDrawer" class="ngx-3d-insp-close" title="收起设备检查器" aria-label="收起设备检查器"><svg class="eg-ico" style="width:18px;height:18px;flex-shrink:0;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-close"></use></svg></button>
           </div>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <button type="button" id="btnDrawerFocus" style="background:rgba(16,185,129,0.16);border:1px solid rgba(52,211,153,0.5);color:#6ee7b7;padding:4px 10px;font-size:11px;"><svg class="eg-ico" style="width:16px;height:16px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-camera-orbit"></use></svg> 聚焦查看</button>
-            <button type="button" id="btnDrawerIsolate" style="background:rgba(14,165,233,0.18);border:1px solid rgba(56,189,248,0.55);color:#7dd3fc;padding:4px 10px;font-size:11px;"><svg class="eg-ico" style="width:16px;height:16px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-unit-isolate"></use></svg> 单体隔离</button>
-            <button type="button" id="btnCloseDrawer" style="background:rgba(30,41,59,0.85);padding:4px 10px;">✕</button>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span id="drawerStatusPill" class="badge" style="color:#4ade80;border-color:#16a34a;">● 运行中</span>
+              <span id="drawerCapBadge" class="ngx-3d-insp-badge" style="font-size:11px;padding:2px 8px;">能力驱动</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" id="btnDrawerFocus" style="height:30px;display:inline-flex;align-items:center;gap:5px;background:rgba(16,185,129,0.16);border:1px solid rgba(52,211,153,0.45);color:#6ee7b7;padding:0 9px;font-size:11.5px;border-radius:7px;"><svg class="eg-ico" style="width:16px;height:16px;flex-shrink:0;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-camera-orbit"></use></svg> 聚焦</button>
+              <button type="button" id="btnDrawerIsolate" style="height:30px;display:inline-flex;align-items:center;gap:5px;background:rgba(14,165,233,0.18);border:1px solid rgba(56,189,248,0.5);color:#7dd3fc;padding:0 9px;font-size:11.5px;border-radius:7px;"><svg class="eg-ico" style="width:16px;height:16px;flex-shrink:0;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-unit-isolate"></use></svg> 单体隔离</button>
+            </div>
           </div>
         </div>
-        <div id="drawerDescBar" style="display:none;font-size:11.5px;color:#cbd5e1;line-height:1.45;padding:6px 10px;margin-bottom:8px;border-radius:7px;background:rgba(15,23,42,0.75);border-left:3px solid #38bdf8;"></div>
-        <div class="drawer-metrics" id="drawerMetrics"></div>
-        <div id="drawerTechSpecWrap" style="display:none;margin-top:8px;max-height:155px;overflow-y:auto;padding:6px 10px;border-radius:8px;background:rgba(7,13,26,0.78);border:1px solid rgba(51,65,85,0.6);"></div>
-        <div class="drawer-actions" id="drawerDynamicActions"></div>
+        <div id="drawerDescBar" style="display:none;font-size:12px;color:#cbd5e1;line-height:1.5;padding:8px 11px;margin-bottom:12px;border-radius:9px;background:rgba(15,23,42,0.82);border-left:3px solid #38bdf8;"></div>
+        <div class="ngx-3d-card" style="padding:13px 14px;margin-bottom:12px;">
+          <div class="ngx-3d-card-head" style="margin-bottom:9px;">
+            <span class="ngx-3d-card-title" style="font-size:13.5px;">实时运行测点</span>
+          </div>
+          <div class="drawer-metrics" id="drawerMetrics"></div>
+        </div>
+        <div id="drawerGuardTuneWrap" class="ngx-3d-card" style="display:none;padding:13px 14px;margin-bottom:12px;"></div>
+        <div id="drawerTechSpecWrap" class="ngx-3d-card" style="display:none;max-height:175px;overflow-y:auto;padding:11px 13px;margin-bottom:12px;"></div>
+        <div class="ngx-3d-card" id="drawerActionsCard" style="padding:13px 14px;margin-bottom:4px;">
+          <div class="ngx-3d-card-head" style="margin-bottom:9px;">
+            <span class="ngx-3d-card-title" style="font-size:13.5px;">受控操作与运行联动</span>
+          </div>
+          <div class="drawer-actions" id="drawerDynamicActions"></div>
+        </div>
       </div>
     </div>
 
@@ -18377,6 +18423,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
         gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
         if (!this._fanSlotAngles) this._fanSlotAngles = new Map();
+        if (!this._fanSlotVels) this._fanSlotVels = new Map();
         if (this._flowPhase === undefined) this._flowPhase = 0;
 
         const hpDevs = typeof roleDevices === "function" ? roleDevices("heat_pump_units") : [];
@@ -18507,13 +18554,47 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
           let modelMat = d.normWorld;
           if (d.fanPivot && d.fanSlotKey) {
-            let ang = this._fanSlotAngles.get(d.fanSlotKey) || 0;
-            if (uSt?.isRun) {
-              ang = (ang + dt * 11.8) % (Math.PI * 2);
-              this._fanSlotAngles.set(d.fanSlotKey, ang);
+            let baseAng = this._fanSlotAngles.get(d.fanSlotKey);
+            if (baseAng === undefined) {
+              baseAng = ((d.fanUnitIdx >= 0 ? d.fanUnitIdx : 0) * 0.68) % (Math.PI * 2);
+              this._fanSlotAngles.set(d.fanSlotKey, baseAng);
             }
-            if (ang !== 0) {
-              const c = Math.cos(ang), sn = Math.sin(ang);
+            let curVel = this._fanSlotVels.get(d.fanSlotKey) || 0;
+            let renderAng = baseAng;
+            if (uSt?.isRun) {
+              const targetVel = 11.6 + ((d.fanUnitIdx >= 0 ? d.fanUnitIdx : 0) % 4) * 0.55;
+              curVel = curVel + (targetVel - curVel) * Math.min(1.0, dt * 5.2);
+              baseAng = (baseAng + dt * curVel) % (Math.PI * 2);
+              this._fanSlotAngles.set(d.fanSlotKey, baseAng);
+              this._fanSlotVels.set(d.fanSlotKey, curVel);
+              renderAng = baseAng;
+            } else if (uSt?.isFault) {
+              curVel = curVel * Math.exp(-dt * 7.5);
+              if (curVel > 0.02) {
+                baseAng = (baseAng + dt * curVel) % (Math.PI * 2);
+                this._fanSlotAngles.set(d.fanSlotKey, baseAng);
+              } else {
+                curVel = 0;
+              }
+              this._fanSlotVels.set(d.fanSlotKey, curVel);
+              const fPhase = (nowSec * 0.52 + (d.fanUnitIdx >= 0 ? d.fanUnitIdx * 0.31 : 0)) % 1.0;
+              const stallJitter = fPhase < 0.28
+                ? Math.sin((fPhase / 0.28) * Math.PI) * 0.24 + Math.sin(nowSec * 36.0) * 0.055
+                : Math.sin(nowSec * 4.6) * 0.022;
+              renderAng = baseAng + stallJitter;
+            } else {
+              if (curVel > 0.015) {
+                curVel = curVel * Math.exp(-dt * 2.8);
+                baseAng = (baseAng + dt * curVel) % (Math.PI * 2);
+                this._fanSlotAngles.set(d.fanSlotKey, baseAng);
+              } else {
+                curVel = 0;
+              }
+              this._fanSlotVels.set(d.fanSlotKey, curVel);
+              renderAng = baseAng;
+            }
+            if (renderAng !== 0) {
+              const c = Math.cos(renderAng), sn = Math.sin(renderAng);
               const px = d.fanPivot[0], pz = d.fanPivot[2];
               const rotPiv = new Float32Array([
                 c, 0, -sn, 0,
@@ -18611,9 +18692,62 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             const [lc, le] = ledMap[uSt.statusKey] || ledMap.idle;
             gl.uniform4fv(this.uBaseColor, lc);
             gl.uniform3fv(this.uEmissive, le);
-          } else if (uSt?.isFault && d.isFanRim) {
-            gl.uniform4f(this.uBaseColor, 0.86, 0.32, 0.34, 1.0);
-            gl.uniform3f(this.uEmissive, 0.42 * faultPulse, 0.06 * faultPulse, 0.06 * faultPulse);
+          } else if (d.fanSlotKey && uSt) {
+            if (uSt.isFault) {
+              const isMinor = uSt.statusKey === "alarm";
+              gl.uniform4f(this.uBaseColor, isMinor ? 0.96 : 0.93, isMinor ? 0.54 : 0.26, isMinor ? 0.16 : 0.28, 1.0);
+              gl.uniform3f(this.uEmissive, (isMinor ? 0.44 : 0.52) * faultPulse, (isMinor ? 0.20 : 0.06) * faultPulse, 0.05 * faultPulse);
+            } else if (uSt.isRun) {
+              gl.uniform4f(this.uBaseColor, 0.62, 0.89, 0.96, 1.0);
+              gl.uniform3f(this.uEmissive, 0.03, 0.18, 0.19);
+            } else {
+              gl.uniform4f(this.uBaseColor, 0.29, 0.34, 0.41, 1.0);
+              gl.uniform3f(this.uEmissive, 0.0, 0.0, 0.0);
+            }
+          } else if (d.isFanRim && uSt) {
+            if (uSt.isFault) {
+              gl.uniform4f(this.uBaseColor, 0.88, 0.26, 0.28, 1.0);
+              gl.uniform3f(this.uEmissive, 0.52 * faultPulse, 0.07 * faultPulse, 0.07 * faultPulse);
+            } else if (uSt.isRun) {
+              gl.uniform4f(this.uBaseColor, d.baseColor[0] * 0.90 + 0.04, d.baseColor[1] * 0.96 + 0.08, Math.min(1.0, d.baseColor[2] * 1.02 + 0.10), d.baseColor[3]);
+              gl.uniform3f(this.uEmissive, 0.02, 0.12, 0.11);
+            } else {
+              gl.uniform4f(this.uBaseColor, 0.20, 0.24, 0.30, d.baseColor[3]);
+              gl.uniform3f(this.uEmissive, 0.0, 0.0, 0.0);
+            }
+          } else if (d.chillerUnitIdx >= 0 && uSt && !isPipe) {
+            if (uSt.isFault) {
+              const isDisp = d.matName === "display";
+              gl.uniform4f(
+                this.uBaseColor,
+                isDisp ? 0.94 : Math.min(1.0, d.baseColor[0] * 0.66 + 0.28),
+                isDisp ? 0.20 : d.baseColor[1] * 0.36 + 0.04,
+                isDisp ? 0.22 : d.baseColor[2] * 0.38 + 0.05,
+                d.baseColor[3],
+              );
+              gl.uniform3f(
+                this.uEmissive,
+                (isDisp ? 0.72 : 0.22) * faultPulse,
+                (isDisp ? 0.08 : 0.026) * faultPulse,
+                (isDisp ? 0.08 : 0.030) * faultPulse,
+              );
+            } else if (!uSt.isRun) {
+              const isDisp = d.matName === "display";
+              gl.uniform4f(
+                this.uBaseColor,
+                isDisp ? 0.11 : d.baseColor[0] * 0.44,
+                isDisp ? 0.14 : d.baseColor[1] * 0.49,
+                isDisp ? 0.18 : d.baseColor[2] * 0.58,
+                d.baseColor[3],
+              );
+              gl.uniform3f(this.uEmissive, 0.0, 0.0, 0.0);
+            } else if (d.matName === "display") {
+              gl.uniform4f(this.uBaseColor, 0.14, 0.76, 0.52, 1.0);
+              gl.uniform3f(this.uEmissive, 0.06, 0.36, 0.22);
+            } else {
+              gl.uniform4fv(this.uBaseColor, d.baseColor);
+              gl.uniform3fv(this.uEmissive, d.emissive);
+            }
           } else if (hasSurroundings && !this.activeLineArt && hoveredNodeName && d.nodeName === hoveredNodeName) {
             const hPulse = 0.82 + 0.18 * (0.5 + 0.5 * Math.sin(nowSec * 4.2));
             gl.uniform4f(this.uBaseColor, Math.min(1.12, d.baseColor[0] * 1.08), Math.min(1.14, d.baseColor[1] * 1.10), Math.min(1.16, d.baseColor[2] * 1.12), d.baseColor[3]);
@@ -19504,13 +19638,43 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     // =========================================================================
     // 4. 100% Declarative Widget Registry (Zero Hardcoded HTML Cards!)
     // =========================================================================
-    function isReadonlyLeaderView() {
+    function isSceneNaturallyReadonly() {
       const cfg = getActiveConfig();
       const curDash = (state.dashboards || []).find((d) => d.id === state.dashboardId);
-      if (cfg?.meta?.readonly || curDash?.readonly) return true;
-      if (state.viewProfile === "leader") return true;
-      if (!state.viewProfile && cfg?.meta?.defaultViewProfile === "leader") return true;
+      return Boolean(
+        cfg?.meta?.readonly ||
+        curDash?.readonly ||
+        cfg?.meta?.defaultViewProfile === "leader" ||
+        state.dashboardId === "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd"
+      );
+    }
+
+    function canAccountControl3d() {
+      if (state.role !== "CUSTOMER_USER") return true;
+      return state.allowEnergyControl !== false;
+    }
+
+    function isReadonlyLeaderView() {
+      if (state.isShareView) return true;
+      if (isSceneNaturallyReadonly()) return true;
+      if (!canAccountControl3d()) return true;
+      if (state.presentationReadonlyLock) return true;
+      const qp = new URLSearchParams(window.location.search);
+      if (qp.get("readonly") === "1" || qp.get("viewProfile") === "leader") return true;
       return false;
+    }
+
+    function readonlyReasonText3d() {
+      if (isSceneNaturallyReadonly()) {
+        return "当前为全域总览只读场景，仅展示空间运行态势与实时台账；受控启停与参数微调请下钻至对应机房运维场景。";
+      }
+      if (!canAccountControl3d()) {
+        return "当前账号为「只读观察」权限，仅展示设备台账与实时监测数据；如需受控启停或参数微调，请由企业能源主管授予「运行值班 / 场站管理」角色。";
+      }
+      if (state.presentationReadonlyLock) {
+        return "当前已开启「只读汇报锁」（防误触投屏态），如需执行受控启停或参数微调，请在顶栏「更多 › 解除只读汇报锁」恢复操作。";
+      }
+      return "当前处于只读监测模式，仅展示设备台账与实时监测数据。";
     }
 
     function resolveActiveSiteScopeId() {
@@ -20215,8 +20379,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       catsEl.querySelectorAll("[data-dir-cat]").forEach((b) => { b.onclick = () => { state.dirCategory = b.dataset.dirCat; renderLeftDirectorySection(leftCol); }; });
       const listEl = dirCard.querySelector(".left-dir-list");
       listEl.innerHTML = dirData.mode === "campus"
-        ? (filtered.map((it) => { const bgGlyph = resolveBldgEgIconName(it.title, it.hasPortal); return `<div class="dir-row ${(state._selectedNodeKey === it.key || state.floorPanelState?.nodeName === it.key) ? 'active' : ''}" data-dir-node="${escapeHtml(it.key)}"><div style="min-width:0;flex:1;"><div style="display:flex;align-items:center;gap:5px;"><span style="color:${it.hasPortal ? '#34d399' : '#38bdf8'};display:inline-flex;">${egIcon(bgGlyph, 14)}</span><span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${it.hasPortal ? 'rgba(16,185,129,0.22)' : 'rgba(56,189,248,0.16)'};color:${it.hasPortal ? '#6ee7b7' : '#7dd3fc'};font-weight:700;">${escapeHtml(it.badge)}</span><strong style="font-size:12px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title)}</strong></div><div style="font-size:10.5px;color:#94a3b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.sub || '院区医疗建筑')}</div></div>${it.hasPortal ? `<span style="font-size:10px;color:#34d399;font-weight:700;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;">${egIcon("underground-plant", 12)} 机房 ↗</span>` : `<span style="font-size:10px;color:#94a3b8;display:inline-flex;align-items:center;gap:2px;">${egIcon("floor-slice", 12)} 分层</span>`}</div>`; }).join("") || `<div style="font-size:11.5px;color:#64748b;padding:8px 4px;">未找到匹配楼栋</div>`)
-        : (filtered.map((it) => { const sm = STATUS_BADGE_META[it.statusKey] || STATUS_BADGE_META.idle; const eqGlyph = resolveEquipEgIconName(it.cat, `${it.title} ${it.sub}`); return `<div class="dir-row ${(activeDrawerDeviceId === it.deviceId || state._selectedNodeKey === it.key) ? 'active' : ''}" data-dir-node="${escapeHtml(it.key)}"><div style="min-width:0;flex:1;"><div style="display:flex;align-items:center;gap:6px;"><span style="color:${it.catColor};display:inline-flex;">${egIcon(eqGlyph, 15)}</span><strong style="font-size:11.5px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title)}</strong></div><div style="font-size:10px;color:#94a3b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.sub)}</div></div><span style="font-size:10px;padding:2px 6px;border-radius:999px;background:${sm.bg};color:${sm.color};font-weight:700;white-space:nowrap;">● ${sm.label}</span></div>`; }).join("") || `<div style="font-size:11.5px;color:#64748b;padding:8px 4px;">未找到匹配设备</div>`);
+        ? (filtered.map((it) => { const bgGlyph = resolveBldgEgIconName(it.title, it.hasPortal); return `<div class="dir-row ${(state._selectedNodeKey === it.key || state.floorPanelState?.nodeName === it.key) ? 'active' : ''}" data-dir-node="${escapeHtml(it.key)}"><div style="min-width:0;flex:1;"><div style="display:flex;align-items:center;gap:5px;"><span style="color:${it.hasPortal ? '#34d399' : '#38bdf8'};display:inline-flex;">${egIcon(bgGlyph, 16)}</span><span style="font-size:10px;padding:1px 5px;border-radius:4px;background:${it.hasPortal ? 'rgba(16,185,129,0.22)' : 'rgba(56,189,248,0.16)'};color:${it.hasPortal ? '#6ee7b7' : '#7dd3fc'};font-weight:700;">${escapeHtml(it.badge)}</span><strong style="font-size:12px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title)}</strong></div><div style="font-size:10.5px;color:#94a3b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.sub || '院区医疗建筑')}</div></div>${it.hasPortal ? `<span style="font-size:10px;color:#34d399;font-weight:700;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;">${egIcon("floor-slice", 15)} 分层·机房 ↗</span>` : `<span style="font-size:10px;color:#94a3b8;display:inline-flex;align-items:center;gap:3px;">${egIcon("floor-slice", 15)} 分层</span>`}</div>`; }).join("") || `<div style="font-size:11.5px;color:#64748b;padding:8px 4px;">未找到匹配楼栋</div>`)
+        : (filtered.map((it) => { const sm = STATUS_BADGE_META[it.statusKey] || STATUS_BADGE_META.idle; const eqGlyph = resolveEquipEgIconName(it.cat, `${it.title} ${it.sub}`); return `<div class="dir-row ${(activeDrawerDeviceId === it.deviceId || state._selectedNodeKey === it.key) ? 'active' : ''}" data-dir-node="${escapeHtml(it.key)}"><div style="min-width:0;flex:1;"><div style="display:flex;align-items:center;gap:6px;"><span style="color:${it.catColor};display:inline-flex;">${egIcon(eqGlyph, 16)}</span><strong style="font-size:11.5px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title)}</strong></div><div style="font-size:10px;color:#94a3b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.sub)}</div></div><span style="font-size:10px;padding:2px 6px;border-radius:999px;background:${sm.bg};color:${sm.color};font-weight:700;white-space:nowrap;">● ${sm.label}</span></div>`; }).join("") || `<div style="font-size:11.5px;color:#64748b;padding:8px 4px;">未找到匹配设备</div>`);
       listEl.querySelectorAll("[data-dir-node]").forEach((row) => {
         row.onclick = () => {
           const item = dirData.items.find((x) => x.key === row.dataset.dirNode);
@@ -20225,8 +20389,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           state.hoveredBuilding = item.bldg;
           focus3dBuildingNode(item.bldg, dirData.mode === "campus" ? 3.2 : 2.35);
           if (dirData.mode === "campus") {
-            const canSlice = Boolean(getCurrentScene()?.floorSliceEnabled && ((item.bldg.floors && item.bldg.floors.length > 0) || item.bldg.buildingMeta?.floors > 0));
-            if (canSlice) openFloorSlicePanel(item.bldg, item.bldg.entryFloor || null); else openCampusBuildingDrawer(item.bldg);
+            if (canBuildingFloorSlice(item.bldg)) openFloorSlicePanel(item.bldg, item.bldg.entryFloor || null); else openCampusBuildingDrawer(item.bldg);
           } else if (item.deviceId) {
             openDeviceDrawer(item.deviceId, item.fullName || item.title);
           }
@@ -20327,7 +20490,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           if (hit) {
             state._selectedNodeKey = hit.nodeName;
             focus3dBuildingNode(hit, 3.1);
-            openCampusBuildingDrawer(hit);
+            if (canBuildingFloorSlice(hit)) openFloorSlicePanel(hit, hit.entryFloor || null);
+            else openCampusBuildingDrawer(hit);
           } else {
             showToast(`已定位重点区域：${targetName}`);
           }
@@ -20383,16 +20547,511 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       return state._selectedNodeKey || null;
     }
 
+    const DEFAULT_TUNING_SPECS_3D = [
+      {
+        key: "chilled_water_setpoint",
+        label: "冷冻水供水设定温度",
+        unit: "°C",
+        safeMin: 5.5,
+        safeMax: 12.5,
+        maxStepDelta: 2.0,
+        readbackTolerance: 0.5,
+        rpcMethod: "setChilledWaterSetpoint",
+        physicsNote: "蒸发温度每提升 1°C，离心/螺杆冷机单位冷量电耗下降约 3.2%~3.8%",
+        telemetryAliases: ["chilled_water_setpoint", "chilled_supply_temp", "cool_setpoint_c", "supply_temp", "outlet_water_temp_c"],
+      },
+      {
+        key: "heating_water_setpoint",
+        label: "采暖热水供水设定温度",
+        unit: "°C",
+        safeMin: 36.0,
+        safeMax: 58.0,
+        maxStepDelta: 3.0,
+        readbackTolerance: 0.8,
+        rpcMethod: "setHeatingWaterSetpoint",
+        physicsNote: "热泵/锅炉冷凝供水温度每合理降低 1°C，制热 COP 提升约 2.5%~3.2%",
+        telemetryAliases: ["heating_water_setpoint", "hot_water_temp", "heat_setpoint_c", "supply_temp", "outlet_water_temp_c"],
+      },
+      {
+        key: "pump_freq_setpoint",
+        label: "循环水泵/风机变频目标频率",
+        unit: "Hz",
+        safeMin: 30.0,
+        safeMax: 50.0,
+        maxStepDelta: 6.5,
+        readbackTolerance: 0.8,
+        rpcMethod: "setPumpFrequency",
+        physicsNote: "流体相似定律 P₂/P₁=(f₂/f₁)³，消除大流量小温差输送损耗",
+        telemetryAliases: ["pump_freq_setpoint", "freq_setpoint", "frequency", "freq", "vfd_freq_hz"],
+      },
+      {
+        key: "ac_temp_setpoint",
+        label: "末端空调室内设定温度",
+        unit: "°C",
+        safeMin: 18.0,
+        safeMax: 28.0,
+        maxStepDelta: 3.0,
+        readbackTolerance: 0.5,
+        rpcMethod: "setAcTemperature",
+        physicsNote: "夏季制冷上调 1°C / 冬季供暖下调 1°C，空调负荷下降约 6%~7%",
+        telemetryAliases: ["ac_temp_setpoint", "temp_setpoint", "set_temp", "room_temp"],
+      },
+      {
+        key: "standby_eco_mode",
+        label: "非工作时段节能休眠模式",
+        unit: "",
+        safeMin: 0.0,
+        safeMax: 1.0,
+        maxStepDelta: 1.0,
+        readbackTolerance: 0.1,
+        rpcMethod: "setStandbyEcoMode",
+        physicsNote: "夜间非工作时段自动切入休眠基荷，压降待机空转电耗",
+        telemetryAliases: ["standby_eco_mode", "eco_mode"],
+      },
+    ];
+    let _tuningSpecs3d = [...DEFAULT_TUNING_SPECS_3D];
+    let _tuningSpecsFetched3d = false;
+    let _tuneReceiptTimer3d = null;
+    let _pendingSwitchConfirm3d = null;
+    let _tuneUiState3d = {
+      deviceId: null,
+      paramKey: "",
+      targetStr: "",
+      reason: "三维孪生大屏原位节能微调",
+      pendingConfirm: false,
+      receipt: null,
+    };
+
+    async function ensureTuningSpecsLoaded3d() {
+      if (_tuningSpecsFetched3d) return _tuningSpecs3d;
+      _tuningSpecsFetched3d = true;
+      try {
+        const doc = await api("/api/energy/control/tuning-specs");
+        if (doc && Array.isArray(doc.specs) && doc.specs.length > 0) {
+          const aliasMap = new Map(DEFAULT_TUNING_SPECS_3D.map((s) => [s.key, s.telemetryAliases]));
+          _tuningSpecs3d = doc.specs.map((s) => ({
+            ...s,
+            telemetryAliases: Array.isArray(s.telemetryAliases) && s.telemetryAliases.length
+              ? s.telemetryAliases
+              : (aliasMap.get(s.key) || [s.key]),
+          }));
+          if (activeDrawerDeviceId && !String(activeDrawerDeviceId).startsWith("bldg:")) {
+            renderDeviceGuardTuningCard3d();
+          }
+        }
+      } catch (_) {
+        // keep DEFAULT_TUNING_SPECS_3D fallback
+      }
+      return _tuningSpecs3d;
+    }
+
+    function resolveLiveValueForTuningSpec3d(kv, spec) {
+      if (!kv || !spec) return null;
+      const aliases = Array.isArray(spec.telemetryAliases) && spec.telemetryAliases.length ? spec.telemetryAliases : [spec.key];
+      for (const k of aliases) {
+        const raw = kv[k];
+        if (raw === undefined || raw === null || raw === "") continue;
+        if (typeof raw === "boolean") return raw ? 1 : 0;
+        const num = Number(raw);
+        if (Number.isFinite(num)) {
+          if ((spec.key === "chilled_water_setpoint" && num > 25) || (spec.key === "heating_water_setpoint" && num < 22)) continue;
+          return Math.round(num * 100) / 100;
+        }
+      }
+      return null;
+    }
+
+    function evaluateTuneGuardrail3d(spec, targetVal, curVal) {
+      if (!spec) return { allowed: false, code: "unknown_param", message: "请选择受控微调参数" };
+      if (!Number.isFinite(targetVal)) return { allowed: false, code: "invalid_number", message: "请输入有效的目标设定数值" };
+      if (targetVal < spec.safeMin - 1e-6 || targetVal > spec.safeMax + 1e-6) {
+        return {
+          allowed: false,
+          code: "out_of_bounds",
+          message: `目标值 ${targetVal}${spec.unit} 超出工控安全边界 [${spec.safeMin}, ${spec.safeMax}]${spec.unit}`,
+        };
+      }
+      if (curVal !== null && Number.isFinite(curVal)) {
+        const delta = Math.abs(targetVal - curVal);
+        if (delta > spec.maxStepDelta + 1e-6) {
+          return {
+            allowed: false,
+            code: "step_too_large",
+            message: `单次步幅 ${delta.toFixed(2)}${spec.unit} 超过防冲击上限 ±${spec.maxStepDelta}${spec.unit}（当前 ${curVal}${spec.unit}），请分步微调`,
+          };
+        }
+      }
+      return {
+        allowed: true,
+        code: "ok",
+        message: `通过五道工控护栏预检（边界 [${spec.safeMin}, ${spec.safeMax}]${spec.unit} · 单步上限 ±${spec.maxStepDelta}${spec.unit}）`,
+      };
+    }
+
+    function recommendTuningSpecs3d(specs, sigRaw, kv) {
+      const sig = String(sigRaw || "").toLowerCase();
+      const byKey = new Map(specs.map((s) => [s.key, s]));
+      const pick = (keys) => keys.map((k) => byKey.get(k)).filter(Boolean);
+      const isPureMeterOrSensor =
+        /(电表|电能表|水表|气表|燃气表|热量表|冷量表|蒸汽表|流量计|变送器|传感器|温度计|压力表|谐波|网关|meter|sensor|transmitter|gateway)/i.test(sig) &&
+        !/(泵|机|炉|塔|阀|变频|空调|新风|盘管|pump|chiller|boiler|vfd|ahu|fcu|pau)/i.test(sig);
+      if (isPureMeterOrSensor) return { applicable: [], primaryKey: null };
+      if (/(热泵|heat.?pump|30rq)/i.test(sig)) {
+        const sup = Number(kv?.supply_temp ?? kv?.outlet_water_temp_c ?? kv?.cool_setpoint_c ?? NaN);
+        const coolingNow = Number.isFinite(sup) && sup > 2 && sup < 20;
+        const list = pick(coolingNow
+          ? ["chilled_water_setpoint", "heating_water_setpoint", "standby_eco_mode"]
+          : ["heating_water_setpoint", "chilled_water_setpoint", "standby_eco_mode"]);
+        return { applicable: list, primaryKey: list[0]?.key || null };
+      }
+      if (/(泵|风机|冷却塔|变频|pump|fan|tower|vfd)/i.test(sig)) {
+        const list = pick(["pump_freq_setpoint", "standby_eco_mode"]);
+        return { applicable: list, primaryKey: list[0]?.key || null };
+      }
+      if (/(锅炉|换热|热力站|boiler|heat.?station|heat.?exchanger)/i.test(sig)) {
+        const list = pick(["heating_water_setpoint", "standby_eco_mode"]);
+        return { applicable: list, primaryKey: list[0]?.key || null };
+      }
+      if (/(冷机|冷水|离心机|螺杆机|磁悬浮|chiller|30rb)/i.test(sig)) {
+        const list = pick(["chilled_water_setpoint", "standby_eco_mode"]);
+        return { applicable: list, primaryKey: list[0]?.key || null };
+      }
+      if (/(空调|新风|盘管|多联机|ahu|fcu|pau|vav|hvac)/i.test(sig)) {
+        const list = pick(["ac_temp_setpoint", "pump_freq_setpoint", "standby_eco_mode"]);
+        return { applicable: list, primaryKey: list[0]?.key || null };
+      }
+      const all = [...specs];
+      const withLive = all.find((s) => resolveLiveValueForTuningSpec3d(kv, s) !== null);
+      return { applicable: all, primaryKey: withLive?.key || all[0]?.key || null };
+    }
+
+    async function executeControlledTune3d(deviceId, spec, targetVal, curVal, dryRun, allowOfflinePlan, reason) {
+      if (!deviceId || String(deviceId).startsWith("bldg:") || !spec) return;
+      if (isReadonlyLeaderView()) {
+        showToast(readonlyReasonText3d(), true);
+        return;
+      }
+      _tuneUiState3d.pendingConfirm = false;
+      const check = evaluateTuneGuardrail3d(spec, targetVal, curVal);
+      if (!check.allowed) {
+        _tuneUiState3d.receipt = { state: "rejected", label: "护栏拦截", text: check.message, color: "#fecaca", border: "rgba(248,113,113,0.5)", bg: "rgba(127,29,29,0.42)" };
+        renderDeviceGuardTuningCard3d();
+        showToast(check.message, true);
+        return;
+      }
+      if (!dryRun && _tuneReceiptTimer3d) {
+        clearInterval(_tuneReceiptTimer3d);
+        _tuneReceiptTimer3d = null;
+      }
+      const devMeta = state.runtimeCtx?.devices?.[deviceId] || {};
+      const devName = devMeta.displayName || devMeta.label || deviceId;
+      try {
+        const res = await api("/api/energy/control/tune", {
+          method: "POST",
+          body: JSON.stringify({
+            deviceId,
+            paramKey: spec.key,
+            targetValue: targetVal,
+            ...(curVal !== null && Number.isFinite(curVal) ? { currentValue: curVal } : {}),
+            dryRun: Boolean(dryRun),
+            allowOfflinePlan: Boolean(allowOfflinePlan),
+            sceneId: state.dashboardId || "",
+            reason: reason || `三维孪生大屏微调 ${spec.label}`,
+          }),
+        });
+        if (!res.ok) {
+          const msg = res.blockedReason || "未通过五道工控护栏或设备联锁校验";
+          _tuneUiState3d.receipt = {
+            state: res.receiptState || "rejected",
+            label: res.receiptState === "unverifiable" ? "仅监测禁远控" : "护栏/联锁拦截",
+            text: msg,
+            color: "#fde68a",
+            border: "rgba(251,191,36,0.5)",
+            bg: "rgba(120,53,15,0.42)",
+          };
+          renderDeviceGuardTuningCard3d();
+          showToast(msg, true);
+          return;
+        }
+        if (dryRun || res.receiptState === "simulated") {
+          const simTxt = res.note || `演练预检通过：${spec.label} 拟调至 ${targetVal}${spec.unit}，符合五道安全护栏`;
+          _tuneUiState3d.receipt = { state: "simulated", label: "演练预检通过", text: simTxt, color: "#a5f3fc", border: "rgba(34,211,238,0.5)", bg: "rgba(8,51,68,0.48)" };
+          renderDeviceGuardTuningCard3d();
+          showToast(`✓ 演练预检通过：${spec.label} → ${targetVal}${spec.unit}`);
+          return;
+        }
+        if (res.receiptState === "planned_offline") {
+          const planTxt = res.note || "设备暂未接通远程允许位，已归档为受控调优计划单供现场闭环核验";
+          _tuneUiState3d.receipt = { state: "planned_offline", label: "已归档调优单", text: planTxt, color: "#bae6fd", border: "rgba(56,189,248,0.5)", bg: "rgba(12,74,110,0.45)" };
+          renderDeviceGuardTuningCard3d();
+          showToast("已生成受控调优计划单，待现场远程位就绪后闭环核验");
+          return;
+        }
+        const winSec = Number(res.transitionWindowSec || 45);
+        _tuneUiState3d.receipt = {
+          state: "transitioning",
+          label: "物理切换中",
+          text: `微调指令已下发（目标 ${targetVal}${spec.unit}），等待 PLC 回读确认（窗口 ${winSec}s）...`,
+          color: "#fde68a",
+          border: "rgba(251,191,36,0.48)",
+          bg: "rgba(120,53,15,0.38)",
+        };
+        renderDeviceGuardTuningCard3d();
+        showToast(`已下发「${devName}」${spec.label} = ${targetVal}${spec.unit}，正在跟踪物理回读...`);
+        _tuneReceiptTimer3d = setInterval(async () => {
+          try {
+            const rec = await api(`/api/energy/control/receipt?commandId=${encodeURIComponent(res.commandId)}`);
+            if (rec.receiptState === "confirmed") {
+              clearInterval(_tuneReceiptTimer3d); _tuneReceiptTimer3d = null;
+              const confirmedVal = rec.currentValue !== undefined ? rec.currentValue : targetVal;
+              const nextKv = { ...(state.telemetry[deviceId] || {}), [spec.key]: confirmedVal };
+              if (spec.telemetryAliases && spec.telemetryAliases[0]) nextKv[spec.telemetryAliases[0]] = confirmedVal;
+              state.telemetry[deviceId] = nextKv;
+              _tuneUiState3d.receipt = {
+                state: "confirmed",
+                label: "已物理确认",
+                text: `✓ 物理回读已达标：当前 ${confirmedVal}${spec.unit}（用时 ${rec.elapsedSec}s）`,
+                color: "#86efac",
+                border: "rgba(52,211,153,0.5)",
+                bg: "rgba(6,78,59,0.45)",
+              };
+              onTelemetryTick();
+              if (activeDrawerDeviceId === deviceId) {
+                renderDeviceDrawerContent();
+                renderDeviceGuardTuningCard3d();
+              }
+              showToast(`✓ 物理回读确认：「${devName}」已稳定在 ${confirmedVal}${spec.unit}`);
+            } else if (rec.receiptState === "timeout_unchanged" || rec.receiptState === "unverifiable" || rec.receiptState === "rejected") {
+              clearInterval(_tuneReceiptTimer3d); _tuneReceiptTimer3d = null;
+              const warnTxt = rec.receiptState === "timeout_unchanged"
+                ? `⚠ 超过 ${rec.transitionWindowSec}s 尚未观测到参数到位（当前 ${rec.currentValue ?? "--"}${spec.unit}），请核查现场 PLC 闭环回路`
+                : "⚠ 设备尚未回传该设定点遥测，请核查网关映射";
+              _tuneUiState3d.receipt = { state: rec.receiptState, label: "回读告警", text: warnTxt, color: "#fecaca", border: "rgba(248,113,113,0.5)", bg: "rgba(127,29,29,0.45)" };
+              if (activeDrawerDeviceId === deviceId) renderDeviceGuardTuningCard3d();
+              showToast(warnTxt, true);
+            } else {
+              _tuneUiState3d.receipt = {
+                state: "transitioning",
+                label: `回读中 ${rec.elapsedSec}s`,
+                text: `等待设备设定值物理回读到位（${rec.elapsedSec}s / ${rec.transitionWindowSec}s）...`,
+                color: "#fde68a",
+                border: "rgba(251,191,36,0.48)",
+                bg: "rgba(120,53,15,0.38)",
+              };
+              if (activeDrawerDeviceId === deviceId) renderDeviceGuardTuningCard3d();
+            }
+          } catch (_) {
+            clearInterval(_tuneReceiptTimer3d); _tuneReceiptTimer3d = null;
+          }
+        }, 3000);
+      } catch (err) {
+        _tuneUiState3d.receipt = { state: "rejected", label: "下发拒绝", text: err.message || "受控微调失败", color: "#fecaca", border: "rgba(248,113,113,0.5)", bg: "rgba(127,29,29,0.45)" };
+        renderDeviceGuardTuningCard3d();
+        showToast(err.message || "受控参数微调失败", true);
+      }
+    }
+
+    function renderDeviceGuardTuningCard3d() {
+      const wrap = document.getElementById("drawerGuardTuneWrap");
+      if (!wrap) return;
+      if (!activeDrawerDeviceId || String(activeDrawerDeviceId).startsWith("bldg:") || isReadonlyLeaderView()) {
+        wrap.style.display = "none";
+        wrap.innerHTML = "";
+        return;
+      }
+      const devMeta = state.runtimeCtx?.devices?.[activeDrawerDeviceId] || {};
+      const ts = devMeta.attributes?.techSpec || {};
+      const kv = state.telemetry[activeDrawerDeviceId] || {};
+      const sig = `${devMeta.displayName || ""} ${devMeta.label || ""} ${devMeta.type || ""} ${ts.category || ""} ${ts.categoryName || ""}`;
+      const rec = recommendTuningSpecs3d(_tuningSpecs3d, sig, kv);
+      if (!rec.applicable.length) {
+        wrap.style.display = "none";
+        wrap.innerHTML = "";
+        return;
+      }
+      if (_tuneUiState3d.deviceId !== activeDrawerDeviceId || !rec.applicable.some((s) => s.key === _tuneUiState3d.paramKey)) {
+        const initSpec = rec.applicable.find((s) => s.key === rec.primaryKey) || rec.applicable[0];
+        const liveCur = resolveLiveValueForTuningSpec3d(kv, initSpec);
+        const defTarget = liveCur !== null
+          ? liveCur
+          : (initSpec.key === "pump_freq_setpoint" ? 45 : initSpec.key === "chilled_water_setpoint" ? 8 : initSpec.key === "heating_water_setpoint" ? 45 : initSpec.key === "ac_temp_setpoint" ? 24 : 1);
+        _tuneUiState3d = {
+          deviceId: activeDrawerDeviceId,
+          paramKey: initSpec.key,
+          targetStr: String(defTarget),
+          reason: "三维孪生大屏原位节能微调",
+          pendingConfirm: false,
+          receipt: null,
+        };
+      }
+      const spec = rec.applicable.find((s) => s.key === _tuneUiState3d.paramKey) || rec.applicable[0];
+      const curVal = resolveLiveValueForTuningSpec3d(kv, spec);
+      const parsedTarget = Number(_tuneUiState3d.targetStr);
+      const check = evaluateTuneGuardrail3d(spec, parsedTarget, curVal);
+      const hasRemoteBit = kv.remote_mode === 1 || kv.remote_mode === "1" || kv.remote_mode === true;
+      const devName = devMeta.displayName || devMeta.label || activeDrawerDeviceId;
+
+      wrap.style.display = "block";
+      wrap.innerHTML = `
+        <div class="ngx-3d-card-head" style="margin-bottom:10px;">
+          <span class="ngx-3d-card-title" style="font-size:13.5px;">${egIcon("sliders", 18)} 受控参数微调</span>
+          <span class="ngx-3d-insp-badge" style="font-size:11px;padding:2px 8px;">五道工控护栏</span>
+        </div>
+        <div class="ngx-3d-field" style="margin-bottom:10px;">
+          <label class="ngx-3d-label" style="font-size:12px !important;">选择调节参数</label>
+          <select id="drawerTuneParamSel" aria-label="选择受控微调参数">
+            ${rec.applicable.map((s) => `<option value="${escapeHtml(s.key)}" ${s.key === spec.key ? "selected" : ""} ${s.key === rec.primaryKey ? 'data-badge="推荐"' : ""}>${escapeHtml(s.unit ? `${s.label} (${s.unit})` : s.label)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="ngx-tune-kpis">
+          <div class="ngx-tune-kpi"><div class="k-lbl">当前实测</div><div class="k-val" style="color:#ffffff;">${curVal !== null ? `${curVal}${escapeHtml(spec.unit)}` : "待回传"}</div></div>
+          <div class="ngx-tune-kpi"><div class="k-lbl">安全边界</div><div class="k-val" style="color:#7dd3fc;">${spec.safeMin}~${spec.safeMax}${escapeHtml(spec.unit)}</div></div>
+          <div class="ngx-tune-kpi"><div class="k-lbl">单步防冲击</div><div class="k-val" style="color:#fcd34d;">±${spec.maxStepDelta}${escapeHtml(spec.unit)}</div></div>
+        </div>
+        ${spec.key === "standby_eco_mode" ? `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:11px;">
+            <button type="button" data-eco-val="1" style="height:38px;border-radius:9px;font-size:12.5px;font-weight:600;border:1px solid ${parsedTarget === 1 ? '#38bdf8' : '#283d59'};background:${parsedTarget === 1 ? 'rgba(14,165,233,0.24)' : '#0d1829'};color:#f8fafc;">启用闲时休眠 (1)</button>
+            <button type="button" data-eco-val="0" style="height:38px;border-radius:9px;font-size:12.5px;font-weight:600;border:1px solid ${parsedTarget === 0 ? '#38bdf8' : '#283d59'};background:${parsedTarget === 0 ? 'rgba(14,165,233,0.24)' : '#0d1829'};color:#f8fafc;">恢复常规基荷 (0)</button>
+          </div>
+        ` : `
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#9fb5d1;margin-bottom:5px;">
+            <span>目标设定值</span>
+            <strong id="drawerTuneReadout" style="color:#7dd3fc;font-variant-numeric:tabular-nums;">${Number.isFinite(parsedTarget) ? parsedTarget : "--"}${escapeHtml(spec.unit)}</strong>
+          </div>
+          <input type="range" id="drawerTuneRange" min="${spec.safeMin}" max="${spec.safeMax}" step="0.5" value="${Number.isFinite(parsedTarget) ? Math.min(spec.safeMax, Math.max(spec.safeMin, parsedTarget)) : spec.safeMin}" style="width:100%;accent-color:#38bdf8;margin-bottom:9px;" />
+          <div class="ngx-tune-steps">
+            ${(spec.unit === "Hz" ? [-2, -1, 1, 2] : [-1, -0.5, 0.5, 1]).map((st) => `<button type="button" class="ngx-tune-step-btn" data-tune-step="${st}">${st > 0 ? `+${st}` : st}${escapeHtml(spec.unit)}</button>`).join("")}
+          </div>
+        `}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+          <label style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:#9fb5d1;">
+            <span>设定数值 (${escapeHtml(spec.unit || "状态")})</span>
+            <input type="number" step="0.5" id="drawerTuneTargetInp" value="${escapeHtml(_tuneUiState3d.targetStr)}" />
+          </label>
+          <label style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:#9fb5d1;">
+            <span>控制审计备注</span>
+            <input type="text" id="drawerTuneReasonInp" value="${escapeHtml(_tuneUiState3d.reason)}" placeholder="记录调优原因" />
+          </label>
+        </div>
+        <div id="drawerTuneGuardBanner" style="border-radius:9px;padding:8px 10px;margin-bottom:10px;font-size:11.5px;line-height:1.45;border:1px solid ${check.allowed ? 'rgba(52,211,153,0.35)' : 'rgba(248,113,113,0.5)'};background:${check.allowed ? 'rgba(6,78,59,0.34)' : 'rgba(127,29,29,0.42)'};color:${check.allowed ? '#a7f3d0' : '#fecaca'};">
+          <div id="drawerTuneGuardMsg" style="display:flex;align-items:flex-start;gap:6px;font-weight:600;">${egIcon(check.allowed ? "check" : "alert-notification", 16)} <span>${escapeHtml(check.message)}</span></div>
+          ${spec.physicsNote ? `<div style="margin-top:4px;font-size:11px;color:#8eb4db;">机理：${escapeHtml(spec.physicsNote)}</div>` : ""}
+        </div>
+        ${_tuneUiState3d.receipt ? `
+          <div style="border-radius:9px;padding:8px 10px;margin-bottom:10px;font-size:11.5px;line-height:1.45;border:1px solid ${_tuneUiState3d.receipt.border};background:${_tuneUiState3d.receipt.bg};color:${_tuneUiState3d.receipt.color};">
+            <div style="font-weight:700;margin-bottom:2px;">微调回执：${escapeHtml(_tuneUiState3d.receipt.label)}</div>
+            <div>${escapeHtml(_tuneUiState3d.receipt.text)}</div>
+          </div>
+        ` : ""}
+        ${_tuneUiState3d.pendingConfirm ? `
+          <div style="border-radius:9px;border:1px solid rgba(251,191,36,0.55);background:rgba(120,53,15,0.45);padding:10px;">
+            <div style="font-size:12px;color:#fef3c7;line-height:1.45;margin-bottom:8px;">确认将「${escapeHtml(devName)}」的 <b>${escapeHtml(spec.label)} 调至 ${parsedTarget}${escapeHtml(spec.unit)}</b>${!hasRemoteBit ? "（当前未接远程位，将归档为受控调优单）" : ""}？</div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="btnTuneConfirmExec3d" class="btn-primary" style="flex:1;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;font-weight:600;">${egIcon("zap", 16)} 确认执行微调</button>
+              <button type="button" id="btnTuneConfirmCancel3d" style="height:36px;padding:0 12px;border-radius:8px;background:#152338;border:1px solid #304663;color:#cbd5e1;font-size:12.5px;">取消</button>
+            </div>
+          </div>
+        ` : `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button type="button" id="btnTuneDryRun3d" ${!check.allowed ? "disabled" : ""} style="height:38px;border-radius:9px;border:1px solid #2d4868;background:#132338;color:#d7e8fb;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;">${egIcon("check", 17)} 演练预检</button>
+            <button type="button" id="btnTunePrompt3d" class="btn-primary" ${!check.allowed ? "disabled" : ""} style="height:38px;border-radius:9px;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;">${egIcon("zap", 17)} 受控微调下发</button>
+          </div>
+        `}
+      `;
+
+      const syncPreviewInPlace = (nextStr) => {
+        _tuneUiState3d.targetStr = nextStr;
+        _tuneUiState3d.pendingConfirm = false;
+        const num = Number(nextStr);
+        const chk = evaluateTuneGuardrail3d(spec, num, curVal);
+        const ro = document.getElementById("drawerTuneReadout");
+        if (ro) ro.textContent = `${Number.isFinite(num) ? num : "--"}${spec.unit}`;
+        const banner = document.getElementById("drawerTuneGuardBanner");
+        const msgEl = document.getElementById("drawerTuneGuardMsg");
+        if (banner && msgEl) {
+          banner.style.borderColor = chk.allowed ? "rgba(52,211,153,0.35)" : "rgba(248,113,113,0.5)";
+          banner.style.background = chk.allowed ? "rgba(6,78,59,0.34)" : "rgba(127,29,29,0.42)";
+          banner.style.color = chk.allowed ? "#a7f3d0" : "#fecaca";
+          msgEl.innerHTML = `${egIcon(chk.allowed ? "check" : "alert-notification", 16)} <span>${escapeHtml(chk.message)}</span>`;
+        }
+        const dryBtn = document.getElementById("btnTuneDryRun3d");
+        const subBtn = document.getElementById("btnTunePrompt3d");
+        if (dryBtn) dryBtn.disabled = !chk.allowed;
+        if (subBtn) subBtn.disabled = !chk.allowed;
+      };
+
+      document.getElementById("drawerTuneParamSel")?.addEventListener("change", (ev) => {
+        const nextKey = ev.target.value;
+        const nextSpec = rec.applicable.find((s) => s.key === nextKey);
+        if (!nextSpec) return;
+        const nextCur = resolveLiveValueForTuningSpec3d(kv, nextSpec);
+        const mid = Math.round(((nextSpec.safeMin + nextSpec.safeMax) / 2) * 2) / 2;
+        _tuneUiState3d.paramKey = nextKey;
+        _tuneUiState3d.targetStr = String(nextCur !== null ? nextCur : (nextKey === "standby_eco_mode" ? 1 : mid));
+        _tuneUiState3d.pendingConfirm = false;
+        renderDeviceGuardTuningCard3d();
+      });
+      document.getElementById("drawerTuneRange")?.addEventListener("input", (ev) => {
+        const v = ev.target.value;
+        const inp = document.getElementById("drawerTuneTargetInp");
+        if (inp) inp.value = v;
+        syncPreviewInPlace(v);
+      });
+      document.getElementById("drawerTuneTargetInp")?.addEventListener("input", (ev) => {
+        const v = ev.target.value;
+        const rng = document.getElementById("drawerTuneRange");
+        if (rng && Number.isFinite(Number(v))) rng.value = String(Math.min(spec.safeMax, Math.max(spec.safeMin, Number(v))));
+        syncPreviewInPlace(v);
+      });
+      document.getElementById("drawerTuneReasonInp")?.addEventListener("input", (ev) => {
+        _tuneUiState3d.reason = ev.target.value;
+      });
+      wrap.querySelectorAll("button[data-tune-step]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const delta = Number(btn.dataset.tuneStep || 0);
+          const base = Number.isFinite(Number(_tuneUiState3d.targetStr)) ? Number(_tuneUiState3d.targetStr) : (curVal ?? spec.safeMin);
+          const clamped = Math.min(spec.safeMax, Math.max(spec.safeMin, Math.round((base + delta) * 10) / 10));
+          _tuneUiState3d.targetStr = String(clamped);
+          _tuneUiState3d.pendingConfirm = false;
+          renderDeviceGuardTuningCard3d();
+        });
+      });
+      wrap.querySelectorAll("button[data-eco-val]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          _tuneUiState3d.targetStr = String(btn.dataset.ecoVal || "1");
+          _tuneUiState3d.pendingConfirm = false;
+          renderDeviceGuardTuningCard3d();
+        });
+      });
+      document.getElementById("btnTuneDryRun3d")?.addEventListener("click", () => {
+        executeControlledTune3d(activeDrawerDeviceId, spec, Number(_tuneUiState3d.targetStr), curVal, true, false, _tuneUiState3d.reason);
+      });
+      document.getElementById("btnTunePrompt3d")?.addEventListener("click", () => {
+        _tuneUiState3d.pendingConfirm = true;
+        renderDeviceGuardTuningCard3d();
+      });
+      document.getElementById("btnTuneConfirmCancel3d")?.addEventListener("click", () => {
+        _tuneUiState3d.pendingConfirm = false;
+        renderDeviceGuardTuningCard3d();
+      });
+      document.getElementById("btnTuneConfirmExec3d")?.addEventListener("click", () => {
+        executeControlledTune3d(activeDrawerDeviceId, spec, Number(_tuneUiState3d.targetStr), curVal, false, !hasRemoteBit, _tuneUiState3d.reason);
+      });
+    }
+
     function openDeviceDrawer(deviceId, label) {
       if (state.isShareView) return; // 150 `device-profile.js`: disabled in `?view=share`
+      if (document.getElementById("floorSlicePanel")?.classList.contains("open")) closeFloorSlicePanel();
       activeDrawerDeviceId = deviceId;
+      _pendingSwitchConfirm3d = null;
+      void ensureTuningSpecsLoaded3d();
       if (window.__PK && typeof window.__PK.notifySelect === "function") window.__PK.notifySelect();
       const matchedNode = resolveNodeKeyForDevice(deviceId);
       if (matchedNode) state._selectedNodeKey = matchedNode;
       const devMeta = state.runtimeCtx?.devices?.[deviceId] || {};
       const ts = devMeta.attributes?.techSpec || {};
       const disp = devMeta.displayName || label || deviceId;
-      document.getElementById("drawerDevName").innerHTML = `${egIcon(resolveEquipEgIconName(ts.category, disp, devMeta.type), 17)} ${escapeHtml(disp)}`;
+      document.getElementById("drawerDevName").innerHTML = `${egIcon(resolveEquipEgIconName(ts.category, disp, devMeta.type), 19)} ${escapeHtml(disp)}`;
       const specEl = document.getElementById("drawerModelSpec");
       if (specEl) specEl.textContent = ts.modelSpec || devMeta.specNote || "";
       document.getElementById("drawerCapBadge").textContent = ts.categoryName ? `${ts.categoryName} · ${devMeta.type || "DEVICE"}` : `${devMeta.type || "DEVICE"} · ${(devMeta.capabilities || []).join(" / ") || "实时监测"}`;
@@ -20405,11 +21064,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           ? rawParams.filter((p) => !Array.isArray(p) || p[2]?.show_in_3d !== false)
           : rawParams;
         specWrap.style.display = params.length ? "block" : "none";
-        specWrap.innerHTML = params.length ? `<div style="font-size:11px;font-weight:700;color:#7dd3fc;margin-bottom:3px;display:flex;align-items:center;gap:5px;">${egIcon("energy-report", 13)} 铭牌技术参数 (${params.length} 项)</div><table class="tech-spec-table"><tbody>${params.map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join("")}</tbody></table>` : "";
+        specWrap.innerHTML = params.length ? `<div style="font-size:12px;font-weight:700;color:#7dd3fc;margin-bottom:6px;display:flex;align-items:center;gap:6px;">${egIcon("energy-report", 16)} 铭牌技术参数 (${params.length} 项)</div><table class="tech-spec-table"><tbody>${params.map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join("")}</tbody></table>` : "";
       }
       const isoBtn = document.getElementById("btnDrawerIsolate");
-      if (isoBtn) isoBtn.innerHTML = (state.isolatedEquipKey && state.isolatedEquipKey === matchedNode) ? `${egIcon("unit-isolate", 13)} 退出隔离` : `${egIcon("unit-isolate", 13)} 单体隔离`;
+      if (isoBtn) isoBtn.innerHTML = (state.isolatedEquipKey && state.isolatedEquipKey === matchedNode) ? `${egIcon("unit-isolate", 16)} 退出隔离` : `${egIcon("unit-isolate", 16)} 单体隔离`;
       renderDeviceDrawerContent();
+      renderDeviceGuardTuningCard3d();
       renderDeviceDrawerActions();
       document.getElementById("deviceDrawer").classList.add("open");
       if (typeof renderPlantBottomDock === "function") renderPlantBottomDock();
@@ -20417,6 +21077,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
     function closeDeviceDrawer() {
       activeDrawerDeviceId = null;
+      _pendingSwitchConfirm3d = null;
       document.getElementById("deviceDrawer").classList.remove("open");
       if (typeof renderPlantBottomDock === "function") renderPlantBottomDock();
     }
@@ -20448,8 +21109,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         running: ["● 运行中", "#4ade80", "rgba(22,163,74,0.16)", "#16a34a"],
         standby: ["◐ 备用待命", "#6ee7b7", "rgba(16,185,129,0.14)", "#10b981"],
         idle:    ["○ 已停止", "#94a3b8", "transparent", "#475569"],
-        maint:   ["🔧 检修维护", "#fde68a", "rgba(217,119,6,0.22)", "#f59e0b"],
-        alarm:   [`⚠ 一般报警${vst.faultCode ? ` (${vst.faultCode})` : ""}`, "#fdba74", "rgba(234,88,12,0.24)", "#f97316"],
+        maint:   ["◐ 检修维护", "#fde68a", "rgba(217,119,6,0.22)", "#f59e0b"],
+        alarm:   [`▲ 一般报警${vst.faultCode ? ` (${vst.faultCode})` : ""}`, "#fdba74", "rgba(234,88,12,0.24)", "#f97316"],
         fault:   [`● 故障停机${vst.faultCode ? ` (${vst.faultCode})` : ""}`, "#fecaca", "rgba(220,38,38,0.28)", "#ef4444"],
         unknown: ["○ 待遥测同步", "#94a3b8", "transparent", "#475569"],
       };
@@ -20467,7 +21128,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const hasNum = raw !== undefined && raw !== null && Number.isFinite(num);
         const minV = Number(md.min ?? 0), maxV = Number(md.max ?? 100);
         const pct = hasNum ? Math.max(4, Math.min(100, ((num - minV) / Math.max(1e-4, maxV - minV)) * 100)) : 0;
-        metricCards.push(`<div class="drawer-chip" style="min-width:128px;"><div class="lbl">${escapeHtml(md.label)}</div><div class="val" style="color:${md.color || '#f8fafc'};">${hasNum ? formatNum(num, md.precision ?? 1) : '--'} <span style="font-size:11px;color:#94a3b8;">${escapeHtml(md.unit || '')}</span></div><div style="height:4px;border-radius:999px;background:#1e293b;margin-top:4px;overflow:hidden;"><div style="height:100%;width:${pct.toFixed(0)}%;background:${md.color || '#38bdf8'};"></div></div></div>`);
+        metricCards.push(`<div class="drawer-chip"><div class="lbl">${escapeHtml(md.label)}</div><div class="val" style="color:${md.color || '#f8fafc'};">${hasNum ? formatNum(num, md.precision ?? 1) : '--'} <span style="font-size:11px;color:#94a3b8;">${escapeHtml(md.unit || '')}</span></div><div style="height:4px;border-radius:999px;background:#1e293b;margin-top:4px;overflow:hidden;"><div style="height:100%;width:${pct.toFixed(0)}%;background:${md.color || '#38bdf8'};"></div></div></div>`);
       }
       const allCandKeys = Object.keys(kv).filter((k) => !usedKeys.has(k) && !["running", "alarm_active", "runtime_status", "sys_run_state"].includes(k));
       const extraKeys = flaggedOnly
@@ -20481,9 +21142,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         metricCards.push(`<div class="drawer-chip"><div class="lbl">${escapeHtml(meta.label)}</div><div class="val">${escapeHtml(valStr)} <span style="font-size:11px;color:#94a3b8;">${escapeHtml(meta.unit || "")}</span></div></div>`);
       }
       const filterChip = (hiddenCount > 0 || !flaggedOnly)
-        ? `<button type="button" id="btnToggleShowIn3dFilter" class="wx-chip ${flaggedOnly ? 'active' : ''}" style="align-self:center;height:fit-content;padding:4px 9px;font-size:10.5px;" title="对齐 150 device-profile.js：默认仅展示勾选 show_in_3d 的核心运行点位">${flaggedOnly ? `✦ 精选点位 (+${hiddenCount} 隐藏)` : "✓ 已展开全部点位"}</button>`
+        ? `<button type="button" id="btnToggleShowIn3dFilter" class="wx-chip ${flaggedOnly ? 'active' : ''}" style="grid-column:1 / -1;justify-self:start;height:fit-content;padding:4px 10px;font-size:11px;" title="对齐 150 device-profile.js：默认仅展示勾选 show_in_3d 的核心运行点位">${flaggedOnly ? `✦ 精选点位 (+${hiddenCount} 隐藏)` : "✓ 已展开全部点位"}</button>`
         : "";
-      document.getElementById("drawerMetrics").innerHTML = (metricCards.join("") + filterChip) || `<div style="font-size:12px;color:#94a3b8;">正在读取实时测点...</div>`;
+      document.getElementById("drawerMetrics").innerHTML = (metricCards.join("") + filterChip) || `<div style="grid-column:1 / -1;font-size:12px;color:#94a3b8;">正在读取实时测点...</div>`;
       document.getElementById("btnToggleShowIn3dFilter")?.addEventListener("click", () => {
         state.drawerFlaggedOnly = !flaggedOnly;
         renderDeviceDrawerContent();
@@ -20494,15 +21155,14 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     async function executeControlledSwitch3d(deviceId, targetState) {
       if (!deviceId || String(deviceId).startsWith("bldg:")) return;
       if (isReadonlyLeaderView()) {
-        showToast("当前处于领导总览只读视图，禁止远程控制设备", true);
+        showToast(readonlyReasonText3d(), true);
         return;
       }
+      _pendingSwitchConfirm3d = null;
+      renderDeviceDrawerActions();
       const devMeta = state.runtimeCtx?.devices?.[deviceId] || {};
       const devName = devMeta.displayName || devMeta.label || deviceId;
       const actText = targetState === "START" ? "受控启动" : "受控停机";
-      if (!window.confirm(`确认对「${devName}」执行${actText}？系统将自动核验远程允许位（remote_mode）与水路联锁状态。`)) {
-        return;
-      }
       if (_ctrlReceiptTimer3d) { clearInterval(_ctrlReceiptTimer3d); _ctrlReceiptTimer3d = null; }
       const fb = document.getElementById("drawerRpcFeedback");
       if (fb) { fb.textContent = "正在执行联锁前置校验..."; fb.style.color = "#7dd3fc"; }
@@ -20573,26 +21233,44 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     function renderDeviceDrawerActions() {
       if (!activeDrawerDeviceId || String(activeDrawerDeviceId).startsWith("bldg:")) return;
       const actEl = document.getElementById("drawerDynamicActions");
+      if (!actEl) return;
       if (isReadonlyLeaderView()) {
-        if (actEl) {
-          actEl.innerHTML = `<span style="font-size:11.5px;color:#94a3b8;padding:4px 8px;border-radius:6px;background:rgba(15,23,42,0.75);border:1px solid #334155;">🔒 当前为领导只读视图，仅展示设备台账与实时监测数据（如需远程操作请切换至值班监控视图）</span>`;
-        }
+        actEl.innerHTML = `<span style="font-size:12px;color:#94a3b8;line-height:1.5;padding:7px 10px;border-radius:8px;background:rgba(15,23,42,0.78);border:1px solid #2b4260;">${escapeHtml(readonlyReasonText3d())}</span>`;
         return;
       }
       const devMeta = state.runtimeCtx?.devices?.[activeDrawerDeviceId] || {};
+      const devName = devMeta.displayName || devMeta.label || activeDrawerDeviceId;
       const kvNow = state.telemetry[activeDrawerDeviceId] || {};
+      const hasRemoteBit = kvNow.remote_mode === 1 || kvNow.remote_mode === "1" || kvNow.remote_mode === true;
       const isSxGuard = Boolean(devMeta.guardEntity) && (state.dashboardId === "7b24b900-ef37-11f1-ab10-4ba0b32640cd" || String(devMeta.customer_id || "").includes("deec4500") || String(devMeta.customer_id || "").includes("customer-002"));
-      if (isSxGuard) {
-        const hasRemoteBit = kvNow.remote_mode === 1 || kvNow.remote_mode === "1" || kvNow.remote_mode === true;
-        actEl.innerHTML = `
-          <span style="font-size:11px;color:#7dd3fc;font-weight:700;">受控联锁启停：</span>
-          <button type="button" id="btnGuardedStart3d" class="btn-green" style="padding:5px 12px;font-size:11.5px;font-weight:600;">▶ 受控启动</button>
-          <button type="button" id="btnGuardedStop3d" class="btn-red" style="padding:5px 12px;font-size:11.5px;font-weight:600;">■ 受控停机</button>
-          <span class="badge" style="color:${hasRemoteBit ? "#4ade80" : "#94a3b8"};">${hasRemoteBit ? "远程允许位就绪" : "待接网关 · 仅监测禁远控"}</span>
-          <span id="drawerRpcFeedback" style="font-size:11.5px;color:#94a3b8;margin-left:4px;"></span>
+      const guardedSwitchBlock = _pendingSwitchConfirm3d
+        ? `
+          <div style="width:100%;border-radius:9px;border:1px solid rgba(251,191,36,0.55);background:rgba(120,53,15,0.45);padding:10px;margin-bottom:6px;">
+            <div style="font-size:12px;color:#fef3c7;margin-bottom:8px;">确认对「${escapeHtml(devName)}」执行<b>受控${_pendingSwitchConfirm3d === "START" ? "启动" : "停机"}</b>？系统将核验远程允许位（remote_mode）与水路联锁。</div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="btnConfirmGuardedSwitch3d" class="${_pendingSwitchConfirm3d === "START" ? "btn-green" : "btn-red"}" style="flex:1;height:36px;font-size:12.5px;font-weight:600;">确认${_pendingSwitchConfirm3d === "START" ? "启动" : "停机"}</button>
+              <button type="button" id="btnCancelGuardedSwitch3d" style="height:36px;padding:0 12px;border-radius:8px;background:#152338;border:1px solid #304663;color:#cbd5e1;font-size:12.5px;">取消</button>
+            </div>
+          </div>
+        `
+        : `
+          <div style="width:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:${isSxGuard ? '2px' : '8px'};">
+            <button type="button" id="btnGuardedStart3d" class="btn-green" style="height:36px;padding:0 12px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;">${egIcon("play", 16)} 受控启动</button>
+            <button type="button" id="btnGuardedStop3d" class="btn-red" style="height:36px;padding:0 12px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;">${egIcon("power-switch", 16)} 受控停机</button>
+            <span class="badge" style="color:${hasRemoteBit ? "#4ade80" : "#94a3b8"};">${hasRemoteBit ? "远程允许位就绪" : "仅监测 · 需现场远程位"}</span>
+          </div>
         `;
-        document.getElementById("btnGuardedStart3d")?.addEventListener("click", () => executeControlledSwitch3d(activeDrawerDeviceId, "START"));
-        document.getElementById("btnGuardedStop3d")?.addEventListener("click", () => executeControlledSwitch3d(activeDrawerDeviceId, "STOP"));
+
+      const bindGuardedSwitchHandlers = () => {
+        document.getElementById("btnGuardedStart3d")?.addEventListener("click", () => { _pendingSwitchConfirm3d = "START"; renderDeviceDrawerActions(); });
+        document.getElementById("btnGuardedStop3d")?.addEventListener("click", () => { _pendingSwitchConfirm3d = "STOP"; renderDeviceDrawerActions(); });
+        document.getElementById("btnCancelGuardedSwitch3d")?.addEventListener("click", () => { _pendingSwitchConfirm3d = null; renderDeviceDrawerActions(); });
+        document.getElementById("btnConfirmGuardedSwitch3d")?.addEventListener("click", () => executeControlledSwitch3d(activeDrawerDeviceId, _pendingSwitchConfirm3d));
+      };
+
+      if (isSxGuard) {
+        actEl.innerHTML = `${guardedSwitchBlock}<span id="drawerRpcFeedback" style="font-size:11.5px;color:#94a3b8;width:100%;"></span>`;
+        bindGuardedSwitchHandlers();
         return;
       }
       const caps = new Set(devMeta.capabilities || []);
@@ -20600,23 +21278,20 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const curSt = resolveDeviceVisualState(activeDrawerDeviceId, state.telemetry[activeDrawerDeviceId]).statusKey;
       const stateBtns = [
         ["idle", "■ 停止", "#475569"], ["running", "▶ 运行", "#16a34a"], ["fault", "● 故障", "#dc2626"],
-        ["alarm", `${egIcon("alarm", 12)} 报警`, "#ea580c"], ["maint", `${egIcon("maintenance", 12)} 检修`, "#d97706"], ["standby", "◐ 备用", "#0d9488"],
-      ].map(([stKey, lbl, col]) => `<button type="button" data-rt-state="${stKey}" style="padding:5px 10px;font-size:11.5px;font-weight:${curSt === stKey ? '700' : '500'};background:${curSt === stKey ? col : 'rgba(30,41,59,0.85)'};border:1px solid ${col};color:#f8fafc;">${lbl}</button>`);
-      const btns = [`<span style="font-size:11px;color:#7dd3fc;font-weight:700;">6态工况:</span>`, ...stateBtns];
+        ["alarm", `${egIcon("alarm", 16)} 报警`, "#ea580c"], ["maint", `${egIcon("maintenance", 16)} 检修`, "#d97706"], ["standby", "◐ 备用", "#0d9488"],
+      ].map(([stKey, lbl, col]) => `<button type="button" data-rt-state="${stKey}" style="height:32px;padding:0 10px;font-size:11.5px;display:inline-flex;align-items:center;gap:5px;font-weight:${curSt === stKey ? '700' : '500'};background:${curSt === stKey ? col : 'rgba(30,41,59,0.85)'};border:1px solid ${col};color:#f8fafc;">${lbl}</button>`);
+      const btns = [guardedSwitchBlock, `<span style="font-size:11.5px;color:#7dd3fc;font-weight:700;">仿真工况：</span>`, ...stateBtns];
       if (caps.has("mode_switch")) {
-        btns.push(`<button data-rpc="mode_cool" class="btn-primary" style="padding:5px 9px;font-size:11.5px;">${egIcon("centrifugal-chiller", 13)} 制冷</button>`);
-        btns.push(`<button data-rpc="mode_heat" class="btn-amber" style="padding:5px 9px;font-size:11.5px;">${egIcon("heat-pump", 13)} 制热</button>`);
-      }
-      if (caps.has("setpoint_adjust")) {
-        btns.push(`<button data-rpc="sp_down" style="padding:5px 8px;font-size:11.5px;">-${spCfg.step}°C</button>`);
-        btns.push(`<button data-rpc="sp_up" style="padding:5px 8px;font-size:11.5px;">+${spCfg.step}°C</button>`);
+        btns.push(`<button data-rpc="mode_cool" class="btn-primary" style="height:32px;padding:0 10px;font-size:11.5px;display:inline-flex;align-items:center;gap:5px;">${egIcon("centrifugal-chiller", 16)} 制冷</button>`);
+        btns.push(`<button data-rpc="mode_heat" class="btn-amber" style="height:32px;padding:0 10px;font-size:11.5px;display:inline-flex;align-items:center;gap:5px;">${egIcon("heat-pump", 16)} 制热</button>`);
       }
       if (caps.has("fault_reset")) {
-        btns.push(`<button data-rpc="sim_fault" style="padding:5px 9px;font-size:11.5px;background:#991b1b;border-color:#ef4444;color:#fff;">SW754高压故障</button>`);
-        btns.push(`<button data-rpc="reset" style="padding:5px 9px;font-size:11.5px;background:#7c3aed;">↺ 40057复位</button>`);
+        btns.push(`<button data-rpc="sim_fault" style="height:32px;padding:0 10px;font-size:11.5px;background:#991b1b;border-color:#ef4444;color:#fff;">SW754高压故障</button>`);
+        btns.push(`<button data-rpc="reset" style="height:32px;padding:0 10px;font-size:11.5px;background:#7c3aed;">↺ 40057复位</button>`);
       }
-      btns.push(`<span id="drawerRpcFeedback" style="font-size:11.5px;color:#94a3b8;margin-left:4px;"></span>`);
+      btns.push(`<span id="drawerRpcFeedback" style="font-size:11.5px;color:#94a3b8;width:100%;margin-top:2px;"></span>`);
       actEl.innerHTML = btns.join("");
+      bindGuardedSwitchHandlers();
       actEl.querySelectorAll("button[data-rt-state]").forEach((b) => { b.onclick = () => sendDeviceRpc("setRuntimeState", { status: b.dataset.rtState }); });
       actEl.querySelectorAll("button[data-rpc]").forEach((b) => {
         b.onclick = async () => {
@@ -21521,6 +22196,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           state.activeViewPresetId = vp.id;
           if (vp.id === "bird" || vp.id === "overview") closeFloorSlicePanel();
           applyCameraPoseSpec(vp, false);
+          if (vp.id === "b10") {
+            const b10 = (state.activeModelType === "glb" ? glbRenderer.getActiveBuildings() : [])
+              .map((b) => resolveEffectiveBuildingMeta(b))
+              .find((b) => b && (b.buildingId === "B10" || b.bldgKey === "B10" || /10号/.test(b.nodeName || b.name || "")));
+            if (b10 && canBuildingFloorSlice(b10)) openFloorSlicePanel(b10, b10.entryFloor || "B1", { preserveCamera: true });
+          }
           renderViewPresetsBar();
         };
       });
@@ -21559,24 +22240,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const gripD = document.getElementById("btnGripDock");
       if (gripD) gripD.classList.toggle("visible", effDockCollapsed);
       const toggleBtn = document.getElementById("btnTogglePlantDock");
-      if (toggleBtn) toggleBtn.textContent = state.plantDockCollapsed ? "▴ 展开控台" : "▾ 收起控台";
+      if (toggleBtn) toggleBtn.textContent = state.plantDockCollapsed ? "▴ 展开总览" : "▾ 收起总览";
 
       const selDev = resolveSelectedPlantDevice();
       const selLbl = document.getElementById("dockSelDevLabel");
-      const startBtn = document.getElementById("btnDockStart");
-      const stopBtn = document.getElementById("btnDockStop");
       if (selLbl) {
         if (selDev) {
           const st = resolveDeviceVisualState(selDev.id, state.telemetry[selDev.id]);
           const meta = STATUS_BADGE_META[st.statusKey] || STATUS_BADGE_META.idle;
-          selLbl.innerHTML = `<strong style="color:#f8fafc;">${escapeHtml(selDev.attributes?.techSpec?.shortName || selDev.displayName)}</strong> <span style="color:${meta.color};font-size:11px;">● ${meta.label}</span>`;
+          selLbl.innerHTML = `当前聚焦：<strong style="color:#f8fafc;">${escapeHtml(selDev.attributes?.techSpec?.shortName || selDev.displayName)}</strong> <span style="color:${meta.color};font-size:11px;">● ${meta.label}</span>`;
         } else {
-          selLbl.textContent = "未选中设备（点击左侧名录或3D设备）";
+          selLbl.textContent = "点击三维设备或左侧名录在右侧打开检查器";
         }
       }
-      const roMode = isReadonlyLeaderView();
-      if (startBtn) { startBtn.style.display = roMode ? "none" : ""; startBtn.disabled = !selDev; }
-      if (stopBtn) { stopBtn.style.display = roMode ? "none" : ""; stopBtn.disabled = !selDev; }
 
       const counts = { all: equipNodes.length, running: 0, standby: 0, idle: 0, fault: 0, alarm: 0, maint: 0 };
       let totalThermalKw = 0;
@@ -21721,20 +22397,34 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       pop.querySelectorAll("[data-close-pop]").forEach((b) => { b.onclick = () => pop.classList.remove("open"); });
     }
 
+    function parseFloorsCountFromBldg(bldg) {
+      if (Array.isArray(bldg?.floors) && bldg.floors.length > 0) return bldg.floors.length;
+      if (Number(bldg?.buildingMeta?.floors) > 0) return Number(bldg.buildingMeta.floors);
+      const m = String(bldg?.floorsLabel || bldg?.badge || "").match(/(\d+)\s*(?:层|F)/i);
+      return m ? Number(m[1]) : 0;
+    }
+
+    function canBuildingFloorSlice(bldg) {
+      if (!bldg || !bldg.isCampusBldg || !getCurrentScene()?.floorSliceEnabled) return false;
+      return parseFloorsCountFromBldg(bldg) > 0 || Boolean(bldg.entryFloor);
+    }
+
     function buildBuildingFloorRows(bldg) {
       if (!bldg) return [];
       const scene = getCurrentScene();
       const meta = bldg.buildingMeta || {};
       const rawMin = bldg.rawMin || [0, 0, 0];
       const rawMax = bldg.rawMax || [10, 12, 10];
+      const effBldgId = bldg.buildingId || bldg.bldgKey || "";
       const rows = [];
-      if (scene?.campusEnv?.roofPlant?.building && bldg.buildingId === scene.campusEnv.roofPlant.building) {
+      if (scene?.campusEnv?.roofPlant?.building && effBldgId === scene.campusEnv.roofPlant.building) {
         const ry0 = Number(scene.campusEnv.roofPlant.roofY || rawMax[1] || 41.8);
         const p0 = glbRenderer.modelPosToNorm(rawMin[0], ry0, rawMin[2]);
         const p1 = glbRenderer.modelPosToNorm(rawMax[0], ry0 + 5.2, rawMax[2]);
         rows.push({ levelKey: "RF", label: "RF · 屋面热泵与冷却塔层", elevText: `+${ry0.toFixed(1)}m`, min: [Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.min(p0[2], p1[2])], max: [Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1]), Math.max(p0[2], p1[2])] });
       }
       const glbFloors = Array.isArray(bldg.floors) ? [...bldg.floors].sort((a, b) => Number(b.floor) - Number(a.floor)) : [];
+      const parsedFloors = Number(meta.floors) || parseFloorsCountFromBldg(bldg);
       if (glbFloors.length) {
         for (const fl of glbFloors) {
           const ab = Array.isArray(fl.aabb) && fl.aabb.length === 2 ? fl.aabb : [[rawMin[0], 0, rawMin[2]], [rawMax[0], 4.2, rawMax[2]]];
@@ -21749,18 +22439,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             max: [Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1]), Math.max(p0[2], p1[2])],
           });
         }
-      } else if (Number(meta.floors) > 0) {
-        const nF = Number(meta.floors);
-        const hTot = Math.max(4.0, Number(meta.height) || (rawMax[1] - rawMin[1]) || nF * 4.0);
+      } else if (parsedFloors > 0) {
+        const nF = parsedFloors;
+        const hTot = Math.max(4.0, Number(meta.height) || Number(bldg.heightM) || (rawMax[1] - rawMin[1]) || nF * 4.0);
         const step = hTot / nF;
         for (let f = nF; f >= 1; f--) {
           const y0 = (f - 1) * step, y1 = f * step;
           const p0 = glbRenderer.modelPosToNorm(rawMin[0], y0, rawMin[2]);
           const p1 = glbRenderer.modelPosToNorm(rawMax[0], y1, rawMax[2]);
-          rows.push({ levelKey: `${f}F`, label: `${f}F · 楼层空间`, elevText: `${y0.toFixed(1)}~${y1.toFixed(1)}m`, min: [Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.min(p0[2], p1[2])], max: [Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1]), Math.max(p0[2], p1[2])] });
+          rows.push({ levelKey: `${f}F`, label: `${f}F · 标准医疗层`, elevText: `${y0.toFixed(1)}~${y1.toFixed(1)}m`, min: [Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.min(p0[2], p1[2])], max: [Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1]), Math.max(p0[2], p1[2])] });
         }
       }
-      const nBase = Math.max(Number(meta.basements || 0), bldg.entryFloor === "B1" ? 1 : 0);
+      const hasBaseLabel = /地下|B1/i.test(String(bldg.floorsLabel || bldg.badge || ""));
+      const nBase = Math.max(Number(meta.basements || 0), (bldg.entryFloor === "B1" || hasBaseLabel) ? 1 : 0);
       for (let bi = 1; bi <= nBase; bi++) {
         const lk = `B${bi}`;
         const y1 = -4.6 * (bi - 1), y0 = -4.6 * bi;
@@ -21785,15 +22476,16 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       document.getElementById("floorSlicePanel")?.classList.remove("open");
     }
 
-    function openFloorSlicePanel(rawBldg, initialLevelKey = null) {
+    function openFloorSlicePanel(rawBldg, initialLevelKey = null, opts = {}) {
       const bldg = resolveEffectiveBuildingMeta(rawBldg);
       const panel = document.getElementById("floorSlicePanel");
       if (!bldg || !panel) return;
       const rows = buildBuildingFloorRows(bldg);
       if (!rows.length) { openCampusBuildingDrawer(bldg); return; }
+      if (document.getElementById("deviceDrawer")?.classList.contains("open")) closeDeviceDrawer();
       state._selectedNodeKey = bldg.nodeName;
       const meta = bldg.buildingMeta || {};
-      document.getElementById("fpBldgTitle").innerHTML = `${egIcon(resolveBldgEgIconName(bldg.name || bldg.nodeName, Boolean(bldg.targetDashboardId)), 15)} ${escapeHtml(bldg.name || bldg.nodeName)}`;
+      document.getElementById("fpBldgTitle").innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${egIcon(resolveBldgEgIconName(bldg.name || bldg.nodeName, Boolean(bldg.targetDashboardId)), 17)} ${escapeHtml(bldg.name || bldg.nodeName)}</span>`;
       const fInfo = bldg.floorsLabel
         ? `${bldg.floorsLabel}${bldg.heightM ? ` · H=${bldg.heightM}m` : ""}`
         : `${meta.floors || bldg.floors?.length || 1}F${meta.basements ? ` / B${meta.basements}` : ""}${meta.height ? ` · H=${meta.height}m` : ""}`;
@@ -21804,22 +22496,26 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         useEl.style.display = useTxt ? "block" : "none";
         useEl.textContent = useTxt ? `功能定位：${useTxt}` : "";
       }
-      const chosenKey = initialLevelKey || state.floorPanelState?.levelKey || rows[0]?.levelKey;
+      const chosenKey = initialLevelKey || (state.floorPanelState?.nodeName === bldg.nodeName ? state.floorPanelState?.levelKey : null) || rows[0]?.levelKey;
+      let firstRender = true;
       const renderList = (selKey) => {
         const activeRow = rows.find((r) => r.levelKey === selKey) || rows[0];
         state.floorPanelState = { nodeName: bldg.nodeName, levelKey: activeRow.levelKey };
-        state.activeFloorSlice = { buildingId: bldg.buildingId, levelKey: activeRow.levelKey, min: activeRow.min, max: activeRow.max };
-        state.cam.ttx = (activeRow.min[0] + activeRow.max[0]) * 0.5;
-        state.cam.tty = (activeRow.min[1] + activeRow.max[1]) * 0.5;
-        state.cam.ttz = (activeRow.min[2] + activeRow.max[2]) * 0.5;
-        state.cam.targetDist = Math.min(state.cam.targetDist, 3.1);
+        state.activeFloorSlice = { buildingId: bldg.buildingId || bldg.bldgKey, levelKey: activeRow.levelKey, min: activeRow.min, max: activeRow.max };
+        if (!(firstRender && opts?.preserveCamera)) {
+          state.cam.ttx = (activeRow.min[0] + activeRow.max[0]) * 0.5;
+          state.cam.tty = (activeRow.min[1] + activeRow.max[1]) * 0.5;
+          state.cam.ttz = (activeRow.min[2] + activeRow.max[2]) * 0.5;
+          state.cam.targetDist = Math.min(state.cam.targetDist, 3.1);
+        }
+        firstRender = false;
 
         const listEl = document.getElementById("fpFloorList");
         listEl.innerHTML = rows.map((r) => `
           <div class="fp-floor-row ${r.levelKey === activeRow.levelKey ? 'active' : ''} ${(r.isPortal && !state.isShareView) ? 'portal' : ''}" data-fl-key="${escapeHtml(r.levelKey)}">
             <span>${escapeHtml(r.label)}</span>
             ${(r.isPortal && !state.isShareView)
-              ? `<button type="button" data-fl-enter="${escapeHtml(r.levelKey)}" style="padding:2px 7px;font-size:10px;background:#16a34a;color:#fff;border-radius:5px;font-weight:700;">🌀 进入 ↗</button>`
+              ? `<button type="button" data-fl-enter="${escapeHtml(r.levelKey)}" style="padding:2px 8px;font-size:10.5px;background:#16a34a;color:#fff;border-radius:5px;font-weight:700;">进入机房 ↗</button>`
               : `<span style="font-size:10.5px;opacity:0.86;">${escapeHtml(r.elevText)}</span>`}
           </div>
         `).join("");
@@ -21844,9 +22540,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           actBox.style.display = "none";
         } else {
           actBox.style.display = "flex";
-          let actHtml = `<button type="button" id="btnFpEnergyDrawer" style="width:100%;padding:6px 10px;background:#1e293b;font-size:11.5px;">${egIcon("bar-chart", 13)} 查看该楼冷热负荷分摊</button>`;
+          let actHtml = `<button type="button" id="btnFpEnergyDrawer" style="width:100%;height:34px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#1e293b;font-size:11.5px;">${egIcon("energy-report", 16)} 查看该楼后勤保障档案</button>`;
           if (bldg.targetDashboardId && (!bldg.entryFloor || activeRow.isPortal)) {
-            actHtml = `<button type="button" id="btnFpEnterSubScene" class="btn-green" style="width:100%;padding:7px 10px;font-size:12px;font-weight:700;">${egIcon("underground-plant", 14)} 进入地下冷热源机房 (${escapeHtml(activeRow.levelKey)}) ↗</button>` + actHtml;
+            actHtml = `<button type="button" id="btnFpEnterSubScene" class="btn-green" style="width:100%;height:36px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:700;">${egIcon("underground-plant", 16)} 进入地下冷热源机房 (${escapeHtml(activeRow.levelKey)}) ↗</button>` + actHtml;
           }
           actBox.innerHTML = actHtml;
           document.getElementById("btnFpEnergyDrawer")?.addEventListener("click", () => openCampusBuildingDrawer(bldg));
@@ -23698,43 +24394,35 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     function syncViewProfileAndCompanionUi() {
       const cfg = getActiveConfig();
       const curDash = (state.dashboards || []).find((d) => d.id === state.dashboardId);
-      const lockedLeader = Boolean(cfg?.meta?.readonly || curDash?.readonly || state.dashboardId === "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd");
-      if (lockedLeader) {
-        state.viewProfile = "leader";
-      } else if (!state.viewProfile) {
-        const qp = new URLSearchParams(window.location.search).get("viewProfile");
-        state.viewProfile = (qp === "leader" || qp === "duty") ? qp : (cfg?.meta?.defaultViewProfile || "duty");
-      }
+      const sceneReadonly = isSceneNaturallyReadonly();
+      state.viewProfile = isReadonlyLeaderView() ? "leader" : "duty";
 
       const topAliasBtn = document.getElementById("btnTopHeaderAliasModal");
       const topCfgBtn = document.getElementById("btnToggleDesignConfig");
-      const showStudioBtns = state.role === "TENANT_ADMIN" && !lockedLeader && !state.isShareView;
+      const showStudioBtns = state.role === "TENANT_ADMIN" && !sceneReadonly && !state.isShareView;
       if (topAliasBtn) topAliasBtn.style.display = showStudioBtns ? "inline-flex" : "none";
       if (topCfgBtn) topCfgBtn.style.display = showStudioBtns ? "inline-flex" : "none";
 
-      const vpWrap = document.getElementById("viewProfileSwitchWrap");
-      if (vpWrap) {
-        vpWrap.style.display = state.isShareView ? "none" : "inline-flex";
-        vpWrap.querySelectorAll("[data-vp-mode]").forEach((btn) => {
-          const m = btn.dataset.vpMode;
-          const active = state.viewProfile === m;
-          const disabled = lockedLeader && m === "duty";
-          btn.disabled = disabled;
-          btn.style.opacity = disabled ? "0.38" : "1";
-          btn.style.cursor = disabled ? "not-allowed" : "pointer";
-          btn.style.background = active ? "linear-gradient(180deg,#0ea5e9,#0284c7)" : "transparent";
-          btn.style.color = active ? "#ffffff" : "#94a3b8";
-          btn.title = disabled ? "全院区总览固定为医院领导只读视角" : (m === "leader" ? "切换为只读领导总览视图（隐藏远程控制）" : "切换为机房值班监控视图（开放受控启停）");
-          btn.onclick = () => {
-            if (disabled || state.viewProfile === m) return;
-            state.viewProfile = m;
-            syncViewProfileAndCompanionUi();
-            renderGlassColumns();
-            renderPlantBottomDock();
-            if (activeDrawerDeviceId) renderDeviceDrawerActions();
-            showToast(m === "leader" ? "已切换至「领导总览」只读视图" : "已切换至「值班监控」视图");
-          };
-        });
+      const lockBtn = document.getElementById("btnToggleReadonlyLock");
+      const lockLbl = document.getElementById("lblToggleReadonlyLock");
+      if (lockBtn) {
+        const canToggleLock = !sceneReadonly && canAccountControl3d() && !state.isShareView;
+        lockBtn.style.display = canToggleLock ? "flex" : "none";
+        if (lockLbl) {
+          lockLbl.textContent = state.presentationReadonlyLock ? "解除只读汇报锁" : "开启只读汇报锁";
+        }
+        lockBtn.onclick = () => {
+          state.presentationReadonlyLock = !state.presentationReadonlyLock;
+          document.getElementById("topMoreMenu")?.classList.remove("open");
+          syncViewProfileAndCompanionUi();
+          renderGlassColumns();
+          renderPlantBottomDock();
+          if (activeDrawerDeviceId) {
+            renderDeviceDrawerActions();
+            renderDeviceGuardTuningCard3d();
+          }
+          showToast(state.presentationReadonlyLock ? "已开启「只读汇报锁」（隐藏远程启停与微调防误触）" : "已解除「只读汇报锁」，恢复受控运维权限");
+        };
       }
 
       const comp2dId = cfg?.meta?.companion2dHmiId || cfg?.runtime?.companion2dHmiId || (state.dashboardId === "7b24b900-ef37-11f1-ab10-4ba0b32640cd" ? "hmi-sx5h-basement-2d" : state.dashboardId === "7ab70310-ef37-11f1-ab10-4ba0b32640cd" ? "hmi-tianjiao-heatpump-2d" : "");
@@ -25350,9 +26038,22 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const stMeta = STATUS_BADGE_META[st.statusKey] || STATUS_BADGE_META.idle;
           const dotColor = b.boundLiveColor || stMeta.color;
           const shortLbl = b.rawBinding?.label || ts.shortName || b.shortName || dev?.displayName || b.name;
-          const p0 = b.boundLiveText || (Array.isArray(ts.params) && ts.params[0] ? `${ts.params[0].value || ""}${ts.params[0].unit || ""}` : "");
-          const showMeta = Boolean(b.boundLiveText && (b.tagMode === "always" || isSelected)) || Boolean(isSelected && p0);
-          parts.push(`<div class="lbl3d-tag plant-eq ${isSelected ? 'selected' : ''}" data-lbl-node="${escapeHtml(b.nodeName)}" style="left:${pt.sx.toFixed(1)}px;top:${pt.sy.toFixed(1)}px;${b.boundLiveColor ? 'border-color:' + b.boundLiveColor + ';' : ''}"><span class="eq-dot" style="background:${dotColor};"></span><span class="eq-nm">${escapeHtml(shortLbl)}</span>${showMeta ? `<span class="eq-meta" style="${b.boundLiveColor ? 'color:' + b.boundLiveColor + ';' : ''}">${escapeHtml(p0)}</span>` : ''}</div>`);
+          const isStoppedUnit = /^[1-9]$/.test(b.nodeName) && !st.isRun && !st.isFault && st.statusKey !== "unconnected" && st.statusKey !== "unknown";
+          const isFaultUnit = /^[1-9]$/.test(b.nodeName) && Boolean(st.isFault);
+          const stateChip = isFaultUnit
+            ? `故障${st.faultCode ? '·' + st.faultCode : ''}`
+            : (isStoppedUnit ? (st.statusKey === "standby" ? "冷备" : "停机") : "");
+          const p0 = b.boundLiveText || stateChip || (Array.isArray(ts.params) && ts.params[0] ? `${ts.params[0].value || ""}${ts.params[0].unit || ""}` : "");
+          const showMeta = Boolean(stateChip) || Boolean(b.boundLiveText && (b.tagMode === "always" || isSelected)) || Boolean(isSelected && p0);
+          const tagBorderStyle = b.boundLiveColor
+            ? `border-color:${b.boundLiveColor};`
+            : isFaultUnit
+              ? 'border-color:rgba(248,113,113,0.78);background:rgba(69,10,10,0.86);'
+              : isStoppedUnit
+                ? 'border-color:rgba(100,116,139,0.52);background:rgba(15,23,42,0.78);opacity:0.88;'
+                : '';
+          const metaColor = b.boundLiveColor || (isFaultUnit ? '#fca5a5' : (isStoppedUnit ? '#94a3b8' : ''));
+          parts.push(`<div class="lbl3d-tag plant-eq ${isSelected ? 'selected' : ''}" data-lbl-node="${escapeHtml(b.nodeName)}" style="left:${pt.sx.toFixed(1)}px;top:${pt.sy.toFixed(1)}px;${tagBorderStyle}"><span class="eq-dot" style="background:${dotColor};${isFaultUnit ? 'box-shadow:0 0 8px #ef4444;' : ''}"></span><span class="eq-nm" style="${isStoppedUnit ? 'color:#cbd5e1;' : ''}">${escapeHtml(shortLbl)}</span>${showMeta ? `<span class="eq-meta" style="${metaColor ? 'color:' + metaColor + ';font-weight:700;' : ''}">${escapeHtml(p0)}</span>` : ''}</div>`);
         });
       }
       layer.innerHTML = parts.join("");
@@ -25384,8 +26085,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           state._selectedNodeKey = b.nodeName;
           focus3dBuildingNode(b);
           if (b.isCampusBldg) {
-            const hasSlice = Boolean(getCurrentScene()?.floorSliceEnabled && ((b.floors && b.floors.length > 0) || b.buildingMeta?.floors > 0));
-            if (hasSlice) openFloorSlicePanel(b, b.entryFloor || null);
+            if (canBuildingFloorSlice(b)) openFloorSlicePanel(b, b.entryFloor || null);
             else openCampusBuildingDrawer(b);
           } else if (b.deviceId && state.runtimeCtx?.devices?.[b.deviceId]) {
             openDeviceDrawer(b.deviceId, state.runtimeCtx.devices[b.deviceId].displayName || b.name);
@@ -25811,8 +26511,6 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const guideBtn = document.getElementById("btnSceneGuide");
       const fsBtn = document.getElementById("btnFullscreenVp");
       const focusBtn = document.getElementById("btnDrawerFocus");
-      const dockStart = document.getElementById("btnDockStart");
-      const dockStop = document.getElementById("btnDockStop");
       const dockToggle = document.getElementById("btnTogglePlantDock");
 
       darkLightBtn?.addEventListener("click", () => {
@@ -25855,8 +26553,6 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const bldg = glbRenderer.getActiveBuildings().find((b) => b.nodeName === nodeKey);
         if (bldg) focus3dBuildingNode(bldg, bldg.isCampusBldg ? 3.2 : 2.1);
       });
-      dockStart?.addEventListener("click", () => { const dev = resolveSelectedPlantDevice(); if (dev) void executeControlledSwitch3d(dev.id, "START"); });
-      dockStop?.addEventListener("click", () => { const dev = resolveSelectedPlantDevice(); if (dev) void executeControlledSwitch3d(dev.id, "STOP"); });
       dockToggle?.addEventListener("click", () => { state.plantDockCollapsed = !state.plantDockCollapsed; renderPlantBottomDock(); });
 
       window.addEventListener("keydown", (ev) => {
@@ -25904,8 +26600,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       if (bldg) {
         state._selectedNodeKey = bldg.nodeName;
         if (state.isShareView) {
-          const hasFloorSlice = Boolean(getCurrentScene()?.floorSliceEnabled && bldg.isCampusBldg && ((bldg.floors && bldg.floors.length > 0) || bldg.buildingMeta?.floors > 0));
-          if (hasFloorSlice) openFloorSlicePanel(bldg, bldg.entryFloor || null);
+          if (canBuildingFloorSlice(bldg)) openFloorSlicePanel(bldg, bldg.entryFloor || null);
           else focus3dBuildingNode(bldg, bldg.isCampusBldg ? 3.2 : 2.1);
           return;
         }
@@ -25920,12 +26615,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             }
           }
         }
+        if (canBuildingFloorSlice(bldg) && (!bldg.rawBinding || bldg.rawBinding.action === "scene_jump" || bldg.rawBinding.action === "floor_slice" || bldg.rawBinding.action === "campus_bldg")) {
+          openFloorSlicePanel(bldg, bldg.entryFloor || null);
+          return;
+        }
         if (bldg.rawBinding && willHandle3dBoundAction(bldg, "onClick")) {
           void execute3dBoundAction(bldg, "onClick");
           return;
         }
-        const hasFloorSlice = Boolean(getCurrentScene()?.floorSliceEnabled && bldg.isCampusBldg && ((bldg.floors && bldg.floors.length > 0) || bldg.buildingMeta?.floors > 0));
-        if (hasFloorSlice) { openFloorSlicePanel(bldg, bldg.entryFloor || null); return; }
+        if (canBuildingFloorSlice(bldg)) { openFloorSlicePanel(bldg, bldg.entryFloor || null); return; }
         if (bldg.targetDashboardId) {
           if (bldg.targetScreenKind === "2d" && typeof window.__NGX_OPEN_2D_SCREEN === "function") {
             window.__NGX_OPEN_2D_SCREEN(bldg.targetDashboardId, "runtime", state.customerId);
@@ -25970,6 +26668,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     });
 
     function openCampusBuildingDrawer(bldg) {
+      if (document.getElementById("floorSlicePanel")?.classList.contains("open")) closeFloorSlicePanel();
       activeDrawerDeviceId = `bldg:${bldg.nodeName}`;
       state._selectedNodeKey = bldg.nodeName;
       document.getElementById("drawerDevName").innerHTML = `${egIcon(resolveBldgEgIconName(bldg.name, Boolean(bldg.targetDashboardId)), 17)} ${escapeHtml(bldg.name)}`;
@@ -25983,6 +26682,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
       const specWrap = document.getElementById("drawerTechSpecWrap");
       if (specWrap) { specWrap.style.display = "none"; specWrap.innerHTML = ""; }
+      const tuneWrap = document.getElementById("drawerGuardTuneWrap");
+      if (tuneWrap) { tuneWrap.style.display = "none"; tuneWrap.innerHTML = ""; }
       document.getElementById("drawerCapBadge").textContent = "院区医疗建筑 · 后勤保障档案";
       const pill = document.getElementById("drawerStatusPill");
       pill.textContent = "● 后勤保障正常";
@@ -26007,14 +26708,14 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       document.getElementById("drawerMetrics").innerHTML = chips.map(([l, v, u]) => `<div class="drawer-chip"><div class="lbl">${escapeHtml(l)}</div><div class="val" style="font-size:13.5px;">${escapeHtml(v)} <span style="font-size:11px;color:#94a3b8;">${escapeHtml(u)}</span></div></div>`).join("");
       const actEl = document.getElementById("drawerDynamicActions");
       const sibJump = resolveCustomerSiblingScene();
-      const canSlice = Boolean(getCurrentScene()?.floorSliceEnabled && ((bldg.floors && bldg.floors.length > 0) || bldg.buildingMeta?.floors > 0));
+      const canSlice = canBuildingFloorSlice(bldg);
       actEl.innerHTML = `
-        <button type="button" id="btnBldgResetCam" style="padding:6px 12px;background:#1e293b;">⌂ 恢复全景鸟瞰</button>
-        ${canSlice ? `<button type="button" id="btnBldgOpenSlice" style="padding:6px 12px;background:#0f172a;border-color:#38bdf8;color:#7dd3fc;">${egIcon("floor-slice", 13)} 逐层楼板切片</button>` : ""}
-        <button type="button" id="btnBldgJumpChiller" class="btn-primary" style="padding:6px 14px;font-weight:600;">${escapeHtml(sibJump.btnLabel)} ↗</button>
+        <button type="button" id="btnBldgResetCam" style="height:36px;padding:0 12px;background:#1e293b;">⌂ 恢复全景鸟瞰</button>
+        ${canSlice ? `<button type="button" id="btnBldgOpenSlice" style="height:36px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;background:#0f172a;border-color:#38bdf8;color:#7dd3fc;">${egIcon("floor-slice", 16)} 逐层楼板切片</button>` : ""}
+        <button type="button" id="btnBldgJumpChiller" class="btn-primary" style="height:36px;padding:0 14px;font-weight:600;">${escapeHtml(sibJump.btnLabel)} ↗</button>
       `;
       const isoBtn = document.getElementById("btnDrawerIsolate");
-      if (isoBtn) isoBtn.innerHTML = state.isolatedEquipKey === bldg.nodeName ? `${egIcon("unit-isolate", 13)} 退出隔离` : `${egIcon("unit-isolate", 13)} 单体隔离`;
+      if (isoBtn) isoBtn.innerHTML = state.isolatedEquipKey === bldg.nodeName ? `${egIcon("unit-isolate", 16)} 退出隔离` : `${egIcon("unit-isolate", 16)} 单体隔离`;
       document.getElementById("btnBldgResetCam")?.addEventListener("click", () => {
         const sc = getCurrentScene();
         if (sc?.camera) applyCameraPoseSpec(sc.camera, false);
@@ -26877,16 +27578,16 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       if (exitBtn) {
         const shortLbl = String(nodeKey).startsWith("Bldg_") ? String(nodeKey).replace(/^Bldg_[^_]+_/, "") : String(nodeKey);
         exitBtn.style.display = state.isolatedEquipKey ? "inline-flex" : "none";
-        exitBtn.innerHTML = state.isolatedEquipKey ? `${egIcon("unit-isolate", 13)} 退出隔离 (${escapeHtml(shortLbl)})` : `${egIcon("unit-isolate", 13)} 退出隔离`;
+        exitBtn.innerHTML = state.isolatedEquipKey ? `${egIcon("unit-isolate", 16)} 退出隔离 (${escapeHtml(shortLbl)})` : `${egIcon("unit-isolate", 16)} 退出隔离`;
       }
       const isoBtn = document.getElementById("btnDrawerIsolate");
-      if (isoBtn) isoBtn.innerHTML = state.isolatedEquipKey ? `${egIcon("unit-isolate", 13)} 退出隔离` : `${egIcon("unit-isolate", 13)} 单体隔离`;
+      if (isoBtn) isoBtn.innerHTML = state.isolatedEquipKey ? `${egIcon("unit-isolate", 16)} 退出隔离` : `${egIcon("unit-isolate", 16)} 单体隔离`;
     });
     document.getElementById("btnExitIsolate")?.addEventListener("click", () => {
       state.isolatedEquipKey = null;
       document.getElementById("btnExitIsolate").style.display = "none";
       const isoBtn = document.getElementById("btnDrawerIsolate");
-      if (isoBtn) isoBtn.textContent = "⌖ 单体隔离";
+      if (isoBtn) isoBtn.innerHTML = `${egIcon("unit-isolate", 16)} 单体隔离`;
     });
 
     function renderCustomersView() {
@@ -29806,6 +30507,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
 
       if (actType === "scene_jump") {
+        if (triggerMode === "onClick" && canBuildingFloorSlice(bldg)) {
+          openFloorSlicePanel(bldg, bldg.entryFloor || null);
+          return true;
+        }
         const targetId = ov.targetDashboardId || bldg.targetDashboardId;
         if (!targetId) return false;
         if (ov.targetScreenKind === "2d" && typeof window.__NGX_OPEN_2D_SCREEN === "function") {
@@ -30861,7 +31566,25 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       state.tenantId = session.tenant_id || "tenant-001";
       state.customerId = session.customer_id || null;
       state.token = session.token || null;
+      state.allowEnergyControl = state.role !== "CUSTOMER_USER"
+        ? true
+        : (typeof session.allowEnergyControl === "boolean" ? session.allowEnergyControl : false);
+      state.presentationReadonlyLock = false;
       state.navStack = [];
+      if (state.role === "CUSTOMER_USER" && state.token && state.token !== "local-preview-session") {
+        safeApiOrNull("/api/auth/user").then((me) => {
+          if (!me || typeof me !== "object") return;
+          const allow = Boolean(me.additionalInfo && me.additionalInfo.allowEnergyControl === true);
+          if (state.allowEnergyControl !== allow) {
+            state.allowEnergyControl = allow;
+            syncViewProfileAndCompanionUi();
+            if (activeDrawerDeviceId) {
+              renderDeviceDrawerActions();
+              renderDeviceGuardTuningCard3d();
+            }
+          }
+        }).catch(() => {});
+      }
       const uname = session.username || "tenant@126.com";
       const dname = session.display_name || (state.role === "CUSTOMER_USER" ? "客户运维员" : "租户管理员");
       const initial = (uname.trim()[0] || "T").toUpperCase();

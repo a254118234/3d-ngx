@@ -36,7 +36,9 @@ describe("entry routes for login split", () => {
     expect(paths).toContain("/settings");
     expect(paths).toContain("/studio/scenes");
     expect(paths).toContain("/studio/editor/:sceneId");
-    expect(paths).toContain("/studio/hmi/:hmiId?");
+    expect(paths).toContain("/studio/hmi");
+    expect(paths).toContain("/studio/hmi/:hmiId");
+    expect(paths).not.toContain("/studio/hmi/:hmiId?");
     expect(paths).toContain("/digital-twin/runtime/:sceneId");
     expect(paths.every((path) => path && !path.startsWith("/3d-ngx"))).toBe(true);
     expect(routes.login).toBe("/login");
@@ -67,13 +69,15 @@ describe("entry routes for login split", () => {
     expect(elementType(route)).toBe(HomeRedirect);
   });
 
-  it("sends the unscoped /studio/scenes list to the current customer scope and leaves only 设置 in the sidebar", () => {
-    const route = rows.find((item) => item.path === "/studio/scenes")?.route;
-    expect(elementType(route)).toBe(RequireTenant);
-    const child = isValidElement(route?.element)
-      ? (route?.element as ReactElement<{ children?: ReactElement }>).props.children
-      : undefined;
-    expect(isValidElement(child) ? child.type : undefined).toBe(HomeRedirect);
+  it("sends unscoped /studio/scenes and bare /studio/hmi to the current customer scope and leaves only 设置 in the sidebar", () => {
+    for (const barePath of ["/studio/scenes", "/studio/hmi"]) {
+      const route = rows.find((item) => item.path === barePath)?.route;
+      expect(elementType(route)).toBe(RequireTenant);
+      const child = isValidElement(route?.element)
+        ? (route?.element as ReactElement<{ children?: ReactElement }>).props.children
+        : undefined;
+      expect(isValidElement(child) ? child.type : undefined).toBe(HomeRedirect);
+    }
     expect(APP_NAV_ITEMS.map((item) => item.label)).toEqual(["设置"]);
     expect(APP_NAV_ITEMS.map((item) => item.to)).toEqual([routes.settings]);
   });

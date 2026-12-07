@@ -5328,6 +5328,7 @@
 
         gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
         if (!this._fanSlotAngles) this._fanSlotAngles = new Map();
+        if (!this._fanSlotVels) this._fanSlotVels = new Map();
         if (this._flowPhase === undefined) this._flowPhase = 0;
 
         const hpDevs = typeof this.hostState.roleDevices === "function" ? this.hostState.roleDevices("heat_pump_units") : [];
@@ -5458,13 +5459,47 @@
 
           let modelMat = d.normWorld;
           if (d.fanPivot && d.fanSlotKey) {
-            let ang = this._fanSlotAngles.get(d.fanSlotKey) || 0;
-            if (uSt?.isRun) {
-              ang = (ang + dt * 11.8) % (Math.PI * 2);
-              this._fanSlotAngles.set(d.fanSlotKey, ang);
+            let baseAng = this._fanSlotAngles.get(d.fanSlotKey);
+            if (baseAng === undefined) {
+              baseAng = ((d.fanUnitIdx >= 0 ? d.fanUnitIdx : 0) * 0.68) % (Math.PI * 2);
+              this._fanSlotAngles.set(d.fanSlotKey, baseAng);
             }
-            if (ang !== 0) {
-              const c = Math.cos(ang), sn = Math.sin(ang);
+            let curVel = this._fanSlotVels.get(d.fanSlotKey) || 0;
+            let renderAng = baseAng;
+            if (uSt?.isRun) {
+              const targetVel = 11.6 + ((d.fanUnitIdx >= 0 ? d.fanUnitIdx : 0) % 4) * 0.55;
+              curVel = curVel + (targetVel - curVel) * Math.min(1.0, dt * 5.2);
+              baseAng = (baseAng + dt * curVel) % (Math.PI * 2);
+              this._fanSlotAngles.set(d.fanSlotKey, baseAng);
+              this._fanSlotVels.set(d.fanSlotKey, curVel);
+              renderAng = baseAng;
+            } else if (uSt?.isFault) {
+              curVel = curVel * Math.exp(-dt * 7.5);
+              if (curVel > 0.02) {
+                baseAng = (baseAng + dt * curVel) % (Math.PI * 2);
+                this._fanSlotAngles.set(d.fanSlotKey, baseAng);
+              } else {
+                curVel = 0;
+              }
+              this._fanSlotVels.set(d.fanSlotKey, curVel);
+              const fPhase = (nowSec * 0.52 + (d.fanUnitIdx >= 0 ? d.fanUnitIdx * 0.31 : 0)) % 1.0;
+              const stallJitter = fPhase < 0.28
+                ? Math.sin((fPhase / 0.28) * Math.PI) * 0.24 + Math.sin(nowSec * 36.0) * 0.055
+                : Math.sin(nowSec * 4.6) * 0.022;
+              renderAng = baseAng + stallJitter;
+            } else {
+              if (curVel > 0.015) {
+                curVel = curVel * Math.exp(-dt * 2.8);
+                baseAng = (baseAng + dt * curVel) % (Math.PI * 2);
+                this._fanSlotAngles.set(d.fanSlotKey, baseAng);
+              } else {
+                curVel = 0;
+              }
+              this._fanSlotVels.set(d.fanSlotKey, curVel);
+              renderAng = baseAng;
+            }
+            if (renderAng !== 0) {
+              const c = Math.cos(renderAng), sn = Math.sin(renderAng);
               const px = d.fanPivot[0], pz = d.fanPivot[2];
               const rotPiv = new Float32Array([
                 c, 0, -sn, 0,
@@ -5562,9 +5597,62 @@
             const [lc, le] = ledMap[uSt.statusKey] || ledMap.idle;
             gl.uniform4fv(this.uBaseColor, lc);
             gl.uniform3fv(this.uEmissive, le);
-          } else if (uSt?.isFault && d.isFanRim) {
-            gl.uniform4f(this.uBaseColor, 0.86, 0.32, 0.34, 1.0);
-            gl.uniform3f(this.uEmissive, 0.42 * faultPulse, 0.06 * faultPulse, 0.06 * faultPulse);
+          } else if (d.fanSlotKey && uSt) {
+            if (uSt.isFault) {
+              const isMinor = uSt.statusKey === "alarm";
+              gl.uniform4f(this.uBaseColor, isMinor ? 0.96 : 0.93, isMinor ? 0.54 : 0.26, isMinor ? 0.16 : 0.28, 1.0);
+              gl.uniform3f(this.uEmissive, (isMinor ? 0.44 : 0.52) * faultPulse, (isMinor ? 0.20 : 0.06) * faultPulse, 0.05 * faultPulse);
+            } else if (uSt.isRun) {
+              gl.uniform4f(this.uBaseColor, 0.62, 0.89, 0.96, 1.0);
+              gl.uniform3f(this.uEmissive, 0.03, 0.18, 0.19);
+            } else {
+              gl.uniform4f(this.uBaseColor, 0.29, 0.34, 0.41, 1.0);
+              gl.uniform3f(this.uEmissive, 0.0, 0.0, 0.0);
+            }
+          } else if (d.isFanRim && uSt) {
+            if (uSt.isFault) {
+              gl.uniform4f(this.uBaseColor, 0.88, 0.26, 0.28, 1.0);
+              gl.uniform3f(this.uEmissive, 0.52 * faultPulse, 0.07 * faultPulse, 0.07 * faultPulse);
+            } else if (uSt.isRun) {
+              gl.uniform4f(this.uBaseColor, d.baseColor[0] * 0.90 + 0.04, d.baseColor[1] * 0.96 + 0.08, Math.min(1.0, d.baseColor[2] * 1.02 + 0.10), d.baseColor[3]);
+              gl.uniform3f(this.uEmissive, 0.02, 0.12, 0.11);
+            } else {
+              gl.uniform4f(this.uBaseColor, 0.20, 0.24, 0.30, d.baseColor[3]);
+              gl.uniform3f(this.uEmissive, 0.0, 0.0, 0.0);
+            }
+          } else if (d.chillerUnitIdx >= 0 && uSt && !isPipe) {
+            if (uSt.isFault) {
+              const isDisp = d.matName === "display";
+              gl.uniform4f(
+                this.uBaseColor,
+                isDisp ? 0.94 : Math.min(1.0, d.baseColor[0] * 0.66 + 0.28),
+                isDisp ? 0.20 : d.baseColor[1] * 0.36 + 0.04,
+                isDisp ? 0.22 : d.baseColor[2] * 0.38 + 0.05,
+                d.baseColor[3],
+              );
+              gl.uniform3f(
+                this.uEmissive,
+                (isDisp ? 0.72 : 0.22) * faultPulse,
+                (isDisp ? 0.08 : 0.026) * faultPulse,
+                (isDisp ? 0.08 : 0.030) * faultPulse,
+              );
+            } else if (!uSt.isRun) {
+              const isDisp = d.matName === "display";
+              gl.uniform4f(
+                this.uBaseColor,
+                isDisp ? 0.11 : d.baseColor[0] * 0.44,
+                isDisp ? 0.14 : d.baseColor[1] * 0.49,
+                isDisp ? 0.18 : d.baseColor[2] * 0.58,
+                d.baseColor[3],
+              );
+              gl.uniform3f(this.uEmissive, 0.0, 0.0, 0.0);
+            } else if (d.matName === "display") {
+              gl.uniform4f(this.uBaseColor, 0.14, 0.76, 0.52, 1.0);
+              gl.uniform3f(this.uEmissive, 0.06, 0.36, 0.22);
+            } else {
+              gl.uniform4fv(this.uBaseColor, d.baseColor);
+              gl.uniform3fv(this.uEmissive, d.emissive);
+            }
           } else if (hasSurroundings && !this.activeLineArt && hoveredNodeName && d.nodeName === hoveredNodeName) {
             const hPulse = 0.82 + 0.18 * (0.5 + 0.5 * Math.sin(nowSec * 4.2));
             gl.uniform4f(this.uBaseColor, Math.min(1.12, d.baseColor[0] * 1.08), Math.min(1.14, d.baseColor[1] * 1.10), Math.min(1.16, d.baseColor[2] * 1.12), d.baseColor[3]);

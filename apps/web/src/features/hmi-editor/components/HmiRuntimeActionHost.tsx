@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   resolveTbTargetEntity,
@@ -11,15 +11,24 @@ import {
 } from "@idt/data-adapter";
 import {
   EgAlarm,
+  EgAlertNotification,
+  EgCheck,
   EgClose as X,
   EgExternalLink as ExternalLink,
   EgPlay as Play,
   EgPowerSwitch as Power,
   EgSliders as Sliders,
   EgUndo as RotateCcw,
+  EgZap,
   EnergyGlyph,
   resolveEquipmentGlyphName,
 } from "@/components/EnergyGlyph";
+import {
+  NGX_CARD_CLS,
+  NGX_INPUT_SM_CLS,
+  NgxSelect,
+  type NgxSelectOption,
+} from "@/components/ngx-inspector-ui";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 import { routes } from "@/constants/routes";
 import { classifyRunStateFromTelemetry } from "@/services/stats-bus/statsBus";
@@ -31,14 +40,22 @@ import {
 } from "@/utils/screenTrail";
 import {
   ALARM_SEVERITY_CN,
+  DEFAULT_CONTROL_TUNING_SPECS,
+  evaluateClientTuningGuardrail,
   executeControlledSwitch,
+  executeControlledTune,
   executeTbDeviceRpc,
   fetchControlReceipt,
+  fetchControlTuningSpecs,
   fetchScopedPlatformAlarms,
   fetchScopedPlatformAssets,
   fetchScopedPlatformDevices,
+  recommendTuningSpecsForDevice,
+  resolveLiveValueForTuningSpec,
   writeTbEntityAttributes,
+  type ControlReceiptState,
   type TbPlatformAlarm,
+  type TuningParameterSpec,
 } from "../api/platform";
 import { useHmiBindingStore } from "../stores/binding.store";
 
@@ -60,6 +77,7 @@ export interface ActiveDrawerState {
   entityId: string;
   entityLabel: string;
   entityType: "DEVICE" | "ASSET";
+  deviceType?: string;
 }
 
 export interface ActiveUrlModalState {
@@ -68,17 +86,22 @@ export interface ActiveUrlModalState {
 }
 
 export interface ActiveReceiptStatus {
+  kind: "switch" | "tune";
   commandId: string;
   deviceId: string;
-  targetState: "START" | "STOP";
-  receiptState: "accepted" | "transitioning" | "confirmed" | "timeout_unchanged" | "unverifiable" | "rejected";
+  targetState?: "START" | "STOP";
+  paramKey?: string;
+  paramLabel?: string;
+  targetValue?: number;
+  unit?: string;
+  receiptState: ControlReceiptState;
   message: string;
   elapsedSec?: number;
   transitionWindowSec?: number;
 }
 
 const RECEIPT_BADGE_CN: Record<
-  ActiveReceiptStatus["receiptState"],
+  ControlReceiptState,
   { label: string; cls: string }
 > = {
   accepted: {
@@ -86,15 +109,23 @@ const RECEIPT_BADGE_CN: Record<
     cls: "border-sky-400/50 bg-sky-950/60 text-sky-200",
   },
   transitioning: {
-    label: "状态切换中",
+    label: "物理切换中",
     cls: "border-amber-400/50 bg-amber-950/60 text-amber-200",
   },
   confirmed: {
     label: "已物理确认",
     cls: "border-emerald-400/55 bg-emerald-950/60 text-emerald-200",
   },
+  planned_offline: {
+    label: "已归档调优单",
+    cls: "border-sky-400/55 bg-sky-950/60 text-sky-200",
+  },
+  simulated: {
+    label: "演练预检通过",
+    cls: "border-cyan-400/55 bg-cyan-950/60 text-cyan-200",
+  },
   timeout_unchanged: {
-    label: "超时未切换",
+    label: "超时未到位",
     cls: "border-rose-400/55 bg-rose-950/60 text-rose-200",
   },
   unverifiable: {
@@ -102,9 +133,17 @@ const RECEIPT_BADGE_CN: Record<
     cls: "border-slate-500/60 bg-slate-900/80 text-slate-300",
   },
   rejected: {
-    label: "联锁已拦截",
+    label: "护栏/联锁拦截",
     cls: "border-rose-400/60 bg-rose-950/65 text-rose-200",
   },
+};
+
+const RPC_METHOD_TO_TUNING_KEY: Record<string, string> = {
+  setChilledWaterSetpoint: "chilled_water_setpoint",
+  setHeatingWaterSetpoint: "heating_water_setpoint",
+  setPumpFrequency: "pump_freq_setpoint",
+  setAcTemperature: "ac_temp_setpoint",
+  setStandbyEcoMode: "standby_eco_mode",
 };
 
 let externalTriggerListener:
@@ -135,18 +174,58 @@ export function HmiRuntimeActionHost() {
   const liveValues = useHmiBindingStore((s) => s.liveValues);
   const patchLiveValue = useHmiBindingStore((s) => s.patchLiveValue);
 
-  const isReadonlyProfile =
+  const [accountCanControl, setAccountCanControl] = useState<boolean>(() => {
+    return (auth?.role || "TENANT_ADMIN") !== "CUSTOMER_USER";
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    if ((auth?.role || "TENANT_ADMIN") !== "CUSTOMER_USER") {
+      setAccountCanControl(true);
+      return;
+    }
+    const tok = auth?.token || "";
+    if (!tok || tok === "local-preview-session") {
+      return;
+    }
+    fetch("/api/auth/user", {
+      headers: { "X-Authorization": `Bearer ${tok}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((me) => {
+        if (cancelled || !me) return;
+        setAccountCanControl(Boolean(me?.additionalInfo?.allowEnergyControl === true));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [auth?.role, auth?.token]);
+
+  const urlForcedReadonly =
     searchParams.get("readonly") === "1" ||
     searchParams.get("viewProfile") === "leader";
+  const isReadonlyProfile = urlForcedReadonly || !accountCanControl;
 
   const [candidates, setCandidates] = useState<CandidatePlatformEntity[]>([]);
   const [scopedAlarms, setScopedAlarms] = useState<TbPlatformAlarm[]>([]);
+  const [tuningSpecs, setTuningSpecs] = useState<TuningParameterSpec[]>([
+    ...DEFAULT_CONTROL_TUNING_SPECS,
+  ]);
   const [drawer, setDrawer] = useState<ActiveDrawerState | null>(null);
   const [promptModal, setPromptModal] = useState<ActivePromptModalState | null>(null);
   const [urlModal, setUrlModal] = useState<ActiveUrlModalState | null>(null);
   const [toast, setToast] = useState<{ text: string; isErr?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [receiptStatus, setReceiptStatus] = useState<ActiveReceiptStatus | null>(null);
+  const [pendingSwitchConfirm, setPendingSwitchConfirm] = useState<"START" | "STOP" | null>(null);
+
+  // 五道护栏受控参数微调面板状态
+  const [selectedTuneKey, setSelectedTuneKey] = useState<string>("");
+  const [tuneTargetStr, setTuneTargetStr] = useState<string>("");
+  const [tuneReason, setTuneReason] = useState<string>("2D工艺大屏原位节能微调");
+  const [pendingTuneConfirm, setPendingTuneConfirm] = useState(false);
+
   const pollTimerRef = useRef<number | null>(null);
 
   const clearReceiptPoll = useCallback(() => {
@@ -162,18 +241,37 @@ export function HmiRuntimeActionHost() {
     setToast({ text, isErr });
     window.setTimeout(() => {
       setToast((cur) => (cur?.text === text ? null : cur));
-    }, 3400);
+    }, 3600);
   }, []);
 
+  // 加载后端五道护栏受控微调规格白名单
+  useEffect(() => {
+    let cancelled = false;
+    void fetchControlTuningSpecs(auth).then((specs) => {
+      if (!cancelled && specs.length > 0) {
+        setTuningSpecs(specs);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [auth]);
+
   /**
-   * WP3.3 · 执行带工控联锁前置校验的受控启停，并轮询四态物理回执（绝不盲改本地状态为成功）。
+   * WP3.3 · 执行带工控联锁前置校验的受控启停，并轮询四态物理回执。
    */
   const runGuardedSwitch = useCallback(
     async (deviceId: string, deviceLabel: string, targetState: "START" | "STOP") => {
       if (isReadonlyProfile) {
-        showToast("当前为领导只读视图，已禁用远程启停操作", true);
+        showToast(
+          !accountCanControl
+            ? "当前账号为只读观察权限，禁止下发设备启停指令"
+            : "当前处于只读汇报锁模式，禁止下发设备启停指令",
+          true,
+        );
         return;
       }
+      setPendingSwitchConfirm(null);
       clearReceiptPoll();
       setBusy(true);
       try {
@@ -185,6 +283,7 @@ export function HmiRuntimeActionHost() {
         if (!res.ok) {
           const msg = res.blockedReason || "未通过现场远程允许位或水路联锁前置校验";
           setReceiptStatus({
+            kind: "switch",
             commandId: res.commandId,
             deviceId,
             targetState,
@@ -196,6 +295,7 @@ export function HmiRuntimeActionHost() {
         }
         const winSec = res.transitionWindowSec ?? 60;
         setReceiptStatus({
+          kind: "switch",
           commandId: res.commandId,
           deviceId,
           targetState,
@@ -214,6 +314,7 @@ export function HmiRuntimeActionHost() {
                 patchLiveValue(deviceId, "sys_run_state", targetState === "START" ? 2 : 1);
                 patchLiveValue(deviceId, "running", targetState === "START");
                 setReceiptStatus({
+                  kind: "switch",
                   commandId: rec.commandId,
                   deviceId,
                   targetState,
@@ -234,6 +335,7 @@ export function HmiRuntimeActionHost() {
                     ? `超过 ${rec.transitionWindowSec}s 过渡窗口设备状态仍未切换，请核查现场控制柜与水路联锁`
                     : "现场未回传有效运行态测点，保持仅监测状态";
                 setReceiptStatus({
+                  kind: "switch",
                   commandId: rec.commandId,
                   deviceId,
                   targetState,
@@ -245,6 +347,7 @@ export function HmiRuntimeActionHost() {
                 showToast(failMsg, true);
               } else {
                 setReceiptStatus({
+                  kind: "switch",
                   commandId: rec.commandId,
                   deviceId,
                   targetState,
@@ -252,6 +355,211 @@ export function HmiRuntimeActionHost() {
                   elapsedSec: rec.elapsedSec,
                   transitionWindowSec: rec.transitionWindowSec,
                   message: `等待设备物理切换反馈（${rec.elapsedSec}s / ${rec.transitionWindowSec}s）…`,
+                });
+              }
+            })
+            .catch(() => {
+              clearReceiptPoll();
+            });
+        }, 3_000);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        showToast(msg, true);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [auth, clearReceiptPoll, isReadonlyProfile, patchLiveValue, showToast],
+  );
+
+  /**
+   * 五道工控护栏 · 受控连续参数微调（支持演练预检 dryRun 与实发物理回读跟踪）。
+   */
+  const runGuardedTune = useCallback(
+    async (opts: {
+      deviceId: string;
+      deviceLabel: string;
+      spec: TuningParameterSpec;
+      targetValue: number;
+      currentValue: number | null;
+      dryRun: boolean;
+      allowOfflinePlan: boolean;
+      reason: string;
+    }) => {
+      if (isReadonlyProfile) {
+        showToast(
+          !accountCanControl
+            ? "当前账号为只读观察权限，禁止执行远程参数微调"
+            : "当前处于只读汇报锁模式，禁止执行远程参数微调",
+          true,
+        );
+        return;
+      }
+      setPendingTuneConfirm(false);
+      const clientCheck = evaluateClientTuningGuardrail(
+        opts.spec,
+        opts.targetValue,
+        opts.currentValue,
+      );
+      if (!clientCheck.allowed) {
+        setReceiptStatus({
+          kind: "tune",
+          commandId: `local-guard-${Date.now()}`,
+          deviceId: opts.deviceId,
+          paramKey: opts.spec.key,
+          paramLabel: opts.spec.label,
+          targetValue: opts.targetValue,
+          unit: opts.spec.unit,
+          receiptState: "rejected",
+          message: clientCheck.message,
+        });
+        showToast(clientCheck.message, true);
+        return;
+      }
+
+      if (!opts.dryRun) {
+        clearReceiptPoll();
+      }
+      setBusy(true);
+      try {
+        const res = await executeControlledTune(auth, {
+          deviceId: opts.deviceId,
+          paramKey: opts.spec.key,
+          targetValue: opts.targetValue,
+          currentValue: opts.currentValue,
+          dryRun: opts.dryRun,
+          allowOfflinePlan: opts.allowOfflinePlan,
+          reason: opts.reason || `2D大屏微调 ${opts.spec.label}`,
+        });
+
+        if (!res.ok) {
+          const msg = res.blockedReason || "未通过五道工控护栏或设备联锁校验";
+          setReceiptStatus({
+            kind: "tune",
+            commandId: res.commandId,
+            deviceId: opts.deviceId,
+            paramKey: opts.spec.key,
+            paramLabel: opts.spec.label,
+            targetValue: opts.targetValue,
+            unit: opts.spec.unit,
+            receiptState: res.receiptState || "rejected",
+            message: msg,
+          });
+          showToast(msg, true);
+          return;
+        }
+
+        if (opts.dryRun || res.receiptState === "simulated") {
+          setReceiptStatus({
+            kind: "tune",
+            commandId: res.commandId,
+            deviceId: opts.deviceId,
+            paramKey: opts.spec.key,
+            paramLabel: opts.spec.label,
+            targetValue: res.targetValue,
+            unit: opts.spec.unit,
+            receiptState: "simulated",
+            message: `演练预检通过：目标 ${res.targetValue}${opts.spec.unit} 符合安全边界 [${opts.spec.safeMin}, ${opts.spec.safeMax}]${opts.spec.unit} 与单步防冲击护栏`,
+          });
+          showToast(`✓ 演练预检通过：可安全微调至 ${res.targetValue}${opts.spec.unit}`);
+          return;
+        }
+
+        if (!res.executedLive || res.receiptState === "planned_offline") {
+          const offlineNote =
+            res.note ||
+            `设备当前未开放远程位或处于离线监测，已归档受控调优单（目标 ${res.targetValue}${opts.spec.unit}）并记录控制审计`;
+          setReceiptStatus({
+            kind: "tune",
+            commandId: res.commandId,
+            deviceId: opts.deviceId,
+            paramKey: opts.spec.key,
+            paramLabel: opts.spec.label,
+            targetValue: res.targetValue,
+            unit: opts.spec.unit,
+            receiptState: "planned_offline",
+            message: offlineNote,
+          });
+          showToast(`已生成受控调优单：${opts.spec.label} → ${res.targetValue}${opts.spec.unit}`);
+          return;
+        }
+
+        const winSec = res.transitionWindowSec ?? 45;
+        setReceiptStatus({
+          kind: "tune",
+          commandId: res.commandId,
+          deviceId: opts.deviceId,
+          paramKey: opts.spec.key,
+          paramLabel: opts.spec.label,
+          targetValue: res.targetValue,
+          unit: opts.spec.unit,
+          receiptState: "transitioning",
+          transitionWindowSec: winSec,
+          elapsedSec: 0,
+          message: `微调指令已下发（目标 ${res.targetValue}${opts.spec.unit}），等待遥测物理回读确认（窗口 ${winSec}s）…`,
+        });
+        showToast(`已下发「${opts.deviceLabel}」${opts.spec.label} → ${res.targetValue}${opts.spec.unit}`);
+
+        pollTimerRef.current = window.setInterval(() => {
+          void fetchControlReceipt(auth, res.commandId)
+            .then((rec) => {
+              if (rec.receiptState === "confirmed") {
+                clearReceiptPoll();
+                const confirmedVal = rec.currentValue ?? opts.targetValue;
+                for (const alias of opts.spec.telemetryAliases ?? [opts.spec.key]) {
+                  patchLiveValue(opts.deviceId, alias, confirmedVal);
+                }
+                setReceiptStatus({
+                  kind: "tune",
+                  commandId: rec.commandId,
+                  deviceId: opts.deviceId,
+                  paramKey: opts.spec.key,
+                  paramLabel: opts.spec.label,
+                  targetValue: opts.targetValue,
+                  unit: opts.spec.unit,
+                  receiptState: "confirmed",
+                  elapsedSec: rec.elapsedSec,
+                  transitionWindowSec: rec.transitionWindowSec,
+                  message: `物理回读已确认达标：当前 ${confirmedVal}${opts.spec.unit}（用时 ${rec.elapsedSec}s）`,
+                });
+                showToast(`✓ 物理回读确认：「${opts.deviceLabel}」已稳定在 ${confirmedVal}${opts.spec.unit}`);
+              } else if (
+                rec.receiptState === "timeout_unchanged" ||
+                rec.receiptState === "unverifiable" ||
+                rec.receiptState === "rejected"
+              ) {
+                clearReceiptPoll();
+                const warnMsg =
+                  rec.receiptState === "timeout_unchanged"
+                    ? `超过 ${rec.transitionWindowSec}s 尚未观测到参数到位（当前 ${rec.currentValue ?? "--"}${opts.spec.unit}），请核查现场 PLC 闭环控制回路`
+                    : "设备尚未回传该设定点遥测，请核查网关采集映射";
+                setReceiptStatus({
+                  kind: "tune",
+                  commandId: rec.commandId,
+                  deviceId: opts.deviceId,
+                  paramKey: opts.spec.key,
+                  paramLabel: opts.spec.label,
+                  targetValue: opts.targetValue,
+                  unit: opts.spec.unit,
+                  receiptState: rec.receiptState,
+                  elapsedSec: rec.elapsedSec,
+                  transitionWindowSec: rec.transitionWindowSec,
+                  message: warnMsg,
+                });
+                showToast(warnMsg, true);
+              } else {
+                setReceiptStatus({
+                  kind: "tune",
+                  commandId: rec.commandId,
+                  deviceId: opts.deviceId,
+                  paramKey: opts.spec.key,
+                  paramLabel: opts.spec.label,
+                  targetValue: opts.targetValue,
+                  unit: opts.spec.unit,
+                  receiptState: rec.receiptState,
+                  elapsedSec: rec.elapsedSec,
+                  transitionWindowSec: rec.transitionWindowSec,
+                  message: `等待设备设定值回读到位（${rec.elapsedSec}s / ${rec.transitionWindowSec}s）…`,
                 });
               }
             })
@@ -311,6 +619,57 @@ export function HmiRuntimeActionHost() {
     };
   }, [auth, siteId, groupId, viewType]);
 
+  const openInspectorDrawer = useCallback(
+    (
+      objectId: string,
+      objectName: string,
+      sym: TbScadaSymbolBinding,
+      resolved: { id: string; name: string; label?: string; entityType?: string; type?: string },
+    ) => {
+      const entLabel = resolved.label || resolved.name;
+      const bucket = liveValues[resolved.id] ?? {};
+      const rec = recommendTuningSpecsForDevice(
+        tuningSpecs,
+        `${entLabel} ${objectName} ${resolved.type || ""}`,
+        bucket,
+      );
+      const firstSpec =
+        rec.applicable.find((s) => s.key === rec.primaryKey) ?? rec.applicable[0];
+      setPendingSwitchConfirm(null);
+      setPendingTuneConfirm(false);
+      if (firstSpec) {
+        setSelectedTuneKey(firstSpec.key);
+        const cur = resolveLiveValueForTuningSpec(bucket, firstSpec);
+        const defaultTarget =
+          cur !== null
+            ? cur
+            : firstSpec.key === "pump_freq_setpoint"
+              ? 45
+              : firstSpec.key === "chilled_water_setpoint"
+                ? 8
+                : firstSpec.key === "heating_water_setpoint"
+                  ? 45
+                  : firstSpec.key === "ac_temp_setpoint"
+                    ? 24
+                    : 1;
+        setTuneTargetStr(String(defaultTarget));
+      } else {
+        setSelectedTuneKey("");
+        setTuneTargetStr("");
+      }
+      setDrawer({
+        objectId,
+        objectLabel: objectName || entLabel,
+        binding: sym,
+        entityId: resolved.id,
+        entityLabel: entLabel,
+        entityType: resolved.entityType === "ASSET" ? "ASSET" : "DEVICE",
+        ...(resolved.type ? { deviceType: resolved.type } : {}),
+      });
+    },
+    [liveValues, tuningSpecs],
+  );
+
   const executeInteraction = useCallback(
     async (
       objectId: string,
@@ -367,40 +726,76 @@ export function HmiRuntimeActionHost() {
       }
 
       if (act.type === "OPEN_DEVICE_DRAWER") {
-        setDrawer({
-          objectId,
-          objectLabel: objectName || resolved.label || resolved.name,
-          binding: sym,
-          entityId: resolved.id,
-          entityLabel: resolved.label || resolved.name,
-          entityType: resolved.entityType === "ASSET" ? "ASSET" : "DEVICE",
+        const cand = candidates.find((c) => c.id === resolved.id);
+        openInspectorDrawer(objectId, objectName, sym, {
+          ...resolved,
+          ...(cand?.type ? { type: cand.type } : {}),
         });
         return;
       }
 
       if (isReadonlyProfile) {
-        showToast("当前为领导只读视图，禁止下发设备控制或参数修改指令", true);
+        showToast(
+          !accountCanControl
+            ? "当前账号为只读观察权限，禁止下发设备控制或参数修改指令"
+            : "当前处于只读汇报锁模式，禁止下发设备控制或参数修改指令",
+          true,
+        );
         return;
       }
 
       if (act.type === "EXECUTE_RPC") {
         const method = (act.rpcMethod || "setSystemPower").trim();
         const mode = act.paramMode || "fixed";
+
+        // 若该按钮绑定的是五道护栏受控微调白名单方法，统一收敛走 /api/energy/control/tune
+        const mappedTuneKey = RPC_METHOD_TO_TUNING_KEY[method];
+        const mappedSpec = mappedTuneKey
+          ? tuningSpecs.find((s) => s.key === mappedTuneKey)
+          : undefined;
+
         if (mode === "prompt_input") {
           const curVal =
-            act.toggleKey && liveValues[resolved.id]?.[act.toggleKey] !== undefined
-              ? String(liveValues[resolved.id]?.[act.toggleKey])
-              : String(act.defaultValue ?? 7);
+            mappedSpec
+              ? String(
+                  resolveLiveValueForTuningSpec(liveValues[resolved.id], mappedSpec) ??
+                    act.defaultValue ??
+                    mappedSpec.safeMin,
+                )
+              : act.toggleKey && liveValues[resolved.id]?.[act.toggleKey] !== undefined
+                ? String(liveValues[resolved.id]?.[act.toggleKey])
+                : String(act.defaultValue ?? 7);
           setPromptModal({
-            title: act.promptLabel || `${resolved.label || resolved.name} · 下发设定参数`,
-            ...(act.promptUnit ? { unit: act.promptUnit } : {}),
-            ...(act.promptMin !== undefined ? { min: act.promptMin } : {}),
-            ...(act.promptMax !== undefined ? { max: act.promptMax } : {}),
-            ...(act.promptStep !== undefined ? { step: act.promptStep } : {}),
+            title:
+              act.promptLabel ||
+              `${resolved.label || resolved.name} · ${mappedSpec?.label || "下发设定参数"}`,
+            ...(mappedSpec?.unit || act.promptUnit
+              ? { unit: mappedSpec?.unit || act.promptUnit }
+              : {}),
+            min: mappedSpec ? mappedSpec.safeMin : act.promptMin,
+            max: mappedSpec ? mappedSpec.safeMax : act.promptMax,
+            step: act.promptStep ?? 0.5,
             ...(act.confirmText ? { confirmText: act.confirmText } : {}),
             value: curVal,
             onConfirm: async (valStr) => {
               const num = Number(valStr);
+              if (mappedSpec && Number.isFinite(num)) {
+                const curLive = resolveLiveValueForTuningSpec(
+                  liveValues[resolved.id],
+                  mappedSpec,
+                );
+                await runGuardedTune({
+                  deviceId: resolved.id,
+                  deviceLabel: resolved.label || resolved.name,
+                  spec: mappedSpec,
+                  targetValue: num,
+                  currentValue: curLive,
+                  dryRun: false,
+                  allowOfflinePlan: false,
+                  reason: `2D大屏快捷微调 ${mappedSpec.label}`,
+                });
+                return;
+              }
               const val = Number.isFinite(num) && valStr.trim() !== "" ? num : valStr;
               await executeTbDeviceRpc(auth, resolved.id, method, { value: val });
               if (act.toggleKey) patchLiveValue(resolved.id, act.toggleKey, val);
@@ -409,8 +804,6 @@ export function HmiRuntimeActionHost() {
           });
           return;
         }
-
-        if (act.confirmText && !window.confirm(act.confirmText)) return;
 
         // 启停类动作统一收敛走受控启停通道 POST /api/energy/control/switch（D5）
         if (mode === "toggle" || method === "setSystemPower" || method === "start" || method === "stop") {
@@ -434,6 +827,19 @@ export function HmiRuntimeActionHost() {
           } catch {
             params = { value: act.rpcParamsJson };
           }
+        }
+        if (mappedSpec && typeof params.targetValue === "number") {
+          await runGuardedTune({
+            deviceId: resolved.id,
+            deviceLabel: resolved.label || resolved.name,
+            spec: mappedSpec,
+            targetValue: params.targetValue,
+            currentValue: resolveLiveValueForTuningSpec(liveValues[resolved.id], mappedSpec),
+            dryRun: false,
+            allowOfflinePlan: false,
+            reason: `2D大屏定值微调 ${mappedSpec.label}`,
+          });
+          return;
         }
         await executeTbDeviceRpc(auth, resolved.id, method, params);
         showToast(`✓ 已向「${resolved.label || resolved.name}」下发指令 ${method}`);
@@ -466,7 +872,6 @@ export function HmiRuntimeActionHost() {
           });
           return;
         }
-        if (act.confirmText && !window.confirm(act.confirmText)) return;
         const raw = act.attributeValue ?? "";
         const num = Number(raw);
         const val = Number.isFinite(num) && String(raw).trim() !== "" ? num : raw;
@@ -482,12 +887,15 @@ export function HmiRuntimeActionHost() {
       isReadonlyProfile,
       liveValues,
       nav,
+      openInspectorDrawer,
       patchLiveValue,
       runGuardedSwitch,
+      runGuardedTune,
       screenMeta.id,
       screenMeta.title,
       searchParams,
       showToast,
+      tuningSpecs,
     ],
   );
 
@@ -508,7 +916,9 @@ export function HmiRuntimeActionHost() {
                     sym.behavior.controlAction.executeRpc.params ?? {},
                   ),
                 }
-              : undefined);
+              : sym.targetDevice
+                ? { type: "OPEN_DEVICE_DRAWER" }
+                : undefined);
       if (!act || act.type === "NONE") return;
       void executeInteraction(objectId, objectName, sym, act, entityAliases).catch((err) => {
         showToast(err instanceof Error ? err.message : String(err), true);
@@ -527,6 +937,84 @@ export function HmiRuntimeActionHost() {
     drawerRemoteMode === "1" ||
     drawerRemoteMode === true ||
     drawerRemoteMode === "REMOTE";
+
+  const drawerRecommendation = useMemo(() => {
+    if (!drawer || drawer.entityType !== "DEVICE") {
+      return { applicable: [] as TuningParameterSpec[], primaryKey: null };
+    }
+    return recommendTuningSpecsForDevice(
+      tuningSpecs,
+      `${drawer.entityLabel} ${drawer.objectLabel} ${drawer.deviceType || ""}`,
+      drawerBucket,
+    );
+  }, [drawer, drawerBucket, tuningSpecs]);
+
+  const activeTuneSpec = useMemo(
+    () =>
+      drawerRecommendation.applicable.find((s) => s.key === selectedTuneKey) ??
+      drawerRecommendation.applicable[0],
+    [drawerRecommendation.applicable, selectedTuneKey],
+  );
+
+  const activeTuneCurrentVal = useMemo(
+    () => resolveLiveValueForTuningSpec(drawerBucket, activeTuneSpec),
+    [drawerBucket, activeTuneSpec],
+  );
+
+  const parsedTuneTarget = Number(tuneTargetStr);
+  const activeGuardrailCheck = useMemo(
+    () =>
+      evaluateClientTuningGuardrail(
+        activeTuneSpec,
+        parsedTuneTarget,
+        activeTuneCurrentVal,
+      ),
+    [activeTuneCurrentVal, activeTuneSpec, parsedTuneTarget],
+  );
+
+  const tuneSelectOptions = useMemo<NgxSelectOption[]>(
+    () =>
+      drawerRecommendation.applicable.map((spec) => ({
+        value: spec.key,
+        label: spec.unit ? `${spec.label} (${spec.unit})` : spec.label,
+        ...(spec.key === drawerRecommendation.primaryKey ? { badge: "推荐" } : {}),
+        hint: `安全区间 [${spec.safeMin}, ${spec.safeMax}]${spec.unit}`,
+      })),
+    [drawerRecommendation],
+  );
+
+  const handleSelectTuneParam = useCallback(
+    (nextKey: string) => {
+      setSelectedTuneKey(nextKey);
+      setPendingTuneConfirm(false);
+      const spec = drawerRecommendation.applicable.find((s) => s.key === nextKey);
+      if (!spec) return;
+      const liveCur = resolveLiveValueForTuningSpec(drawerBucket, spec);
+      if (liveCur !== null) {
+        setTuneTargetStr(String(liveCur));
+      } else {
+        const mid = Math.round(((spec.safeMin + spec.safeMax) / 2) * 2) / 2;
+        setTuneTargetStr(String(spec.key === "standby_eco_mode" ? 1 : mid));
+      }
+    },
+    [drawerBucket, drawerRecommendation.applicable],
+  );
+
+  const applyStepDelta = useCallback(
+    (delta: number) => {
+      if (!activeTuneSpec) return;
+      setPendingTuneConfirm(false);
+      const base = Number.isFinite(parsedTuneTarget)
+        ? parsedTuneTarget
+        : (activeTuneCurrentVal ?? activeTuneSpec.safeMin);
+      const clamped = Math.min(
+        activeTuneSpec.safeMax,
+        Math.max(activeTuneSpec.safeMin, Math.round((base + delta) * 10) / 10),
+      );
+      setTuneTargetStr(String(clamped));
+    },
+    [activeTuneCurrentVal, activeTuneSpec, parsedTuneTarget],
+  );
 
   return (
     <>
@@ -548,12 +1036,12 @@ export function HmiRuntimeActionHost() {
           onClick={() => setPromptModal(null)}
         >
           <div
-            className="w-[380px] max-w-[94vw] rounded-[12px] border border-[#38bdf8]/60 bg-[#0c1829] p-5 text-[#e2ecf9] shadow-2xl"
+            className="w-[392px] max-w-[94vw] rounded-[12px] border border-[#38bdf8]/60 bg-[#0c1829] p-5 text-[#e2ecf9] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between">
               <strong className="flex items-center gap-2 text-sm font-semibold text-white">
-                <Sliders size={18} className="text-[#38bdf8]" />
+                <Sliders size={18} className="shrink-0 text-[#38bdf8]" />
                 {promptModal.title}
               </strong>
               <button
@@ -561,20 +1049,28 @@ export function HmiRuntimeActionHost() {
                 onClick={() => setPromptModal(null)}
                 className="cursor-pointer text-[#94a3b8] hover:text-white"
               >
-                <X size={17} />
+                <X size={18} className="shrink-0" />
               </button>
             </div>
 
             {promptModal.min !== undefined && promptModal.max !== undefined ? (
-              <input
-                type="range"
-                min={promptModal.min}
-                max={promptModal.max}
-                step={promptModal.step ?? 0.5}
-                value={Number(promptModal.value) || promptModal.min}
-                onChange={(e) => setPromptModal({ ...promptModal, value: e.target.value })}
-                className="mb-3 w-full accent-[#38bdf8]"
-              />
+              <div className="mb-3">
+                <div className="mb-1 flex items-center justify-between text-[11.5px] text-[#9fb5d1]">
+                  <span>安全设定范围</span>
+                  <span className="font-mono text-sky-300">
+                    [{promptModal.min}, {promptModal.max}] {promptModal.unit || ""}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={promptModal.min}
+                  max={promptModal.max}
+                  step={promptModal.step ?? 0.5}
+                  value={Number(promptModal.value) || promptModal.min}
+                  onChange={(e) => setPromptModal({ ...promptModal, value: e.target.value })}
+                  className="w-full accent-[#38bdf8]"
+                />
+              </div>
             ) : null}
 
             <div className="mb-3 flex items-center gap-2">
@@ -582,15 +1078,17 @@ export function HmiRuntimeActionHost() {
                 type="text"
                 value={promptModal.value}
                 onChange={(e) => setPromptModal({ ...promptModal, value: e.target.value })}
-                className="h-9 flex-1 rounded border border-[#30425b] bg-[#07101c] px-3 text-sm font-semibold text-white outline-none focus:border-[#38bdf8]"
+                className={NGX_INPUT_SM_CLS}
               />
               {promptModal.unit ? (
-                <span className="text-xs font-semibold text-[#7dd3fc]">{promptModal.unit}</span>
+                <span className="shrink-0 text-xs font-semibold text-[#7dd3fc]">
+                  {promptModal.unit}
+                </span>
               ) : null}
             </div>
 
             {promptModal.confirmText ? (
-              <p className="mb-3 text-[11px] text-[#fbbf24]">{promptModal.confirmText}</p>
+              <p className="mb-3 text-[12px] text-[#fbbf24]">{promptModal.confirmText}</p>
             ) : null}
 
             <div className="flex gap-2">
@@ -605,14 +1103,14 @@ export function HmiRuntimeActionHost() {
                     .catch((err) => showToast(err instanceof Error ? err.message : String(err), true))
                     .finally(() => setBusy(false));
                 }}
-                className="h-8 flex-1 cursor-pointer rounded bg-[#0284c7] text-xs font-semibold text-white hover:bg-[#0369a1]"
+                className="h-[38px] flex-1 cursor-pointer rounded-[9px] bg-gradient-to-b from-[#0ea5e9] to-[#0284c7] text-[13px] font-semibold text-white hover:brightness-105"
               >
-                {busy ? "下发中..." : "确认下发"}
+                {busy ? "安全校验与下发中..." : "确认受控下发"}
               </button>
               <button
                 type="button"
                 onClick={() => setPromptModal(null)}
-                className="h-8 cursor-pointer rounded border border-[#30425b] bg-[#162336] px-4 text-xs text-[#cbd5e1]"
+                className="h-[38px] cursor-pointer rounded-[9px] border border-[#283d59] bg-[#162336] px-4 text-[13px] text-[#cbd5e1]"
               >
                 取消
               </button>
@@ -622,105 +1120,131 @@ export function HmiRuntimeActionHost() {
       ) : null}
 
       {drawer ? (
-        <aside className="fixed top-[62px] right-0 bottom-0 z-[10030] flex w-[352px] max-w-[92vw] flex-col border-l border-[#2a4365] bg-[#0b1524]/96 p-4 text-[#e2ecf9] shadow-2xl backdrop-blur-md">
-          <div className="mb-3 flex items-start justify-between gap-2 border-b border-[#1e3148] pb-3">
-            <div className="flex items-center gap-2.5">
+        <aside
+          data-testid="hmi-runtime-device-inspector"
+          data-allow-text-select="true"
+          className="fixed top-[48px] right-0 bottom-0 z-[10030] flex w-[384px] max-w-[92vw] flex-col overflow-y-auto border-l border-[#1f324d] bg-[#0c1626] px-3.5 pb-6 text-[#e6f0fc] shadow-[-16px_0_42px_rgba(2,6,23,0.72)] select-text"
+        >
+          {/* Sticky 52px Standard Inspector Header (ngx-inspector-ui-standard) */}
+          <div className="sticky top-0 z-10 mb-3.5 flex h-[52px] shrink-0 items-center justify-between gap-2.5 border-b border-[#1f324d] bg-[#0c1626]">
+            <div className="flex min-w-0 items-center gap-2">
               <EnergyGlyph
                 name={resolveEquipmentGlyphName(drawer.entityLabel)}
-                size={24}
-                className="text-[#38bdf8]"
+                size={20}
+                className="shrink-0 text-[#38bdf8]"
               />
-              <div>
-                <strong className="block text-sm font-semibold text-white">
+              <div className="min-w-0">
+                <strong className="block truncate text-[14px] font-semibold text-white">
                   {drawer.objectLabel}
                 </strong>
-                <span className="text-[11px] text-[#7dd3fc]">
-                  {drawer.entityType === "ASSET" ? "资产" : "设备"}：{drawer.entityLabel}
+                <span className="block truncate text-[11.5px] text-[#8ea8cb]">
+                  {drawer.entityLabel}
                 </span>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setDrawer(null)}
-              className="grid h-7 w-7 cursor-pointer place-items-center rounded border border-[#30425b] bg-[#162336] text-[#98adca] hover:text-white"
-            >
-              <X size={16} />
-            </button>
-          </div>
-
-          <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#98adca]">
-            <span>实时测点</span>
-            {!drawerHasTelemetry ? (
-              <span className="rounded bg-slate-800 px-2 py-0.5 text-[10.5px] text-slate-300">
-                待接网关
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="rounded-[6px] border border-[#38bdf8]/25 bg-[#0ea5e9]/12 px-2 py-0.5 text-[11px] font-semibold text-[#7dd3fc]">
+                {drawer.entityType === "ASSET" ? "空间资产" : "运行态设备"}
               </span>
-            ) : null}
-          </div>
-          <div className="mb-4 flex-1 space-y-1.5 overflow-y-auto pr-1">
-            {(drawer.binding.dataKeys.length > 0
-              ? drawer.binding.dataKeys
-              : Object.keys(drawerBucket).map(
-                  (k): import("@idt/data-adapter").TbDataKey => ({
-                    name: k,
-                    label: k,
-                    type: "timeseries",
-                  }),
-                )
-            ).map((dk) => {
-              const raw = drawerBucket[dk.name];
-              const mapped =
-                raw !== undefined && dk.valueMap && dk.valueMap[String(raw)] !== undefined
-                  ? dk.valueMap[String(raw)]
-                  : raw !== undefined
-                    ? typeof raw === "number" && dk.decimals !== undefined
-                      ? raw.toFixed(dk.decimals)
-                      : String(raw)
-                    : !drawerHasTelemetry
-                      ? "待接网关"
-                      : "--";
-              return (
-                <div
-                  key={`${dk.type}-${dk.name}`}
-                  className="flex items-center justify-between rounded border border-[#1f3249] bg-[#111e30] px-3 py-2 text-xs"
-                >
-                  <span className="text-[#98adca]">{dk.label || dk.name}</span>
-                  <strong className="font-mono text-[#7dd3fc]">
-                    {mapped}
-                    {raw !== undefined && dk.units ? ` ${dk.units}` : ""}
-                  </strong>
-                </div>
-              );
-            })}
+              <button
+                type="button"
+                aria-label="收起设备检查器"
+                onClick={() => setDrawer(null)}
+                className="grid h-[32px] w-[32px] cursor-pointer place-items-center rounded-[8px] border border-[#283d59] bg-[#162336] text-[#98adca] transition-colors hover:border-[#38bdf8]/55 hover:text-white"
+              >
+                <X size={18} className="shrink-0" />
+              </button>
+            </div>
           </div>
 
+          {/* 1. 实时运行测点卡片 */}
+          <div className={NGX_CARD_CLS}>
+            <div className="mb-2.5 flex items-center justify-between">
+              <span className="text-[13px] font-semibold text-[#eaf2fd]">实时运行测点</span>
+              <span
+                className={`rounded-[6px] px-2 py-0.5 text-[11px] font-medium ${
+                  drawerHasTelemetry
+                    ? "border border-emerald-400/25 bg-emerald-500/12 text-emerald-300"
+                    : "border border-slate-600/40 bg-slate-800/80 text-slate-300"
+                }`}
+              >
+                {drawerHasTelemetry ? "遥测在线" : "待接网关"}
+              </span>
+            </div>
+            <div className="max-h-52 space-y-1.5 overflow-y-auto pr-0.5">
+              {(drawer.binding.dataKeys.length > 0
+                ? drawer.binding.dataKeys
+                : Object.keys(drawerBucket).map(
+                    (k): import("@idt/data-adapter").TbDataKey => ({
+                      name: k,
+                      label: k,
+                      type: "timeseries",
+                    }),
+                  )
+              ).map((dk) => {
+                const raw = drawerBucket[dk.name];
+                const mapped =
+                  raw !== undefined && dk.valueMap && dk.valueMap[String(raw)] !== undefined
+                    ? dk.valueMap[String(raw)]
+                    : raw !== undefined
+                      ? typeof raw === "number" && dk.decimals !== undefined
+                        ? raw.toFixed(dk.decimals)
+                        : String(raw)
+                      : !drawerHasTelemetry
+                        ? "待接网关"
+                        : "--";
+                return (
+                  <div
+                    key={`${dk.type}-${dk.name}`}
+                    className="flex items-center justify-between rounded-[8px] border border-[#1f3249] bg-[#0e1a2c] px-3 py-2 text-[12.5px]"
+                  >
+                    <span className="text-[#9fb5d1]">{dk.label || dk.name}</span>
+                    <strong className="font-mono text-[#7dd3fc]">
+                      {mapped}
+                      {raw !== undefined && dk.units ? ` ${dk.units}` : ""}
+                    </strong>
+                  </div>
+                );
+              })}
+              {drawer.binding.dataKeys.length === 0 && !drawerHasTelemetry ? (
+                <div className="rounded-[8px] border border-[#1f3249] bg-[#0e1a2c] px-3 py-2.5 text-[12px] text-[#7c95b6]">
+                  当前设备尚未上报实时遥测，待边缘网关接通后自动刷新。
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          {/* 2. 范围告警监测卡片 */}
           {(() => {
             const entityAlarms =
               drawer.entityType === "ASSET"
                 ? scopedAlarms
                 : scopedAlarms.filter((a) => a.originatorId === drawer.entityId);
             return (
-              <div className="mb-3 border-t border-[#1e3148] pt-3">
-                <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#98adca]">
-                  <span className="flex items-center gap-1">
-                    <EgAlarm size={15} className="text-rose-400" />
-                    范围告警
+              <div className={NGX_CARD_CLS}>
+                <div className="mb-2.5 flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[#eaf2fd]">
+                    <EgAlarm size={17} className="shrink-0 text-rose-400" />
+                    范围告警监测
                   </span>
-                  <span className="text-[11px] text-rose-300">{entityAlarms.length} 条</span>
+                  <span className="rounded-[6px] border border-rose-400/25 bg-rose-500/12 px-2 py-0.5 text-[11px] font-semibold text-rose-300">
+                    {entityAlarms.length} 条活动
+                  </span>
                 </div>
                 {entityAlarms.length === 0 ? (
-                  <div className="rounded border border-[#1f3249] bg-[#0e1a2b] px-2.5 py-1.5 text-[11px] text-[#7c95b6]">
-                    当前无活动告警
+                  <div className="rounded-[8px] border border-[#1f3249] bg-[#0e1a2b] px-3 py-2 text-[12px] text-[#89a2c4]">
+                    当前设备运行平稳，无未恢复告警
                   </div>
                 ) : (
                   <div className="max-h-28 space-y-1.5 overflow-y-auto pr-0.5">
                     {entityAlarms.slice(0, 4).map((alm) => (
                       <div
                         key={alm.id}
-                        className="rounded border border-rose-500/35 bg-rose-950/30 px-2.5 py-1.5 text-[11px]"
+                        className="rounded-[8px] border border-rose-500/35 bg-rose-950/35 px-3 py-2 text-[12px]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <strong className="truncate text-rose-200">{alm.type}</strong>
-                          <span className="shrink-0 text-[10px] text-rose-300">
+                          <span className="shrink-0 text-[11px] text-rose-300">
                             {ALARM_SEVERITY_CN[alm.severity] || "告警"}
                           </span>
                         </div>
@@ -732,29 +1256,316 @@ export function HmiRuntimeActionHost() {
             );
           })()}
 
+          {/* 3. 五道护栏 · 受控参数微调卡片（原位节能微调核心入口） */}
+          {drawer.entityType === "DEVICE" &&
+          !isReadonlyProfile &&
+          drawerRecommendation.applicable.length > 0 &&
+          activeTuneSpec ? (
+            <div className={NGX_CARD_CLS}>
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[#eaf2fd]">
+                  <Sliders size={17} className="shrink-0 text-[#38bdf8]" />
+                  受控参数微调
+                </span>
+                <span className="rounded-[6px] border border-[#38bdf8]/30 bg-[#0ea5e9]/14 px-2 py-0.5 text-[11px] font-semibold text-[#7dd3fc]">
+                  五道工控护栏
+                </span>
+              </div>
+
+              {/* 参数下拉选择（统一复用暗色玻璃 NgxSelect，绝不降级原生 select） */}
+              <div className="mb-3 flex flex-col gap-1.5">
+                <span className="text-[12px] font-medium text-[#9fb5d1]">选择调节参数</span>
+                <NgxSelect
+                  value={activeTuneSpec.key}
+                  onChange={handleSelectTuneParam}
+                  options={tuneSelectOptions}
+                  ariaLabel="选择受控微调参数"
+                />
+              </div>
+
+              {/* 护栏三要素回显栅格 */}
+              <div className="mb-3 grid grid-cols-3 gap-2">
+                <div className="rounded-[8px] border border-[#223752] bg-[#0b1525] px-2.5 py-2">
+                  <div className="text-[11px] text-[#86a0c2]">当前实测</div>
+                  <div className="mt-0.5 font-mono text-[13.5px] font-semibold text-white">
+                    {activeTuneCurrentVal !== null
+                      ? `${activeTuneCurrentVal}${activeTuneSpec.unit}`
+                      : "待回传"}
+                  </div>
+                </div>
+                <div className="rounded-[8px] border border-[#223752] bg-[#0b1525] px-2.5 py-2">
+                  <div className="text-[11px] text-[#86a0c2]">安全边界</div>
+                  <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#7dd3fc]">
+                    {activeTuneSpec.safeMin}~{activeTuneSpec.safeMax}
+                    {activeTuneSpec.unit}
+                  </div>
+                </div>
+                <div className="rounded-[8px] border border-[#223752] bg-[#0b1525] px-2.5 py-2">
+                  <div className="text-[11px] text-[#86a0c2]">单步防冲击</div>
+                  <div className="mt-0.5 font-mono text-[13px] font-semibold text-amber-300">
+                    ±{activeTuneSpec.maxStepDelta}
+                    {activeTuneSpec.unit}
+                  </div>
+                </div>
+              </div>
+
+              {/* 渐进微调快捷步进与滑杆 */}
+              {activeTuneSpec.key === "standby_eco_mode" ? (
+                <div className="mb-3 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingTuneConfirm(false);
+                      setTuneTargetStr("1");
+                    }}
+                    className={`h-[38px] cursor-pointer rounded-[9px] border text-[12.5px] font-semibold transition-all ${
+                      parsedTuneTarget === 1
+                        ? "border-[#38bdf8] bg-[#0ea5e9]/24 text-white"
+                        : "border-[#283d59] bg-[#0d1829] text-[#9fb5d1] hover:text-white"
+                    }`}
+                  >
+                    启用闲时节能休眠 (1)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingTuneConfirm(false);
+                      setTuneTargetStr("0");
+                    }}
+                    className={`h-[38px] cursor-pointer rounded-[9px] border text-[12.5px] font-semibold transition-all ${
+                      parsedTuneTarget === 0
+                        ? "border-[#38bdf8] bg-[#0ea5e9]/24 text-white"
+                        : "border-[#283d59] bg-[#0d1829] text-[#9fb5d1] hover:text-white"
+                    }`}
+                  >
+                    恢复常规运行基荷 (0)
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="mb-2 flex items-center justify-between text-[12px] text-[#9fb5d1]">
+                    <span>目标设定值</span>
+                    <span className="font-mono font-semibold text-sky-300">
+                      {Number.isFinite(parsedTuneTarget) ? parsedTuneTarget : "--"}
+                      {activeTuneSpec.unit}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={activeTuneSpec.safeMin}
+                    max={activeTuneSpec.safeMax}
+                    step={activeTuneSpec.unit === "Hz" ? 0.5 : 0.5}
+                    value={
+                      Number.isFinite(parsedTuneTarget)
+                        ? Math.min(
+                            activeTuneSpec.safeMax,
+                            Math.max(activeTuneSpec.safeMin, parsedTuneTarget),
+                          )
+                        : activeTuneSpec.safeMin
+                    }
+                    onChange={(e) => {
+                      setPendingTuneConfirm(false);
+                      setTuneTargetStr(e.target.value);
+                    }}
+                    className="mb-2.5 w-full accent-[#38bdf8]"
+                  />
+                  <div className="mb-3 grid grid-cols-4 gap-1.5">
+                    {(activeTuneSpec.unit === "Hz"
+                      ? [-2, -1, 1, 2]
+                      : [-1, -0.5, 0.5, 1]
+                    ).map((step) => (
+                      <button
+                        key={step}
+                        type="button"
+                        onClick={() => applyStepDelta(step)}
+                        className="h-[32px] cursor-pointer rounded-[7px] border border-[#283d59] bg-[#0d1829] font-mono text-[12px] font-semibold text-[#cbd9ec] hover:border-[#38bdf8]/60 hover:bg-[#13243c] hover:text-white"
+                      >
+                        {step > 0 ? `+${step}` : step}
+                        {activeTuneSpec.unit}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {/* 精确数值与审计原因输入 */}
+              <div className="mb-2.5 grid grid-cols-2 gap-2">
+                <label className="flex flex-col gap-1 text-[11.5px] text-[#9fb5d1]">
+                  <span>设定数值 ({activeTuneSpec.unit || "状态"})</span>
+                  <input
+                    type="number"
+                    step="0.5"
+                    aria-label="微调目标设定数值"
+                    value={tuneTargetStr}
+                    onChange={(e) => {
+                      setPendingTuneConfirm(false);
+                      setTuneTargetStr(e.target.value);
+                    }}
+                    className={NGX_INPUT_SM_CLS}
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-[11.5px] text-[#9fb5d1]">
+                  <span>控制审计备注</span>
+                  <input
+                    type="text"
+                    aria-label="控制审计备注"
+                    value={tuneReason}
+                    onChange={(e) => setTuneReason(e.target.value)}
+                    placeholder="记录调优原因"
+                    className={NGX_INPUT_SM_CLS}
+                  />
+                </label>
+              </div>
+
+              {/* 五道护栏实时预检与节能物理机理提示 */}
+              <div
+                className={`mb-3 rounded-[9px] border px-3 py-2 text-[11.5px] leading-relaxed ${
+                  activeGuardrailCheck.allowed
+                    ? "border-emerald-400/30 bg-emerald-950/35 text-emerald-200"
+                    : "border-rose-400/45 bg-rose-950/45 text-rose-200"
+                }`}
+              >
+                <div className="flex items-start gap-1.5 font-medium">
+                  {activeGuardrailCheck.allowed ? (
+                    <EgCheck size={16} className="mt-0.5 shrink-0 text-emerald-300" />
+                  ) : (
+                    <EgAlertNotification size={16} className="mt-0.5 shrink-0 text-rose-300" />
+                  )}
+                  <span>{activeGuardrailCheck.message}</span>
+                </div>
+                {activeTuneSpec.physicsNote ? (
+                  <div className="mt-1 text-[11px] text-[#8eb4db]">
+                    机理：{activeTuneSpec.physicsNote}
+                  </div>
+                ) : null}
+              </div>
+
+              {/* 微调物理回读回执条 */}
+              {receiptStatus &&
+              receiptStatus.deviceId === drawer.entityId &&
+              receiptStatus.kind === "tune" ? (
+                <div
+                  className={`mb-3 rounded-[9px] border px-3 py-2 text-[11.5px] leading-relaxed ${
+                    RECEIPT_BADGE_CN[receiptStatus.receiptState].cls
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-semibold">
+                    <span>
+                      微调回执：{RECEIPT_BADGE_CN[receiptStatus.receiptState].label}
+                    </span>
+                    {receiptStatus.elapsedSec !== undefined ? (
+                      <span className="font-mono">{receiptStatus.elapsedSec}s</span>
+                    ) : null}
+                  </div>
+                  <div className="mt-0.5 opacity-95">{receiptStatus.message}</div>
+                </div>
+              ) : null}
+
+              {/* 内联二次确认防误触条（零浏览器原生确认弹窗） */}
+              {pendingTuneConfirm ? (
+                <div className="rounded-[9px] border border-amber-400/50 bg-amber-950/45 p-2.5">
+                  <div className="mb-2 text-[12px] leading-snug text-amber-100">
+                    确认将「{drawer.entityLabel}」的{" "}
+                    <b>
+                      {activeTuneSpec.label} 调至 {parsedTuneTarget}
+                      {activeTuneSpec.unit}
+                    </b>
+                    {!isRemoteAllowed ? "（当前未接远程位，将归档为受控调优单）" : ""}？
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void runGuardedTune({
+                          deviceId: drawer.entityId,
+                          deviceLabel: drawer.entityLabel,
+                          spec: activeTuneSpec,
+                          targetValue: parsedTuneTarget,
+                          currentValue: activeTuneCurrentVal,
+                          dryRun: false,
+                          allowOfflinePlan: !isRemoteAllowed,
+                          reason: tuneReason,
+                        })
+                      }
+                      className="inline-flex h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-gradient-to-b from-[#0ea5e9] to-[#0284c7] text-[12.5px] font-semibold text-white"
+                    >
+                      <EgZap size={16} className="shrink-0" />
+                      确认执行微调
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingTuneConfirm(false)}
+                      className="h-[36px] cursor-pointer rounded-[8px] border border-[#304663] bg-[#152338] px-3 text-[12.5px] text-[#cbd5e1]"
+                    >
+                      取消
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={busy || !activeGuardrailCheck.allowed}
+                    onClick={() =>
+                      void runGuardedTune({
+                        deviceId: drawer.entityId,
+                        deviceLabel: drawer.entityLabel,
+                        spec: activeTuneSpec,
+                        targetValue: parsedTuneTarget,
+                        currentValue: activeTuneCurrentVal,
+                        dryRun: true,
+                        allowOfflinePlan: false,
+                        reason: tuneReason,
+                      })
+                    }
+                    className="inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-[#2d4868] bg-[#132338] text-[12.5px] font-semibold text-[#d7e8fb] transition-colors hover:border-[#38bdf8]/60 hover:text-white disabled:opacity-45"
+                  >
+                    <EgCheck size={17} className="shrink-0 text-[#38bdf8]" />
+                    演练预检
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !activeGuardrailCheck.allowed}
+                    onClick={() => setPendingTuneConfirm(true)}
+                    className="inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-gradient-to-b from-[#0ea5e9] to-[#0284c7] text-[12.5px] font-semibold text-white shadow-[0_2px_10px_rgba(14,165,233,0.3)] hover:brightness-105 disabled:opacity-45"
+                  >
+                    <EgZap size={17} className="shrink-0" />
+                    受控微调下发
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {/* 4. 受控联锁启停卡片 */}
           {drawer.entityType === "DEVICE" && !isReadonlyProfile ? (
-            <div className="border-t border-[#1e3148] pt-3">
-              <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#98adca]">
-                <span>受控启停（联锁保护）</span>
+            <div className={NGX_CARD_CLS}>
+              <div className="mb-2.5 flex items-center justify-between">
+                <span className="text-[13px] font-semibold text-[#eaf2fd]">
+                  受控启停（联锁保护）
+                </span>
                 <span
-                  className={`rounded px-1.5 py-0.5 text-[10px] ${
+                  className={`rounded-[6px] px-2 py-0.5 text-[11px] font-medium ${
                     isRemoteAllowed
-                      ? "bg-emerald-500/15 text-emerald-300"
-                      : "bg-slate-800 text-slate-300"
+                      ? "border border-emerald-400/25 bg-emerald-500/15 text-emerald-300"
+                      : "border border-slate-600/40 bg-slate-800 text-slate-300"
                   }`}
                 >
                   {isRemoteAllowed ? "远程允许位已就绪" : "仅监测 · 需现场远程位"}
                 </span>
               </div>
 
-              {receiptStatus && receiptStatus.deviceId === drawer.entityId ? (
+              {receiptStatus &&
+              receiptStatus.deviceId === drawer.entityId &&
+              receiptStatus.kind === "switch" ? (
                 <div
-                  className={`mb-2.5 rounded-[8px] border px-2.5 py-2 text-[11px] leading-relaxed ${
+                  className={`mb-2.5 rounded-[8px] border px-3 py-2 text-[11.5px] leading-relaxed ${
                     RECEIPT_BADGE_CN[receiptStatus.receiptState].cls
                   }`}
                 >
                   <div className="flex items-center justify-between font-semibold">
-                    <span>回执状态：{RECEIPT_BADGE_CN[receiptStatus.receiptState].label}</span>
+                    <span>启停回执：{RECEIPT_BADGE_CN[receiptStatus.receiptState].label}</span>
                     {receiptStatus.elapsedSec !== undefined ? (
                       <span className="font-mono">{receiptStatus.elapsedSec}s</span>
                     ) : null}
@@ -763,48 +1574,80 @@ export function HmiRuntimeActionHost() {
                 </div>
               ) : null}
 
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    if (!window.confirm(`确认受控启动「${drawer.entityLabel}」？系统将自动核验远程允许位与水路水流联锁。`)) {
-                      return;
-                    }
-                    void runGuardedSwitch(drawer.entityId, drawer.entityLabel, "START");
-                  }}
-                  className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1 rounded bg-[#16a34a] text-xs font-semibold text-white hover:bg-[#15803d] disabled:opacity-50"
-                >
-                  <Play size={16} /> 启动
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    if (!window.confirm(`确认受控停机「${drawer.entityLabel}」？`)) {
-                      return;
-                    }
-                    void runGuardedSwitch(drawer.entityId, drawer.entityLabel, "STOP");
-                  }}
-                  className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1 rounded bg-[#dc2626] text-xs font-semibold text-white hover:bg-[#b91c1c] disabled:opacity-50"
-                >
-                  <Power size={16} /> 停机
-                </button>
-                <button
-                  type="button"
-                  disabled={busy || !drawerHasTelemetry}
-                  onClick={() => {
-                    void executeTbDeviceRpc(auth, drawer.entityId, "resetFault", { reset: 1 })
-                      .then(() => {
-                        showToast(`已下发故障复位请求至「${drawer.entityLabel}」，等待设备上报清除`);
-                      })
-                      .catch((e) => showToast(String(e.message || e), true));
-                  }}
-                  className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1 rounded border border-[#f59e0b] bg-[#78350f]/50 text-xs font-semibold text-[#fde68a] disabled:opacity-45"
-                >
-                  <RotateCcw size={16} /> 复位
-                </button>
-              </div>
+              {pendingSwitchConfirm ? (
+                <div className="rounded-[9px] border border-amber-400/50 bg-amber-950/45 p-2.5">
+                  <div className="mb-2 text-[12px] text-amber-100">
+                    确认受控{pendingSwitchConfirm === "START" ? "启动" : "停机"}「
+                    {drawer.entityLabel}」？系统将自动核验远程位与水路联锁。
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void runGuardedSwitch(
+                          drawer.entityId,
+                          drawer.entityLabel,
+                          pendingSwitchConfirm,
+                        )
+                      }
+                      className={`h-[36px] flex-1 cursor-pointer rounded-[8px] text-[12.5px] font-semibold text-white ${
+                        pendingSwitchConfirm === "START" ? "bg-[#16a34a]" : "bg-[#dc2626]"
+                      }`}
+                    >
+                      确认{pendingSwitchConfirm === "START" ? "启动" : "停机"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingSwitchConfirm(null)}
+                      className="h-[36px] cursor-pointer rounded-[8px] border border-[#304663] bg-[#152338] px-3 text-[12.5px] text-[#cbd5e1]"
+                    >
+                      取消
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setPendingSwitchConfirm("START")}
+                    className="inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-[#16a34a] text-[12.5px] font-semibold text-white hover:bg-[#15803d] disabled:opacity-50"
+                  >
+                    <Play size={17} className="shrink-0" /> 启动
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setPendingSwitchConfirm("STOP")}
+                    className="inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-[#dc2626] text-[12.5px] font-semibold text-white hover:bg-[#b91c1c] disabled:opacity-50"
+                  >
+                    <Power size={17} className="shrink-0" /> 停机
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !drawerHasTelemetry}
+                    onClick={() => {
+                      void executeTbDeviceRpc(auth, drawer.entityId, "resetFault", { reset: 1 })
+                        .then(() => {
+                          showToast(`已下发故障复位请求至「${drawer.entityLabel}」，等待设备上报清除`);
+                        })
+                        .catch((e) => showToast(String(e.message || e), true));
+                    }}
+                    className="inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-[#f59e0b]/70 bg-[#78350f]/50 text-[12.5px] font-semibold text-[#fde68a] disabled:opacity-45"
+                  >
+                    <RotateCcw size={17} className="shrink-0" /> 复位
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {drawer.entityType === "DEVICE" && isReadonlyProfile ? (
+            <div className="rounded-[10px] border border-[#243b59] bg-[#0e1a2c] px-3.5 py-3 text-[12px] leading-relaxed text-[#94a3b8]">
+              {!accountCanControl
+                ? "当前账号为「只读观察」权限，仅展示实时监测与告警台账；如需受控启停或参数微调，请由企业能源主管授予「运行值班 / 场站管理」角色。"
+                : "当前处于只读汇报保护模式，仅展示实时监测与告警台账。"}
             </div>
           ) : null}
         </aside>
@@ -828,14 +1671,14 @@ export function HmiRuntimeActionHost() {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-[#7dd3fc] hover:underline"
                 >
-                  新窗口打开 <ExternalLink size={15} />
+                  新窗口打开 <ExternalLink size={16} className="shrink-0" />
                 </a>
                 <button
                   type="button"
                   onClick={() => setUrlModal(null)}
                   className="grid h-7 w-7 cursor-pointer place-items-center rounded bg-[#162336] text-[#cbd5e1]"
                 >
-                  <X size={16} />
+                  <X size={17} className="shrink-0" />
                 </button>
               </div>
             </div>

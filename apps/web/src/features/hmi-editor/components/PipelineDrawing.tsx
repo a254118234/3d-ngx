@@ -133,6 +133,9 @@ function layerElement(layer: SguePipeLayer) {
       style={
         layer.animation
           ? {
+              animationName: "pipe-flow",
+              animationTimingFunction: "linear",
+              animationIterationCount: "infinite",
               animationDuration: `${layer.animation.duration}s`,
               animationDirection: layer.animation.direction,
               animationPlayState: layer.animation.playState,

@@ -9,9 +9,10 @@ import {
   type SgueObject,
   type SguePipeObject,
   type SguePipePreset,
-  type SguePipeStyle,
+  type SguePipeStyleId,
   type SgueTextObject,
 } from "@idt/hmi-core/model";
+import { applyStyle, deriveGlow } from "@idt/hmi-core/pipeline";
 import {
   EgPalette as Palette,
   EgPanelRightClose as PanelRightClose,
@@ -62,12 +63,12 @@ const TEXT_ALIGN_OPTIONS: readonly NgxSelectOption[] = [
 ];
 
 const PIPE_PRESET_OPTIONS: readonly NgxSelectOption[] = SGUE_PIPE_PRESET_TABLE.map((p) => ({
-  value: p.label,
+  value: p.id,
   label: p.label,
 }));
 
-const PIPE_STYLE_OPTIONS: readonly NgxSelectOption[] = SGUE_PIPE_STYLES.map((label) => ({
-  value: label,
+const PIPE_STYLE_OPTIONS: readonly NgxSelectOption[] = SGUE_PIPE_STYLES.map((label, idx) => ({
+  value: SGUE_PIPE_STYLE_IDS[idx] ?? "classic",
   label,
 }));
 
@@ -77,9 +78,33 @@ const PIPE_DIRECTION_OPTIONS: readonly NgxSelectOption[] = [
 ];
 
 const PIPE_FLOW_STATE_OPTIONS: readonly NgxSelectOption[] = SGUE_FLOW_STATES.map((st) => ({
-  value: st.label,
+  value: st.id,
   label: st.label,
 }));
+
+function resolvePipePresetId(style: SguePipeObject["style"]): string {
+  return (
+    style.presetId ??
+    SGUE_PIPE_PRESET_TABLE.find((p) => p.label === style.preset)?.id ??
+    "liquid"
+  );
+}
+
+function resolvePipeStyleId(style: SguePipeObject["style"]): SguePipeStyleId {
+  if (style.styleId && (SGUE_PIPE_STYLE_IDS as readonly string[]).includes(style.styleId)) {
+    return style.styleId;
+  }
+  const idx = SGUE_PIPE_STYLES.indexOf(style.style);
+  return SGUE_PIPE_STYLE_IDS[idx >= 0 ? idx : 0] ?? "classic";
+}
+
+function resolvePipeStateId(flow: SguePipeObject["flow"]): SguePipeObject["flow"]["stateId"] {
+  return (
+    flow.stateId ??
+    SGUE_FLOW_STATES.find((s) => s.label === flow.state)?.id ??
+    "running"
+  );
+}
 
 const TAG_CN_MAP: Record<string, string> = {
   Device: "设备",
@@ -311,141 +336,329 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
         </div>
       ) : null}
 
-      {object.kind === "pipe" ? (
-        <div className={NGX_CARD_CLS}>
-          <strong className="mb-2.5 block text-[13px] font-semibold text-[#eaf2fd]">管线样式</strong>
-          <div className={NGX_LABEL_CLS}>
-            <span>介质</span>
-            <NgxSelect
-              value={(object as SguePipeObject).style.preset}
-              options={PIPE_PRESET_OPTIONS}
-              searchable={false}
-              onChange={(val) => {
-                const hit = SGUE_PIPE_PRESET_TABLE.find((p) => p.label === val);
-                const pObj = object as SguePipeObject;
-                store.updateObject(object.id, {
-                  style: {
-                    ...pObj.style,
-                    preset: val as SguePipePreset,
-                    ...(hit ? { presetId: hit.id, color: hit.color, glow: hit.glow, width: hit.width } : {}),
-                  },
-                } as Partial<SgueObject>);
-              }}
-            />
-          </div>
+      {object.kind === "pipe" ? (() => {
+        const pObj = object as SguePipeObject;
+        const curPresetId = resolvePipePresetId(pObj.style);
+        const curStyleId = resolvePipeStyleId(pObj.style);
+        const curStateId = resolvePipeStateId(pObj.flow) ?? "running";
+        const isStaticMetal = curStyleId === "realMetal" || curStyleId === "lightMetal";
+        const isFlowActive = Boolean(pObj.flow.glow) && curStateId !== "stopped" && !isStaticMetal;
 
-          <div className={NGX_LABEL_CLS}>
-            <span>样式</span>
-            <NgxSelect
-              value={(object as SguePipeObject).style.style}
-              options={PIPE_STYLE_OPTIONS}
-              searchable={false}
-              onChange={(val) => {
-                const idx = SGUE_PIPE_STYLES.indexOf(val as SguePipeStyle);
-                const pObj = object as SguePipeObject;
-                store.updateObject(object.id, {
-                  style: {
-                    ...pObj.style,
-                    style: val as SguePipeStyle,
-                    ...(idx >= 0 ? { styleId: SGUE_PIPE_STYLE_IDS[idx] } : {}),
-                  },
-                } as Partial<SgueObject>);
-              }}
-            />
-          </div>
-
-          <div className="mb-2.5 grid grid-cols-2 gap-2.5">
-            <label className={NGX_LABEL_CLS}>
-              <span>颜色</span>
-              <input
-                type="color"
-                className="h-[38px] w-full cursor-pointer rounded-[9px] border border-[#283d59] bg-[#0b1525] p-1"
-                value={(object as SguePipeObject).style.color || "#149cff"}
-                onChange={(e) => {
-                  const pObj = object as SguePipeObject;
-                  store.updateObject(object.id, {
-                    style: { ...pObj.style, color: e.target.value },
-                  } as Partial<SgueObject>);
-                }}
-              />
-            </label>
-            <label className={NGX_LABEL_CLS}>
-              <span>粗细</span>
-              <input
-                type="number"
-                min={2}
-                max={32}
-                className={NGX_INPUT_CLS}
-                value={(object as SguePipeObject).style.width}
-                onChange={(e) => {
-                  const pObj = object as SguePipeObject;
-                  store.updateObject(object.id, {
-                    style: { ...pObj.style, width: Math.max(2, Number(e.target.value) || 8) },
-                  } as Partial<SgueObject>);
-                }}
-              />
-            </label>
-          </div>
-
-          <div className={NGX_LABEL_CLS}>
-            <span>流向</span>
-            <NgxSelect
-              value={(object as SguePipeObject).flow.direction}
-              options={PIPE_DIRECTION_OPTIONS}
-              searchable={false}
-              onChange={(val) => {
-                const pObj = object as SguePipeObject;
-                store.updateObject(object.id, {
-                  flow: { ...pObj.flow, direction: val as "forward" | "reverse" },
-                } as Partial<SgueObject>);
-              }}
-            />
-          </div>
-
-          <div className={NGX_LABEL_CLS}>
-            <span>状态</span>
-            <NgxSelect
-              value={(object as SguePipeObject).flow.state}
-              options={PIPE_FLOW_STATE_OPTIONS}
-              searchable={false}
-              onChange={(val) => {
-                const pObj = object as SguePipeObject;
-                const stHit = SGUE_FLOW_STATES.find((s) => s.label === val);
-                store.updateObject(object.id, {
-                  flow: {
-                    ...pObj.flow,
-                    state: val,
-                    ...(stHit ? { stateId: stHit.id } : {}),
-                  },
-                } as Partial<SgueObject>);
-              }}
-            />
-          </div>
-
-          <label className="flex flex-col gap-1.5 text-[12px] font-medium text-[#9fb5d1]">
-            <div className="flex items-center justify-between">
-              <span>流速</span>
-              <span className="font-mono text-sky-300">
-                {((object as SguePipeObject).flow.speed ?? 1).toFixed(2)}倍
-              </span>
+        return (
+          <div className={NGX_CARD_CLS}>
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <strong className="text-[13px] font-semibold text-[#eaf2fd]">管线样式</strong>
+              {isStaticMetal ? (
+                <span className="rounded-full border border-slate-500/40 bg-slate-800/70 px-2 py-0.5 text-[11px] text-slate-300">
+                  静态金属材质
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextOn = !isFlowActive;
+                    store.updateObject(object.id, {
+                      flow: {
+                        ...pObj.flow,
+                        glow: nextOn,
+                        animated: nextOn,
+                        stateId: nextOn && curStateId === "stopped" ? "running" : curStateId,
+                        state: nextOn && curStateId === "stopped" ? "运行" : pObj.flow.state,
+                      },
+                    } as Partial<SgueObject>);
+                  }}
+                  className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                    isFlowActive
+                      ? "border-emerald-400/50 bg-emerald-500/18 text-emerald-200 hover:bg-emerald-500/28"
+                      : "border-amber-400/50 bg-amber-500/18 text-amber-200 hover:bg-amber-500/28"
+                  }`}
+                  title="一键开启或关闭管线内部流动光效"
+                >
+                  {isFlowActive ? "● 流光流动中" : "○ 流光已关闭（点击开启）"}
+                </button>
+              )}
             </div>
-            <input
-              type="range"
-              min={10}
-              max={300}
-              step={5}
-              value={Math.round(((object as SguePipeObject).flow.speed ?? 1) * 100)}
-              onChange={(e) => {
-                const pObj = object as SguePipeObject;
-                store.updateObject(object.id, {
-                  flow: { ...pObj.flow, speed: Number(e.target.value) / 100 },
-                } as Partial<SgueObject>);
-              }}
-              className="h-1.5 w-full cursor-pointer accent-sky-400"
-            />
-          </label>
-        </div>
-      ) : null}
+
+            <div className={NGX_LABEL_CLS}>
+              <span>介质</span>
+              <NgxSelect
+                value={curPresetId}
+                options={PIPE_PRESET_OPTIONS}
+                searchable={false}
+                onChange={(val) => {
+                  const hit = SGUE_PIPE_PRESET_TABLE.find((p) => p.id === val);
+                  if (!hit) return;
+                  // 保持高对比纯白流光芯与 100% 满管无断口质感（白管箭头除外，箭头需用主色凸显）
+                  const nextInnerColor = curStyleId === "whiteArrow" ? hit.color : "#ffffff";
+                  const nextStyle = {
+                    ...pObj.style,
+                    preset: hit.label as SguePipePreset,
+                    presetId: hit.id,
+                    color: hit.color,
+                    glow: hit.glow,
+                    innerColor: nextInnerColor,
+                    innerOpacity: Math.max(0.92, pObj.style.innerOpacity ?? 0.95),
+                    width: isStaticMetal ? Math.max(28, hit.width) : hit.width,
+                  };
+                  delete nextStyle.innerWidth;
+                  const nextFlow = {
+                    ...pObj.flow,
+                    speed: hit.speed,
+                    fillRatio: 1,
+                    flowLength: hit.flowLength,
+                    flowDensity: hit.flowDensity,
+                    ...(isStaticMetal
+                      ? {}
+                      : {
+                          glow: true,
+                          animated: true,
+                          stateId: "running" as const,
+                          state: "运行",
+                        }),
+                  };
+                  store.updateObject(object.id, {
+                    style: nextStyle,
+                    flow: nextFlow,
+                  } as Partial<SgueObject>);
+                }}
+              />
+            </div>
+
+            <div className={NGX_LABEL_CLS}>
+              <span>样式</span>
+              <NgxSelect
+                value={curStyleId}
+                options={PIPE_STYLE_OPTIONS}
+                searchable={false}
+                onChange={(val) => {
+                  const nextStyleId = (val as SguePipeStyleId) || "classic";
+                  const wasStaticMetal = curStyleId === "realMetal" || curStyleId === "lightMetal";
+                  const willBeStaticMetal =
+                    nextStyleId === "realMetal" || nextStyleId === "lightMetal";
+                  const applied = applyStyle(pObj, nextStyleId);
+                  const nextStyle = { ...applied.style };
+                  delete nextStyle.innerWidth;
+
+                  // 从静态金属（自动撑到 ≥28px 平头）切回常规发光管线时，自动还原纤细圆头比例
+                  if (wasStaticMetal && !willBeStaticMetal) {
+                    const presetHit = SGUE_PIPE_PRESET_TABLE.find((p) => p.id === curPresetId);
+                    if (nextStyle.width >= 24) {
+                      nextStyle.width = presetHit?.width ?? 9;
+                    }
+                    nextStyle.cap = "round";
+                  }
+
+                  const normalizedInner = (nextStyle.innerColor || "").trim().toLowerCase();
+                  const normalizedColor = (nextStyle.color || "").trim().toLowerCase();
+                  const normalizedGlow = (nextStyle.glow || "").trim().toLowerCase();
+                  if (nextStyleId === "whiteArrow") {
+                    if (!normalizedInner || normalizedInner === "#fff" || normalizedInner === "#ffffff") {
+                      nextStyle.innerColor = nextStyle.color;
+                    }
+                  } else if (!willBeStaticMetal) {
+                    // 非白管箭头样式下，若内芯色与管壁色/同系浅光重色发糊，自动提亮为高对比纯白流光芯
+                    if (
+                      !normalizedInner ||
+                      normalizedInner === normalizedColor ||
+                      normalizedInner === normalizedGlow
+                    ) {
+                      nextStyle.innerColor = "#ffffff";
+                      nextStyle.innerOpacity = Math.max(0.92, nextStyle.innerOpacity ?? 0.95);
+                    }
+                  }
+
+                  store.updateObject(object.id, {
+                    style: nextStyle,
+                    flow: {
+                      ...applied.flow,
+                      fillRatio: Math.max(applied.flow.fillRatio ?? 1, 1),
+                      animated: applied.flow.glow,
+                    },
+                  } as Partial<SgueObject>);
+                }}
+              />
+            </div>
+
+            <div className="mb-2.5 grid grid-cols-2 gap-2.5">
+              <label className={NGX_LABEL_CLS}>
+                <span>主色</span>
+                <input
+                  type="color"
+                  className="h-[38px] w-full cursor-pointer rounded-[9px] border border-[#283d59] bg-[#0b1525] p-1"
+                  value={pObj.style.color || "#149cff"}
+                  onChange={(e) => {
+                    const nextColor = e.target.value;
+                    const nextGlow = deriveGlow(nextColor);
+                    const isWhiteArrow = curStyleId === "whiteArrow";
+                    store.updateObject(object.id, {
+                      style: {
+                        ...pObj.style,
+                        color: nextColor,
+                        glow: nextGlow,
+                        ...(isWhiteArrow ? { innerColor: nextColor } : {}),
+                      },
+                    } as Partial<SgueObject>);
+                  }}
+                />
+              </label>
+              <div className={NGX_LABEL_CLS}>
+                <div className="flex items-center justify-between">
+                  <span>流光色</span>
+                  {(pObj.style.innerColor || "").toLowerCase() !== "#ffffff" &&
+                  curStyleId !== "whiteArrow" ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        store.updateObject(object.id, {
+                          style: {
+                            ...pObj.style,
+                            innerColor: "#ffffff",
+                            innerOpacity: 0.95,
+                          },
+                          flow: {
+                            ...pObj.flow,
+                            fillRatio: 1,
+                            glow: true,
+                            animated: true,
+                            stateId: curStateId === "stopped" ? "running" : curStateId,
+                            state: curStateId === "stopped" ? "运行" : pObj.flow.state,
+                          },
+                        } as Partial<SgueObject>)
+                      }
+                      className="cursor-pointer text-[10.5px] font-semibold text-sky-300 hover:underline"
+                      title="一键恢复高对比纯白通透流光"
+                    >
+                      纯白高透
+                    </button>
+                  ) : null}
+                </div>
+                <input
+                  type="color"
+                  className="h-[38px] w-full cursor-pointer rounded-[9px] border border-[#283d59] bg-[#0b1525] p-1"
+                  value={pObj.style.innerColor || "#ffffff"}
+                  onChange={(e) => {
+                    store.updateObject(object.id, {
+                      style: { ...pObj.style, innerColor: e.target.value },
+                    } as Partial<SgueObject>);
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="mb-2.5 grid grid-cols-2 gap-2.5">
+              <label className={NGX_LABEL_CLS}>
+                <span>粗细</span>
+                <input
+                  type="number"
+                  min={2}
+                  max={48}
+                  className={NGX_INPUT_CLS}
+                  value={pObj.style.width}
+                  onChange={(e) => {
+                    const nextStyle = {
+                      ...pObj.style,
+                      width: Math.max(2, Number(e.target.value) || 8),
+                    };
+                    delete nextStyle.innerWidth;
+                    store.updateObject(object.id, {
+                      style: nextStyle,
+                    } as Partial<SgueObject>);
+                  }}
+                />
+              </label>
+              <div className={NGX_LABEL_CLS}>
+                <span>流向</span>
+                <NgxSelect
+                  value={pObj.flow.direction}
+                  options={PIPE_DIRECTION_OPTIONS}
+                  searchable={false}
+                  onChange={(val) => {
+                    store.updateObject(object.id, {
+                      flow: { ...pObj.flow, direction: val as "forward" | "reverse" },
+                    } as Partial<SgueObject>);
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className={NGX_LABEL_CLS}>
+              <span>状态</span>
+              <NgxSelect
+                value={curStateId}
+                options={PIPE_FLOW_STATE_OPTIONS}
+                searchable={false}
+                onChange={(val) => {
+                  const stHit = SGUE_FLOW_STATES.find((s) => s.id === val);
+                  const nextStateId = (stHit?.id ?? "running") as SguePipeObject["flow"]["stateId"];
+                  const isRunning = nextStateId !== "stopped";
+                  store.updateObject(object.id, {
+                    flow: {
+                      ...pObj.flow,
+                      state: stHit?.label ?? "运行",
+                      stateId: nextStateId,
+                      glow: isRunning,
+                      animated: isRunning,
+                    },
+                  } as Partial<SgueObject>);
+                }}
+              />
+            </div>
+
+            <div className="space-y-2.5 pt-0.5">
+              <label className="flex flex-col gap-1.5 text-[12px] font-medium text-[#9fb5d1]">
+                <div className="flex items-center justify-between">
+                  <span>流速</span>
+                  <span className="font-mono text-sky-300">
+                    {(pObj.flow.speed ?? 1).toFixed(2)}倍
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={10}
+                  max={300}
+                  step={5}
+                  value={Math.round((pObj.flow.speed ?? 1) * 100)}
+                  onChange={(e) => {
+                    store.updateObject(object.id, {
+                      flow: {
+                        ...pObj.flow,
+                        speed: Number(e.target.value) / 100,
+                        ...(isStaticMetal ? {} : { glow: true, animated: true }),
+                      },
+                    } as Partial<SgueObject>);
+                  }}
+                  className="h-1.5 w-full cursor-pointer accent-sky-400"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1.5 text-[12px] font-medium text-[#9fb5d1]">
+                <div className="flex items-center justify-between">
+                  <span>拐角圆角</span>
+                  <span className="font-mono text-sky-300">
+                    {Math.round(pObj.style.cornerRadius ?? 16)}px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={48}
+                  step={2}
+                  value={Math.min(48, Math.max(0, Math.round(pObj.style.cornerRadius ?? 16)))}
+                  onChange={(e) => {
+                    store.updateObject(object.id, {
+                      style: {
+                        ...pObj.style,
+                        cornerRadius: Number(e.target.value),
+                      },
+                    } as Partial<SgueObject>);
+                  }}
+                  className="h-1.5 w-full cursor-pointer accent-sky-400"
+                />
+              </label>
+            </div>
+          </div>
+        );
+      })() : null}
     </div>
   );
 }

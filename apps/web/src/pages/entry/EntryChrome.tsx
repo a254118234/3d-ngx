@@ -24,21 +24,31 @@ export function EntryChrome(props: {
     <div className={styles.stage}>
       <div className={styles.top}>
         <Link className={styles.brand} to={brandTo} data-testid="app-logo">
-          智慧能源管理平台 · 数据分析可视化大屏
+          {chrome.showPlatformSettings
+            ? "智慧能源管理平台 · 组态大屏工坊"
+            : "智慧能源管理平台 · 场站组态大屏"}
         </Link>
         <div className={styles.crumb}>{props.crumbs}</div>
         <div className={styles.spacer} />
         {chrome.showPlatformSettings ? (
-          <Link
+          <a
             className={styles.ghost}
-            to={routes.studioHmi}
-            data-testid="open-hmi-studio"
+            href="/ops-overview"
             style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
           >
-            <EnergyGlyph name="scada" size={18} style={{ color: "#38bdf8" }} />
-            工艺组态
-          </Link>
-        ) : null}
+            <EnergyGlyph name="campus" size={18} style={{ color: "#34d399" }} />
+            返回运营后台
+          </a>
+        ) : (
+          <a
+            className={styles.ghost}
+            href="/home"
+            style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
+          >
+            <EnergyGlyph name="campus" size={18} style={{ color: "#38bdf8" }} />
+            返回能耗工作台
+          </a>
+        )}
         {chrome.showPlatformSettings ? (
           <button
             type="button"

@@ -6,11 +6,55 @@ import {
   type TbScadaSymbolBinding,
 } from "@idt/data-adapter";
 import { findAnimationDef } from "@idt/hmi-core/animations";
-import type {
-  SgueAnimationObject,
-  SgueObject,
-  SguePipeObject,
+import {
+  SGUE_PIPE_PRESETS,
+  SGUE_PIPE_PRESET_TABLE,
+  type SgueAnimationObject,
+  type SgueObject,
+  type SguePipeObject,
 } from "@idt/hmi-core/model";
+
+/**
+ * 统一格式化画布图元可读名称：
+ * 对未手工改名、仍处于默认介质名（如 14 条重名的「回水预设」）的管线，自动补齐同类序号（如「回水预设007」），
+ * 既与用户直觉编号一致，又完整保留手工重命名后的自定义名称。
+ */
+export function formatHmiObjectDisplayName(
+  object: SgueObject,
+  allObjects: readonly SgueObject[],
+): string {
+  const rawName = object.name?.trim() || "";
+  if (object.kind === "pipe") {
+    const presetHit = SGUE_PIPE_PRESET_TABLE.find(
+      (p) => p.id === object.style.presetId || p.label === object.style.preset,
+    );
+    const mediumLabel = presetHit?.label ?? object.style.preset ?? "管线";
+    const isGenericPipeName =
+      !rawName ||
+      rawName === "管线" ||
+      rawName === object.id ||
+      (SGUE_PIPE_PRESETS as readonly string[]).includes(rawName);
+    if (!isGenericPipeName) {
+      return rawName;
+    }
+    let sameMediumSeq = 0;
+    for (const candidate of allObjects) {
+      if (candidate.kind !== "pipe") continue;
+      const candPreset = SGUE_PIPE_PRESET_TABLE.find(
+        (p) => p.id === candidate.style.presetId || p.label === candidate.style.preset,
+      );
+      const candLabel = candPreset?.label ?? candidate.style.preset ?? "管线";
+      if (candLabel === mediumLabel) {
+        sameMediumSeq += 1;
+      }
+      if (candidate.id === object.id) {
+        return `${mediumLabel}${String(sameMediumSeq).padStart(3, "0")}`;
+      }
+    }
+    return mediumLabel;
+  }
+  return rawName || extractObjectRawText(object) || object.id;
+}
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 import {
   fetchScopedPlatformDevices,

@@ -494,9 +494,35 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
         const layout = applyScreenTemplate(null, screenTemplate, saved.scene.name);
         await saveSceneWidgets(getConnectedGuardClient(), saved.platform?.topologyId, layout, undefined, saved.scene.id);
       }
+      let autoBoundDevices = 0;
+      if (
+        connected &&
+        siteId &&
+        saved.platform?.topologyId &&
+        !saved.platform.topologyId.startsWith("local-topo-") &&
+        pickedTemplate &&
+        !isBuiltinLayoutCard(pickedTemplate)
+      ) {
+        try {
+          const autoRes = await getSceneTemplateApi().instantiate(pickedTemplate.id, {
+            siteId,
+            customerId,
+            topologyId: saved.platform.topologyId,
+            autoBind: true,
+          });
+          autoBoundDevices = autoRes?.autoBind?.matchedCount ?? 0;
+        } catch {
+          /* 智能预绑定为增值加速步骤，失败时不阻断手动绑定工作流 */
+        }
+      }
       const feedback = createdSceneFeedback({ connected, siteId, uploadDegraded: degraded });
-      if (feedback.type === "warning") message.warning(feedback.text);
-      else message.success(feedback.text);
+      if (feedback.type === "warning") {
+        message.warning(feedback.text);
+      } else if (autoBoundDevices > 0) {
+        message.success(`${feedback.text}（已按设备一级类型智能预绑定 ${autoBoundDevices} 台场站设备）`);
+      } else {
+        message.success(feedback.text);
+      }
       onCreated(saved, pickedTemplate);
     } catch (error) {
       message.error(error instanceof Error ? error.message : "创建场景失败");

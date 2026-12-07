@@ -45,7 +45,10 @@
 import {
   SGUE_CANVAS_MAX,
   SGUE_CANVAS_MIN,
+  SGUE_FLOW_STATES,
   SGUE_PIPE_PRESET_TABLE,
+  SGUE_PIPE_STYLES,
+  SGUE_PIPE_STYLE_IDS,
   SGUE_PROJECT_APP_ID,
   SGUE_PROJECT_VERSION,
   autoRoutePoints,
@@ -253,8 +256,17 @@ function pipeToWire(pipe: SguePipeObject, index: number, centres: Centres): Sgue
    * every keyless pipe into `"from":""` (…232327: 30 keys, 563 B vs the live
    * 29 keys / 568 B).
    */
+  const defaultPresetLabel =
+    SGUE_PIPE_PRESET_TABLE.find((p) => p.id === (s.presetId ?? "liquid"))?.label ?? s.preset;
+  const trimmedPipeName = typeof pipe.name === "string" ? pipe.name.trim() : "";
+  const hasCustomPipeName =
+    Boolean(trimmedPipeName) &&
+    trimmedPipeName !== defaultPresetLabel &&
+    trimmedPipeName !== pipe.id &&
+    trimmedPipeName !== "管线";
   return {
     id: pipe.id || `pipe-${index}`,
+    ...(hasCustomPipeName ? { name: trimmedPipeName } : {}),
     ...(pipe.fromId !== undefined ? { from: pipe.fromId } : {}),
     ...(pipe.toId !== undefined ? { to: pipe.toId } : {}),
     points: autoRouted ? [] : pipe.points,
@@ -738,10 +750,17 @@ function wireToPipe(
     }
   }
   const preset = SGUE_PIPE_PRESET_TABLE.find((p) => p.id === kindId);
+  const resolvedStyleId = (str(w.style, "classic") as SguePipeObject["style"]["styleId"]) ?? "classic";
+  const styleIdx = SGUE_PIPE_STYLE_IDS.indexOf(resolvedStyleId ?? "classic");
+  const resolvedStyleLabel = SGUE_PIPE_STYLES[styleIdx >= 0 ? styleIdx : 0] ?? "经典发光";
+  const resolvedStateId = (str(w.flowState, "running") as SguePipeObject["flow"]["stateId"]) ?? "running";
+  const resolvedStateLabel =
+    SGUE_FLOW_STATES.find((st) => st.id === resolvedStateId)?.label ?? "运行";
+  const customWireName = typeof w.name === "string" ? w.name.trim() : "";
   return {
     id: str(w.id, `pipe-${Math.random().toString(36).slice(2, 8)}`),
     kind: "pipe",
-    name: preset?.label ?? str(w.id, "管线"),
+    name: customWireName || preset?.label || str(w.id, "管线"),
     x: 0,
     y: 0,
     width: 0,
@@ -789,10 +808,11 @@ function wireToPipe(
     // Presence markers for the optional tail; see `SguePipeObject`.
     ...(typeof w.manual === "boolean" ? { manual: w.manual } : {}),
     ...(autoSnapOnWire ? { autoSnapOnWire: true } : {}),
-    style: {      preset: "液体铺设",
+    style: {
+      preset: preset?.label ?? "液体铺设",
       presetId: (str(w.kind, "liquid") as SguePipeObject["style"]["presetId"]) ?? "liquid",
-      style: "经典发光",
-      styleId: (str(w.style, "classic") as SguePipeObject["style"]["styleId"]) ?? "classic",
+      style: resolvedStyleLabel,
+      styleId: resolvedStyleId,
       color: str(w.color, "#18c7e8"),
       glow: str(w.glow, "#64f0ff"),
       innerColor: str(w.innerColor, "#64f0ff"),
@@ -823,8 +843,8 @@ function wireToPipe(
     },
     flow: {
       direction: w.flowDirection === "reverse" ? "reverse" : "forward",
-      state: "运行",
-      stateId: (str(w.flowState, "running") as SguePipeObject["flow"]["stateId"]) ?? "running",
+      state: resolvedStateLabel,
+      stateId: resolvedStateId,
       speed: num(w.speed, 1),
       speedGradient: num(w.speedRamp, 0),
       fillRatio: num(w.fillRatio, 1),

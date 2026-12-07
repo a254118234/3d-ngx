@@ -685,10 +685,12 @@
   }
 
   function normalizeAlarmList(rawList, seed) {
+    const liveChillerMap = window.__TB_TIANJIAO_CHILLER_MAP || {};
     return (rawList || []).map((a, idx) => {
       const aid = typeof a.id === "string" ? a.id : (a.id?.id || `alm-${idx}`);
-      const origId = a.originator?.id || a.originator_id || "dev-chiller-001";
-      const devRow = seed?.devices?.[origId];
+      const rawOrigId = a.originator?.id || a.originator_id || "dev-chiller-001";
+      const origId = liveChillerMap[rawOrigId] || rawOrigId;
+      const devRow = seed?.devices?.[origId] || seed?.devices?.[rawOrigId];
       const origName = a.originatorName || displayNameOf(devRow?.label, devRow?.name, origId);
       const det = typeof a.details === "object" && a.details ? { ...a.details } : {};
       if (!det.message) det.message = det.description || det.data || a.type || "设备运行告警";
@@ -1389,9 +1391,29 @@
       });
     }
     if (dashId === TIANJIAO_CHILLER_ID && custDevs.length > 0) {
-      const realHeatPumps = custDevs
-        .filter((d) => classifyGuardDeviceRole(d) === "heat_pump_units")
-        .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "zh-Hans-CN", { numeric: true }));
+      const pickTianjiaoNineHeatPumps = () => {
+        const scopedHp = scopedDevs.filter((d) => (d.roleKey || classifyGuardDeviceRole(d)) === "heat_pump_units");
+        const explicitCustHp = custDevs.filter(
+          (d) =>
+            classifyGuardDeviceRole(d) === "heat_pump_units" &&
+            /chiller-00[1-9]|模块机|热泵|30RQ/i.test(`${d.name || ""} ${d.label || ""}`),
+        );
+        const pool = scopedHp.length >= 9 ? scopedHp : [...scopedHp, ...explicitCustHp];
+        const bySlot = new Map();
+        for (const cand of pool) {
+          const uNum = extractUnitIndexNumber(cand);
+          if (uNum && uNum >= 1 && uNum <= 9 && !bySlot.has(uNum)) {
+            bySlot.set(uNum, cand);
+          }
+        }
+        if (bySlot.size === 9) {
+          return Array.from({ length: 9 }, (_, i) => bySlot.get(i + 1));
+        }
+        return (explicitCustHp.length ? explicitCustHp : custDevs.filter((d) => classifyGuardDeviceRole(d) === "heat_pump_units"))
+          .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "zh-Hans-CN", { numeric: true }))
+          .slice(0, 9);
+      };
+      const realHeatPumps = pickTianjiaoNineHeatPumps();
       const realGateways = custDevs.filter((d) => classifyGuardDeviceRole(d) === "edge_gateways");
       const realPumps = custDevs.filter((d) => classifyGuardDeviceRole(d) === "circulation_pumps");
       const realMeters = custDevs.filter((d) => classifyGuardDeviceRole(d) === "inlet_meter");
@@ -1402,7 +1424,12 @@
         arr.forEach((rd, idx) => {
           const rid = typeof rd.id === "string" ? rd.id : rd.id?.id;
           if (!rid) return;
-          const seedKey = `${fallbackPrefix}00${Math.min(9, idx + 1)}`;
+          const slotNum = devType === "HVAC_HEAT_PUMP" ? Math.min(9, Math.max(1, extractUnitIndexNumber(rd) || (idx + 1))) : Math.min(9, idx + 1);
+          const seedKey = `${fallbackPrefix}00${slotNum}`;
+          if (devType === "HVAC_HEAT_PUMP") {
+            window.__TB_TIANJIAO_CHILLER_MAP = window.__TB_TIANJIAO_CHILLER_MAP || {};
+            window.__TB_TIANJIAO_CHILLER_MAP[seedKey] = rid;
+          }
           const tplDev = seed.devices[seedKey] || seed.devices[`${fallbackPrefix}001`] || {};
           const tplTs = seed.tsLatest[seedKey] || seed.tsLatest[`${fallbackPrefix}001`] || {};
           seedTelemetryForDash[rid] = { ...tplTs };
@@ -1410,17 +1437,17 @@
             ...tplDev,
             id: rid,
             customer_id: row.customer_id,
-            name: rd.name || `${idx + 1}# 设备`,
-            label: rd.label || rd.name || `${idx + 1}# 设备`,
-            displayName: rd.label || rd.name || `${idx + 1}# 设备`,
+            name: rd.name || `${slotNum}# 设备`,
+            label: rd.label || rd.name || `${slotNum}# 设备`,
+            displayName: rd.label || rd.name || `${slotNum}# 设备`,
             type: devType,
             controllable: true,
             guardEntity: true,
             attributes: {
               ...(tplDev.attributes || {}),
               ...(rd.additionalInfo || {}),
-              nodeName: devType === "HVAC_HEAT_PUMP" ? String(idx + 1) : undefined,
-              modbus_slave_addr: idx + 1,
+              nodeName: devType === "HVAC_HEAT_PUMP" ? String(slotNum) : undefined,
+              modbus_slave_addr: slotNum,
             },
           };
           ids.push(rid);
@@ -2637,7 +2664,291 @@
       });
     }
 
-    // WP3.3 · 唯一受控启停通道 /api/energy/control/switch 与 /api/energy/control/receipt
+    // WP3.3 & 六阶闭环 · 受控启停 (/control/switch)、五道护栏受控参数微调 (/control/tuning-specs, /control/tune) 与物理回执 (/control/receipt)
+    const LOCAL_CONTROL_TUNING_SPECS = [
+      {
+        key: "chilled_water_setpoint",
+        label: "冷冻水供水设定温度",
+        unit: "°C",
+        safeMin: 5.5,
+        safeMax: 12.5,
+        maxStepDelta: 2.0,
+        readbackTolerance: 0.5,
+        rpcMethod: "setChilledWaterSetpoint",
+        physicsNote: "蒸发温度每提升 1°C，离心/螺杆冷机单位冷量电耗下降约 3.2%~3.8%",
+        telemetryAliases: ["chilled_water_setpoint", "chilled_supply_temp", "cool_setpoint_c", "supply_temp", "outlet_water_temp_c"],
+      },
+      {
+        key: "heating_water_setpoint",
+        label: "采暖热水供水设定温度",
+        unit: "°C",
+        safeMin: 36.0,
+        safeMax: 58.0,
+        maxStepDelta: 3.0,
+        readbackTolerance: 0.8,
+        rpcMethod: "setHeatingWaterSetpoint",
+        physicsNote: "热泵/锅炉冷凝供水温度每合理降低 1°C，制热 COP 提升约 2.5%~3.2%",
+        telemetryAliases: ["heating_water_setpoint", "hot_water_temp", "heat_setpoint_c", "supply_temp", "outlet_water_temp_c"],
+      },
+      {
+        key: "pump_freq_setpoint",
+        label: "循环水泵/风机变频目标频率",
+        unit: "Hz",
+        safeMin: 30.0,
+        safeMax: 50.0,
+        maxStepDelta: 6.5,
+        readbackTolerance: 0.8,
+        rpcMethod: "setPumpFrequency",
+        physicsNote: "流体相似定律 P₂/P₁=(f₂/f₁)³，消除大流量小温差输送损耗",
+        telemetryAliases: ["pump_freq_setpoint", "freq_setpoint", "frequency", "freq", "vfd_freq_hz"],
+      },
+      {
+        key: "ac_temp_setpoint",
+        label: "末端空调室内设定温度",
+        unit: "°C",
+        safeMin: 18.0,
+        safeMax: 28.0,
+        maxStepDelta: 3.0,
+        readbackTolerance: 0.5,
+        rpcMethod: "setAcTemperature",
+        physicsNote: "夏季制冷上调 1°C / 冬季供暖下调 1°C，空调负荷下降约 6%~7%",
+        telemetryAliases: ["ac_temp_setpoint", "temp_setpoint", "set_temp", "room_temp"],
+      },
+      {
+        key: "standby_eco_mode",
+        label: "非工作时段节能休眠模式",
+        unit: "",
+        safeMin: 0.0,
+        safeMax: 1.0,
+        maxStepDelta: 1.0,
+        readbackTolerance: 0.1,
+        rpcMethod: "setStandbyEcoMode",
+        physicsNote: "夜间非工作时段自动切入休眠基荷，压降待机空转电耗",
+        telemetryAliases: ["standby_eco_mode", "eco_mode"],
+      },
+    ];
+
+    if (p === "/api/energy/control/tuning-specs" && method === "GET") {
+      const remote = await tryGuardJson(p);
+      if (remote && Array.isArray(remote.specs) && remote.specs.length > 0) {
+        return jsonResponse(remote);
+      }
+      return jsonResponse({ specs: LOCAL_CONTROL_TUNING_SPECS });
+    }
+
+    if (p === "/api/energy/control/tune" && method === "POST") {
+      const body = parseBody() || {};
+      const devId = String(body.deviceId || "").trim();
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(devId)) {
+        const remote = await tryGuardJson(p, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (remote && typeof remote.ok === "boolean") return jsonResponse(remote);
+      }
+      const sess = getSession() || {};
+      if (sess.role === "CUSTOMER_USER" && !sess.allowEnergyControl) {
+        return jsonResponse({ message: "当前账号为只读监测权限，禁止执行远程参数微调" }, 403);
+      }
+      if (body.sceneId === "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd") {
+        return jsonResponse({ message: "院区总览为医院领导只读视图，禁止下发微调命令" }, 403);
+      }
+      const paramKey = String(body.paramKey || "").trim();
+      const targetValue = Number(body.targetValue);
+      const dryRun = Boolean(body.dryRun);
+      const allowOfflinePlan = Boolean(body.allowOfflinePlan);
+      const cmdId = `tune-${Date.now().toString(36)}`;
+      const spec = LOCAL_CONTROL_TUNING_SPECS.find((s) => s.key === paramKey);
+      if (!spec) {
+        return jsonResponse({
+          ok: false,
+          commandId: cmdId,
+          deviceId: devId,
+          paramKey,
+          targetValue,
+          receiptState: "rejected",
+          blockedCode: "unknown_param",
+          blockedReason: `参数 ${paramKey || "--"} 不在五道护栏受控微调白名单内`,
+          issuedAtMs: Date.now(),
+        });
+      }
+      if (!Number.isFinite(targetValue) || targetValue < spec.safeMin - 1e-6 || targetValue > spec.safeMax + 1e-6) {
+        return jsonResponse({
+          ok: false,
+          commandId: cmdId,
+          deviceId: devId,
+          paramKey: spec.key,
+          paramLabel: spec.label,
+          unit: spec.unit,
+          targetValue,
+          safeMin: spec.safeMin,
+          safeMax: spec.safeMax,
+          maxStepDelta: spec.maxStepDelta,
+          receiptState: "rejected",
+          blockedCode: "out_of_bounds",
+          blockedReason: `目标值 ${targetValue}${spec.unit} 超出工控安全边界 [${spec.safeMin}, ${spec.safeMax}]${spec.unit}`,
+          issuedAtMs: Date.now(),
+        });
+      }
+
+      const dashMap = window.__TB_SEED_TELEMETRY_BY_DASH || {};
+      let kv = null;
+      for (const bucket of Object.values(dashMap)) {
+        if (bucket && bucket[devId] && Object.keys(bucket[devId]).length > 0) {
+          kv = bucket[devId];
+          break;
+        }
+      }
+      let curVal = body.currentValue !== undefined && body.currentValue !== null && Number.isFinite(Number(body.currentValue))
+        ? Number(body.currentValue)
+        : null;
+      if (curVal === null && kv) {
+        for (const alias of spec.telemetryAliases) {
+          const raw = kv[alias];
+          if (raw !== undefined && raw !== null && raw !== "" && Number.isFinite(Number(raw))) {
+            const n = Number(raw);
+            if ((spec.key === "chilled_water_setpoint" && n > 25) || (spec.key === "heating_water_setpoint" && n < 22)) {
+              continue;
+            }
+            curVal = n;
+            break;
+          }
+        }
+      }
+      if (curVal !== null && Math.abs(targetValue - curVal) > spec.maxStepDelta + 1e-6) {
+        return jsonResponse({
+          ok: false,
+          commandId: cmdId,
+          deviceId: devId,
+          paramKey: spec.key,
+          paramLabel: spec.label,
+          unit: spec.unit,
+          currentValue: curVal,
+          targetValue,
+          safeMin: spec.safeMin,
+          safeMax: spec.safeMax,
+          maxStepDelta: spec.maxStepDelta,
+          receiptState: "rejected",
+          blockedCode: "step_too_large",
+          blockedReason: `单次调整步幅 ${Math.abs(targetValue - curVal).toFixed(2)}${spec.unit} 超过防冲击上限 ±${spec.maxStepDelta}${spec.unit}（当前 ${curVal}${spec.unit}）`,
+          issuedAtMs: Date.now(),
+        });
+      }
+      if (kv && (Number(kv.sys_fault_level || 0) >= 2 || kv.alarm_lock === true || kv.runtime_status === "fault")) {
+        return jsonResponse({
+          ok: false,
+          commandId: cmdId,
+          deviceId: devId,
+          paramKey: spec.key,
+          paramLabel: spec.label,
+          unit: spec.unit,
+          currentValue: curVal,
+          targetValue,
+          receiptState: "rejected",
+          blockedCode: "fault_interlock",
+          blockedReason: "设备存在重故障联锁（sys_fault_level>=2），已阻断远程参数微调",
+          issuedAtMs: Date.now(),
+        });
+      }
+      if (dryRun) {
+        return jsonResponse({
+          ok: true,
+          dryRun: true,
+          executedLive: false,
+          commandId: cmdId,
+          deviceId: devId,
+          paramKey: spec.key,
+          paramLabel: spec.label,
+          unit: spec.unit,
+          ...(curVal !== null ? { currentValue: curVal } : {}),
+          targetValue,
+          safeMin: spec.safeMin,
+          safeMax: spec.safeMax,
+          maxStepDelta: spec.maxStepDelta,
+          receiptState: "simulated",
+          note: `演练预检通过：${spec.label} 拟调至 ${targetValue}${spec.unit}，符合安全区间与防冲击步幅约束`,
+          issuedAtMs: Date.now(),
+        });
+      }
+      const hasRemoteBit = Boolean(kv && (kv.remote_mode === 1 || kv.remote_mode === "1" || kv.remote_mode === true));
+      if (!hasRemoteBit) {
+        if (allowOfflinePlan) {
+          return jsonResponse({
+            ok: true,
+            dryRun: false,
+            executedLive: false,
+            commandId: cmdId,
+            deviceId: devId,
+            paramKey: spec.key,
+            paramLabel: spec.label,
+            unit: spec.unit,
+            ...(curVal !== null ? { currentValue: curVal } : {}),
+            targetValue,
+            safeMin: spec.safeMin,
+            safeMax: spec.safeMax,
+            maxStepDelta: spec.maxStepDelta,
+            receiptState: "planned_offline",
+            note: "设备暂未开放远程允许位，已归档为受控调优计划单供现场闭环核验",
+            issuedAtMs: Date.now(),
+          });
+        }
+        return jsonResponse({
+          ok: false,
+          commandId: cmdId,
+          deviceId: devId,
+          paramKey: spec.key,
+          paramLabel: spec.label,
+          unit: spec.unit,
+          ...(curVal !== null ? { currentValue: curVal } : {}),
+          targetValue,
+          receiptState: "unverifiable",
+          blockedCode: "remote_disabled",
+          blockedReason: "设备尚未接通远程允许位（remote_mode），已拦截直接下发；可在确认栏归档为受控调优单",
+          issuedAtMs: Date.now(),
+        });
+      }
+
+      window.__NGX_LOCAL_TUNE_RECEIPTS = window.__NGX_LOCAL_TUNE_RECEIPTS || {};
+      window.__NGX_LOCAL_TUNE_RECEIPTS[cmdId] = {
+        receiptKind: "tune",
+        commandId: cmdId,
+        deviceId: devId,
+        paramKey: spec.key,
+        paramLabel: spec.label,
+        unit: spec.unit,
+        beforeValue: curVal,
+        targetValue,
+        issuedAtMs: Date.now(),
+        transitionWindowSec: 45,
+      };
+      if (kv) {
+        kv[spec.key] = targetValue;
+        if (spec.telemetryAliases[0]) kv[spec.telemetryAliases[0]] = targetValue;
+      }
+      if (window.__TB_APPLY_LOCAL_RPC) {
+        window.__TB_APPLY_LOCAL_RPC(devId, spec.rpcMethod, { paramKey: spec.key, targetValue });
+      }
+      return jsonResponse({
+        ok: true,
+        dryRun: false,
+        executedLive: true,
+        commandId: cmdId,
+        deviceId: devId,
+        paramKey: spec.key,
+        paramLabel: spec.label,
+        unit: spec.unit,
+        ...(curVal !== null ? { beforeValue: curVal, currentValue: curVal } : {}),
+        targetValue,
+        safeMin: spec.safeMin,
+        safeMax: spec.safeMax,
+        maxStepDelta: spec.maxStepDelta,
+        receiptState: "transitioning",
+        transitionWindowSec: 45,
+        issuedAtMs: Date.now(),
+      });
+    }
+
     if (p === "/api/energy/control/switch" && method === "POST") {
       const body = parseBody() || {};
       const devId = String(body.deviceId || "").trim();
@@ -2711,11 +3022,34 @@
       const cmdId = u.searchParams.get("commandId") || "";
       const remote = await tryGuardJson(`${p}${u.search}`);
       if (remote && remote.commandId) return jsonResponse(remote);
+      const tuneRec = (window.__NGX_LOCAL_TUNE_RECEIPTS || {})[cmdId];
+      if (tuneRec) {
+        const elapsedSec = Math.max(1, Math.round((Date.now() - tuneRec.issuedAtMs) / 1000));
+        return jsonResponse({
+          ok: true,
+          receiptKind: "tune",
+          commandId: cmdId,
+          deviceId: tuneRec.deviceId,
+          paramKey: tuneRec.paramKey,
+          paramLabel: tuneRec.paramLabel,
+          unit: tuneRec.unit,
+          ...(tuneRec.beforeValue !== null && tuneRec.beforeValue !== undefined
+            ? { beforeValue: tuneRec.beforeValue }
+            : {}),
+          targetValue: tuneRec.targetValue,
+          currentValue: tuneRec.targetValue,
+          receiptState: elapsedSec >= 2 ? "confirmed" : "transitioning",
+          transitionWindowSec: tuneRec.transitionWindowSec,
+          elapsedSec,
+          asOfTs: Date.now(),
+        });
+      }
       const rec = (window.__NGX_LOCAL_SWITCH_RECEIPTS || {})[cmdId];
       if (!rec) return jsonResponse({ message: "未找到回执" }, 404);
       const elapsedSec = Math.max(1, Math.round((Date.now() - rec.issuedAtMs) / 1000));
       return jsonResponse({
         ok: true,
+        receiptKind: "switch",
         commandId: cmdId,
         deviceId: rec.deviceId,
         targetState: rec.targetState,

@@ -776,6 +776,8 @@ export const SGUE_PROJECT_APP_ID = "industrial-config-editor";
 /** A pipe exactly as it appears in the saved JSON — all 32 fields. */
 export interface SguePipeWire {
   id: string;
+  /** Optional custom name when the user renames a pipe in the inspector. */
+  name?: string;
   /**
    * Id of the device this end snaps to. OPTIONAL on the wire (H80-a): the live
    * copy handler deletes both keys (`from: void 0, to: void 0` — bundle @468197

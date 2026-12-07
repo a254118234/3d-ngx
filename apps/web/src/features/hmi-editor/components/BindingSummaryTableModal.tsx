@@ -38,6 +38,7 @@ import {
   extractNumericSlotsFromText,
   extractObjectRawText,
   findPeerObjectsForFormatPainter,
+  formatHmiObjectDisplayName,
   isPrimaryBindableTarget,
   runHmiBindingHealthCheck,
   type HmiBindableRole,
@@ -320,7 +321,8 @@ export function BindingSummaryTableModal({
       const dkNames = (sym?.dataKeys ?? [])
         .map((dk) => `${dk.name} ${dk.label} ${translateTelemetryKeyCn(dk.name).label}`)
         .join(" ");
-      const hay = `${obj.name || ""} ${rawTxt} ${resolved?.label || ""} ${sym?.targetDevice?.label || ""} ${dkNames}`.toLowerCase();
+      const displayLbl = formatHmiObjectDisplayName(obj, store.project.objects);
+      const hay = `${displayLbl} ${obj.name || ""} ${obj.id} ${rawTxt} ${resolved?.label || ""} ${sym?.targetDevice?.label || ""} ${dkNames}`.toLowerCase();
       return hay.includes(kw);
     });
   }, [allCanvasObjects, symbolBindings, filterKind, keyword, entityAliases, candidates]);
@@ -764,7 +766,7 @@ export function BindingSummaryTableModal({
                               className="block max-w-[210px] cursor-pointer truncate text-left font-semibold text-white transition hover:text-sky-300"
                               title="点击定位到画布该元素"
                             >
-                              {obj.name || rawTxt || obj.id}
+                              {formatHmiObjectDisplayName(obj, store.project.objects)}
                             </button>
                             {issuesByObjectId.get(obj.id)?.[0] ? (
                               <div
