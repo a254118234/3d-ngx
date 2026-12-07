@@ -506,22 +506,34 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
     return () => window.clearTimeout(timer);
   }, [focusPulse]);
 
-  // 派生每台已绑定工艺设备图元的运行态布尔值，供相连管线与上方叠加动画零配置联动
-  const deviceRunningByCanvasId = useMemo(() => {
-    const map = new Map<string, boolean>();
+  // 派生每台已绑定工艺设备图元的运行态与三态视觉模式（running / fault / warning / stopped），供相连管线与上方叠加风机动画零配置联动
+  const { deviceRunningByCanvasId, deviceVisualModeByCanvasId } = useMemo(() => {
+    const runMap = new Map<string, boolean>();
+    const modeMap = new Map<string, "running" | "fault" | "warning" | "stopped">();
     for (const obj of editing.objects) {
       if (classifyHmiObjectRole(obj) !== "device") continue;
       const sym = symbolBindings[obj.id];
       if (!sym) continue;
       const scada = evaluateScadaSymbolState(sym, entityAliases, liveValues);
-      if (scada.isRunning !== undefined) {
-        map.set(obj.id, scada.isRunning);
+      if (scada.statusFilter === "red") {
+        runMap.set(obj.id, false);
+        modeMap.set(obj.id, "fault");
+      } else if (scada.statusFilter === "yellow") {
+        const r = scada.isRunning ?? false;
+        runMap.set(obj.id, r);
+        modeMap.set(obj.id, "warning");
+      } else if (scada.isRunning !== undefined) {
+        runMap.set(obj.id, scada.isRunning);
+        modeMap.set(obj.id, scada.isRunning ? "running" : "stopped");
       } else {
         const ev = evaluateElementLiveRender(sym, entityAliases, liveValues);
-        if (ev?.isRunning !== undefined) map.set(obj.id, ev.isRunning);
+        if (ev?.isRunning !== undefined) {
+          runMap.set(obj.id, ev.isRunning);
+          modeMap.set(obj.id, ev.isRunning ? "running" : "stopped");
+        }
       }
     }
-    return map;
+    return { deviceRunningByCanvasId: runMap, deviceVisualModeByCanvasId: modeMap };
   }, [editing.objects, symbolBindings, entityAliases, liveValues]);
 
   const renderHandles = (object: SgueObject, keyPrefix: string): ReactElement[] => {
@@ -1010,10 +1022,16 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
       !sym && object.kind === "animation" && role === "flow_anim"
         ? findUnderlyingDeviceIdForAnimation(object, editing.objects)
         : null;
+    const underlyingMode = underlyingDevId !== null ? deviceVisualModeByCanvasId.get(underlyingDevId) : undefined;
+    const isRotorOrFan =
+      object.kind === "animation" &&
+      ["cloverFan", "fan", "coolingFan", "ahuWheel", "compressorRotor", "stirrer"].includes(object.type);
+    const inheritedFault = underlyingMode === "fault";
     const inheritedIdle =
-      underlyingDevId !== null && deviceRunningByCanvasId.get(underlyingDevId) === false;
-    const pausedByIdle =
-      Boolean(sym?.styleConfig?.hideWhenIdle && liveEval?.isRunning === false) || inheritedIdle;
+      !inheritedFault && underlyingDevId !== null && deviceRunningByCanvasId.get(underlyingDevId) === false;
+    const explicitHideIdle = Boolean(sym?.styleConfig?.hideWhenIdle && liveEval?.isRunning === false);
+    const pausedByIdle = explicitHideIdle || inheritedIdle;
+    const keepStaticRotorOnStop = isRotorOrFan && inheritedIdle && !explicitHideIdle;
     const liveLevelNum =
       object.kind === "animation" && sym?.dataKeys?.length
         ? readPrimarySlotNumericValue(sym, entityAliases, liveValues)
@@ -1022,7 +1040,18 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
       object.kind === "animation"
         ? {
             ...object,
-            ...(pausedByIdle ? { playing: false } : {}),
+            ...(inheritedFault && isRotorOrFan
+              ? {
+                  color: "#ef4444",
+                  speed: 0.24,
+                  effectDirection: object.effectDirection === "down" ? "up" : "down",
+                }
+              : pausedByIdle
+                ? {
+                    playing: false,
+                    ...(keepStaticRotorOnStop ? { color: "#64748b" } : {}),
+                  }
+                : {}),
             ...(liveLevelNum !== undefined
               ? { liquidLevel: Math.max(0, Math.min(100, liveLevelNum)) }
               : {}),
@@ -1036,19 +1065,19 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
         : true;
 
     const hiddenByCondition = liveEval?.isVisible === false;
-    if ((hiddenByCondition || pausedByIdle) && isInteractiveRuntime) {
+    if ((hiddenByCondition || (pausedByIdle && !keepStaticRotorOnStop)) && isInteractiveRuntime) {
       return <g key={object.id} display="none" />;
     }
 
     return (
       <g
         key={object.id}
-        className="effect-object"
+        className={`effect-object${inheritedFault && isRotorOrFan ? " animate-pulse" : ""}`}
         data-object-id={object.id}
         data-device-id={object.id}
         data-hmi-interactive={liveEval?.hasInteractiveAction ? "1" : undefined}
         transform={`rotate(${object.rotation} ${centre.x} ${centre.y})`}
-        opacity={hiddenByCondition || pausedByIdle ? 0.35 : 1}
+        opacity={hiddenByCondition ? 0.35 : keepStaticRotorOnStop ? 0.48 : pausedByIdle ? 0.35 : 1}
       >
         <rect
           x={box.x}
@@ -1174,9 +1203,11 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
         inheritedStopFlow = true;
       }
     }
+    // 编辑态保留管线自身样式/流速/流向以便所见即所得调试；仅在预览态与运行态按设备实时启停强制停流
     const shouldStopFlow =
-      (sym?.styleConfig?.stopFlowWhenIdle !== false && liveEval?.isRunning === false) ||
-      inheritedStopFlow;
+      isInteractiveRuntime &&
+      ((sym?.styleConfig?.stopFlowWhenIdle !== false && liveEval?.isRunning === false) ||
+        inheritedStopFlow);
 
     const hiddenByCondition = liveEval?.isVisible === false;
     if (hiddenByCondition && isInteractiveRuntime) {
@@ -1231,6 +1262,7 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
           }
         : { x: object.x + object.width / 2, y: object.y + object.height / 2 };
 
+    const baseW = Math.max(6, effectivePipe.style.width || 8);
     return (
       <g
         key={object.id}
@@ -1240,6 +1272,30 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
         opacity={hiddenByCondition ? object.opacity * 0.35 : object.opacity}
         style={{ cursor: canMutateGeometry && showSelection ? "move" : "pointer" }}
       >
+        {/* 绑定态管线选中外侧双轨青色发光边：置于 PipeShape 底层，绝不遮挡管线中心真实流光效果 */}
+        {showSelection && !canMutateGeometry ? (
+          <g pointerEvents="none">
+            <path
+              d={d}
+              fill="none"
+              stroke="#38bdf8"
+              strokeOpacity={0.35}
+              strokeWidth={baseW + 12}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d={d}
+              fill="none"
+              stroke="#7dd3fc"
+              strokeWidth={baseW + 5}
+              strokeDasharray="10 6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="hmi-selection-march"
+            />
+          </g>
+        ) : null}
         <PipeShape visual={visual} />
 
         {liveEval?.primaryLine &&
@@ -1795,40 +1851,19 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
               const isPulsing = activePulseKey?.startsWith(`${selObj.id}:`);
 
               if (selObj.kind === "pipe") {
+                if (!isPulsing) return null;
                 const pipeD = pipeObjectPathD(selObj, anchorableDevices);
                 if (!pipeD) return null;
-                const baseW = Math.max(6, selObj.style.width || 8);
                 return (
                   <g key={`sel-fx-${selObj.id}`} pointerEvents="none">
-                    {isPulsing ? (
-                      <path
-                        key={activePulseKey}
-                        d={pipeD}
-                        fill="none"
-                        stroke="#38bdf8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="hmi-pipe-focus-pulse"
-                      />
-                    ) : null}
                     <path
+                      key={activePulseKey}
                       d={pipeD}
                       fill="none"
                       stroke="#38bdf8"
-                      strokeOpacity={0.38}
-                      strokeWidth={baseW + 10}
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                    />
-                    <path
-                      d={pipeD}
-                      fill="none"
-                      stroke="#e0f2fe"
-                      strokeWidth={Math.max(3, Math.min(5, baseW * 0.45))}
-                      strokeDasharray="10 6"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="hmi-selection-march"
+                      className="hmi-pipe-focus-pulse"
                     />
                   </g>
                 );

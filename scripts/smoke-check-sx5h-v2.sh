@@ -92,7 +92,7 @@ AUTH_HDR=(-H "X-Authorization: Bearer ${TOKEN}" -H "Accept: application/json")
 
 DIRECT_JSON="$(curl -sk --max-time 12 "${AUTH_HDR[@]}" \
   "${BASE}/api/energy/site-devices?siteId=${SX5H_CAMPUS_SITE}&includeDescendants=false&pageSize=100&page=0")"
-DIRECT_CNT="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(f"{d.get(\"totalElements\")}:{d.get(\"forbidden\")}")' "$DIRECT_JSON" 2>/dev/null || echo err)"
+DIRECT_CNT="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(str(d.get("totalElements")) + ":" + str(d.get("forbidden")))' "$DIRECT_JSON" 2>/dev/null || echo err)"
 [[ "$DIRECT_CNT" == "2:False" ]] && pass "园区直属设备 (includeDescendants=false) = 2 台 (总表 + 屋面气象站)" || fail "园区直属设备返回异常: ${DIRECT_CNT}"
 
 SUBTREE_JSON="$(curl -sk --max-time 12 "${AUTH_HDR[@]}" \

@@ -55,7 +55,9 @@ export function isManagementPath(pathname: string): boolean {
     pathname === routes.selectCustomer ||
     matches(pathname, "/customers/:customerId/scenes") ||
     pathname === routes.studioScenes ||
-    matches(pathname, "/studio/editor/:sceneId")
+    pathname === routes.studioHmi ||
+    matches(pathname, "/studio/editor/:sceneId") ||
+    matches(pathname, "/studio/hmi/:hmiId")
   );
 }
 
@@ -71,7 +73,7 @@ export function resolveAccess(input: AccessInput): AccessDecision {
   if (input.role === "customer" && isManagementPath(path)) {
     return { type: "block" };
   }
-  if (input.role === "tenant" && path === routes.runtime) {
+  if (input.role === "tenant" && (path === routes.runtime || path === routes.studioScenes || path === routes.studioHmi)) {
     return { type: "redirect", to: homePath("tenant", input.customerId) };
   }
   if (path === routes.root) {

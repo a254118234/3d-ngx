@@ -961,6 +961,16 @@ export async function listJumpableScreens(auth: AuthHeadersConfig): Promise<Jump
   return out;
 }
 
+export type ControlReceiptState =
+  | "accepted"
+  | "transitioning"
+  | "confirmed"
+  | "timeout_unchanged"
+  | "unverifiable"
+  | "rejected"
+  | "planned_offline"
+  | "simulated";
+
 export interface ControlledSwitchApiResponse {
   ok: boolean;
   commandId: string;
@@ -968,7 +978,7 @@ export interface ControlledSwitchApiResponse {
   deviceLabel?: string;
   targetState: "START" | "STOP";
   beforeState?: string;
-  receiptState: "accepted" | "transitioning" | "confirmed" | "timeout_unchanged" | "unverifiable" | "rejected";
+  receiptState: ControlReceiptState;
   transitionWindowSec?: number;
   blockedReason?: string;
   issuedAtMs: number;
@@ -976,15 +986,326 @@ export interface ControlledSwitchApiResponse {
 
 export interface ControlReceiptApiResponse {
   ok: boolean;
+  receiptKind?: "switch" | "tune";
   commandId: string;
   deviceId: string;
   deviceLabel?: string;
-  targetState: "START" | "STOP";
-  currentRunState: string;
-  receiptState: "accepted" | "transitioning" | "confirmed" | "timeout_unchanged" | "unverifiable" | "rejected";
+  targetState?: "START" | "STOP";
+  currentRunState?: string;
+  paramKey?: string;
+  paramLabel?: string;
+  unit?: string;
+  beforeValue?: number;
+  targetValue?: number;
+  currentValue?: number;
+  receiptState: ControlReceiptState;
   transitionWindowSec: number;
   elapsedSec: number;
   asOfTs: number;
+}
+
+export interface TuningParameterSpec {
+  key: string;
+  label: string;
+  unit: string;
+  safeMin: number;
+  safeMax: number;
+  maxStepDelta: number;
+  readbackTolerance: number;
+  rpcMethod: string;
+  physicsNote: string;
+  telemetryAliases?: string[];
+}
+
+export interface ControlledTuneApiResponse {
+  ok: boolean;
+  dryRun?: boolean;
+  executedLive?: boolean;
+  commandId: string;
+  deviceId: string;
+  deviceLabel?: string;
+  paramKey: string;
+  paramLabel?: string;
+  unit?: string;
+  beforeValue?: number;
+  currentValue?: number;
+  targetValue: number;
+  safeMin?: number;
+  safeMax?: number;
+  maxStepDelta?: number;
+  receiptState: ControlReceiptState;
+  transitionWindowSec?: number;
+  blockedCode?: string;
+  blockedReason?: string;
+  note?: string;
+  issuedAtMs: number;
+}
+
+export const DEFAULT_CONTROL_TUNING_SPECS: readonly TuningParameterSpec[] = [
+  {
+    key: "chilled_water_setpoint",
+    label: "冷冻水供水设定温度",
+    unit: "°C",
+    safeMin: 5.5,
+    safeMax: 12.5,
+    maxStepDelta: 2.0,
+    readbackTolerance: 0.5,
+    rpcMethod: "setChilledWaterSetpoint",
+    physicsNote: "蒸发温度每提升 1°C，离心/螺杆冷机单位冷量电耗下降约 3.2%~3.8%",
+    telemetryAliases: ["chilled_water_setpoint", "chilled_supply_temp", "cool_setpoint_c", "supply_temp", "outlet_water_temp_c"],
+  },
+  {
+    key: "heating_water_setpoint",
+    label: "采暖热水供水设定温度",
+    unit: "°C",
+    safeMin: 36.0,
+    safeMax: 58.0,
+    maxStepDelta: 3.0,
+    readbackTolerance: 0.8,
+    rpcMethod: "setHeatingWaterSetpoint",
+    physicsNote: "热泵/锅炉冷凝供水温度每合理降低 1°C，制热 COP 提升约 2.5%~3.2%",
+    telemetryAliases: ["heating_water_setpoint", "hot_water_temp", "heat_setpoint_c", "supply_temp", "outlet_water_temp_c"],
+  },
+  {
+    key: "pump_freq_setpoint",
+    label: "循环水泵/风机变频目标频率",
+    unit: "Hz",
+    safeMin: 30.0,
+    safeMax: 50.0,
+    maxStepDelta: 6.5,
+    readbackTolerance: 0.8,
+    rpcMethod: "setPumpFrequency",
+    physicsNote: "流体相似定律 P₂/P₁=(f₂/f₁)³，消除大流量小温差输送损耗",
+    telemetryAliases: ["pump_freq_setpoint", "freq_setpoint", "frequency", "freq", "vfd_freq_hz"],
+  },
+  {
+    key: "ac_temp_setpoint",
+    label: "末端空调室内设定温度",
+    unit: "°C",
+    safeMin: 18.0,
+    safeMax: 28.0,
+    maxStepDelta: 3.0,
+    readbackTolerance: 0.5,
+    rpcMethod: "setAcTemperature",
+    physicsNote: "夏季制冷上调 1°C / 冬季供暖下调 1°C，空调负荷下降约 6%~7%",
+    telemetryAliases: ["ac_temp_setpoint", "temp_setpoint", "set_temp", "room_temp"],
+  },
+  {
+    key: "standby_eco_mode",
+    label: "非工作时段节能休眠模式",
+    unit: "",
+    safeMin: 0.0,
+    safeMax: 1.0,
+    maxStepDelta: 1.0,
+    readbackTolerance: 0.1,
+    rpcMethod: "setStandbyEcoMode",
+    physicsNote: "夜间非工作时段自动切入休眠基荷，压降待机空转电耗",
+    telemetryAliases: ["standby_eco_mode", "eco_mode"],
+  },
+];
+
+let cachedTuningSpecs: TuningParameterSpec[] | null = null;
+
+/**
+ * 加载五道护栏受控参数微调白名单规格（GET /api/energy/control/tuning-specs）。
+ */
+export async function fetchControlTuningSpecs(
+  auth: AuthHeadersConfig,
+): Promise<TuningParameterSpec[]> {
+  if (cachedTuningSpecs && cachedTuningSpecs.length > 0) {
+    return cachedTuningSpecs;
+  }
+  try {
+    const doc = await getJson<{ specs?: TuningParameterSpec[] }>(
+      "/api/energy/control/tuning-specs",
+      auth,
+    );
+    if (Array.isArray(doc?.specs) && doc.specs.length > 0) {
+      const aliasFallback = new Map(
+        DEFAULT_CONTROL_TUNING_SPECS.map((s) => [s.key, s.telemetryAliases ?? [s.key]]),
+      );
+      cachedTuningSpecs = doc.specs.map((s) => ({
+        ...s,
+        telemetryAliases:
+          Array.isArray(s.telemetryAliases) && s.telemetryAliases.length > 0
+            ? s.telemetryAliases
+            : aliasFallback.get(s.key) ?? [s.key],
+      }));
+      return cachedTuningSpecs;
+    }
+  } catch {
+    // 离线或桥接模式回退至与后端 100% 同构的白名单契约
+  }
+  return [...DEFAULT_CONTROL_TUNING_SPECS];
+}
+
+/**
+ * 五道工控安全护栏 · 受控连续参数微调下发（POST /api/energy/control/tune）。
+ */
+export async function executeControlledTune(
+  auth: AuthHeadersConfig,
+  input: {
+    deviceId: string;
+    paramKey: string;
+    targetValue: number;
+    currentValue?: number | null;
+    dryRun?: boolean;
+    allowOfflinePlan?: boolean;
+    reason?: string;
+    sceneId?: string;
+  },
+): Promise<ControlledTuneApiResponse> {
+  const res = await fetch("/api/energy/control/tune", {
+    method: "POST",
+    headers: headers(auth),
+    body: JSON.stringify({
+      deviceId: input.deviceId,
+      paramKey: input.paramKey,
+      targetValue: input.targetValue,
+      ...(input.currentValue !== undefined && input.currentValue !== null
+        ? { currentValue: input.currentValue }
+        : {}),
+      dryRun: Boolean(input.dryRun),
+      allowOfflinePlan: Boolean(input.allowOfflinePlan),
+      reason: input.reason || "2D/3D运行态原位受控节能微调",
+      ...(input.sceneId ? { sceneId: input.sceneId } : {}),
+    }),
+  });
+  const text = await res.text().catch(() => "");
+  if (!res.ok) {
+    let detail = "";
+    try {
+      detail = (JSON.parse(text) as { message?: string }).message ?? "";
+    } catch {
+      detail = text.slice(0, 140);
+    }
+    throw new Error(detail || `受控参数微调被拒绝（HTTP ${res.status}）`);
+  }
+  return JSON.parse(text) as ControlledTuneApiResponse;
+}
+
+/**
+ * 从设备实时遥测桶中解析某微调参数的当前实测值。
+ */
+export function resolveLiveValueForTuningSpec(
+  bucket: Record<string, unknown> | undefined,
+  spec: TuningParameterSpec | undefined,
+): number | null {
+  if (!bucket || !spec) return null;
+  const aliases =
+    spec.telemetryAliases && spec.telemetryAliases.length > 0
+      ? spec.telemetryAliases
+      : (DEFAULT_CONTROL_TUNING_SPECS.find((d) => d.key === spec.key)?.telemetryAliases ?? [spec.key]);
+  for (const key of aliases) {
+    const raw = bucket[key];
+    if (raw === undefined || raw === null || raw === "") continue;
+    if (typeof raw === "boolean") return raw ? 1 : 0;
+    const num = Number(raw);
+    if (Number.isFinite(num)) {
+      // 对供水温度类参数过滤明显不属于该季工况的读数（如用 45°C 热水读数去初始化 7°C 冷冻水）
+      if (
+        (spec.key === "chilled_water_setpoint" && num > 25) ||
+        (spec.key === "heating_water_setpoint" && num < 22)
+      ) {
+        continue;
+      }
+      return Math.round(num * 100) / 100;
+    }
+  }
+  return null;
+}
+
+/**
+ * 前端五道护栏实时预检纯函数（与后端 EnergyControlSwitchController.evaluateTuningSafety 逐位同构）。
+ */
+export function evaluateClientTuningGuardrail(
+  spec: TuningParameterSpec | undefined,
+  targetValue: number,
+  currentValue: number | null,
+): { allowed: boolean; code: string; message: string } {
+  if (!spec) {
+    return { allowed: false, code: "unknown_param", message: "请选择受控微调参数" };
+  }
+  if (!Number.isFinite(targetValue)) {
+    return { allowed: false, code: "invalid_number", message: "请输入有效的目标设定数值" };
+  }
+  if (targetValue < spec.safeMin - 1e-6 || targetValue > spec.safeMax + 1e-6) {
+    return {
+      allowed: false,
+      code: "out_of_bounds",
+      message: `目标值 ${targetValue}${spec.unit} 超出工控安全边界 [${spec.safeMin}, ${spec.safeMax}]${spec.unit}`,
+    };
+  }
+  if (currentValue !== null && Number.isFinite(currentValue)) {
+    const delta = Math.abs(targetValue - currentValue);
+    if (delta > spec.maxStepDelta + 1e-6) {
+      return {
+        allowed: false,
+        code: "step_too_large",
+        message: `单次步幅 ${delta.toFixed(2)}${spec.unit} 超过防冲击上限 ±${spec.maxStepDelta}${spec.unit}（当前 ${currentValue}${spec.unit}），请分步微调`,
+      };
+    }
+  }
+  return {
+    allowed: true,
+    code: "ok",
+    message: `通过五道工控护栏预检（边界 [${spec.safeMin}, ${spec.safeMax}]${spec.unit} · 单步上限 ±${spec.maxStepDelta}${spec.unit}）`,
+  };
+}
+
+/**
+ * 按设备名称/类型与实时遥测自动匹配适用的受控微调参数及首选推荐项；
+ * 对纯计量表计/传感器返回空数组，避免给电表/温度计展示虚假调节滑块。
+ */
+export function recommendTuningSpecsForDevice(
+  specs: readonly TuningParameterSpec[],
+  deviceSigRaw: string,
+  bucket?: Record<string, unknown>,
+): { applicable: TuningParameterSpec[]; primaryKey: string | null } {
+  const sig = String(deviceSigRaw || "").toLowerCase();
+  const byKey = new Map(specs.map((s) => [s.key, s]));
+  const pick = (keys: string[]) =>
+    keys.map((k) => byKey.get(k)).filter((s): s is TuningParameterSpec => Boolean(s));
+
+  const isPureMeterOrSensor =
+    /(电表|电能表|水表|气表|燃气表|热量表|冷量表|蒸汽表|流量计|变送器|传感器|温度计|压力表|谐波|网关|meter|sensor|transmitter|gateway)/i.test(
+      sig,
+    ) && !/(泵|机|炉|塔|阀|变频|空调|新风|盘管|pump|chiller|boiler|vfd|ahu|fcu|pau)/i.test(sig);
+
+  if (isPureMeterOrSensor) {
+    return { applicable: [], primaryKey: null };
+  }
+
+  if (/(热泵|heat.?pump|30rq)/i.test(sig)) {
+    const sup = Number(bucket?.supply_temp ?? bucket?.outlet_water_temp_c ?? NaN);
+    const coolingNow = Number.isFinite(sup) && sup > 2 && sup < 20;
+    const order = coolingNow
+      ? ["chilled_water_setpoint", "heating_water_setpoint", "standby_eco_mode"]
+      : ["heating_water_setpoint", "chilled_water_setpoint", "standby_eco_mode"];
+    const list = pick(order);
+    return { applicable: list, primaryKey: list[0]?.key ?? null };
+  }
+  if (/(泵|风机|冷却塔|变频|pump|fan|tower|vfd)/i.test(sig)) {
+    const list = pick(["pump_freq_setpoint", "standby_eco_mode"]);
+    return { applicable: list, primaryKey: list[0]?.key ?? null };
+  }
+  if (/(锅炉|换热|热力站|boiler|heat.?station|heat.?exchanger)/i.test(sig)) {
+    const list = pick(["heating_water_setpoint", "standby_eco_mode"]);
+    return { applicable: list, primaryKey: list[0]?.key ?? null };
+  }
+  if (/(冷机|冷水|离心机|螺杆机|磁悬浮|chiller|30rb)/i.test(sig)) {
+    const list = pick(["chilled_water_setpoint", "standby_eco_mode"]);
+    return { applicable: list, primaryKey: list[0]?.key ?? null };
+  }
+  if (/(空调|新风|盘管|多联机|ahu|fcu|pau|vav|hvac)/i.test(sig)) {
+    const list = pick(["ac_temp_setpoint", "pump_freq_setpoint", "standby_eco_mode"]);
+    return { applicable: list, primaryKey: list[0]?.key ?? null };
+  }
+
+  // 通用 PLC / 控制柜 / 未分类执行设备：开放全部白名单参数并优先匹配已有遥测的项
+  const all = [...specs];
+  const withLive = all.find((s) => resolveLiveValueForTuningSpec(bucket, s) !== null);
+  return { applicable: all, primaryKey: withLive?.key ?? all[0]?.key ?? null };
 }
 
 /**
@@ -1023,7 +1344,7 @@ export async function executeControlledSwitch(
 }
 
 /**
- * WP3.3 · 轮询受控启停四态物理回执（accepted -> transitioning -> confirmed / timeout_unchanged / unverifiable）。
+ * WP3.3 · 轮询受控启停或受控参数微调四态物理回执。
  */
 export async function fetchControlReceipt(
   auth: AuthHeadersConfig,

@@ -98,8 +98,17 @@ export const appRouteObjects: RouteObject[] = [
         ),
       },
       {
-        /* 2D 工艺组态绑定与设计工作台 */
-        path: "studio/hmi/:hmiId?",
+        /* P0 封堵无上下文裸开 /studio/hmi，统一导回当前客户场景库或选客户页 */
+        path: "studio/hmi",
+        element: (
+          <RequireTenant>
+            <HomeRedirect />
+          </RequireTenant>
+        ),
+      },
+      {
+        /* 2D 工艺组态绑定与设计工作台（必须携带具体 hmiId 场景资产上下文） */
+        path: "studio/hmi/:hmiId",
         element: (
           <RequireTenant>
             <Suspense fallback={<HmiBootTransitionOverlay booting />}>

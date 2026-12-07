@@ -9099,7 +9099,7 @@
           "categoryIcon": "▦",
           "shortName": "模块机 1#",
           "modelSpec": "130kW · 30RBRQ变频涡旋热泵",
-          "desc": "天骄科技园室外集中冷热站 1# 全直流变频涡旋风冷热泵机组（9# 为群控轮值备用机）。",
+          "desc": "天骄科技园室外集中冷热站 1# 全直流变频涡旋风冷热泵机组（8# 故障联锁检修、9# 群控停机冷备）。",
           "params": [
             [
               "额定制冷 / 制热量",
@@ -9356,7 +9356,7 @@
           "categoryIcon": "▦",
           "shortName": "模块机 2#",
           "modelSpec": "130kW · 30RBRQ变频涡旋热泵",
-          "desc": "天骄科技园室外集中冷热站 2# 全直流变频涡旋风冷热泵机组（9# 为群控轮值备用机）。",
+          "desc": "天骄科技园室外集中冷热站 2# 全直流变频涡旋风冷热泵机组（8# 故障联锁检修、9# 群控停机冷备）。",
           "params": [
             [
               "额定制冷 / 制热量",
@@ -9613,7 +9613,7 @@
           "categoryIcon": "▦",
           "shortName": "模块机 3#",
           "modelSpec": "130kW · 30RBRQ变频涡旋热泵",
-          "desc": "天骄科技园室外集中冷热站 3# 全直流变频涡旋风冷热泵机组（9# 为群控轮值备用机）。",
+          "desc": "天骄科技园室外集中冷热站 3# 全直流变频涡旋风冷热泵机组（8# 故障联锁检修、9# 群控停机冷备）。",
           "params": [
             [
               "额定制冷 / 制热量",
@@ -9870,7 +9870,7 @@
           "categoryIcon": "▦",
           "shortName": "模块机 4#",
           "modelSpec": "130kW · 30RBRQ变频涡旋热泵",
-          "desc": "天骄科技园室外集中冷热站 4# 全直流变频涡旋风冷热泵机组（9# 为群控轮值备用机）。",
+          "desc": "天骄科技园室外集中冷热站 4# 全直流变频涡旋风冷热泵机组（8# 故障联锁检修、9# 群控停机冷备）。",
           "params": [
             [
               "额定制冷 / 制热量",
@@ -10127,7 +10127,7 @@
           "categoryIcon": "▦",
           "shortName": "模块机 5#",
           "modelSpec": "130kW · 30RBRQ变频涡旋热泵",
-          "desc": "天骄科技园室外集中冷热站 5# 全直流变频涡旋风冷热泵机组（9# 为群控轮值备用机）。",
+          "desc": "天骄科技园室外集中冷热站 5# 全直流变频涡旋风冷热泵机组（8# 故障联锁检修、9# 群控停机冷备）。",
           "params": [
             [
               "额定制冷 / 制热量",
@@ -10384,7 +10384,7 @@
           "categoryIcon": "▦",
           "shortName": "模块机 6#",
           "modelSpec": "130kW · 30RBRQ变频涡旋热泵",
-          "desc": "天骄科技园室外集中冷热站 6# 全直流变频涡旋风冷热泵机组（9# 为群控轮值备用机）。",
+          "desc": "天骄科技园室外集中冷热站 6# 全直流变频涡旋风冷热泵机组（8# 故障联锁检修、9# 群控停机冷备）。",
           "params": [
             [
               "额定制冷 / 制热量",
@@ -10641,7 +10641,7 @@
           "categoryIcon": "▦",
           "shortName": "模块机 7#",
           "modelSpec": "130kW · 30RBRQ变频涡旋热泵",
-          "desc": "天骄科技园室外集中冷热站 7# 全直流变频涡旋风冷热泵机组（9# 为群控轮值备用机）。",
+          "desc": "天骄科技园室外集中冷热站 7# 全直流变频涡旋风冷热泵机组（8# 故障联锁检修、9# 群控停机冷备）。",
           "params": [
             [
               "额定制冷 / 制热量",
@@ -10898,7 +10898,7 @@
           "categoryIcon": "▦",
           "shortName": "模块机 8#",
           "modelSpec": "130kW · 30RBRQ变频涡旋热泵",
-          "desc": "天骄科技园室外集中冷热站 8# 全直流变频涡旋风冷热泵机组（9# 为群控轮值备用机）。",
+          "desc": "天骄科技园室外集中冷热站 8# 全直流变频涡旋风冷热泵机组（当前触发 TH702 出水感温包失效保护跳闸联锁）。",
           "params": [
             [
               "额定制冷 / 制热量",
@@ -11156,7 +11156,7 @@
           "categoryIcon": "▦",
           "shortName": "模块机 9#",
           "modelSpec": "130kW · 30RBRQ变频涡旋热泵",
-          "desc": "天骄科技园室外集中冷热站 9# 全直流变频涡旋风冷热泵机组（9# 为群控轮值备用机）。",
+          "desc": "天骄科技园室外集中冷热站 9# 全直流变频涡旋风冷热泵机组（当前处于群控轮值停机冷备状态）。",
           "params": [
             [
               "额定制冷 / 制热量",
@@ -16772,7 +16772,9 @@
       "glycol_pct": 20,
       "antifreeze_margin_c": 16.1,
       "alarm_active": false,
-      "alarm_code": "NONE"
+      "alarm_code": "NONE",
+      "runtime_status": "running",
+      "alarm_lock": false
     },
     "dev-chiller-002": {
       "running": true,
@@ -16812,7 +16814,9 @@
       "glycol_pct": 20,
       "antifreeze_margin_c": 16.2,
       "alarm_active": false,
-      "alarm_code": "NONE"
+      "alarm_code": "NONE",
+      "runtime_status": "running",
+      "alarm_lock": false
     },
     "dev-chiller-003": {
       "running": true,
@@ -16852,7 +16856,9 @@
       "glycol_pct": 20,
       "antifreeze_margin_c": 16,
       "alarm_active": false,
-      "alarm_code": "NONE"
+      "alarm_code": "NONE",
+      "runtime_status": "running",
+      "alarm_lock": false
     },
     "dev-chiller-004": {
       "running": true,
@@ -16892,7 +16898,9 @@
       "glycol_pct": 20,
       "antifreeze_margin_c": 16.1,
       "alarm_active": false,
-      "alarm_code": "NONE"
+      "alarm_code": "NONE",
+      "runtime_status": "running",
+      "alarm_lock": false
     },
     "dev-chiller-005": {
       "running": true,
@@ -16932,7 +16940,9 @@
       "glycol_pct": 20,
       "antifreeze_margin_c": 16.2,
       "alarm_active": false,
-      "alarm_code": "NONE"
+      "alarm_code": "NONE",
+      "runtime_status": "running",
+      "alarm_lock": false
     },
     "dev-chiller-006": {
       "running": true,
@@ -16972,7 +16982,9 @@
       "glycol_pct": 20,
       "antifreeze_margin_c": 16,
       "alarm_active": false,
-      "alarm_code": "NONE"
+      "alarm_code": "NONE",
+      "runtime_status": "running",
+      "alarm_lock": false
     },
     "dev-chiller-007": {
       "running": true,
@@ -17012,54 +17024,58 @@
       "glycol_pct": 20,
       "antifreeze_margin_c": 16.1,
       "alarm_active": false,
-      "alarm_code": "NONE"
+      "alarm_code": "NONE",
+      "runtime_status": "running",
+      "alarm_lock": false
     },
     "dev-chiller-008": {
-      "running": true,
-      "valve_open": true,
-      "temperature": 7.2,
-      "sys_run_state": 5,
-      "unit_status": 5,
+      "running": false,
+      "valve_open": false,
+      "temperature": 14.8,
+      "sys_run_state": 8,
+      "unit_status": 8,
       "sys_switch": 1,
       "sys_mode": 0,
       "system_mode": 0,
-      "sys_fault_level": 0,
-      "system_fault": 0,
-      "power_total": 25.75,
-      "system_power_kw": 25.75,
-      "power_kw": 25.75,
-      "cooling_load_kw": 85.5,
+      "sys_fault_level": 2,
+      "system_fault": 2,
+      "power_total": 0,
+      "system_power_kw": 0,
+      "power_kw": 0,
+      "cooling_load_kw": 0,
       "heating_load_kw": 0,
-      "load_rate": 65.8,
-      "load_capacity_pct": 65.8,
-      "pump_freq": 46.2,
-      "cop": 3.32,
-      "water_in_temp": 11.36,
-      "water_out_temp": 7.2,
-      "inlet_water_temp_c": 11.36,
-      "outlet_water_temp_c": 7.2,
-      "water_delta_t_c": 4.16,
-      "water_pressure_drop_kpa": 68.5,
+      "load_rate": 0,
+      "load_capacity_pct": 0,
+      "pump_freq": 0,
+      "cop": 0,
+      "water_in_temp": 14.9,
+      "water_out_temp": 14.8,
+      "inlet_water_temp_c": 14.9,
+      "outlet_water_temp_c": 14.8,
+      "water_delta_t_c": 0.1,
+      "water_pressure_drop_kpa": 0,
       "sys_setpoint": 7,
       "cool_setpoint_c": 7,
       "ambient_temp": 25.8,
-      "discharge_temp_c": 76.5,
-      "discharge_pressure_kpa": 3198,
-      "suction_pressure_kpa": 927,
-      "ipm_temp_c": 69.3,
+      "discharge_temp_c": 98.4,
+      "discharge_pressure_kpa": 3890,
+      "suction_pressure_kpa": 1320,
+      "ipm_temp_c": 84.6,
       "dc_bus_voltage_v": 538,
       "voltage_unbalance_pct": 0.74,
       "glycol_pct": 20,
       "antifreeze_margin_c": 16.2,
-      "alarm_active": false,
-      "alarm_code": "NONE"
+      "alarm_active": true,
+      "alarm_code": "TH702",
+      "runtime_status": "fault",
+      "alarm_lock": true
     },
     "dev-chiller-009": {
       "running": false,
       "valve_open": false,
       "temperature": 15.6,
-      "sys_run_state": 4,
-      "unit_status": 4,
+      "sys_run_state": 1,
+      "unit_status": 1,
       "sys_switch": 0,
       "sys_mode": 0,
       "system_mode": 0,
@@ -17092,7 +17108,9 @@
       "glycol_pct": 20,
       "antifreeze_margin_c": 24.6,
       "alarm_active": false,
-      "alarm_code": "NONE"
+      "alarm_code": "NONE",
+      "runtime_status": "idle",
+      "alarm_lock": false
     },
     "dev-meter-001": {
       "running": true,
@@ -25802,35 +25820,20 @@
       }
     },
     {
-      "id": "alarm-seed-rt823",
+      "id": "alarm-seed-th702",
       "tenant_id": "tenant-001",
       "customer_id": "customer-001",
-      "originator_id": "dev-chiller-001",
+      "originator_id": "dev-chiller-008",
       "originator_type": "DEVICE",
-      "type": "RT823",
-      "severity": "WARNING",
+      "type": "TH702",
+      "severity": "CRITICAL",
       "status": "ACTIVE_UNACK",
-      "start_ts": 1796085885648,
+      "start_ts": 1796444200000,
       "details": {
-        "message": "模块机 1# 涡旋压缩机排气温度接近预警阈值（手册 §18 代码 RT823，支持 Modbus 40057 远程复位）",
-        "code": "RT823",
+        "message": "模块机 8# 板式换热器出水温度传感器失效保护跳闸（手册 §18 代码 TH702，双风机联锁急停，支持排故后 Modbus 40057 远程复位）",
+        "code": "TH702",
+        "alarmRef": "TH702",
         "modbusResetReg": "40057"
-      }
-    },
-    {
-      "id": "alarm-seed-wp804",
-      "tenant_id": "tenant-001",
-      "customer_id": "customer-001",
-      "originator_id": "dev-chiller-005",
-      "originator_type": "DEVICE",
-      "type": "WP804",
-      "severity": "MINOR",
-      "status": "ACTIVE_ACK",
-      "start_ts": 1796085345648,
-      "details": {
-        "message": "模块机 5# 板式换热器水侧压差偏高提醒（手册 §18 代码 WP804，建议巡检 20 目水过滤器）",
-        "code": "WP804",
-        "modbusResetReg": "40054"
       }
     }
   ],

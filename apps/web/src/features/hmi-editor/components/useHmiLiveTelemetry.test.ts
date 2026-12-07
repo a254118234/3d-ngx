@@ -5,7 +5,7 @@ import { parseTbHmiBindingDocument, type TbEntityAlias, type TbScadaSymbolBindin
 import { SGUE_ANIMATIONS } from "@idt/hmi-core/animations";
 import { SGUE_ASSETS } from "@idt/hmi-core/assets";
 import type { SgueObject, SguePipeObject } from "@idt/hmi-core/model";
-import { parseProjectDetailed } from "@idt/hmi-core/project-json";
+import { parseProjectDetailed, serializeProject } from "@idt/hmi-core/project-json";
 import {
   isRenderableAssetUrl,
   normalizeSgueAssetUrl,
@@ -37,6 +37,7 @@ import {
   findNearestBoundDeviceForObject,
   findNextUnboundObjectId,
   findPeerObjectsForFormatPainter,
+  formatHmiObjectDisplayName,
   formatReimportDiffNotice,
   reconcileBindingsOnReimport,
   runHmiBindingHealthCheck,
@@ -1347,11 +1348,10 @@ describe("2D 系统可设计权限开关与全元素别名动态数据/动作评
 
   it("passes full end-to-end compatibility check on native 2d-ngx initial-project.json, 166 static assets, /ngx/ subpath, and non-inlined ui.src", () => {
     const seedInitialPath = path.resolve(__dirname, "../../../../public/seed/initial-2d-project.json");
-    const upstream2dNgxPath = "/Users/cuijinlong/Downloads/3d-visual/2d-ngx/src/lib/sgue/initial-project.json";
-    const rawJsonPath = fs.existsSync(upstream2dNgxPath) ? upstream2dNgxPath : seedInitialPath;
-    const rawBytes = fs.readFileSync(rawJsonPath, "utf8");
-    if (fs.existsSync(upstream2dNgxPath)) {
-      expect(rawBytes).toBe(fs.readFileSync(seedInitialPath, "utf8"));
+    const rawBytes = fs.readFileSync(seedInitialPath, "utf8");
+    const upstreamEnvPath = process.env.UPSTREAM_2D_NGX_INITIAL_JSON;
+    if (upstreamEnvPath && fs.existsSync(upstreamEnvPath)) {
+      expect(rawBytes).toBe(fs.readFileSync(upstreamEnvPath, "utf8"));
     }
 
     const parsed = parseProjectDetailed(JSON.parse(rawBytes));
@@ -1572,5 +1572,75 @@ describe("2D 系统可设计权限开关与全元素别名动态数据/动作评
     expect(findNextUnboundObjectId(allObjs, groupRes.symbols, "dev-top-left")).toBe("dev-top-right");
     expect(findNextUnboundObjectId(allObjs, groupRes.symbols, "dev-top-right")).toBe("dev-bottom");
     expect(findNextUnboundObjectId(allObjs, groupRes.symbols, "dev-bottom")).toBe("dev-top-left");
+  });
+
+  it("preserves accurate pipe preset/style/flowState labels, custom pipe names, and 007 numbering across 2d-ngx roundtrips", () => {
+    const rawWire = {
+      app: "industrial-config-editor",
+      version: 1,
+      devices: [],
+      pipes: Array.from({ length: 7 }, (_, i) => ({
+        id: `L-ret-${i + 1}`,
+        points: [{ x: 100 + i * 20, y: 100 }, { x: 100 + i * 20, y: 300 }],
+        kind: "return",
+        style: i === 6 ? "glass" : "classic",
+        color: "#22c55e",
+        glow: "#86efac",
+        innerColor: "#ffffff",
+        innerOpacity: 0.95,
+        width: 9,
+        opacity: 1,
+        speed: 0.95,
+        flowDirection: "forward",
+        flowState: i === 2 ? "stopped" : "running",
+        speedRamp: 0,
+        fillRatio: 1,
+        arrowSpacing: 26,
+        flowLength: 22,
+        flowDensity: 24,
+        fadeStart: 0,
+        fadeEnd: 0,
+        lineCap: "round",
+        segmentColor: "#22c55e",
+        segmentSplit: 50,
+        unifiedSpeed: true,
+        valvePosition: 50,
+        rotation: 0,
+        scale: 1,
+        animated: i !== 2,
+      })),
+      effects: [],
+      texts: [],
+      layerOrder: [],
+      backgroundSrc: null,
+      canvasSize: { width: 1920, height: 1080 },
+    };
+
+    const parsed = parseProjectDetailed(rawWire).project;
+    const pipe3 = parsed.objects.find((o) => o.id === "L-ret-3") as SguePipeObject;
+    const pipe7 = parsed.objects.find((o) => o.id === "L-ret-7") as SguePipeObject;
+
+    // 彻底消除硬编码：介质、样式、运行状态中文标签与 ID 一一对齐
+    expect(pipe7.style.preset).toBe("回水预设");
+    expect(pipe7.style.presetId).toBe("return");
+    expect(pipe7.style.style).toBe("玻璃胶囊流光");
+    expect(pipe7.style.styleId).toBe("glass");
+    expect(pipe3.flow.stateId).toBe("stopped");
+    expect(pipe3.flow.state).toBe("停止");
+
+    // 默认重名管线自动编号为 回水预设001 ~ 回水预设007
+    expect(formatHmiObjectDisplayName(pipe7, parsed.objects)).toBe("回水预设007");
+
+    // 未重命名管线导出不冗余写入 name，保持 2d-ngx 原生字段纯净；重命名后完整持久化
+    const wireBeforeRename = serializeProject(parsed);
+    expect("name" in wireBeforeRename.pipes[6]!).toBe(false);
+
+    pipe7.name = "3#主机回水支管";
+    const wireAfterRename = serializeProject(parsed);
+    expect(wireAfterRename.pipes[6]?.name).toBe("3#主机回水支管");
+    const reloaded = parseProjectDetailed(wireAfterRename).project;
+    const reloadedPipe7 = reloaded.objects.find((o) => o.id === "L-ret-7")!;
+    expect(reloadedPipe7.name).toBe("3#主机回水支管");
+    expect(formatHmiObjectDisplayName(reloadedPipe7, reloaded.objects)).toBe("3#主机回水支管");
   });
 });

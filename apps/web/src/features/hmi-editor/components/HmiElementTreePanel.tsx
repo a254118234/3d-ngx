@@ -13,6 +13,7 @@ import { useHmiBindingStore } from "../stores/binding.store";
 import {
   classifyHmiObjectRole,
   extractObjectRawText,
+  formatHmiObjectDisplayName,
   isPrimaryBindableTarget,
   runHmiBindingHealthCheck,
   type HmiBindableRole,
@@ -128,7 +129,8 @@ export function HmiElementTreePanel({
       if (filter === "pending" && !isPending) return false;
       if (filter === "issue" && !hasIssue) return false;
       if (q) {
-        const hay = `${obj.name || ""} ${extractObjectRawText(obj)} ${sym?.targetDevice?.label || ""}`.toLowerCase();
+        const displayLbl = formatHmiObjectDisplayName(obj, objects);
+        const hay = `${displayLbl} ${obj.name || ""} ${obj.id} ${extractObjectRawText(obj)} ${sym?.targetDevice?.label || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -335,7 +337,7 @@ export function HmiElementTreePanel({
                         const issueSev = issueObjectIds.get(item.id);
                         const role = classifyHmiObjectRole(item);
                         const displayTitle =
-                          item.name?.trim() || extractObjectRawText(item) || "未命名图元";
+                          formatHmiObjectDisplayName(item, objects) || "未命名图元";
                         const boundTarget = sym?.targetDevice?.label;
 
                         return (

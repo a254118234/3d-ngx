@@ -71,7 +71,15 @@ export {
 export type { ResolvedDataSource } from "./scene-data-sources";
 
 export { SceneTemplateApi, parseSceneTemplate, parseSceneTemplateList } from "./scene-template-client";
-export type { SceneTemplateCard, SceneTemplateAssetRef, SceneTemplateFile, SceneTemplateFileContent } from "./scene-template-client";
+export type {
+  SceneTemplateCard,
+  SceneTemplateAssetRef,
+  SceneTemplateFile,
+  SceneTemplateFileContent,
+  SceneTemplateInstantiateInput,
+  SceneTemplateAutoBindSummary,
+  SceneTemplateInstantiateResult,
+} from "./scene-template-client";
 export {
   TopologyApi,
   devicesFromTopologyNodes,

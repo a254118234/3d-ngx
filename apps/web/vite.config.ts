@@ -98,7 +98,7 @@ function ngxDevLiveInspectorPlugin(rootDir: string): Plugin {
 
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
-  const tbBase = env.VITE_TB_BASE_URL || "https://www.nyws.site";
+  const tbBase = env.VITE_TB_BASE_URL || "https://43.143.117.44";
 
   const apiProxy = {
     "/api": {

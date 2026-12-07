@@ -276,6 +276,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -406,6 +414,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -536,6 +552,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -666,6 +690,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -796,6 +828,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -926,6 +966,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -1056,6 +1104,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -1186,6 +1242,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -1316,6 +1380,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -1906,6 +1978,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -1935,6 +2015,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -1964,6 +2052,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -1993,6 +2089,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -2084,6 +2188,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -2160,6 +2272,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -2236,6 +2356,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -2265,6 +2393,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -2294,6 +2430,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -2323,6 +2467,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -2352,6 +2504,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
@@ -2381,6 +2541,14 @@
           },
           "operator": "gte",
           "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
         }
       },
       "interactions": {
