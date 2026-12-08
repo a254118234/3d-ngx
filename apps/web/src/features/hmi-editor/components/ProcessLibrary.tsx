@@ -325,6 +325,9 @@ function measure(source: string): Promise<{ width: number; height: number }> {
     };
     const timer = window.setTimeout(() => finish(0, 0), 1500);
     const image = new Image();
+    if (/^https?:\/\//i.test(source)) {
+      image.crossOrigin = "anonymous";
+    }
     image.onload = () => {
       window.clearTimeout(timer);
       finish(image.naturalWidth, image.naturalHeight);

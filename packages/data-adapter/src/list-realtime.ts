@@ -41,7 +41,20 @@ interface RelationInfoRow {
  * <p>只取**直接**挂在分组上的 DEVICE。分组的嵌套由调用方决定怎么处理 ——
  * 这里的任务是「这一个分组」，把递归语义混进来会让上层的交集逻辑变得不可推断。
  */
+const PLATFORM_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isPlatformEntityUuid(raw: string | undefined | null): raw is string {
+  if (!raw) return false;
+  const s = raw.trim().toLowerCase();
+  return (
+    PLATFORM_UUID_RE.test(s) &&
+    s !== "00000000-0000-0000-0000-000000000000" &&
+    s !== "13814000-1dd2-11b2-8080-808080808080"
+  );
+}
+
 async function listGroupDeviceIds(client: GuardClient, groupId: string): Promise<string[]> {
+  if (!isPlatformEntityUuid(groupId)) return [];
   const rows = await client.requestJson<RelationInfoRow[]>(
     "GET",
     `/api/relations/info/from/ASSET/${groupId}`,
@@ -79,6 +92,7 @@ async function listSiteDeviceIds(
   siteId: string,
   nameFilter?: string,
 ): Promise<{ ids: string[]; truncated: boolean }> {
+  if (!isPlatformEntityUuid(siteId)) return { ids: [], truncated: false };
   const ids: string[] = [];
   let truncated = false;
   for (let page = 0; page < 50; page += 1) {
@@ -123,7 +137,7 @@ export async function listRealtimeDevicesFrom(
   if (!client) return realtime;
 
   let allowed: Set<string> | null = null;
-  if (siteId) {
+  if (siteId && isPlatformEntityUuid(siteId)) {
     try {
       const { ids, truncated } = await listSiteDeviceIds(client, siteId, query?.nameFilter);
       if (truncated) {
@@ -135,7 +149,7 @@ export async function listRealtimeDevicesFrom(
       allowed = null;
     }
   }
-  if (topologyId) {
+  if (topologyId && isPlatformEntityUuid(topologyId)) {
     try {
       const nodes = await new TopologyApi(client).listDeviceNodes(topologyId);
       const topo = new Set(nodes.map((node) => node.entityId || node.id));
@@ -152,9 +166,10 @@ export async function listRealtimeDevicesFrom(
    *
    * 与 siteId 相交见下方 `allowed` 的收敛逻辑。
    */
-  if (roots.length > 0) {
+  const validRoots = roots.filter(isPlatformEntityUuid);
+  if (validRoots.length > 0) {
     try {
-      const perRoot = await Promise.all(roots.map((root) => listGroupDeviceIds(client, root)));
+      const perRoot = await Promise.all(validRoots.map((root) => listGroupDeviceIds(client, root)));
       const groupIds = new Set<string>();
       for (const ids of perRoot) for (const id of ids) groupIds.add(id);
       allowed = allowed ? new Set([...allowed].filter((id) => groupIds.has(id))) : groupIds;

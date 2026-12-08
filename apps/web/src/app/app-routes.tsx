@@ -1,17 +1,38 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Outlet, type RouteObject } from "react-router-dom";
 import { GuestOnly, HomeRedirect, RequireAuth, RequireTenant } from "../auth/AuthSession";
 import { RETIRED_APP_PATHS, routes } from "../constants/routes";
-import { StudioEditorPage } from "../pages/studio/StudioEditorPage";
-import { TwinRuntimePage } from "../pages/digital-twin/TwinRuntimePage";
-import { SettingsPage } from "../pages/settings/SettingsPage";
-import { LoginPage } from "../pages/login/LoginPage";
-import { SelectCustomerPage } from "../pages/entry/SelectCustomerPage";
-import { CustomerScenesPage } from "../pages/entry/CustomerScenesPage";
-import { TemplatesPage } from "../pages/templates/TemplatesPage";
-import { HmiBootTransitionOverlay } from "../features/hmi-editor/components/HmiBootTransitionOverlay";
-import { DefaultRuntimePage } from "../pages/entry/DefaultRuntimePage";
 import { AppErrorPage } from "./AppErrorPage";
+
+const StudioEditorPage = lazy(() =>
+  import("../pages/studio/StudioEditorPage").then((m) => ({ default: m.StudioEditorPage })),
+);
+const TwinRuntimePage = lazy(() =>
+  import("../pages/digital-twin/TwinRuntimePage").then((m) => ({ default: m.TwinRuntimePage })),
+);
+const SettingsPage = lazy(() =>
+  import("../pages/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
+const LoginPage = lazy(() =>
+  import("../pages/login/LoginPage").then((m) => ({ default: m.LoginPage })),
+);
+const SelectCustomerPage = lazy(() =>
+  import("../pages/entry/SelectCustomerPage").then((m) => ({ default: m.SelectCustomerPage })),
+);
+const CustomerScenesPage = lazy(() =>
+  import("../pages/entry/CustomerScenesPage").then((m) => ({ default: m.CustomerScenesPage })),
+);
+const TemplatesPage = lazy(() =>
+  import("../pages/templates/TemplatesPage").then((m) => ({ default: m.TemplatesPage })),
+);
+const DefaultRuntimePage = lazy(() =>
+  import("../pages/entry/DefaultRuntimePage").then((m) => ({ default: m.DefaultRuntimePage })),
+);
+const HmiBootTransitionOverlay = lazy(() =>
+  import("../features/hmi-editor/components/HmiBootTransitionOverlay").then((m) => ({
+    default: m.HmiBootTransitionOverlay,
+  })),
+);
 
 /**
  * 2D 工艺组态编辑器与运行态**懒加载**。
@@ -19,6 +40,41 @@ import { AppErrorPage } from "./AppErrorPage";
 const HmiEditorPage = lazy(() =>
   import("../features/hmi-editor/HmiEditorPage").then((m) => ({ default: m.HmiEditorPage })),
 );
+
+function RouteSuspense({ children }: { children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div
+          className="page"
+          style={{
+            minHeight: "100vh",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "#070b12",
+            color: "var(--ngx-color-muted, #94a3b8)",
+          }}
+        />
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
+
+function HmiRouteSuspense({ children }: { children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <Suspense fallback={null}>
+          <HmiBootTransitionOverlay booting />
+        </Suspense>
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
 
 function childPath(absolute: string): string {
   return absolute.replace(/^\//, "");
@@ -30,7 +86,9 @@ export const appRouteObjects: RouteObject[] = [
     errorElement: <AppErrorPage />,
     element: (
       <GuestOnly>
-        <LoginPage />
+        <RouteSuspense>
+          <LoginPage />
+        </RouteSuspense>
       </GuestOnly>
     ),
   },
@@ -57,7 +115,9 @@ export const appRouteObjects: RouteObject[] = [
         path: "customers",
         element: (
           <RequireTenant>
-            <SelectCustomerPage />
+            <RouteSuspense>
+              <SelectCustomerPage />
+            </RouteSuspense>
           </RequireTenant>
         ),
       },
@@ -66,7 +126,9 @@ export const appRouteObjects: RouteObject[] = [
         path: "templates",
         element: (
           <RequireTenant>
-            <TemplatesPage />
+            <RouteSuspense>
+              <TemplatesPage />
+            </RouteSuspense>
           </RequireTenant>
         ),
       },
@@ -74,26 +136,44 @@ export const appRouteObjects: RouteObject[] = [
         path: "customers/:customerId/scenes",
         element: (
           <RequireTenant>
-            <CustomerScenesPage />
+            <RouteSuspense>
+              <CustomerScenesPage />
+            </RouteSuspense>
           </RequireTenant>
         ),
       },
-      { path: "runtime", element: <DefaultRuntimePage /> },
-      { path: "digital-twin/runtime/:sceneId", element: <TwinRuntimePage /> },
+      {
+        path: "runtime",
+        element: (
+          <RouteSuspense>
+            <DefaultRuntimePage />
+          </RouteSuspense>
+        ),
+      },
+      {
+        path: "digital-twin/runtime/:sceneId",
+        element: (
+          <RouteSuspense>
+            <TwinRuntimePage />
+          </RouteSuspense>
+        ),
+      },
       {
         /* 2D 工艺组态纯净运行态大屏（支持租户管理员与客户运维员访问） */
         path: "digital-twin/hmi/:hmiId",
         element: (
-          <Suspense fallback={<HmiBootTransitionOverlay booting />}>
+          <HmiRouteSuspense>
             <HmiEditorPage forceRuntime />
-          </Suspense>
+          </HmiRouteSuspense>
         ),
       },
       {
         path: "studio/editor/:sceneId",
         element: (
           <RequireTenant>
-            <StudioEditorPage />
+            <RouteSuspense>
+              <StudioEditorPage />
+            </RouteSuspense>
           </RequireTenant>
         ),
       },
@@ -111,13 +191,22 @@ export const appRouteObjects: RouteObject[] = [
         path: "studio/hmi/:hmiId",
         element: (
           <RequireTenant>
-            <Suspense fallback={<HmiBootTransitionOverlay booting />}>
+            <HmiRouteSuspense>
               <HmiEditorPage />
-            </Suspense>
+            </HmiRouteSuspense>
           </RequireTenant>
         ),
       },
-      { path: "settings", element: <SettingsPage /> },
+      {
+        path: "settings",
+        element: (
+          <RequireTenant>
+            <RouteSuspense>
+              <SettingsPage />
+            </RouteSuspense>
+          </RequireTenant>
+        ),
+      },
     ],
   },
 ];

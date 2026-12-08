@@ -1,13 +1,8 @@
-import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const publicDir = path.resolve(__dirname, "../../public");
-
-function sha256File(p: string): string {
-  return crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
-}
 
 describe("WP4.0 & WP5 · 五院院领导总览重构、机房模型瘦身与双引擎同步验收", () => {
   it("五院院区大屏（7eb44bf0）严格采用医院领导只读经营与后勤保障 6 卡，彻底剔除机房运维参数卡与楼栋负荷分摊", () => {
@@ -69,14 +64,16 @@ describe("WP4.0 & WP5 · 五院院领导总览重构、机房模型瘦身与双�
     ).toBe("7b24b900-ef37-11f1-ab10-4ba0b32640cd");
   });
 
-  it("3D 主引擎与镜像包 SHA-256 完全一致，且内嵌院领导 6 卡渲染器、隐藏默认帧率角标、接入受控启停四态回执", () => {
+  it("3D 主引擎收敛为单一真相源（移除冗余镜像），内嵌院领导 6 卡渲染器、隐藏默认帧率角标、接入受控启停四态回执", () => {
     const v3Html = path.join(publicDir, "twin-visual-v3.html");
     const engineHtml = path.join(publicDir, "twin-engine.html");
-    expect(sha256File(v3Html)).toBe(sha256File(engineHtml));
+    expect(fs.existsSync(v3Html)).toBe(true);
+    expect(fs.existsSync(engineHtml)).toBe(false);
 
     const v3Bridge = path.join(publicDir, "twin-api-bridge-v3.js");
     const engineBridge = path.join(publicDir, "twin-api-bridge.js");
-    expect(sha256File(v3Bridge)).toBe(sha256File(engineBridge));
+    expect(fs.existsSync(v3Bridge)).toBe(true);
+    expect(fs.existsSync(engineBridge)).toBe(false);
 
     const htmlText = fs.readFileSync(v3Html, "utf8");
     expect(htmlText).toContain("hospital-energy-overview-card");
@@ -127,13 +124,13 @@ describe("WP4.0 & WP5 · 五院院领导总览重构、机房模型瘦身与双�
     expect(elemTabsCode).not.toContain('placeholder=\'{"run": 1}\'');
     expect(elemTabsCode).not.toContain('placeholder="请输入属性键名"');
     expect(elemTabsCode).not.toContain('placeholder="状态映射（如：0=停机');
-    expect(elemTabsCode).toContain("所见即所得预览");
-    expect(elemTabsCode).toContain("1. 选择关联设备");
-    expect(elemTabsCode).toContain("2. 显示实时数据");
-    expect(elemTabsCode).toContain("guard-server 后台变量");
-    expect(elemTabsCode).toContain("保留小数位");
+    expect(elemTabsCode).toContain("预览");
+    expect(elemTabsCode).toContain("关联设备");
+    expect(elemTabsCode).toContain("实时测点");
+    expect(elemTabsCode).not.toContain("guard-server 后台变量");
+    expect(elemTabsCode).toContain("小数位");
 
-    // 6. 全系统抽屉统一右侧滑出（对齐 ThingsBoard），放大表单字号与控件，别名去啰嗦且 2D/3D 支持点击预览槽位直接绑别名数据
+    // 6. 全系统抽屉统一右侧滑出，放大表单字号与控件，别名去啰嗦且 2D/3D 支持点击预览槽位直接绑别名数据
     expect(htmlText).toContain(
       'id="twinAliasModal" class="modal-mask" style="display:none;z-index:98;justify-content:flex-end;',
     );
@@ -141,8 +138,9 @@ describe("WP4.0 & WP5 · 五院院领导总览重构、机房模型瘦身与双�
     expect(htmlText).not.toContain("尚未绑定当前场站具体设备，点击在右侧下拉选择");
     expect(htmlText).toContain('id="objBindWysiwygCard"');
     expect(htmlText).toContain("data-pick-3d-slot");
-    expect(htmlText).toContain("guard-server 后台变量");
-    expect(htmlText).toContain("保留小数位");
+    expect(htmlText).not.toContain("guard-server 后台来源");
+    expect(htmlText).not.toContain("guard-server 后台变量");
+    expect(htmlText).toContain("小数位");
     expect(htmlText).toContain("QUICK_3D_CAPABILITY_METRICS");
     expect(htmlText).toContain("QUICK_3D_ACTION_CARDS");
     expect(htmlText).toContain("width: min(88vw, 500px) !important;");

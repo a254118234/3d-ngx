@@ -130,6 +130,8 @@ export function AssetCard({ asset, favourited, active, onToggleFavourite, onActi
           <img
             src={resolveSgueRuntimeAssetUrl(asset.src)}
             alt={asset.name}
+            loading="lazy"
+            decoding="async"
             className="block max-h-full max-w-full object-contain"
           />
         </div>

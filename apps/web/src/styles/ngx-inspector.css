@@ -155,23 +155,23 @@
 .ngx-insp-label {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  margin-bottom: 12px;
+  gap: 6px;
+  margin-bottom: 10px;
   font-size: 13.5px;
   font-weight: 500;
   color: var(--ngx-insp-label);
 }
 
-/* 标准 44px 输入框与下拉 */
+/* 标准 38px 输入框与下拉（严格对齐 03 面板规范） */
 .ngx-insp-input,
 .ngx-insp-select {
-  height: 44px;
+  height: 38px;
   width: 100%;
-  border-radius: 10px;
+  border-radius: 9px;
   border: 1px solid var(--ngx-insp-ctl-border);
   background: var(--ngx-insp-ctl-bg);
-  padding: 0 14px;
-  font-size: 14px;
+  padding: 0 12px;
+  font-size: 13.5px;
   font-weight: 500;
   color: var(--ngx-insp-text);
   box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.45);
@@ -213,13 +213,13 @@
 }
 
 .ngx-insp-color {
-  height: 44px;
+  height: 38px;
   width: 100%;
   cursor: pointer;
-  border-radius: 10px;
+  border-radius: 9px;
   border: 1px solid var(--ngx-insp-ctl-border);
   background: #0b1525;
-  padding: 5px;
+  padding: 4px;
 }
 
 /* NgxSelect 跨路由无 Tailwind 独立保障样式 */
@@ -236,13 +236,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  height: 44px;
-  padding: 0 14px;
-  border-radius: 10px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
   border: 1px solid #2d4666;
   background: linear-gradient(180deg, #112036 0%, #0b1526 100%);
   color: #f1f5f9;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   text-align: left;
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.05), 0 2px 8px rgba(2, 6, 23, 0.32);

@@ -17,6 +17,7 @@ import {
 } from "@/components/EnergyGlyph";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 import { useStudioBusStore } from "@/stores/useStudioBusStore";
+import { ngxConfirm } from "./ngxConfirm";
 import {
   fetchPlatformSites,
   fetchScopedPlatformAssets,
@@ -442,10 +443,13 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
     setNotice(`已生成 ${added} 项`);
   };
 
-  const handleDeleteAliasGuarded = (al: TbEntityAlias) => {
+  const handleDeleteAliasGuarded = async (al: TbEntityAlias) => {
     const refs = aliasRefMap[al.id] ?? [];
     if (refs.length > 0) {
       setNotice(`正被 ${refs.length} 处引用，请先解绑`);
+      return;
+    }
+    if (!(await ngxConfirm({ title: "删除别名", message: `确认删除别名「${al.alias}」？`, confirmText: "删除", danger: true }))) {
       return;
     }
     const remaining = aliasList.filter((item) => item.id !== al.id);

@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-<rect x="3" y="8.6" width="18" height="9.8" rx="1.8"/>
-      <g transform="translate(8 6.6)"><circle r="2.5"/><path d="M0 0C0.40 -1.25 1.45 -2.00 2.00 -0.85C2.30 -0.05 1.05 0.38 0 0" transform="rotate(0)" fill="currentColor" fill-opacity=".14" stroke-width="1.05"/><path d="M0 0C0.40 -1.25 1.45 -2.00 2.00 -0.85C2.30 -0.05 1.05 0.38 0 0" transform="rotate(120)" fill="currentColor" fill-opacity=".14" stroke-width="1.05"/><path d="M0 0C0.40 -1.25 1.45 -2.00 2.00 -0.85C2.30 -0.05 1.05 0.38 0 0" transform="rotate(240)" fill="currentColor" fill-opacity=".14" stroke-width="1.05"/><circle r="0.70" fill="currentColor" stroke="none"/></g>
-      <g transform="translate(16 6.6)"><circle r="2.5"/><path d="M0 0C0.40 -1.25 1.45 -2.00 2.00 -0.85C2.30 -0.05 1.05 0.38 0 0" transform="rotate(0)" fill="currentColor" fill-opacity=".14" stroke-width="1.05"/><path d="M0 0C0.40 -1.25 1.45 -2.00 2.00 -0.85C2.30 -0.05 1.05 0.38 0 0" transform="rotate(120)" fill="currentColor" fill-opacity=".14" stroke-width="1.05"/><path d="M0 0C0.40 -1.25 1.45 -2.00 2.00 -0.85C2.30 -0.05 1.05 0.38 0 0" transform="rotate(240)" fill="currentColor" fill-opacity=".14" stroke-width="1.05"/><circle r="0.70" fill="currentColor" stroke="none"/></g>
-      <path d="M5.6 16.2 9.4 11.4h5.2l3.8 4.8"/>
-      <path d="M7.2 16.2 10.2 12.8h3.6l3 3.4" stroke-width="1.15" stroke-opacity=".55"/>
-      <path d="M3 16.2H1.8M21 16.2h1.2"/>
-      <path d="M6.2 18.4v2M17.8 18.4v2"/>
-</svg>

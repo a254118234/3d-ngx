@@ -1,22 +1,15 @@
 import { useEffect } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { getConnectedGuardClient } from "@idt/data-adapter";
 
 import { useAuthSession } from "@/auth/AuthSession";
+import {
+  isJwtExpiringSoon,
+  readActivePlatformToken,
+  refreshPlatformAccessToken,
+} from "@/auth/platform-token-refresh";
 import { useStudioBusStore } from "@/stores/useStudioBusStore";
 import "./hmi.css";
 import { StudioShell } from "./components/StudioShell";
-
-function readFallbackEngineToken(): string | null {
-  try {
-    const raw = sessionStorage.getItem("3dngx_session");
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { token?: string };
-    return typeof parsed?.token === "string" && parsed.token ? parsed.token : null;
-  } catch {
-    return null;
-  }
-}
 
 export function HmiEditorPage({ forceRuntime = false }: { forceRuntime?: boolean }) {
   const [searchParams] = useSearchParams();
@@ -27,17 +20,31 @@ export function HmiEditorPage({ forceRuntime = false }: { forceRuntime?: boolean
 
   useEffect(() => {
     if (role === "anonymous") return;
-    const token = getConnectedGuardClient()?.getState().token ?? readFallbackEngineToken();
-    setRole(role === "customer" ? "CUSTOMER_USER" : "TENANT_ADMIN", customerId ?? null, token);
+    const targetRole = role === "customer" ? "CUSTOMER_USER" : "TENANT_ADMIN";
+    const syncToken = () => {
+      const token = readActivePlatformToken();
+      setRole(targetRole, customerId ?? null, token);
+      if (isJwtExpiringSoon(token)) {
+        void refreshPlatformAccessToken();
+      }
+    };
+    syncToken();
+    window.addEventListener("idt-provider-changed", syncToken);
+    window.addEventListener("3dngx-token-refreshed", syncToken);
+    return () => {
+      window.removeEventListener("idt-provider-changed", syncToken);
+      window.removeEventListener("3dngx-token-refreshed", syncToken);
+    };
   }, [role, customerId, setRole]);
 
   useEffect(() => {
     if (!import.meta.env.DEV || import.meta.env.MODE === "test" || typeof window === "undefined") return;
     let disposed = false;
+    let probeInflight = false;
     let lastSeq = Number(sessionStorage.getItem("__ngx_last_seq") || 0);
     const snap2d = () => {
       const canvasEl = document.querySelector(".canvas-shell");
-      const svgEl = document.querySelector(".canvas-shell svg");
+      const svgEl = document.querySelector(".canvas-shell svg.diagram") ?? document.querySelector(".canvas-shell svg");
       const inspEl = document.querySelector(".inspector-panel");
       const railEl = document.querySelector(".studio-rail");
       const objNodes = document.querySelectorAll(".canvas-shell svg [data-object-id]");
@@ -60,14 +67,18 @@ export function HmiEditorPage({ forceRuntime = false }: { forceRuntime?: boolean
       };
     };
     const timer = window.setInterval(async () => {
-      if (disposed) return;
+      if (disposed || probeInflight) return;
+      probeInflight = true;
       try {
-        void fetch("/__ngx_dev/heartbeat", {
+        await fetch("/__ngx_dev/heartbeat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(snap2d()),
+          signal: AbortSignal.timeout(1200),
         }).catch(() => {});
-        const r = await fetch(`/__ngx_dev/cmd?t=${Date.now()}`);
+        const r = await fetch(`/__ngx_dev/cmd?t=${Date.now()}`, {
+          signal: AbortSignal.timeout(1200),
+        });
         if (!r.ok) return;
         const cmd = (await r.json()) as { seq?: number; action?: string; code?: string; shotName?: string };
         if (!cmd?.seq || cmd.seq <= lastSeq) return;
@@ -91,8 +102,10 @@ export function HmiEditorPage({ forceRuntime = false }: { forceRuntime?: boolean
         });
       } catch {
         /* ignore dev probe errors */
+      } finally {
+        probeInflight = false;
       }
-    }, 800);
+    }, 1500);
     return () => {
       disposed = true;
       window.clearInterval(timer);

@@ -19,6 +19,7 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 import { useStudioBusStore } from "@/stores/useStudioBusStore";
+import { ngxConfirm } from "./ngxConfirm";
 import {
   fetchAllPlatformDevices,
   fetchPlatformMetricParams,
@@ -139,6 +140,7 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
   const sitesRef = useRef<TbSiteAsset[]>([]);
 
   const loadSites = useCallback(async () => {
+    if (!auth.token) return;
     const seq = ++loadSeq.current;
     setStatusError(null);
     try {
@@ -421,15 +423,13 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
   }, []);
 
   const jumpToProject = useCallback(
-    (project: HmiProjectSummary) => {
-      /*
-       * 跳转 = 丢弃当前编辑。`canUndo` 只能证明「有过改动」，不能证明「未保存」——
-       * 宁可多问一次，也不要静默把用户的活弄没。
-       */
+    async (project: HmiProjectSummary) => {
       if (store.canUndo) {
-        const ok = window.confirm(
-          `即将打开「${project.name}」。当前图纸如果有未保存的修改会丢失，继续？`,
-        );
+        const ok = await ngxConfirm({
+          title: "切换图纸",
+          message: `即将打开「${project.name}」，当前未保存修改将丢失，确认继续？`,
+          confirmText: "继续",
+        });
         if (!ok) return;
       }
       navigate(`/studio/hmi/${project.id}`);
@@ -653,7 +653,7 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
         <div className="mb-2 flex items-center justify-between gap-2 text-[11px] text-sgue-info">
           <span>
             {`设备 ${filteredDevices.length} / ${deviceTotal}`}
-            {deviceTruncated ? "（已达扫描上限，可能不全）" : ""}
+            {deviceTruncated ? " · 未全量" : ""}
           </span>
           {loading ? <span className="text-sgue-small">加载中…</span> : null}
         </div>

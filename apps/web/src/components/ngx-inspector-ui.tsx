@@ -39,19 +39,19 @@ export interface NgxSelectProps {
 }
 
 export const NGX_LABEL_CLS =
-  "ngx-insp-label mb-3 flex flex-col gap-2 text-[13.5px] font-medium text-[#c5d6ec]";
+  "ngx-insp-label mb-2.5 flex flex-col gap-1.5 text-[13.5px] font-medium text-[#c5d6ec]";
 
 export const NGX_INPUT_CLS =
-  "ngx-insp-input h-[44px] w-full rounded-[10px] border border-[#2d4666] bg-gradient-to-b from-[#101f35] to-[#0b1526] px-3.5 text-[14px] font-medium text-[#f1f5f9] shadow-[inset_0_1px_2px_rgba(2,6,23,0.45)] outline-none transition-all duration-150 placeholder:text-[#647d9e] hover:border-[#4c73a3] focus:border-[#38bdf8] focus:ring-2 focus:ring-[#38bdf8]/24";
+  "ngx-insp-input h-[38px] w-full rounded-[9px] border border-[#2d4666] bg-gradient-to-b from-[#101f35] to-[#0b1526] px-3 text-[13.5px] font-medium text-[#f1f5f9] shadow-[inset_0_1px_2px_rgba(2,6,23,0.45)] outline-none transition-all duration-150 placeholder:text-[#647d9e] hover:border-[#4c73a3] focus:border-[#38bdf8] focus:ring-2 focus:ring-[#38bdf8]/24";
 
 export const NGX_INPUT_SM_CLS =
   "ngx-insp-input-sm h-[38px] w-full rounded-[9px] border border-[#2d4666] bg-[#0c1728] px-3 text-[13.5px] font-medium text-[#f1f5f9] outline-none transition-all duration-150 placeholder:text-[#647d9e] hover:border-[#4c73a3] focus:border-[#38bdf8] focus:ring-2 focus:ring-[#38bdf8]/24";
 
 export const NGX_CARD_CLS =
-  "ngx-insp-card mb-4 rounded-[12px] border border-[#243b59] bg-gradient-to-b from-[#122238]/96 to-[#0c1829]/96 p-4 shadow-[0_8px_22px_rgba(2,6,23,0.36)]";
+  "ngx-insp-card mb-3 rounded-[12px] border border-[#243b59] bg-gradient-to-b from-[#122238]/96 to-[#0c1829]/96 p-3.5 shadow-[0_8px_22px_rgba(2,6,23,0.36)]";
 
 export const NGX_COLOR_CLS =
-  "ngx-insp-color h-[44px] w-full cursor-pointer rounded-[10px] border border-[#2d4666] bg-[#0b1525] p-1.5";
+  "ngx-insp-color h-[38px] w-full cursor-pointer rounded-[9px] border border-[#2d4666] bg-[#0b1525] p-1";
 
 export interface NgxInspectorTabItem<T extends string = string> {
   key: T;
@@ -251,7 +251,7 @@ export function NgxSelect({
   const heightCls =
     size === "sm"
       ? "is-sm h-[38px] px-3 text-[13.5px] rounded-[9px]"
-      : "h-[44px] px-3.5 text-[14px] rounded-[10px]";
+      : "h-[38px] px-3 text-[13.5px] rounded-[9px]";
 
   return (
     <div className={`ngx-ui-select-wrap relative w-full min-w-0 ${className}`}>

@@ -2,8 +2,15 @@ import { getConnectedGuardClient } from "@idt/data-adapter";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
+import {
+  fetchAndCacheRoleProfile,
+  getAdoptedRoleProfile,
+  type AdoptedEnergyRoleProfile,
+  type EnergyBusinessRole,
+} from "../../auth/adopt-session-from-url";
 import { customerScopePath } from "../../auth/access";
 import { readLastCustomerId, usableCustomerId, writeLastCustomerId } from "../../auth/customer-scope";
+import { assetBaseUrl, installGlobalAssetUrlBridge } from "../../config/asset-base";
 import { routes, withBasePath } from "../../constants/routes";
 import { twinStatsBus } from "../../services/stats-bus/statsBus";
 
@@ -14,57 +21,119 @@ export interface Original3dVisualHostProps {
   customerIdParam?: string;
 }
 
+interface StoredEngineSession {
+  token?: string;
+  refreshToken?: string;
+  role?: string;
+  authority?: string;
+  customer_id?: string | null;
+  username?: string;
+  display_name?: string;
+  default_dashboard_id?: string | null;
+  energyRole?: EnergyBusinessRole;
+  allowEnergyControl?: boolean;
+  restricted?: boolean;
+  visibleSiteIds?: string[] | null;
+}
+
+function isRealToken(tok: string | undefined | null): tok is string {
+  return Boolean(tok && tok !== "local-preview-session" && tok !== "local-seed-session");
+}
+
+function roleDisplayLabel(effRole: string, energyRole: EnergyBusinessRole): string {
+  if (effRole !== "CUSTOMER_USER") return "租户管理员";
+  if (energyRole === "manager") return "企业能源主管";
+  if (energyRole === "viewer") return "只读观察员";
+  return "场站值班员";
+}
+
 function syncEngineSessionToSessionStorage(params: {
   mode: "login" | "console" | "runtime" | "studio";
   role: string;
   authority?: string;
   username?: string;
   customerId?: string;
-}) {
+  roleProfile?: AdoptedEnergyRoleProfile | null;
+}): string | null {
   try {
     const guardState = getConnectedGuardClient()?.getState();
     const isCustomer =
       params.role === "customer" ||
       params.authority === "CUSTOMER_USER" ||
       guardState?.authority === "CUSTOMER_USER";
-    const resolvedCustomerId = usableCustomerId(params.customerId) ?? usableCustomerId(guardState?.customerId) ?? null;
+    const resolvedCustomerId =
+      usableCustomerId(params.customerId) ?? usableCustomerId(guardState?.customerId) ?? null;
     if (resolvedCustomerId) {
       writeLastCustomerId(resolvedCustomerId);
     }
 
-    let existingSession: { token?: string; role?: string; customer_id?: string | null; username?: string; display_name?: string } | null = null;
+    let existingSession: StoredEngineSession | null = null;
     try {
       const raw = sessionStorage.getItem("3dngx_session");
-      if (raw) existingSession = JSON.parse(raw);
+      if (raw) existingSession = JSON.parse(raw) as StoredEngineSession;
     } catch {
       existingSession = null;
     }
 
-    if (params.mode === "login" && !guardState?.token && !existingSession?.token) {
-      return;
+    if (existingSession && !isRealToken(existingSession.token)) {
+      sessionStorage.removeItem("3dngx_session");
+      existingSession = null;
     }
 
-    const token = guardState?.token || existingSession?.token || "local-preview-session";
+    const token = isRealToken(guardState?.token)
+      ? guardState.token
+      : isRealToken(existingSession?.token)
+        ? existingSession.token
+        : null;
+
+    // 严禁写入伪造 "local-preview-session" 令牌（会导致首次请求触发 401 或角色错乱）
+    if (!token) {
+      return null;
+    }
+
     const effRole = guardState?.token
       ? isCustomer
         ? "CUSTOMER_USER"
         : "TENANT_ADMIN"
       : existingSession?.role || (isCustomer ? "CUSTOMER_USER" : "TENANT_ADMIN");
 
-    const sessionPayload = {
+    const profile = params.roleProfile ?? getAdoptedRoleProfile();
+    const isTenant = effRole !== "CUSTOMER_USER";
+    const energyRole: EnergyBusinessRole = isTenant
+      ? "tenant"
+      : profile?.energyRole ?? existingSession?.energyRole ?? "viewer";
+    const allowEnergyControl = isTenant
+      ? true
+      : energyRole === "viewer"
+        ? false
+        : Boolean(profile?.allowEnergyControl ?? existingSession?.allowEnergyControl ?? false);
+    const restricted = isTenant
+      ? false
+      : Boolean(profile?.restricted ?? existingSession?.restricted ?? false);
+    const visibleSiteIds = isTenant
+      ? null
+      : (profile?.visibleSiteIds ?? existingSession?.visibleSiteIds ?? null);
+
+    const sessionPayload: StoredEngineSession & { tenant_id: string } = {
       token,
-      refreshToken: guardState?.refreshToken || "",
-      username: guardState?.username || existingSession?.username || params.username || "tenant@126.com",
-      display_name: existingSession?.display_name || (effRole === "CUSTOMER_USER" ? "客户运维员" : "租户管理员"),
+      refreshToken: guardState?.refreshToken || existingSession?.refreshToken || "",
+      username: guardState?.username || existingSession?.username || params.username || "",
+      display_name: existingSession?.display_name || roleDisplayLabel(effRole, energyRole),
       role: effRole,
       authority: effRole,
       tenant_id: "tenant-001",
       customer_id: resolvedCustomerId ?? existingSession?.customer_id ?? null,
-      default_dashboard_id: "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd",
+      // 严禁硬编码某具体客户场景 ID，缺省留空交由运行态按当前客户实例列表解析
+      default_dashboard_id: existingSession?.default_dashboard_id ?? null,
+      energyRole,
+      allowEnergyControl,
+      restricted,
+      visibleSiteIds,
     };
     sessionStorage.setItem("3dngx_session", JSON.stringify(sessionPayload));
+    return token;
   } catch {
-    // Ignore storage errors
+    return null;
   }
 }
 
@@ -80,21 +149,60 @@ export function Original3dVisualHost({
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const initialConfigRef = useRef({ mode, sceneId, consoleView, customerIdParam, search: location.search });
   const lastLoadedSceneRef = useRef(sceneId || "");
+  const [roleProfile, setRoleProfile] = useState<AdoptedEnergyRoleProfile | null>(() =>
+    getAdoptedRoleProfile(),
+  );
   const [readyStats, setReadyStats] = useState<{
     sceneId: string;
     widgetCount: number;
     selectableCount: number;
   } | null>(null);
 
-  syncEngineSessionToSessionStorage({ mode, role, authority, username, customerId: customerIdParam || customerId });
+  if (typeof window !== "undefined") {
+    installGlobalAssetUrlBridge(window);
+  }
+
+  const activeToken = syncEngineSessionToSessionStorage({
+    mode,
+    role,
+    authority,
+    username,
+    customerId: customerIdParam || customerId,
+    roleProfile,
+  });
+
+  useEffect(() => {
+    if (!activeToken || roleProfile) return;
+    let cancelled = false;
+    void fetchAndCacheRoleProfile(activeToken).then((prof) => {
+      if (cancelled || !prof) return;
+      setRoleProfile(prof);
+      syncEngineSessionToSessionStorage({
+        mode,
+        role,
+        authority,
+        username,
+        customerId: customerIdParam || customerId,
+        roleProfile: prof,
+      });
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: "3d-visual-role-updated", roleProfile: prof },
+        "*",
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeToken, roleProfile, mode, role, authority, username, customerId, customerIdParam]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
+      installGlobalAssetUrlBridge(window);
       (window as unknown as { __NGX_STATS_BUS?: typeof twinStatsBus }).__NGX_STATS_BUS = twinStatsBus;
     }
   }, []);
 
-  const engineRev = "20261207v30";
+  const engineRev = "20261208v35";
   const iframeSrc = useMemo(() => {
     const initCfg = initialConfigRef.current;
     const outerSearch = new URLSearchParams(initCfg.search || "");
@@ -108,6 +216,10 @@ export function Original3dVisualHost({
     if (viewProfile) qs.set("viewProfile", viewProfile);
     const debugFps = outerSearch.get("debugFps");
     if (debugFps) qs.set("debugFps", debugFps);
+    const cosBase = assetBaseUrl();
+    if (/^(?:https?:)?\/\//i.test(cosBase)) {
+      qs.set("assetBase", cosBase);
+    }
     const base = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
     qs.set("_v", engineRev);
     return `${base}/twin-visual-v3.html?${qs.toString()}`;
@@ -117,6 +229,7 @@ export function Original3dVisualHost({
   useEffect(() => {
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
+    installGlobalAssetUrlBridge(win);
     if (mode === "console" && consoleView) {
       win.postMessage(
         {
@@ -241,7 +354,13 @@ export function Original3dVisualHost({
     >
       <iframe
         key={engineRev}
-        ref={iframeRef}
+        ref={(el) => {
+          iframeRef.current = el;
+          if (el?.contentWindow) {
+            installGlobalAssetUrlBridge(el.contentWindow);
+          }
+        }}
+        onLoad={() => installGlobalAssetUrlBridge(iframeRef.current?.contentWindow)}
         title="3D Digital Twin Engine"
         src={iframeSrc}
         allow="fullscreen; clipboard-write"

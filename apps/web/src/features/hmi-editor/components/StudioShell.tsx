@@ -56,27 +56,29 @@ function LibraryPanel({
   forceHidden?: boolean;
 }) {
   const { activeModule, libraryOpen, store } = useStudio();
+  const isVisible = !forceHidden && libraryOpen;
 
   return (
     <aside
       className="resource-panel sgue-scroll w-[258px] shrink-0 overflow-auto border-r border-sgue-line-2 bg-sgue-panel"
-      hidden={forceHidden || !libraryOpen}
-      style={forceHidden || !libraryOpen ? { display: "none" } : undefined}
+      hidden={!isVisible}
+      style={!isVisible ? { display: "none" } : undefined}
     >
-      <ResourcePanel hidden={activeModule !== "ui"} />
-      <ProcessLibrary hidden={activeModule !== "process"} />
-      <LayerLibrary
-        hidden={activeModule !== "layers"}
-        onExportLayer={(id, kind) => {
-          const object = store.objectById(id);
-          if (!object) return;
-          const key =
-            kind === "pipe" ? "pipe-gif" : kind === "group" ? "group-png" : "device-png";
-          void run(key, [object]);
-        }}
-      />
-      <ProjectLibrary hidden={activeModule !== "project"} />
-      <PlatformLibrary hidden={activeModule !== "platform"} />
+      {isVisible && activeModule === "ui" ? <ResourcePanel /> : null}
+      {isVisible && activeModule === "process" ? <ProcessLibrary /> : null}
+      {isVisible && activeModule === "layers" ? (
+        <LayerLibrary
+          onExportLayer={(id, kind) => {
+            const object = store.objectById(id);
+            if (!object) return;
+            const key =
+              kind === "pipe" ? "pipe-gif" : kind === "group" ? "group-png" : "device-png";
+            void run(key, [object]);
+          }}
+        />
+      ) : null}
+      <ProjectLibrary hidden={!isVisible || activeModule !== "project"} />
+      {isVisible && activeModule === "platform" ? <PlatformLibrary /> : null}
     </aside>
   );
 }
@@ -537,7 +539,7 @@ function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
         onClose={() => setHealthModalOpen(false)}
         onLocateIssue={(_objId, tab) => setRequestedTab({ tab, seq: Date.now() })}
       />
-      <HmiRuntimeActionHost />
+      <HmiRuntimeActionHost runtimeOnly={runtimeOnly} />
     </main>
   );
 }

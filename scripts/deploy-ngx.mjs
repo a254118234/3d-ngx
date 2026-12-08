@@ -216,6 +216,13 @@ mkdir -p "$TARGET"
 rm -rf "\${TARGET:?}"/*
 tar xzf "${pack}" -C "$TARGET"
 rm -f "${pack}"
+# 清理已下线的双份副本与废弃图标目录（防止宿主机 public 或历史 dist 残留）
+rm -rf "$TARGET/twin-engine.html" "$TARGET/twin-engine.html.gz" \\
+       "$TARGET/twin-api-bridge.js" "$TARGET/twin-api-bridge.js.gz" \\
+       "$TARGET/energy-glyph" \\
+       "$PUBLIC_DIR/twin-engine.html" "$PUBLIC_DIR/twin-engine.html.gz" \\
+       "$PUBLIC_DIR/twin-api-bridge.js" "$PUBLIC_DIR/twin-api-bridge.js.gz" \\
+       "$PUBLIC_DIR/energy-glyph"
 for sub in models sites docs template-packs; do
   if [ -d "$PUBLIC_DIR/$sub" ]; then
     cp -al "$PUBLIC_DIR/$sub" "$TARGET/$sub"
@@ -298,6 +305,33 @@ server {
         add_header Cache-Control "public, immutable";
     }
 
+    # 3D 运行时主引擎与 API 桥接：URL 均携带 ?_v= 版本戳，开启 ETag + 1 小时缓存与 .gz 预压缩直出
+    location = /ngx/twin-visual-v3.html {
+        root /srv;
+        etag on;
+        gzip_static on;
+        add_header Cache-Control "public, max-age=3600";
+    }
+
+    location = /ngx/twin-api-bridge-v3.js {
+        root /srv;
+        etag on;
+        gzip_static on;
+        add_header Cache-Control "public, max-age=3600";
+    }
+
+    location ^~ /ngx/seed/ {
+        root /srv;
+        etag on;
+        gzip_static on;
+        add_header Cache-Control "public, max-age=3600";
+    }
+
+    # 兼容旧分享链接：重定向 twin-engine.html -> twin-visual-v3.html
+    location = /ngx/twin-engine.html {
+        return 301 /ngx/twin-visual-v3.html$is_args$args;
+    }
+
     # 3d-ngx：createBrowserRouter（history 模式），深链接必须回退到 index.html
     location ^~ /ngx/ {
         root /srv;
@@ -322,7 +356,9 @@ set -e
 PUBLIC_DIR="/opt/demo-app/3d-ngx/apps/web/public"
 TARGET="${REMOTE_DIST}"
 count=0
-for f in "$PUBLIC_DIR"/models/*.glb "$PUBLIC_DIR"/models/*.ply "$TARGET"/assets/*.js "$TARGET"/assets/*.css; do
+for f in "$PUBLIC_DIR"/models/*.glb "$PUBLIC_DIR"/models/*.ply \\
+         "$TARGET"/twin-visual-v3.html "$TARGET"/twin-api-bridge-v3.js \\
+         "$TARGET"/seed/*.json "$TARGET"/assets/*.js "$TARGET"/assets/*.css; do
   [ -f "$f" ] || continue
   size=$(wc -c < "$f")
   [ "$size" -ge 4096 ] || continue
@@ -388,7 +424,7 @@ function ensureStaticContainer() {
   let confSynced = true;
   if (hasDist && hasConf && !DRY) {
     const inContainer = ssh(
-      `sudo docker exec energy-static grep -c "gzip_static" /etc/nginx/conf.d/default.conf 2>/dev/null || echo 0`,
+      `sudo docker exec energy-static grep -c "max-age=3600" /etc/nginx/conf.d/default.conf 2>/dev/null || echo 0`,
       { label: "核对容器内配置" },
     ).trim();
     confSynced = Number(inContainer) > 0;

@@ -80,8 +80,8 @@ describe("2D unified design switch, cyber boot transition, EnergyGlyph React lib
     if (!check.ok) return;
     expect(check.repairs).toEqual([]);
     expect(check.project.objects.length).toBe(87);
-    expect(check.project.objects.some((o) => o.name === "模块机 1#")).toBe(true);
-    expect(check.project.objects.some((o) => o.name === "模块机 9#")).toBe(true);
+    expect(check.project.objects.some((o) => o.name === "1# 开利风冷热泵")).toBe(true);
+    expect(check.project.objects.some((o) => o.name === "9# 开利风冷热泵")).toBe(true);
     expect(check.project.objects.some((o) => o.name === "1# 立式管道离心泵")).toBe(true);
     expect(check.project.objects.some((o) => o.name === "A栋 1#锅炉")).toBe(true);
     expect(check.project.objects.some((o) => o.kind === "animation")).toBe(true);
@@ -239,20 +239,27 @@ describe("2D unified design switch, cyber boot transition, EnergyGlyph React lib
   });
 
   it("strictly scopes devices, assets, and alarms to the selected group subtree", async () => {
+    const siteUuid = "11111111-1111-4111-8111-111111111111";
+    const grpParentUuid = "22222222-2222-4222-8222-222222222222";
+    const grpChildUuid = "33333333-3333-4333-8333-333333333333";
+    const grpOtherUuid = "44444444-4444-4444-8444-444444444444";
+    const dev1Uuid = "55555555-5555-4555-8555-555555555555";
+    const dev2Uuid = "66666666-6666-4666-8666-666666666666";
+    const dev3Uuid = "77777777-7777-4777-8777-777777777777";
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-      if (url.includes("/api/relations/info/from/ASSET/grp-parent")) {
+      if (url.includes(`/api/relations/info/from/ASSET/${grpParentUuid}`)) {
         return new Response(
           JSON.stringify([
-            { type: "Contains", to: { entityType: "DEVICE", id: "dev-1" } },
-            { type: "Contains", to: { entityType: "ASSET", id: "grp-child" } },
+            { type: "Contains", to: { entityType: "DEVICE", id: dev1Uuid } },
+            { type: "Contains", to: { entityType: "ASSET", id: grpChildUuid } },
           ]),
           { status: 200 },
         );
       }
-      if (url.includes("/api/relations/info/from/ASSET/grp-child")) {
+      if (url.includes(`/api/relations/info/from/ASSET/${grpChildUuid}`)) {
         return new Response(
-          JSON.stringify([{ type: "Contains", to: { entityType: "DEVICE", id: "dev-3" } }]),
+          JSON.stringify([{ type: "Contains", to: { entityType: "DEVICE", id: dev3Uuid } }]),
           { status: 200 },
         );
       }
@@ -262,40 +269,42 @@ describe("2D unified design switch, cyber boot transition, EnergyGlyph React lib
       if (url.includes("/api/energy/topologies/scope-options")) {
         return new Response(
           JSON.stringify({
-            siteId: "site-1",
+            siteId: siteUuid,
             siteName: "天骄科技园",
             viewType: "space",
             viewLabel: "空间位置",
             dimension: true,
             options: [
-              { id: "grp-parent", name: "冷热机房", path: "冷热机房", level: 0 },
-              { id: "grp-child", name: "热泵子组", path: "冷热机房 / 热泵子组", level: 1 },
-              { id: "grp-other", name: "办公末端区", path: "办公末端区", level: 0 },
+              { id: grpParentUuid, name: "冷热机房", path: "冷热机房", level: 0 },
+              { id: grpChildUuid, name: "热泵子组", path: "冷热机房 / 热泵子组", level: 1 },
+              { id: grpOtherUuid, name: "办公末端区", path: "办公末端区", level: 0 },
             ],
           }),
           { status: 200 },
         );
       }
-      if (url.includes("/api/alarms")) {
+      if (url.includes("/api/energy/alarm-events")) {
         return new Response(
-          JSON.stringify([
-            {
-              id: "alm-1",
-              originator: { entityType: "DEVICE", id: "dev-1" },
-              originatorName: "1#热泵",
-              type: "SW754 · 高压保护",
-              severity: "CRITICAL",
-              status: "ACTIVE_UNACK",
-            },
-            {
-              id: "alm-outside",
-              originator: { entityType: "DEVICE", id: "dev-2" },
-              originatorName: "其他区电表",
-              type: "通讯中断",
-              severity: "MAJOR",
-              status: "ACTIVE_UNACK",
-            },
-          ]),
+          JSON.stringify({
+            data: [
+              {
+                id: "alm-1",
+                originator: { entityType: "DEVICE", id: dev1Uuid },
+                originatorName: "1#热泵",
+                type: "SW754 · 高压保护",
+                severity: "CRITICAL",
+                status: "ACTIVE_UNACK",
+              },
+              {
+                id: "alm-outside",
+                originator: { entityType: "DEVICE", id: dev2Uuid },
+                originatorName: "其他区电表",
+                type: "通讯中断",
+                severity: "MAJOR",
+                status: "ACTIVE_UNACK",
+              },
+            ],
+          }),
           { status: 200 },
         );
       }
@@ -303,15 +312,15 @@ describe("2D unified design switch, cyber boot transition, EnergyGlyph React lib
     });
 
     const auth = { role: "TENANT_ADMIN" as const, tenantId: "t1", actor: "admin", token: "jwt" };
-    const filteredDevs = await filterDevicesByGroup(auth, "grp-parent", [
-      { id: "dev-1", name: "1#热泵", label: "1#热泵", type: "HVAC_HEAT_PUMP" },
-      { id: "dev-2", name: "其他区电表", label: "其他区电表", type: "SMART_METER" },
-      { id: "dev-3", name: "子组水泵", label: "子组水泵", type: "HVAC_PUMP" },
+    const filteredDevs = await filterDevicesByGroup(auth, grpParentUuid, [
+      { id: dev1Uuid, name: "1#热泵", label: "1#热泵", type: "HVAC_HEAT_PUMP" },
+      { id: dev2Uuid, name: "其他区电表", label: "其他区电表", type: "SMART_METER" },
+      { id: dev3Uuid, name: "子组水泵", label: "子组水泵", type: "HVAC_PUMP" },
     ]);
-    expect(filteredDevs.map((d) => d.id)).toEqual(["dev-1", "dev-3"]);
+    expect(filteredDevs.map((d) => d.id)).toEqual([dev1Uuid, dev3Uuid]);
 
-    const scopedAssets = await fetchScopedPlatformAssets(auth, "site-1", "grp-parent", "space");
-    expect(scopedAssets.map((a) => a.id)).toEqual(["grp-parent", "grp-child"]);
+    const scopedAssets = await fetchScopedPlatformAssets(auth, siteUuid, grpParentUuid, "space");
+    expect(scopedAssets.map((a) => a.id)).toEqual([grpParentUuid, grpChildUuid]);
 
     const candidateSet = new Set([
       ...filteredDevs.map((d) => d.id),
@@ -319,8 +328,8 @@ describe("2D unified design switch, cyber boot transition, EnergyGlyph React lib
     ]);
     const scopedAlarms = await fetchScopedPlatformAlarms(
       auth,
-      "site-1",
-      "grp-parent",
+      siteUuid,
+      grpParentUuid,
       "space",
       candidateSet,
     );

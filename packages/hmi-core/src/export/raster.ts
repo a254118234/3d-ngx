@@ -50,6 +50,9 @@ export function downloadText(text: string, filename: string, mime: string): void
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    if (/^https?:\/\//i.test(src)) {
+      img.crossOrigin = "anonymous";
+    }
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error("图片读取失败"));
     img.src = src;

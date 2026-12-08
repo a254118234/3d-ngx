@@ -14,18 +14,65 @@
  *     4. 实时遥测与控制：WebSocket (/api/ws ENTITY_DATA) 实时订阅真实 UUID 设备，RPC 控制直发 /api/plugins/rpc/oneway/{id}。
  */
 (function () {
+  const urlParams = new URLSearchParams(window.location.search);
   const APP_BASE = new URL(".", window.location.href).pathname.replace(/\/?$/, "/");
+  const COS_STATIC_PREFIX_RE = /^\/(?:models|sites|docs|template-packs)(?:\/|$)/;
+
+  let parentWin = null;
+  try {
+    if (window.parent && window.parent !== window) {
+      // Touch same-origin property to verify accessibility
+      void window.parent.location.origin;
+      parentWin = window.parent;
+    }
+  } catch (_) {
+    parentWin = null;
+  }
+
+  const preinjectedAssetUrl =
+    typeof window.__NGX_ASSET_URL === "function"
+      ? window.__NGX_ASSET_URL
+      : typeof parentWin?.__NGX_ASSET_URL === "function"
+        ? parentWin.__NGX_ASSET_URL
+        : null;
+
+  function resolveConfiguredCosBase() {
+    const raw =
+      window.__NGX_ASSET_BASE ||
+      parentWin?.__NGX_ASSET_BASE ||
+      urlParams.get("assetBase") ||
+      "";
+    return typeof raw === "string" ? raw.trim().replace(/\/+$/, "") : "";
+  }
+
   function assetUrl(rawPath) {
     if (!rawPath || typeof rawPath !== "string") return rawPath;
-    if (/^(https?:|data:|blob:|procedural:)/i.test(rawPath)) return rawPath;
+    if (/^(https?:|data:|blob:|procedural:|\/\/)/i.test(rawPath)) return rawPath;
     if (rawPath.startsWith("/api/")) return rawPath;
     const clean = rawPath.replace(/^\/+/, "").replace(/^ngx\/+/, "");
+    const normalizedPath = `/${clean}`;
+
+    if (COS_STATIC_PREFIX_RE.test(normalizedPath)) {
+      if (preinjectedAssetUrl && preinjectedAssetUrl !== assetUrl) {
+        const delegated = preinjectedAssetUrl(normalizedPath);
+        if (typeof delegated === "string" && delegated && delegated !== normalizedPath) {
+          return delegated;
+        }
+      }
+      const cosBase = resolveConfiguredCosBase();
+      if (cosBase && /^(?:https?:)?\/\//i.test(cosBase)) {
+        return `${cosBase}${normalizedPath}`;
+      }
+    }
     return APP_BASE + clean;
+  }
+  if (!window.__NGX_ASSET_BASE) {
+    const inheritedBase = resolveConfiguredCosBase();
+    if (inheritedBase) window.__NGX_ASSET_BASE = inheritedBase;
   }
   window.__NGX_ASSET_URL = assetUrl;
   window.__NGX_APP_BASE = APP_BASE;
 
-  const urlParams = new URLSearchParams(window.location.search);
   const EMBED_MODE = urlParams.get("embedMode") || ""; // "console" | "runtime" | "studio" | "login" | ""
   const INIT_CONSOLE_VIEW = urlParams.get("consoleView") || ""; // "customers" | "customer-dashboards" | "templates" | "settings"
   const INIT_CUSTOMER_ID = urlParams.get("customerId") || "";
@@ -227,6 +274,62 @@
     }
   }
 
+  const UUID_STRICT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  function isBridgeJwtExpiring(tok, skewSec = 45) {
+    if (!tok || typeof tok !== "string" || tok.split(".").length !== 3) return false;
+    const claims = decodeJwtBasic(tok);
+    if (!claims || typeof claims.exp !== "number" || !Number.isFinite(claims.exp)) return false;
+    return claims.exp * 1000 <= Date.now() + skewSec * 1000;
+  }
+
+  let _bridgeRefreshInflight = null;
+  async function refreshBridgeJwtSession() {
+    if (_bridgeRefreshInflight) return _bridgeRefreshInflight;
+    _bridgeRefreshInflight = (async () => {
+      const sess = currentSession();
+      const refreshToken =
+        (sess && typeof sess.refreshToken === "string" && sess.refreshToken.trim()) ||
+        (sessionStorage.getItem("idt-3d-ngx-guard-refresh") || "").trim();
+      if (!refreshToken) return null;
+      try {
+        const res = await nativeFetch("/api/auth/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ refreshToken }),
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (!data || !data.token) return null;
+        const nextRefresh = data.refreshToken || refreshToken;
+        sessionStorage.setItem("idt-3d-ngx-guard-refresh", nextRefresh);
+        const nextSess = {
+          ...(sess || {}),
+          token: data.token,
+          refreshToken: nextRefresh,
+        };
+        sessionStorage.setItem("3dngx_session", JSON.stringify(nextSess));
+        liveCache.loadedAt = 0;
+        try {
+          window.dispatchEvent(
+            new CustomEvent("3dngx-token-refreshed", {
+              detail: { token: data.token, refreshToken: nextRefresh },
+            }),
+          );
+          window.dispatchEvent(new Event("idt-provider-changed"));
+        } catch (_) {}
+        return data.token;
+      } catch (_) {
+        return null;
+      }
+    })();
+    try {
+      return await _bridgeRefreshInflight;
+    } finally {
+      _bridgeRefreshInflight = null;
+    }
+  }
+
   function currentBearerHeaders(extra = {}) {
     const tok = currentSession()?.token || null;
     const h = { Accept: "application/json", ...extra };
@@ -237,10 +340,22 @@
   }
 
   async function tryGuardJson(path, init = {}) {
-    const hdrs = currentBearerHeaders(init.headers || {});
+    let tok = currentSession()?.token || null;
+    if (tok && isBridgeJwtExpiring(tok)) {
+      const refreshed = await refreshBridgeJwtSession();
+      if (refreshed) tok = refreshed;
+    }
+    let hdrs = currentBearerHeaders(init.headers || {});
     if (!hdrs["X-Authorization"] && !path.startsWith("/api/auth/")) return null;
     try {
-      const res = await nativeFetch(path, { ...init, headers: hdrs });
+      let res = await nativeFetch(path, { ...init, headers: hdrs });
+      if (res.status === 401 && !path.startsWith("/api/auth/")) {
+        const refreshed = await refreshBridgeJwtSession();
+        if (refreshed) {
+          hdrs = currentBearerHeaders(init.headers || {});
+          res = await nativeFetch(path, { ...init, headers: hdrs });
+        }
+      }
       if (!res.ok) return null;
       const txt = await res.text();
       return txt ? JSON.parse(txt) : null;
@@ -686,26 +801,29 @@
 
   function normalizeAlarmList(rawList, seed) {
     const liveChillerMap = window.__TB_TIANJIAO_CHILLER_MAP || {};
-    return (rawList || []).map((a, idx) => {
-      const aid = typeof a.id === "string" ? a.id : (a.id?.id || `alm-${idx}`);
-      const rawOrigId = a.originator?.id || a.originator_id || "dev-chiller-001";
-      const origId = liveChillerMap[rawOrigId] || rawOrigId;
-      const devRow = seed?.devices?.[origId] || seed?.devices?.[rawOrigId];
-      const origName = a.originatorName || displayNameOf(devRow?.label, devRow?.name, origId);
-      const det = typeof a.details === "object" && a.details ? { ...a.details } : {};
-      if (!det.message) det.message = det.description || det.data || a.type || "设备运行告警";
-      return {
-        ...a,
-        id: aid,
-        originator: { entityType: a.originator?.entityType || "DEVICE", id: origId },
-        originator_id: origId,
-        originatorName: origName,
-        status: a.status || "ACTIVE_UNACK",
-        severity: a.severity || "MAJOR",
-        start_ts: a.start_ts || a.startTs || a.createdTime || Date.now(),
-        details: det,
-      };
-    });
+    return (rawList || [])
+      .filter((a) => a && a.cleared !== true && !String(a.status || "").startsWith("CLEARED"))
+      .map((a, idx) => {
+        const aid = typeof a.id === "string" ? a.id : (a.id?.id || `alm-${idx}`);
+        const rawOrigId = a.originatorId || a.originator?.id || a.originator_id || "dev-chiller-001";
+        const origId = liveChillerMap[rawOrigId] || rawOrigId;
+        const devRow = seed?.devices?.[origId] || seed?.devices?.[rawOrigId];
+        const origName = a.deviceName || a.originatorName || displayNameOf(devRow?.label, devRow?.name, origId);
+        const det = typeof a.details === "object" && a.details ? { ...a.details } : {};
+        if (!det.message) det.message = a.message || det.description || det.data || a.type || "设备运行告警";
+        const ack = Boolean(a.acknowledged) || String(a.status || "").endsWith("_ACK");
+        return {
+          ...a,
+          id: aid,
+          originator: { entityType: a.originator?.entityType || "DEVICE", id: origId },
+          originator_id: origId,
+          originatorName: origName,
+          status: a.status || (ack ? "ACTIVE_ACK" : "ACTIVE_UNACK"),
+          severity: a.severity || "MAJOR",
+          start_ts: a.start_ts || a.startTs || a.createdTime || Date.now(),
+          details: det,
+        };
+      });
   }
 
   function buildSiteAssetSceneIndex(seed, siteId, currentTopologyId) {
@@ -1088,7 +1206,7 @@
     let anyResponse = false;
     while (frontier.length > 0 && depth < 8) {
       depth += 1;
-      const batch = frontier.filter((id) => !visited.has(id));
+      const batch = frontier.filter((id) => UUID_STRICT_RE.test(id) && !visited.has(id));
       frontier = [];
       if (!batch.length) break;
       batch.forEach((id) => visited.add(id));
@@ -1103,7 +1221,7 @@
           const eid = r?.to?.id;
           if (!eid) continue;
           if (et === "DEVICE") devIds.add(eid);
-          else if (et === "ASSET" && !visited.has(eid)) frontier.push(eid);
+          else if (et === "ASSET" && UUID_STRICT_RE.test(eid) && !visited.has(eid)) frontier.push(eid);
         }
       }
     }
@@ -1431,8 +1549,9 @@
             window.__TB_TIANJIAO_CHILLER_MAP[seedKey] = rid;
           }
           const tplDev = seed.devices[seedKey] || seed.devices[`${fallbackPrefix}001`] || {};
-          const tplTs = seed.tsLatest[seedKey] || seed.tsLatest[`${fallbackPrefix}001`] || {};
-          seedTelemetryForDash[rid] = { ...tplTs };
+          const tplTs = { ...(seed.tsLatest[seedKey] || seed.tsLatest[`${fallbackPrefix}001`] || {}) };
+          delete tplTs.runtime_status;
+          seedTelemetryForDash[rid] = tplTs;
           devicesMap[rid] = {
             ...tplDev,
             id: rid,
@@ -1456,6 +1575,12 @@
         return ids;
       };
 
+      // Purge stale non-UUID seed roles before registering real Guard devices for Tianjiao
+      for (const rk of Object.keys(roleBindings)) {
+        roleBindings[rk] = (roleBindings[rk] || []).filter((id) => UUID_STRICT_RE.test(id));
+        if (!roleBindings[rk].length) delete roleBindings[rk];
+      }
+
       const hpIds = registerGuardDevices(realHeatPumps, "dev-chiller-", "HVAC_HEAT_PUMP", "heat_pump_units");
       registerGuardDevices(realPumps, "dev-pump-", "HVAC_PUMP", "circulation_pumps");
       registerGuardDevices(realMeters, "dev-meter-", "POWER_QUALITY_ANALYZER", "inlet_meter");
@@ -1463,18 +1588,149 @@
       registerGuardDevices(realGateways, "dev-plc-", "EDGE_GATEWAY", "edge_gateways");
 
       if (hpIds.length > 0) {
-        // Default 3D node -> real Carrier device bindings if not manually customized yet
-        if (!Array.isArray(cfg.objectBindings) || cfg.objectBindings.length === 0) {
-          cfg.objectBindings = hpIds.map((hid, idx) => ({
-            nodeName: String(idx + 1),
+        // Strictly scope Tianjiao candidate devices to real platform devices (9 Carrier units)
+        scopedDevs.splice(
+          0,
+          scopedDevs.length,
+          ...hpIds.map((hid, idx) => ({
+            id: hid,
+            name: devicesMap[hid]?.name || `${idx + 1}# 开利风冷热泵`,
             label: devicesMap[hid]?.label || `${idx + 1}# 开利风冷热泵`,
-            action: "role_drawer",
-            hmiRole: "heat_pump_units",
-            hmiIndex: idx,
-            entityType: "DEVICE",
-            entityId: hid,
-            hex: "#38bdf8",
-          }));
+            displayName: devicesMap[hid]?.displayName || devicesMap[hid]?.label || `${idx + 1}# 开利风冷热泵`,
+            type: "HVAC_HEAT_PUMP",
+            roleKey: "heat_pump_units",
+            customer_id: row.customer_id,
+            controllable: true,
+            guardEntity: true,
+          })),
+        );
+
+        const hpIdSet = new Set(hpIds);
+        const mapLegacyHpId = (rawId) => {
+          if (!rawId) return null;
+          if (UUID_STRICT_RE.test(rawId)) return rawId;
+          const m = String(rawId).match(/^dev-chiller-00([1-9])$/);
+          return m ? hpIds[Number(m[1]) - 1] || null : null;
+        };
+
+        // Load cloud-persisted 3D objectBindings & entityAliases if not yet hydrated
+        liveCache.remote3dBindingsCache = liveCache.remote3dBindingsCache || {};
+        let remote3d = liveCache.remote3dBindingsCache[dashId];
+        if (!remote3d || Date.now() - remote3d.ts > 10000) {
+          const attrRows = await tryGuardJson(
+            `/api/plugins/telemetry/ASSET/${encodeURIComponent(dashId)}/values/attributes/SERVER_SCOPE?keys=ngxObjectBindings,ngxEntityAliases`,
+          );
+          if (Array.isArray(attrRows)) {
+            const parseAttr = (k) => {
+              const hit = attrRows.find((r) => r && r.key === k);
+              if (!hit || hit.value === undefined || hit.value === null) return null;
+              if (typeof hit.value === "string") {
+                try { return JSON.parse(hit.value); } catch (_) { return null; }
+              }
+              return hit.value;
+            };
+            remote3d = {
+              ts: Date.now(),
+              bindings: parseAttr("ngxObjectBindings"),
+              aliases: parseAttr("ngxEntityAliases"),
+            };
+            liveCache.remote3dBindingsCache[dashId] = remote3d;
+          }
+        }
+        if (Array.isArray(remote3d?.bindings) && remote3d.bindings.length > 0) {
+          cfg.objectBindings = remote3d.bindings;
+        }
+        if (remote3d?.aliases && typeof remote3d.aliases === "object" && Object.keys(remote3d.aliases).length > 0) {
+          cfg.entityAliases = remote3d.aliases;
+        }
+
+        // Ensure clean singleEntity aliases for the 9 Carrier units
+        const cleanAliases = {};
+        for (const [aid, al] of Object.entries(cfg.entityAliases || {})) {
+          if (!al || !al.filter) continue;
+          if (al.filter.type === "singleEntity" && al.filter.singleEntity?.entityType !== "ASSET") {
+            const mapped = mapLegacyHpId(al.filter.singleEntity?.id);
+            if (!mapped) continue;
+            cleanAliases[aid] = {
+              ...al,
+              filter: {
+                ...al.filter,
+                singleEntity: { entityType: "DEVICE", id: mapped },
+              },
+            };
+          } else {
+            cleanAliases[aid] = al;
+          }
+        }
+        if (Object.keys(cleanAliases).length === 0) {
+          hpIds.forEach((hid, idx) => {
+            const aid = `alias_tj_hp_0${idx + 1}`;
+            cleanAliases[aid] = {
+              id: aid,
+              alias: devicesMap[hid]?.label || `${idx + 1}# 开利风冷热泵`,
+              filter: {
+                type: "singleEntity",
+                resolveMultiple: false,
+                singleEntity: { entityType: "DEVICE", id: hid },
+              },
+            };
+          });
+        }
+        cfg.entityAliases = cleanAliases;
+
+        const findAliasIdForDevice = (devId) => {
+          const hit = Object.values(cfg.entityAliases || {}).find(
+            (a) => a?.filter?.type === "singleEntity" && a?.filter?.singleEntity?.id === devId,
+          );
+          return hit ? hit.id : null;
+        };
+
+        // Sanitize any legacy non-UUID entityIds inside objectBindings
+        if (Array.isArray(cfg.objectBindings) && cfg.objectBindings.length > 0) {
+          cfg.objectBindings = cfg.objectBindings
+            .map((ob) => {
+              if (!ob) return null;
+              const mappedId = ob.entityId ? mapLegacyHpId(ob.entityId) : null;
+              if (ob.entityId && !mappedId && ob.entityType !== "ASSET") return null;
+              const finalEid = mappedId || ob.entityId || null;
+              const matchedAid =
+                (ob.entityAliasId && cfg.entityAliases[ob.entityAliasId] ? ob.entityAliasId : null) ||
+                (finalEid ? findAliasIdForDevice(finalEid) : null);
+              return {
+                ...ob,
+                ...(finalEid ? { entityId: finalEid, entityType: ob.entityType || "DEVICE" } : {}),
+                ...(matchedAid ? { entityAliasId: matchedAid, sourceMode: "alias" } : {}),
+              };
+            })
+            .filter(Boolean);
+        }
+
+        const hasStaleHpBinding =
+          !Array.isArray(cfg.objectBindings) ||
+          cfg.objectBindings.length === 0 ||
+          cfg.objectBindings.some(
+            (ob) => ob?.hmiRole === "heat_pump_units" && ob.entityId && !hpIdSet.has(ob.entityId),
+          );
+        if (hasStaleHpBinding) {
+          cfg.objectBindings = hpIds.map((hid, idx) => {
+            const aid = findAliasIdForDevice(hid);
+            return {
+              nodeName: String(idx + 1),
+              label: devicesMap[hid]?.label || `${idx + 1}# 开利风冷热泵`,
+              action: "role_drawer",
+              sourceMode: aid ? "alias" : "device",
+              ...(aid ? { entityAliasId: aid } : {}),
+              hmiRole: "heat_pump_units",
+              hmiIndex: idx,
+              entityType: "DEVICE",
+              entityId: hid,
+              hex: "#38bdf8",
+              dataKeys: [
+                { name: "water_out_temp", label: "出水", units: "℃", decimals: 1, ...(aid ? { entityAliasId: aid } : {}) },
+                { name: "load_rate", label: "加载", units: "%", decimals: 1, ...(aid ? { entityAliasId: aid } : {}) },
+              ],
+            };
+          });
         }
         const sc0 = cfg.scene3d?.scenes?.[0];
         if (sc0 && Array.isArray(sc0.overlays) && hpIds[0]) {
@@ -1483,16 +1739,43 @@
           });
         }
         cfg.dataSources = cfg.dataSources || {};
-        const auxReal = (cfg.dataSources.realBindings || []).filter((b) => !/^dev-chiller-00/.test(b.entityId || ""));
+        const auxReal = (cfg.dataSources.realBindings || []).filter(
+          (b) => b?.entityId && UUID_STRICT_RE.test(b.entityId) && !hpIdSet.has(b.entityId) && Boolean(devicesMap[b.entityId]),
+        );
+        const carrierStdKeys = [
+          "sys_run_state",
+          "sys_mode",
+          "sys_fault_level",
+          "sys_setpoint",
+          "water_in_temp",
+          "water_out_temp",
+          "ambient_temp",
+          "compressor_state",
+          "compressor_a1",
+          "compressor_a2",
+          "compressor_b1",
+          "compressor_b2",
+          "pump_freq",
+          "power_total",
+          "load_rate",
+          "cop_realtime",
+          "alarm_code",
+        ];
         cfg.dataSources.roleBindings = roleBindings;
         cfg.dataSources.realBindings = [
           ...hpIds.map((hid) => ({
             entityType: "DEVICE",
             entityId: hid,
-            keys: Object.keys(seedTelemetryForDash[hid] || {}),
+            keys: Array.from(new Set([...Object.keys(seedTelemetryForDash[hid] || {}), ...carrierStdKeys])),
           })),
           ...auxReal,
         ];
+        // Refresh boundIds so deleted fake seed IDs (dev-plc-002, dev-inv-001, etc.) never enter ctx.devices
+        boundIds.splice(
+          0,
+          boundIds.length,
+          ...cfg.dataSources.realBindings.map((b) => b.entityId).filter(Boolean),
+        );
         row.configuration = cfg;
       }
     }
@@ -2229,6 +2512,37 @@
       return jsonResponse({ ok: true });
     }
 
+    // 3b. Guard against non-UUID synthetic device IDs hitting Guard-server /api/plugins/telemetry/DEVICE/<id>/... (400 Invalid UUID)
+    const devTeleMatch = /^\/api\/plugins\/telemetry\/DEVICE\/([^/]+)\/(.+)$/.exec(p);
+    if (devTeleMatch) {
+      const rawDevId = decodeURIComponent(devTeleMatch[1]);
+      const subRoute = devTeleMatch[2];
+      if (!UUID_STRICT_RE.test(rawDevId)) {
+        const mappedUuid = window.__TB_TIANJIAO_CHILLER_MAP?.[rawDevId] || null;
+        if (mappedUuid && UUID_STRICT_RE.test(mappedUuid)) {
+          const rewrittenUrl = `/api/plugins/telemetry/DEVICE/${encodeURIComponent(mappedUuid)}/${subRoute}${u.search || ""}`;
+          const proxied = await tryGuardJson(rewrittenUrl, init);
+          if (proxied !== null) return jsonResponse(proxied);
+        }
+        const seedTs = seed.tsLatest?.[rawDevId] || {};
+        if (subRoute === "keys/timeseries") {
+          return jsonResponse(Object.keys(seedTs));
+        }
+        if (subRoute.startsWith("values/timeseries")) {
+          const out = {};
+          const nowTs = Date.now();
+          for (const [k, v] of Object.entries(seedTs)) {
+            out[k] = [{ ts: nowTs, value: String(v) }];
+          }
+          return jsonResponse(out);
+        }
+        if (subRoute.startsWith("values/attributes")) {
+          return jsonResponse([]);
+        }
+        return jsonResponse({ ok: true });
+      }
+    }
+
     // 4. Customers, 3-Tier Customer Assets, Customer Devices & Default Scene
     if ((p === "/api/customers" || p === "/api/tenant/customers") && method === "GET") {
       await ensureLivePlatformTopologySynced(seed);
@@ -2728,6 +3042,230 @@
       },
     ];
 
+    if (p === "/api/energy/hvac-sequence/overview" && method === "GET") {
+      const remote = await tryGuardJson(`${p}${u.search}`);
+      if (remote && typeof remote.hasPlant === "boolean" && remote.hasPlant) {
+        return jsonResponse(remote);
+      }
+      const reqSiteId = (u.searchParams.get("siteId") || "").trim();
+      const isSxPlant =
+        reqSiteId === "f272f000-ef35-11f1-ab10-4ba0b32640cd" ||
+        reqSiteId === "asset-chiller-002" ||
+        reqSiteId === "f25be590-ef35-11f1-ab10-4ba0b32640cd" ||
+        reqSiteId === "asset-park-002" ||
+        reqSiteId === SX5H_BASEMENT_ID;
+      const dashKey = isSxPlant ? SX5H_BASEMENT_ID : TIANJIAO_CHILLER_ID;
+      const dashTsMap = (window.__TB_SEED_TELEMETRY_BY_DASH && window.__TB_SEED_TELEMETRY_BY_DASH[dashKey]) || seed.tsLatest || {};
+
+      const allDevs = Object.values(seed.devices || {});
+      const targetCust = isSxPlant ? "customer-002" : "customer-001";
+      const hostDevs = allDevs
+        .filter((d) => d && d.customer_id === targetCust)
+        .filter((d) => {
+          const sig = `${d.label || ""} ${d.name || ""} ${d.type || ""}`.toLowerCase();
+          if (/(电表|水表|传感器|网关|阀|冷却塔|meter|sensor|valve|tower)/.test(sig)) return false;
+          if (sig.includes("泵") && !sig.includes("热泵")) return false;
+          return /(冷机|冷水|离心|螺杆|磁悬浮|热泵|模块机|30rq|chiller)/.test(sig);
+        })
+        .sort((a, b) => String(a.label || a.name).localeCompare(String(b.label || b.name), "zh-Hans-CN"));
+
+      const heatingMode = !isSxPlant;
+      const outdoorTempC = heatingMode ? 3.2 : 31.0;
+      const outdoorRhPct = heatingMode ? 54 : 66;
+      const wetBulbTempC = heatingMode ? 0.1 : 25.4;
+
+      let runningCount = 0;
+      let faultCount = 0;
+      let softThermalKw = 0;
+      let hostElecTotalKw = 0;
+
+      const drafted = hostDevs.map((d, idx) => {
+        const kv = dashTsMap[d.id] || seed.tsLatest?.[d.id] || {};
+        const sig = `${d.label || ""} ${d.name || ""} ${d.type || ""}`.toLowerCase();
+        const isMaglev = /磁悬浮|离心/.test(sig);
+        const isScrew = !heatingMode && !isMaglev;
+        const ratedKw = isMaglev ? 1055 : (isScrew ? 700 : 130);
+        const nominalCop = isMaglev ? 6.30 : (isScrew ? 5.30 : 3.45);
+        const sweetSpotRange = isMaglev ? "40%~75%" : (isScrew ? "50%~85%" : "45%~80%");
+        const alarmCode = String(kv.alarm_code || "").trim();
+        const faulted = Number(kv.sys_fault_level || 0) >= 2
+          || String(kv.runtime_status || "") === "fault"
+          || (alarmCode !== "" && alarmCode !== "NONE" && alarmCode !== "0");
+        const running = !faulted && (kv.running === true || Number(kv.sys_run_state || 0) >= 2 || String(kv.runtime_status || "") === "running");
+
+        let plr = 0;
+        let cop = 0;
+        let elecKw = 0;
+        if (running) {
+          runningCount += 1;
+          const rawElec = Number(kv.power_total ?? kv.active_power_kw ?? kv.power ?? NaN);
+          plr = Number.isFinite(Number(kv.plr_pct)) && Number(kv.plr_pct) > 1
+            ? Number(kv.plr_pct)
+            : (Number.isFinite(rawElec) && rawElec > 1
+              ? Math.min(96, Math.max(25, Math.round((rawElec / (ratedKw / nominalCop)) * 1000) / 10))
+              : 62.0);
+          cop = isMaglev ? 7.95 : (isScrew ? 5.72 : 3.62);
+          elecKw = Number.isFinite(rawElec) && rawElec > 0.5
+            ? Math.round(rawElec * 100) / 100
+            : Math.round(((ratedKw * (plr / 100)) / cop) * 100) / 100;
+          softThermalKw += elecKw * cop;
+          hostElecTotalKw += elecKw;
+        } else if (faulted) {
+          faultCount += 1;
+        }
+        return {
+          d,
+          kv,
+          ratedKw,
+          nominalCop,
+          sweetSpotRange,
+          faulted,
+          alarmCode: faulted ? (alarmCode || "FAULT") : "",
+          running,
+          plr,
+          cop,
+          elecKw,
+          runHours: Number(kv.run_hours_total || (1860 + ((idx * 290) % 1300))),
+        };
+      });
+
+      const healthy = drafted.filter((u) => !u.faulted);
+      const totalHealthyCap = healthy.reduce((s, u) => s + u.ratedKw, 0);
+      const effThermalKw = softThermalKw > 1 ? Math.round(softThermalKw * 10) / 10 : Math.round(totalHealthyCap * 0.48 * 10) / 10;
+      const optCount = Math.max(1, Math.min(healthy.length, Math.ceil(effThermalKw / ((healthy[0]?.ratedKw || 130) * 0.66))));
+      const rankedHealthy = [...healthy].sort((a, b) => a.runHours - b.runHours);
+      const optIds = new Set(rankedHealthy.slice(0, optCount).map((u) => u.d.id));
+      const rankById = new Map();
+      rankedHealthy.forEach((u, i) => rankById.set(u.d.id, i + 1));
+
+      const optCap = rankedHealthy.slice(0, optCount).reduce((s, u) => s + u.ratedKw, 0) || 130;
+      const optPlr = Math.min(95, Math.round((effThermalKw / optCap) * 1000) / 10);
+      const auxKw = runningCount > 0 ? Math.round(runningCount * 2.5 * 10) / 10 : 0;
+      const plantElec = Math.round((hostElecTotalKw + auxKw) * 100) / 100;
+      const plantEer = plantElec > 0.2 ? Math.round((effThermalKw / plantElec) * 100) / 100 : 0;
+      const optCopVal = isSxPlant ? 6.45 : 3.48;
+      const optElec = Math.round((effThermalKw / optCopVal) * 100) / 100;
+      const savingKw = plantElec > optElec ? Math.round((plantElec - optElec) * 100) / 100 : 0;
+      const shouldSwitch = runningCount > 0 && runningCount !== optCount && savingKw >= 2.0;
+
+      const eerGradeLevel = plantEer <= 0.1 ? "standby"
+        : (heatingMode ? (plantEer >= 3.5 ? "excellent" : plantEer >= 3.0 ? "good" : "qualified")
+          : (plantEer >= 5.2 ? "excellent" : plantEer >= 4.5 ? "good" : "qualified"));
+      const eerGradeLabel = plantEer <= 0.1 ? "待接网关/热备"
+        : (heatingMode
+          ? (eerGradeLevel === "excellent" ? "一级卓越热源站" : eerGradeLevel === "good" ? "二级高效热源站" : "三级达标热源站")
+          : (eerGradeLevel === "excellent" ? "一级卓越高效机房" : eerGradeLevel === "good" ? "二级高效机房" : "三级合格机房"));
+
+      const units = drafted.map((u) => {
+        const inOpt = optIds.has(u.d.id);
+        let recAction = "轮换热备待命";
+        if (u.faulted) recAction = `故障锁死隔离 (${u.alarmCode}) · 待检修复位`;
+        else if (inOpt && u.running) recAction = `保持在运 · 甜点目标 ${optPlr}%`;
+        else if (inOpt) recAction = shouldSwitch ? `建议加载并网 (目标 ${optPlr}%)` : "第一顺位热备 (死区待命)";
+        else if (u.running) recAction = shouldSwitch ? "建议平滑卸载停机" : "在运保持 (死区缓冲)";
+
+        return {
+          deviceId: u.d.id,
+          deviceName: u.d.label || u.d.name,
+          modelName: isSxPlant ? (/磁悬浮/.test(u.d.label || "") ? "磁悬浮变频离心冷机" : "水冷变频螺杆冷机") : "开利 30RQ 风冷涡旋热泵",
+          sequenceRank: u.faulted ? 99 : (rankById.get(u.d.id) || 50),
+          ratedCapacityKw: u.ratedKw,
+          nominalCop: u.nominalCop,
+          sweetSpotRange: u.sweetSpotRange,
+          currentlyRunning: u.running,
+          faulted: u.faulted,
+          faultCode: u.alarmCode,
+          statusBadge: u.faulted ? `故障剔除 (${u.alarmCode})` : (u.running ? "在运供能" : "热备待命"),
+          currentPlrPct: u.plr,
+          currentCop: u.cop,
+          currentElecKw: u.elecKw,
+          supplyTempC: Number(u.kv.water_out_temp ?? u.kv.outlet_water_temp_c ?? (heatingMode ? 44.6 : 7.2)),
+          returnTempC: Number(u.kv.water_in_temp ?? u.kv.inlet_water_temp_c ?? (heatingMode ? 40.1 : 11.8)),
+          setpointC: Number(u.kv.sys_setpoint ?? (heatingMode ? 45.0 : 7.0)),
+          runHours: u.runHours,
+          remoteReady: Boolean(u.kv.remote_mode === 1 || u.kv.remote_mode === true),
+          recommendedInOptimal: inOpt,
+          recommendedPlrPct: inOpt ? optPlr : 0,
+          recommendedCop: inOpt ? (isSxPlant ? 8.1 : 3.66) : u.nominalCop,
+          recommendedAction: recAction,
+        };
+      });
+
+      const minFlow = isSxPlant ? 95 : 18;
+      const interlockSteps = [
+        { stepNo: 1, timeOffset: "T+0s", title: "电动蝶阀开启与阀位反馈核验", detail: "开启目标主机水路电动隔离蝶阀，等待 valve_open_pct ≥ 95%（45s 超时中止）。", guardCondition: "valve_open_pct >= 95%" },
+        { stepNo: 2, timeOffset: "T+30s", title: "关联循环水泵与冷却塔变频软启", detail: "蝶阀到位后以 30Hz 最低保护频率软启动一次循环水泵建压排气。", guardCondition: "pump_freq >= 30.0 Hz" },
+        { stepNo: 3, timeOffset: "T+60s", title: "靶式水流开关与最小安全流量联锁", detail: `核验水流压差闭合且软表流量 ≥ ${minFlow} m³/h，严防无水启机冻管。`, guardCondition: `soft_flow_m3h >= ${minFlow} m³/h` },
+        { stepNo: 4, timeOffset: "T+90s", title: "新投主机防喘振低负荷暖机并网", detail: "解锁启动待投主机，限制初始负荷率在防喘振下限 20% 暖机 120s。", guardCondition: "plr_pct = 20% (hold 120s)" },
+        { stepNo: 5, timeOffset: "T+210s", title: "多机斜率平滑转移与高效甜点收敛", detail: "按 ≤ 5%/min 斜率平滑转移负荷，使在运机组群收敛至高 COP 甜点带。", guardCondition: "ramp_rate <= 5%/min" },
+        { stepNo: 6, timeOffset: "T+330s", title: "待停主机卸载停机与水泵延时带热", detail: "待停主机停压缩机后，保持循环水泵与蝶阀延时运行 180s 带走残余冷热量。", guardCondition: "pump_delay_off = 180s" },
+        { stepNo: 7, timeOffset: "T+510s", title: "停机支路关阀阻断旁通混水与冷却锁", detail: "关闭停机支路电动蝶阀阻断短路混水，写入 15min 压缩机防短周期保护锁。", guardCondition: "bypass_valve = 0% & hold_lock = 15min" },
+      ];
+
+      return jsonResponse({
+        generatedAt: Date.now(),
+        hasPlant: hostDevs.length > 0,
+        plants: [{
+          siteId: reqSiteId || dashKey,
+          siteName: isSxPlant ? "10号楼地下冷热源机房" : "天骄风冷热泵能源站",
+          customerName: isSxPlant ? "山西省第五人民医院" : "天骄科技园",
+          heatingMode,
+          hostCount: hostDevs.length,
+          runningCount,
+          faultCount,
+        }],
+        activePlant: {
+          siteId: reqSiteId || dashKey,
+          siteName: isSxPlant ? "10号楼地下冷热源机房" : "天骄风冷热泵能源站",
+          customerName: isSxPlant ? "山西省第五人民医院" : "天骄科技园",
+          heatingMode,
+          modeLabel: heatingMode ? "冬季制热序列群控" : "夏季制冷序列群控",
+          outdoorTempC,
+          outdoorRhPct,
+          wetBulbTempC,
+          effectiveThermalLoadKw: effThermalKw,
+          softThermalLoadKw: effThermalKw,
+          physicalThermalLoadKw: null,
+          loadSourceMode: runningCount > 0 ? "SOFT_METER_ACTIVE" : "SOFT_STANDBY_ESTIMATE",
+          loadSourceLabel: runningCount > 0 ? "数字孪生机理软表实时推算" : "待接网关/热备基准预演",
+          softMeterDeviationPct: 0,
+          hostElecTotalKw: Math.round(hostElecTotalKw * 100) / 100,
+          auxPumpTowerElecKw: auxKw,
+          plantTotalElecKw: plantElec,
+          plantEer,
+          eerGradeLevel,
+          eerGradeLabel,
+          eerGradeAdvice: runningCount > 0 ? "按 GB 50189 实时核算主机与输配水泵综合能效比" : "待网关接入实测功率后实时评定 GB 50189 等级",
+          supplyWaterTempC: heatingMode ? 44.6 : 7.2,
+          returnWaterTempC: heatingMode ? 40.1 : 11.8,
+          waterDeltaTC: heatingMode ? 4.5 : 4.6,
+          softFlowM3h: Math.round((effThermalKw / (1.163 * 4.5)) * 10) / 10,
+          lowDeltaTSyndrome: false,
+          hydraulicHealthNote: "一次侧供回水温差 4.5℃，水力输配处于经济区间",
+          currentRunningCount: runningCount,
+          currentAvgPlrPct: runningCount > 0 ? Math.round((effThermalKw / (runningCount * (healthy[0]?.ratedKw || 130))) * 1000) / 10 : 0,
+          optimalRunningCount: optCount,
+          optimalAvgPlrPct: optPlr,
+          optimalExpectedElecKw: optElec,
+          optimalExpectedEer: optCopVal,
+          climateCompensatedSetpointC: heatingMode ? 44.0 : 7.8,
+          condenserTargetTempC: 28.9,
+          decision: {
+            actionCode: shouldSwitch ? (optCount > runningCount ? "STAGE_UP" : "STAGE_DOWN") : "HOLD_OPTIMAL",
+            actionLabel: runningCount === 0 ? `推荐投运 ${optCount} 台` : (shouldSwitch ? `序列调优 (${runningCount}→${optCount}台)` : "甜点稳态保持"),
+            shouldSwitchNow: shouldSwitch,
+            reason: faultCount > 0
+              ? `已自动剔除 ${faultCount} 台故障机组，推荐 ${optCount} 台健康机组运行于 ${optPlr}% 甜点带`
+              : `推荐 ${optCount} 台机组协同运行于 ${optPlr}% 高 COP 甜点带`,
+            instantPowerSavingKw: savingKw,
+            estMonthlySavingYuan: Math.round(savingKw * 14 * 30 * 0.72),
+          },
+          units,
+          interlockSteps,
+        },
+      });
+    }
+
     if (p === "/api/energy/control/tuning-specs" && method === "GET") {
       const remote = await tryGuardJson(p);
       if (remote && Array.isArray(remote.specs) && remote.specs.length > 0) {
@@ -2835,7 +3373,13 @@
           issuedAtMs: Date.now(),
         });
       }
-      if (kv && (Number(kv.sys_fault_level || 0) >= 2 || kv.alarm_lock === true || kv.runtime_status === "fault")) {
+      const isAlarmLocked =
+        kv &&
+        (kv.alarm_lock === true ||
+          kv.alarm_lock === 1 ||
+          kv.alarm_lock === "1" ||
+          String(kv.alarm_lock || "").toLowerCase() === "true");
+      if (kv && (Number(kv.sys_fault_level || 0) >= 2 || isAlarmLocked || kv.runtime_status === "fault")) {
         return jsonResponse({
           ok: false,
           commandId: cmdId,
@@ -2847,7 +3391,7 @@
           targetValue,
           receiptState: "rejected",
           blockedCode: "fault_interlock",
-          blockedReason: "设备存在重故障联锁（sys_fault_level>=2），已阻断远程参数微调",
+          blockedReason: "设备重故障联锁，已阻断调参",
           issuedAtMs: Date.now(),
         });
       }
@@ -2904,7 +3448,7 @@
           targetValue,
           receiptState: "unverifiable",
           blockedCode: "remote_disabled",
-          blockedReason: "设备尚未接通远程允许位（remote_mode），已拦截直接下发；可在确认栏归档为受控调优单",
+          blockedReason: "未开启远程控制权限，已拦截",
           issuedAtMs: Date.now(),
         });
       }
@@ -2981,7 +3525,7 @@
           deviceId: devId,
           targetState,
           receiptState: "unverifiable",
-          blockedReason: "设备尚未接通网关遥测或未开放远程允许位（remote_mode），当前处于仅监测模式，已阻断盲发",
+          blockedReason: "仅监测模式，无法远程启停",
           issuedAtMs: Date.now(),
         });
       }
@@ -2992,7 +3536,7 @@
           deviceId: devId,
           targetState,
           receiptState: "rejected",
-          blockedReason: "设备处于就地手动位（remote_mode=0），禁止远程启停",
+          blockedReason: "设备为就地手动，禁止远程启停",
           issuedAtMs: Date.now(),
         });
       }
@@ -3200,8 +3744,12 @@
 
       const hmiMap = loadJsonLS("3dvisual.hmiScreens.v1", {});
       const TIANJIAO_2D_ID = "hmi-tianjiao-heatpump-2d";
+      const TIANJIAO_REAL_SITE_UUID = "ea4dfa00-ef35-11f1-ab10-4ba0b32640cd";
+      const TIANJIAO_REAL_GROUP_UUID = "f0cedcf0-ef35-11f1-ab10-4ba0b32640cd";
       if (!deletedSet.has(TIANJIAO_2D_ID)) {
         const effTjCid = resolveEffectiveCustomerId("customer-001");
+        const resolvedTjSiteId =
+          resolveGuardSiteIdForScope(seed, "asset-park-001", effTjCid) || TIANJIAO_REAL_SITE_UUID;
         if (!hmiMap[TIANJIAO_2D_ID]) {
           try {
             const [pRes, bRes] = await Promise.all([
@@ -3216,13 +3764,15 @@
               const liveTjDevs = liveCache.customerDevices[effTjCid] || [];
               if (liveTjDevs.length > 0 && tjBindDoc?.entityAliases) {
                 for (let uIdx = 1; uIdx <= 9; uIdx++) {
-                  const aid = `alias_tj_hp_${uIdx}`;
+                  const aid = `alias_tj_hp_${String(uIdx).padStart(2, "0")}`;
+                  const legacyAid = `alias_tj_hp_${uIdx}`;
+                  const targetAliasKey = tjBindDoc.entityAliases[aid] ? aid : legacyAid;
                   const hit = liveTjDevs.find((dv) => {
                     const nm = `${dv.label || ""} ${dv.name || ""}`;
                     return new RegExp(`(^|\\D)0?${uIdx}(#|号|台|\\b)`).test(nm) && /热泵|模块|30R|机组|chiller/i.test(nm);
                   }) || liveTjDevs[uIdx - 1];
-                  if (hit?.id && tjBindDoc.entityAliases[aid]) {
-                    tjBindDoc.entityAliases[aid].filter = {
+                  if (hit?.id && tjBindDoc.entityAliases[targetAliasKey]) {
+                    tjBindDoc.entityAliases[targetAliasKey].filter = {
                       type: "singleEntity",
                       resolveMultiple: false,
                       singleEntity: { entityType: "DEVICE", id: hit.id },
@@ -3237,9 +3787,9 @@
                 updatedTs: Date.now(),
                 canvas: { width: 1920, height: 1080 },
                 binding: {
-                  siteId: "asset-park-001",
+                  siteId: resolvedTjSiteId,
                   siteName: "天骄科技园",
-                  groupId: "asset-hvac-001",
+                  groupId: TIANJIAO_REAL_GROUP_UUID,
                   groupName: "风冷热泵冷热机柜组",
                   viewType: "space",
                 },
@@ -3249,9 +3799,24 @@
               saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
             }
           } catch (_) {}
-        } else if (hmiMap[TIANJIAO_2D_ID].customerId !== effTjCid) {
-          hmiMap[TIANJIAO_2D_ID].customerId = effTjCid;
-          saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
+        } else {
+          let dirty = false;
+          if (hmiMap[TIANJIAO_2D_ID].customerId !== effTjCid) {
+            hmiMap[TIANJIAO_2D_ID].customerId = effTjCid;
+            dirty = true;
+          }
+          const curBind = hmiMap[TIANJIAO_2D_ID].binding;
+          if (!curBind || !UUID_STRICT_RE.test(curBind.siteId || "") || (curBind.groupId && !UUID_STRICT_RE.test(curBind.groupId))) {
+            hmiMap[TIANJIAO_2D_ID].binding = {
+              siteId: resolvedTjSiteId,
+              siteName: "天骄科技园",
+              groupId: TIANJIAO_REAL_GROUP_UUID,
+              groupName: "风冷热泵冷热机柜组",
+              viewType: "space",
+            };
+            dirty = true;
+          }
+          if (dirty) saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
         }
       }
       const SX5H_2D_ID = "hmi-sx5h-basement-2d";
@@ -3365,8 +3930,11 @@
           layerOrder: [],
         };
         const rawProj = body.hmiProject && typeof body.hmiProject === "object" ? body.hmiProject : starter2dProject;
-        const canvasDim = rawProj.canvas && Number(rawProj.canvas.width) > 0
-          ? { width: Number(rawProj.canvas.width), height: Number(rawProj.canvas.height || 1080) }
+        const rawCanvasSrc = (rawProj.canvasSize && Number(rawProj.canvasSize.width) > 0)
+          ? rawProj.canvasSize
+          : (rawProj.canvas && Number(rawProj.canvas.width) > 0 ? rawProj.canvas : null);
+        const canvasDim = rawCanvasSrc
+          ? { width: Number(rawCanvasSrc.width), height: Number(rawCanvasSrc.height || 1080) }
           : { width: 1920, height: 1080 };
         const bindingMeta = {
           siteId: body.siteId || "",
@@ -3376,7 +3944,7 @@
           viewType: body.viewType || body.groupKind || "area",
         };
 
-        // 严格按所选「场站 + 分组类型 + 具体分组」生成初始实体别名池
+        // 严格按所选「场站 + 分组类型 + 具体分组」生成初始实体别名池 + 2d-ngx 导入设备自动绑定
         const scoped2dDevs = await resolveScopedDevicesForScope(seed, {
           customerId: effCid,
           siteId: bindingMeta.siteId,
@@ -3384,24 +3952,113 @@
           rootAssetId: bindingMeta.groupId || bindingMeta.siteId,
         });
         const autoAliases = {};
+        const devIdToAliasId = new Map();
         scoped2dDevs.forEach((dv, idx) => {
           if (!dv || !dv.id) return;
-          const aid = `alias_${idx + 1}`;
+          const aid = `alias_${String(dv.id).slice(0, 8)}_${idx + 1}`;
+          const lbl = dv.displayName || dv.label || dv.name || `${idx + 1}# 设备`;
           autoAliases[aid] = {
             id: aid,
-            alias: dv.displayName || dv.label || dv.name || `${idx + 1}# 设备`,
+            alias: lbl,
             filter: {
               type: "singleEntity",
               resolveMultiple: false,
               singleEntity: { entityType: "DEVICE", id: dv.id },
             },
           };
+          devIdToAliasId.set(String(dv.id), { aliasId: aid, label: lbl, type: dv.type || "" });
         });
+
+        const autoSymbols = {};
+        const normTxt = (s) => String(s || "").toLowerCase().replace(/[\s·•\-_（）()【】[\]]+/g, "").trim();
+        const extractIdx = (s) => {
+          const str = String(s || "");
+          const m = str.match(/(\d+)\s*[#＃号台]/) || str.match(/[#＃]\s*(\d+)/) || str.match(/(?:^|[^\d])([1-9])(?=130\s*模块)/) || str.match(/(?:chiller|ch|hp|pump|unit|机组|主机|热泵|冷机|模块机|水泵|循环泵|锅炉)[-_:\s]*0*([1-9]\d?)(?:$|[^\d])/i);
+          return m && m[1] ? Number(m[1]) : null;
+        };
+        const classifyCat = (s, tp = "") => {
+          const sig = `${s || ""} ${tp || ""}`.toLowerCase();
+          if (/热泵|模块机|冷水|冷机|磁悬浮|离心机|离心冷|螺杆|锅炉|chiller|heat[_\s-]?pump|boiler|30rq|30rb/.test(sig)) return "chiller_hp";
+          if (/泵|离心泵|循环泵|pump|inv/.test(sig)) return "pump";
+          if (/电表|进线|电能|热量表|冷量表|meter/.test(sig)) return "meter";
+          if (/气象|环境|温湿度|env|weather/.test(sig)) return "weather";
+          if (/plc|群控|控制柜|网关|gateway/.test(sig)) return "plc_gw";
+          return "other";
+        };
+        const classifySub = (s, tp = "") => {
+          const sig = `${s || ""} ${tp || ""}`.toLowerCase();
+          if (/锅炉|boiler/.test(sig)) return "boiler";
+          if (/磁悬浮|离心机|离心冷|magnetic|centrifugal/.test(sig)) return "mag_chiller";
+          if (/热泵|模块机|heat[_\s-]?pump|30rq/.test(sig)) return "heat_pump";
+          if (/螺杆|冷水|冷机|chiller|30rb/.test(sig)) return "chiller";
+          return "";
+        };
+        const matchScopedDevByName = (rawName) => {
+          const wn = normTxt(rawName);
+          if (!wn) return null;
+          const exact = scoped2dDevs.find((dv) => dv && (normTxt(dv.displayName || dv.label || "") === wn || normTxt(dv.name || "") === wn));
+          if (exact) return exact;
+          const containsHits = scoped2dDevs.filter((dv) => {
+            const dl = normTxt(dv?.displayName || dv?.label || dv?.name || "");
+            return dl.length >= 3 && wn.length >= 3 && (dl.includes(wn) || wn.includes(dl));
+          });
+          if (containsHits.length === 1) return containsHits[0];
+          const idx = extractIdx(rawName);
+          const cat = classifyCat(rawName);
+          const sub = classifySub(rawName);
+          if (cat !== "other" && idx !== null) {
+            const byIdx = scoped2dDevs.filter((dv) => dv && classifyCat(`${dv.displayName || dv.label || ""} ${dv.name || ""}`, dv.type) === cat && extractIdx(`${dv.displayName || dv.label || ""} ${dv.name || ""}`) === idx);
+            if (byIdx.length === 1) return byIdx[0];
+            if (byIdx.length > 1 && sub) {
+              const bySub = byIdx.filter((dv) => classifySub(`${dv.displayName || dv.label || ""} ${dv.name || ""}`, dv.type) === sub);
+              if (bySub.length === 1) return bySub[0];
+            }
+          }
+          if (cat !== "other" && idx === null) {
+            const byCat = scoped2dDevs.filter((dv) => dv && classifyCat(`${dv.displayName || dv.label || ""} ${dv.name || ""}`, dv.type) === cat);
+            if (byCat.length === 1) return byCat[0];
+            if (byCat.length > 1 && sub) {
+              const bySubOnly = byCat.filter((dv) => classifySub(`${dv.displayName || dv.label || ""} ${dv.name || ""}`, dv.type) === sub);
+              if (bySubOnly.length === 1) return bySubOnly[0];
+            }
+          }
+          return null;
+        };
+        const wireDevices = Array.isArray(rawProj.devices) ? rawProj.devices : [];
+        wireDevices.forEach((wd) => {
+          if (!wd || typeof wd !== "object" || wd.ui || !wd.id || !wd.name) return;
+          const matchedDv = matchScopedDevByName(wd.name);
+          const hit = matchedDv?.id ? (devIdToAliasId.get(String(matchedDv.id)) || null) : null;
+          if (hit) {
+            const cat = classifyCat(`${wd.name || ""} ${hit.label}`, hit.type);
+            const defKey = cat === "chiller_hp"
+              ? [{ name: "outlet_water_temp_c", label: "出水", type: "timeseries", units: "℃", decimals: 1, entityAliasId: hit.aliasId }]
+              : cat === "pump"
+                ? [{ name: "pump_freq", label: "频率", type: "timeseries", units: "赫兹", decimals: 1, entityAliasId: hit.aliasId }]
+                : cat === "meter"
+                  ? [{ name: "active_power_kw", label: "功率", type: "timeseries", units: "千瓦", decimals: 1, entityAliasId: hit.aliasId }]
+                  : cat === "weather"
+                    ? [{ name: "ambient_temp_c", label: "室温", type: "timeseries", units: "℃", decimals: 1, entityAliasId: hit.aliasId }]
+                    : [];
+            autoSymbols[wd.id] = {
+              targetDevice: { type: "entity", entityAliasId: hit.aliasId, label: hit.label },
+              dataKeys: defKey,
+              behavior: {
+                runningState: { action: "GET_TIME_SERIES", getTimeSeries: { key: "running" } },
+                warningState: { action: "GET_TIME_SERIES", getTimeSeries: { key: "alarm_active" }, operator: "gte", compareValue: 1 },
+              },
+              styleConfig: { displayMode: cat === "chiller_hp" ? "hud_card" : "value_badge" },
+              interactions: { onClick: { type: "OPEN_DEVICE_DRAWER" } },
+            };
+          }
+        });
+
         const bindingDoc = body.bindingDocument && typeof body.bindingDocument === "object"
           ? body.bindingDocument
-          : { schemaVersion: "tb-scada/1.0", entityAliases: autoAliases, symbolBindings: {} };
+          : { schemaVersion: "tb-scada/1.0", entityAliases: autoAliases, symbolBindings: autoSymbols };
 
-        // 若已连通真实 guard-server，同步创建 hmi_project 资产并写入 SERVER_SCOPE 属性
+        // 若已连通真实 guard-server，同步创建归属到该客户的 hmi_project 资产并等待 SERVER_SCOPE 属性落库
+        const isValidCustUuid = typeof effCid === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(effCid) && !effCid.startsWith("13814000-");
         if (liveCache.ready) {
           const createdAsset = await tryGuardJson("/api/asset", {
             method: "POST",
@@ -3410,6 +4067,7 @@
               name: `${title}__${Date.now().toString(36)}`,
               type: "hmi_project",
               label: title,
+              ...(isValidCustUuid ? { customerId: { entityType: "CUSTOMER", id: effCid } } : {}),
               additionalInfo: {
                 customerId: effCid,
                 canvas: canvasDim,
@@ -3420,12 +4078,12 @@
           });
           if (createdAsset?.id?.id) {
             newId = createdAsset.id.id;
-            void tryGuardJson(`/api/plugins/telemetry/ASSET/${encodeURIComponent(newId)}/attributes/SERVER_SCOPE`, {
+            await tryGuardJson(`/api/plugins/telemetry/ASSET/${encodeURIComponent(newId)}/attributes/SERVER_SCOPE`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                hmiProject: JSON.stringify(rawProj),
-                hmiBindings: JSON.stringify(bindingDoc),
+                hmiProject: rawProj,
+                hmiBindings: bindingDoc,
               }),
             });
           }
@@ -3740,7 +4398,7 @@
       }
       return jsonResponse({
         ok: true,
-        summary: `已完成母本无损升版同步（合并卡片 ${addedW} 项、微件 ${addedL2} 项，保留全部 Guard 平台设备绑定与碰撞盒）`,
+        summary: `同步完成，已保留全部设备绑定`,
       });
     }
 
@@ -3762,21 +4420,60 @@
             : "tianjiao";
 
       if (method === "GET") {
-        // Also merge any remote scene-bindings saved on guard-server!
+        // Hydrate cloud-persisted ngxObjectBindings & ngxEntityAliases or remote scene-bindings
         if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(did)) {
-          const remoteSb = await tryGuardJson(`/api/energy/topologies/${encodeURIComponent(did)}/scene-bindings`);
-          const sbItems = Array.isArray(remoteSb?.bindings) ? remoteSb.bindings : Array.isArray(remoteSb) ? remoteSb : [];
-          if (sbItems.length > 0 && (!cfg.objectBindings || cfg.objectBindings.length === 0)) {
-            cfg.objectBindings = sbItems.map((b, idx) => ({
-              nodeName: b.sceneEntityId || b.nodeName || String(idx + 1),
-              label: b.deviceName || b.label || `${idx + 1}# 设备`,
-              action: "role_drawer",
-              hmiRole: "heat_pump_units",
-              hmiIndex: idx,
-              entityType: "DEVICE",
-              entityId: b.deviceId || b.entityId,
-              hex: "#38bdf8",
-            }));
+          const attrRows = await tryGuardJson(
+            `/api/plugins/telemetry/ASSET/${encodeURIComponent(did)}/values/attributes/SERVER_SCOPE?keys=ngxObjectBindings,ngxEntityAliases`,
+          );
+          let hasCloudObjBindings = false;
+          if (Array.isArray(attrRows)) {
+            const obHit = attrRows.find((r) => r && r.key === "ngxObjectBindings");
+            const alHit = attrRows.find((r) => r && r.key === "ngxEntityAliases");
+            let parsedOb = obHit?.value;
+            if (typeof parsedOb === "string") { try { parsedOb = JSON.parse(parsedOb); } catch (_) { parsedOb = null; } }
+            let parsedAl = alHit?.value;
+            if (typeof parsedAl === "string") { try { parsedAl = JSON.parse(parsedAl); } catch (_) { parsedAl = null; } }
+            if (Array.isArray(parsedOb) && parsedOb.length > 0) {
+              cfg.objectBindings = parsedOb;
+              hasCloudObjBindings = true;
+            }
+            if (parsedAl && typeof parsedAl === "object" && Object.keys(parsedAl).length > 0) {
+              cfg.entityAliases = parsedAl;
+            }
+          }
+          if (!hasCloudObjBindings) {
+            const remoteSb = await tryGuardJson(`/api/energy/topologies/${encodeURIComponent(did)}/scene-bindings`);
+            const sbItems = Array.isArray(remoteSb?.bindings) ? remoteSb.bindings : Array.isArray(remoteSb) ? remoteSb : [];
+            if (sbItems.length > 0 && (!cfg.objectBindings || cfg.objectBindings.length === 0)) {
+              cfg.objectBindings = sbItems.map((b, idx) => {
+                const devId = b.deviceId || b.entityId;
+                const hitAlias = Object.values(cfg.entityAliases || {}).find(
+                  (a) => a?.filter?.type === "singleEntity" && a?.filter?.singleEntity?.id === devId,
+                );
+                const mappedDks = Array.isArray(b.telemetryMappings) && b.telemetryMappings.length > 0 && b.telemetryMappings.length <= 4
+                  ? b.telemetryMappings.map((tm) => ({
+                      name: tm.telemetryKey || tm.field,
+                      label: tm.label || tm.field || "数值",
+                      units: tm.unit || "",
+                      decimals: 1,
+                      ...(hitAlias ? { entityAliasId: hitAlias.id } : {}),
+                    }))
+                  : [{ name: "water_out_temp", label: "出水", units: "℃", decimals: 1, ...(hitAlias ? { entityAliasId: hitAlias.id } : {}) }];
+                return {
+                  nodeName: b.sceneEntityId || b.nodeName || String(idx + 1),
+                  label: b.deviceName || b.label || `${idx + 1}# 设备`,
+                  action: "role_drawer",
+                  sourceMode: hitAlias ? "alias" : "device",
+                  ...(hitAlias ? { entityAliasId: hitAlias.id } : {}),
+                  hmiRole: "heat_pump_units",
+                  hmiIndex: idx,
+                  entityType: "DEVICE",
+                  entityId: devId,
+                  hex: "#38bdf8",
+                  dataKeys: mappedDks,
+                };
+              });
+            }
           }
         }
         const peers3d = Object.values(seed.dashboards)
@@ -3791,7 +4488,7 @@
           topologyId: did,
           readonly: Boolean(row.readonly),
           revision: row.revision || 1,
-          modelUrl: sc0.modelUrl || "/models/tianjiao.glb",
+          modelUrl: assetUrl(sc0.modelUrl || "/models/tianjiao.glb"),
           entityAliases: cfg.entityAliases || {},
           bindings: cfg.objectBindings || [],
           availableTargets: peers,
@@ -3817,26 +4514,70 @@
         }
         row.revision = Number(row.revision || 1) + 1;
         persistDashRow(seed, did);
+        if (liveCache.remote3dBindingsCache) {
+          liveCache.remote3dBindingsCache[did] = {
+            ts: Date.now(),
+            bindings: cfg.objectBindings,
+            aliases: cfg.entityAliases || {},
+          };
+        }
 
-        // Sync ThingsBoard-aligned scene-bindings & scene-jumps directly to guard-server!
+        // Sync full 3D objectBindings + entityAliases + scene-bindings directly to guard-server!
         if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(did)) {
+          await tryGuardJson(
+            `/api/plugins/telemetry/ASSET/${encodeURIComponent(did)}/attributes/SERVER_SCOPE`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                ngxObjectBindings: cfg.objectBindings,
+                ngxEntityAliases: cfg.entityAliases || {},
+              }),
+            },
+          );
+
+          const resolveAliasDevId = (aid) => {
+            const al = aid ? cfg.entityAliases?.[aid] : null;
+            if (al?.filter?.type === "singleEntity" && al.filter.singleEntity?.entityType !== "ASSET") {
+              return al.filter.singleEntity.id || null;
+            }
+            return null;
+          };
+
           const tbSceneBindings = cfg.objectBindings
-            .filter((b) => b.action === "role_drawer" && (b.entityId || ctx?.roles?.[b.hmiRole]?.[b.hmiIndex || 0]?.id))
             .map((b) => {
-              const resolvedDev = b.entityId
-                ? ctx?.devices?.[b.entityId] || { id: b.entityId, label: b.label }
-                : ctx?.roles?.[b.hmiRole]?.[b.hmiIndex || 0];
+              const slotAid = Array.isArray(b?.dataKeys) ? b.dataKeys[0]?.entityAliasId : null;
+              const candDevId =
+                (b?.entityType !== "ASSET" ? b?.entityId : null) ||
+                resolveAliasDevId(b?.entityAliasId) ||
+                resolveAliasDevId(slotAid) ||
+                ctx?.roles?.[b?.hmiRole]?.[b?.hmiIndex || 0]?.id ||
+                null;
+              if (!candDevId || !UUID_STRICT_RE.test(candDevId)) return null;
+              const resolvedDev = ctx?.devices?.[candDevId] || { id: candDevId, label: b.label };
+              const telemetryMappings = Array.isArray(b.dataKeys)
+                ? b.dataKeys
+                    .filter((dk) => dk && dk.name)
+                    .map((dk) => ({
+                      field: dk.label || dk.name,
+                      telemetryKey: dk.name,
+                      label: dk.label || dk.name,
+                      ...(dk.units ? { unit: dk.units } : {}),
+                      displayType: "number",
+                    }))
+                : [];
               return {
                 sceneEntityId: b.nodeName,
-                deviceId: resolvedDev?.id,
+                deviceId: candDevId,
                 deviceName: resolvedDev?.label || b.label,
                 entityType: "DEVICE",
+                ...(telemetryMappings.length > 0 ? { telemetryMappings } : {}),
               };
             })
-            .filter((x) => x.deviceId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(x.deviceId));
+            .filter(Boolean);
 
           if (tbSceneBindings.length > 0) {
-            void tryGuardJson(`/api/energy/topologies/${encodeURIComponent(did)}/scene-bindings`, {
+            await tryGuardJson(`/api/energy/topologies/${encodeURIComponent(did)}/scene-bindings`, {
               method: "PUT",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ bindings: tbSceneBindings }),
@@ -3927,10 +4668,10 @@
     if (p === "/api/energy/scene-catalog" && method === "GET") {
       const customCat = loadJsonLS("3dvisual.customSceneCatalog.v1", []);
       return jsonResponse([
-        { id: "scene-sx5h-campus", name: "山西省第五人民医院 · 全院区实景 (20栋建筑+高架+双湖)", modelType: "glb", modelUrl: "/models/sx5h_real_campus.glb", builtin: true },
-        { id: "scene-sx5h-basement-plant", name: "山西省第五人民医院 · 10号楼地下冷热源机房 (32设备+112管线)", modelType: "glb", modelUrl: "/models/sx5h_basement_plant.glb", builtin: true },
-        { id: "scene-chiller-unit", name: "天骄科技园 · 开利 30RQ 风冷热泵机群 (9机组+双水泵+红蓝母管)", modelType: "glb", modelUrl: "/models/tianjiao.glb", builtin: true },
-        { id: "scene-campus-overview", name: "园区冷热源通用建筑群总览 (shanxi_5th_hospital.glb)", modelType: "glb", modelUrl: "/models/shanxi_5th_hospital.glb", builtin: true },
+        { id: "scene-sx5h-campus", name: "山西省第五人民医院 · 全院区实景 (20栋建筑+高架+双湖)", modelType: "glb", modelUrl: assetUrl("/models/sx5h_real_campus.glb"), builtin: true },
+        { id: "scene-sx5h-basement-plant", name: "山西省第五人民医院 · 10号楼地下冷热源机房 (32设备+112管线)", modelType: "glb", modelUrl: assetUrl("/models/sx5h_basement_plant.glb"), builtin: true },
+        { id: "scene-chiller-unit", name: "天骄科技园 · 开利 30RQ 风冷热泵机群 (9机组+双水泵+红蓝母管)", modelType: "glb", modelUrl: assetUrl("/models/tianjiao.glb"), builtin: true },
+        { id: "scene-campus-overview", name: "园区冷热源通用建筑群总览 (shanxi_5th_hospital.glb)", modelType: "glb", modelUrl: assetUrl("/models/shanxi_5th_hospital.glb"), builtin: true },
         ...customCat,
       ]);
     }
@@ -3938,7 +4679,7 @@
       const fd = init?.body instanceof FormData ? init.body : null;
       const f = fd?.get("file");
       const fname = f?.name || `custom-${Date.now()}.glb`;
-      const blobUrl = f instanceof Blob ? URL.createObjectURL(f) : "/models/tianjiao.glb";
+      const blobUrl = f instanceof Blob ? URL.createObjectURL(f) : assetUrl("/models/tianjiao.glb");
       const item = {
         id: `scene-custom-${Date.now().toString(36)}`,
         name: `上传模型 · ${fname}`,
@@ -4027,7 +4768,7 @@
           }
         } catch (_) {}
       }
-      return jsonResponse({ ok: true, provider, model, baseUrl, latencyMs: Math.round(performance.now() - t0), message: "内置场景 Skills 共创引擎就绪（配置有效 API Key 后自动升级为外部大模型实时推理）" });
+      return jsonResponse({ ok: true, provider, model, baseUrl, latencyMs: Math.round(performance.now() - t0), message: "内置引擎就绪" });
     }
 
     // 10. Reusable 22-Widget Library + Dual-Track AI Studio (L1 JSON Patch + L2 Sandbox Code + Revisions/Rollback + Chat)
@@ -4498,7 +5239,7 @@
             const guardCnt = (ctx?.guardPlatformDevices || []).length;
             const mergedRules = mergeLearnedRuleParams(learned);
             const afTxt = mergedRules.antifreezeMarginMinK ? `${mergedRules.antifreezeMarginMinK}K（实例演进阈值）` : "5.0K";
-            replyText = `当前场景已绑定 **${hpCnt} 台主冷热源设备**${guardCnt ? `（已实连 Guard 平台 ${guardCnt} 台现场设备实体）` : ""}，水侧换热温差包络（2.8~8.0°C）、板换压降（40~85kPa）及乙二醇防冻裕度底线（${afTxt}）均处于实时监测中。如需新增专项卡片，可直接点击下方快捷指令或打开左上角「微件库」一键安装。`;
+            replyText = `当前场景已绑定 **${hpCnt} 台主冷热源设备**${guardCnt ? `，已接入 ${guardCnt} 台设备` : ""}，水侧换热温差包络（2.8~8.0°C）、板换压降（40~85kPa）及乙二醇防冻裕度底线（${afTxt}）均处于实时监测中。如需新增专项卡片，可直接点击下方快捷指令或打开左上角「微件库」一键安装。`;
           }
         }
       }
@@ -4568,16 +5309,34 @@
       });
     }
 
-    // 12. Alarms (strictly scoped by topologyId or siteId+groupId), Manual §18 Fault Simulation & Guard RPC
-    if (p === "/api/alarms" && method === "GET") {
+    // 12. Alarms (unified on /api/energy/alarm-events, strictly scoped by topologyId or siteId+groupId)
+    if ((p === "/api/energy/alarm-events" || p === "/api/alarms") && method === "GET") {
       await ensureLivePlatformTopologySynced(seed);
-      const limit = Math.max(1, Math.min(50, Number(u.searchParams.get("limit") || 12)));
+      const limit = Math.max(1, Math.min(50, Number(u.searchParams.get("limit") || u.searchParams.get("pageSize") || 12)));
       const topologyId = (u.searchParams.get("topologyId") || "").trim();
       const siteIdParam = (u.searchParams.get("siteId") || "").trim();
       const groupIdParam = (u.searchParams.get("groupId") || "").trim();
       const viewTypeParam = (u.searchParams.get("viewType") || "space").trim();
 
-      const realAlarms = await tryGuardJson("/api/alarms?pageSize=20&page=0");
+      const resolvedGuardSite = siteIdParam
+        ? resolveGuardSiteIdForScope(seed, siteIdParam, null)
+        : topologyId && seed.dashboards?.[canonicalDashId(topologyId)]?.configuration?.scope?.siteId
+          ? resolveGuardSiteIdForScope(
+              seed,
+              seed.dashboards[canonicalDashId(topologyId)].configuration.scope.siteId,
+              seed.dashboards[canonicalDashId(topologyId)].customer_id,
+            )
+          : null;
+      const alarmQs = new URLSearchParams({
+        tab: "all",
+        statusList: "ACTIVE",
+        pageSize: String(Math.max(20, limit)),
+        page: "0",
+      });
+      if (resolvedGuardSite && UUID_STRICT_RE.test(resolvedGuardSite)) {
+        alarmQs.set("siteId", resolvedGuardSite);
+      }
+      const realAlarms = await tryGuardJson(`/api/energy/alarm-events?${alarmQs.toString()}`);
       const simAlarms = loadJsonLS("3dvisual.simAlarms.v1", null);
       const rawMerged = [
         ...(Array.isArray(simAlarms) ? simAlarms : []),
@@ -4660,6 +5419,13 @@
     if (alarmActionMatch && method === "POST") {
       const aid = decodeURIComponent(alarmActionMatch[1]);
       const act = alarmActionMatch[2];
+      if (UUID_STRICT_RE.test(aid)) {
+        await tryGuardJson(`/api/energy/alarm-events/${act}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: [aid] }),
+        });
+      }
       const cur = loadJsonLS("3dvisual.simAlarms.v1", seed.alarms || []);
       const next = act === "clear" ? cur.filter((a) => a.id !== aid) : cur.map((a) => (a.id === aid ? { ...a, status: "ACTIVE_ACK" } : a));
       saveJsonLS("3dvisual.simAlarms.v1", next);
@@ -4671,14 +5437,8 @@
     if (rpcMatch && method === "POST") {
       const devId = decodeURIComponent(rpcMatch[1]);
       const body = parseBody();
-      if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(devId)) {
-        void tryGuardJson(`/api/plugins/rpc/oneway/${encodeURIComponent(devId)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-      }
-      if (window.__TB_APPLY_LOCAL_RPC) {
+      // 严禁在此处向真实设备直透 /api/plugins/rpc/oneway/（真实设备控制一律走五道工控护栏 /api/energy/control/{switch,tune}）
+      if (!UUID_STRICT_RE.test(devId) && window.__TB_APPLY_LOCAL_RPC) {
         window.__TB_APPLY_LOCAL_RPC(devId, body.method, body.params || {});
       }
       return jsonResponse({ ok: true, method: body.method, deviceId: devId, appliedAt: Date.now() });
@@ -4697,7 +5457,7 @@
           token: tok,
           ttl: body.ttl || "7d",
           memo: body.memo || "",
-          path: `${APP_BASE}twin-engine.html?share=1&dash=${encodeURIComponent(did)}&token=${tok}`,
+          path: `${APP_BASE}twin-visual-v3.html?share=1&dash=${encodeURIComponent(did)}&token=${tok}`,
           createdAt: Date.now(),
         };
         list.unshift(created);
@@ -4718,10 +5478,24 @@
       });
     }
 
-    return nativeFetch(input, {
+    let passthroughTok = currentSession()?.token || null;
+    if (passthroughTok && isBridgeJwtExpiring(passthroughTok)) {
+      await refreshBridgeJwtSession();
+    }
+    let passthroughRes = await nativeFetch(input, {
       ...init,
       headers: currentBearerHeaders(init.headers || {}),
     });
+    if (passthroughRes.status === 401 && !p.startsWith("/api/auth/")) {
+      const refreshed = await refreshBridgeJwtSession();
+      if (refreshed) {
+        passthroughRes = await nativeFetch(input, {
+          ...init,
+          headers: currentBearerHeaders(init.headers || {}),
+        });
+      }
+    }
+    return passthroughRes;
   };
 
   // 统一通过「新建客户可视化大屏」与客户大屏列表/跨维动作进入 2D 画布，不再在左下角单独悬挂孤立入口
@@ -4802,14 +5576,26 @@
     });
   }
 
+  let hbInflight = false;
   async function sendJson(url, obj) {
+    if (url.includes("heartbeat")) {
+      if (hbInflight) return;
+      hbInflight = true;
+    }
     try {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 1500) : null;
       await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(obj),
+        ...(ctrl ? { signal: ctrl.signal } : {}),
       });
-    } catch (_) {}
+      if (timer) clearTimeout(timer);
+    } catch (_) {
+    } finally {
+      if (url.includes("heartbeat")) hbInflight = false;
+    }
   }
 
   let tickCount = 0;

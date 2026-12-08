@@ -442,31 +442,40 @@ export class GuardServerProvider implements DeviceDataProvider, DeviceCommandPro
     try {
       const page = await this.client.requestJson<{
         data?: Array<{
-          id?: { id?: string };
+          id?: { id?: string } | string;
           type?: string;
+          message?: string;
           severity?: string;
           originator?: { entityType?: string; id?: string };
+          originatorId?: string;
           originatorName?: string;
+          deviceName?: string;
           status?: string;
+          acknowledged?: boolean;
+          cleared?: boolean;
           startTs?: number;
         }>;
-      }>("GET", "/api/alarms?pageSize=100&page=0&sortProperty=startTs&sortOrder=DESC");
+      }>("GET", "/api/energy/alarm-events?tab=all&statusList=ACTIVE&pageSize=100&page=0");
       const rows = page?.data ?? [];
       return rows
         /* 只保留活跃（未清除）的 —— 已清除的告警对「当前状态」没有意义。 */
-        .filter((row) => !row.status?.startsWith("CLEARED"))
-        .map((row) => ({
-          id: row.id?.id ?? `${row.originator?.id ?? "?"}:${row.type ?? "?"}:${row.startTs ?? 0}`,
-          deviceId: row.originator?.id ?? "",
-          deviceName: row.originatorName ?? "",
-          level: row.severity === "CRITICAL" || row.severity === "MAJOR" ? "alarm" : "warning",
-          message: row.type ?? "告警",
-          timestamp: row.startTs ?? 0,
-          active: true,
-          source: "guard",
-          /* TB 的 status 形如 ACTIVE_UNACK / ACTIVE_ACK，以 _ACK 结尾即已确认。 */
-          acknowledged: Boolean(row.status?.endsWith("_ACK")),
-        })) satisfies AlarmRecord[];
+        .filter((row) => row.cleared !== true && !row.status?.startsWith("CLEARED"))
+        .map((row) => {
+          const id = typeof row.id === "string" ? row.id : row.id?.id;
+          const devId = row.originatorId ?? row.originator?.id ?? "";
+          const ack = Boolean(row.acknowledged) || Boolean(row.status?.endsWith("_ACK"));
+          return {
+            id: id ?? `${devId || "?"}:${row.type ?? "?"}:${row.startTs ?? 0}`,
+            deviceId: devId,
+            deviceName: row.deviceName ?? row.originatorName ?? "",
+            level: row.severity === "CRITICAL" || row.severity === "MAJOR" ? "alarm" : "warning",
+            message: row.message || row.type || "告警",
+            timestamp: row.startTs ?? 0,
+            active: true,
+            source: "guard",
+            acknowledged: ack,
+          };
+        }) satisfies AlarmRecord[];
     } catch {
       return [];
     }

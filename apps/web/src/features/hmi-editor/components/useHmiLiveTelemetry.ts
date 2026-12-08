@@ -35,6 +35,76 @@ const WS_CLOSED_POLL_MS = 5_000;
 
 const DEFAULT_STATUS_KEYS = ["sys_run_state", "sys_fault_level", "alarm_code"];
 
+const CARRIER_TELEMETRY_KEY_ALIASES: Record<string, readonly string[]> = {
+  outlet_water_temp_c: ["water_out_temp"],
+  water_out_temp: ["outlet_water_temp_c"],
+  inlet_water_temp_c: ["water_in_temp"],
+  water_in_temp: ["inlet_water_temp_c"],
+  system_power_kw: ["power_total", "power_kw", "active_power_kw"],
+  active_power_kw: ["power_total", "system_power_kw"],
+  active_power: ["power_total", "active_power_kw", "system_power_kw"],
+  power_kw: ["power_total", "system_power_kw"],
+  power_total: ["system_power_kw", "active_power_kw"],
+  load_capacity_pct: ["load_rate"],
+  load_rate: ["load_capacity_pct"],
+  cop: ["cop_realtime", "cop_rt"],
+  cop_rt: ["cop_realtime", "cop"],
+  cop_realtime: ["cop", "cop_rt"],
+  ambient_temp_c: ["ambient_temp", "outdoor_temp"],
+  outdoor_temp: ["ambient_temp", "ambient_temp_c"],
+  ambient_temp: ["ambient_temp_c"],
+  cool_setpoint_c: ["sys_setpoint"],
+  sys_setpoint: ["cool_setpoint_c"],
+};
+
+function addTsKeyWithCarrierAliases(targetSet: Set<string>, key: string) {
+  if (!key) return;
+  targetSet.add(key);
+  for (const alt of CARRIER_TELEMETRY_KEY_ALIASES[key] ?? []) {
+    targetSet.add(alt);
+  }
+  if (key === "water_delta_t_c") {
+    targetSet.add("water_in_temp");
+    targetSet.add("water_out_temp");
+  } else if (key === "running") {
+    targetSet.add("sys_run_state");
+  } else if (key === "alarm_active") {
+    targetSet.add("sys_fault_level");
+    targetSet.add("alarm_code");
+  }
+}
+
+export function readEntityMetricWithCarrierFallback(
+  bucket: Record<string, string | number | boolean> | undefined,
+  key: string,
+): string | number | boolean | undefined {
+  if (!bucket || !key) return undefined;
+  if (bucket[key] !== undefined) return bucket[key];
+  for (const alt of CARRIER_TELEMETRY_KEY_ALIASES[key] ?? []) {
+    if (bucket[alt] !== undefined) return bucket[alt];
+  }
+  if (key === "water_delta_t_c") {
+    const tIn = Number(bucket.water_in_temp ?? bucket.inlet_water_temp_c);
+    const tOut = Number(bucket.water_out_temp ?? bucket.outlet_water_temp_c);
+    if (Number.isFinite(tIn) && Number.isFinite(tOut)) {
+      return Number(Math.abs(tIn - tOut).toFixed(2));
+    }
+  } else if (key === "running" && bucket.sys_run_state !== undefined) {
+    const rn = Number(bucket.sys_run_state);
+    if (Number.isFinite(rn)) {
+      return rn === 2 || rn === 5 || rn === 6 || rn === 9;
+    }
+  } else if (
+    key === "alarm_active" &&
+    (bucket.sys_fault_level !== undefined || bucket.alarm_code !== undefined)
+  ) {
+    const fl = Number(bucket.sys_fault_level ?? 0);
+    const ac = String(bucket.alarm_code ?? "").trim();
+    return fl >= 1 || (Boolean(ac) && ac !== "0" && ac !== "NONE") ? 1 : 0;
+  }
+  return undefined;
+}
+
 function resolveSlotEntity(
   dk: TbDataKey | undefined,
   sym: TbScadaSymbolBinding,
@@ -59,7 +129,7 @@ function readSlotRawValue(
   if (!dk?.name) return undefined;
   const ent = resolveSlotEntity(dk, sym, aliases);
   if (!ent?.id) return undefined;
-  return liveValues[ent.id]?.[dk.name];
+  return readEntityMetricWithCarrierFallback(liveValues[ent.id], dk.name);
 }
 
 export function useHmiLiveTelemetry(): HmiLiveValueMap {
@@ -93,7 +163,9 @@ export function useHmiLiveTelemetry(): HmiLiveValueMap {
     };
 
     for (const sym of Object.values(symbolBindings)) {
-      const resolved = resolveTbTargetEntity(sym.targetDevice, entityAliases);
+      const resolved =
+        resolveTbTargetEntity(sym.targetDevice, entityAliases) ??
+        resolveSlotEntity(sym.dataKeys?.[0], sym, entityAliases);
       if (resolved?.id) {
         const entityType = resolved.entityType === "ASSET" ? "ASSET" : "DEVICE";
         const bucket = ensureBucket(entityType, resolved.id);
@@ -107,7 +179,7 @@ export function useHmiLiveTelemetry(): HmiLiveValueMap {
         ]) {
           if (!getter) continue;
           if (getter.action === "GET_TIME_SERIES" && getter.getTimeSeries?.key) {
-            bucket.tsKeys.add(getter.getTimeSeries.key);
+            addTsKeyWithCarrierAliases(bucket.tsKeys, getter.getTimeSeries.key);
           } else if (getter.action === "GET_ATTRIBUTE" && getter.getAttribute?.key) {
             bucket.attrKeys.add(getter.getAttribute.key);
           }
@@ -115,7 +187,7 @@ export function useHmiLiveTelemetry(): HmiLiveValueMap {
         const visRule = sym.styleConfig?.visibilityRule;
         if (visRule?.key && visRule.sourceType !== "alarm") {
           if (visRule.sourceType === "attribute") bucket.attrKeys.add(visRule.key);
-          else bucket.tsKeys.add(visRule.key);
+          else addTsKeyWithCarrierAliases(bucket.tsKeys, visRule.key);
         }
       }
 
@@ -126,7 +198,7 @@ export function useHmiLiveTelemetry(): HmiLiveValueMap {
         const slotType = slotEnt.entityType === "ASSET" ? "ASSET" : "DEVICE";
         const slotBucket = ensureBucket(slotType, slotEnt.id);
         if (dk.type === "attribute") slotBucket.attrKeys.add(dk.name);
-        else if (dk.type === "timeseries") slotBucket.tsKeys.add(dk.name);
+        else if (dk.type === "timeseries") addTsKeyWithCarrierAliases(slotBucket.tsKeys, dk.name);
       }
 
       for (const act of [sym.interactions?.onClick, sym.interactions?.onDoubleClick]) {
@@ -181,11 +253,24 @@ export function useHmiLiveTelemetry(): HmiLiveValueMap {
           for (const [eid, kv] of Object.entries(snap)) {
             merged[eid] = { ...(merged[eid] ?? {}), ...kv };
           }
+          const alarmSevRank: Record<string, number> = {
+            CRITICAL: 5,
+            MAJOR: 4,
+            MINOR: 3,
+            WARNING: 2,
+            INDETERMINATE: 1,
+          };
           for (const target of targets) {
-            const entityAlarms =
+            const entityAlarms = (
               target.entityType === "ASSET"
-                ? scopedAlarms
-                : scopedAlarms.filter((a) => a.originatorId === target.id);
+                ? [...scopedAlarms]
+                : scopedAlarms.filter((a) => a.originatorId === target.id)
+            ).sort(
+              (a, b) =>
+                (alarmSevRank[String(b.severity || "").toUpperCase()] ?? 0) -
+                  (alarmSevRank[String(a.severity || "").toUpperCase()] ?? 0) ||
+                (b.startTs ?? 0) - (a.startTs ?? 0),
+            );
             const topAlarm = entityAlarms[0];
             merged[target.id] = {
               ...(merged[target.id] ?? {}),
@@ -290,11 +375,33 @@ export function sortThresholdRulesForEval(
   });
 }
 
+/** 判断遥测原始值是否属于无效/异常占位（NaN/Infinity/null/--），防止渲染“NaN℃”或触发 ne 误报 */
+function isInvalidTelemetryValue(
+  raw: string | number | boolean | undefined | null,
+): boolean {
+  if (raw === undefined || raw === null) return true;
+  if (typeof raw === "number") return !Number.isFinite(raw);
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return true;
+    const lower = trimmed.toLowerCase();
+    return (
+      lower === "nan" ||
+      lower === "infinity" ||
+      lower === "-infinity" ||
+      lower === "null" ||
+      lower === "undefined" ||
+      trimmed === "--"
+    );
+  }
+  return false;
+}
+
 export function evaluateThresholdRules(
   raw: string | number | boolean | undefined,
   rules?: TbValueThresholdRule[],
 ): { color?: string; blink: boolean; badgeText?: string } {
-  if (raw === undefined || raw === null || raw === "" || !rules || rules.length === 0) {
+  if (isInvalidTelemetryValue(raw) || !rules || rules.length === 0) {
     return { blink: false };
   }
   const orderedRules = sortThresholdRulesForEval(rules);
@@ -331,7 +438,7 @@ export function formatTbDataKeyValue(
   const pre = dk?.prefix ?? "";
   const suf = dk?.suffix ?? "";
   const unitStr = dk?.units ? ` ${dk.units}`.trimStart() : "";
-  if (raw === undefined || raw === null || raw === "") {
+  if (isInvalidTelemetryValue(raw)) {
     return `${pre}--${unitStr ? ` ${unitStr}` : ""}${suf}`;
   }
 
@@ -357,8 +464,8 @@ export function formatTbDataKeyValue(
   if (key === "sys_run_state") {
     const n = Number(raw);
     const map: Record<number, string> = {
-      0: "停机",
-      1: "运行",
+      0: "初始化",
+      1: "停机",
       2: "启动中",
       3: "关机中",
       4: "待机",
@@ -391,10 +498,13 @@ function readBehaviorValue(
 ): string | number | boolean | undefined {
   if (!getter || !entityData) return undefined;
   if (getter.action === "GET_TIME_SERIES" && getter.getTimeSeries?.key) {
-    return entityData[getter.getTimeSeries.key];
+    return (
+      readEntityMetricWithCarrierFallback(entityData, getter.getTimeSeries.key) ??
+      getter.defaultValue
+    );
   }
   if (getter.action === "GET_ATTRIBUTE" && getter.getAttribute?.key) {
-    return entityData[getter.getAttribute.key];
+    return entityData[getter.getAttribute.key] ?? getter.defaultValue;
   }
   return getter.defaultValue;
 }
@@ -403,7 +513,21 @@ function matchesCondition(
   val: string | number | boolean | undefined,
   getter?: TbGetValueSettings,
 ): boolean {
-  if (val === undefined || !getter || getter.compareValue === undefined) return false;
+  if (val === undefined || val === null || !getter) return false;
+  if (getter.compareValue === undefined) {
+    if (typeof val === "boolean") return val;
+    const s = String(val).trim().toLowerCase();
+    if (!s || s === "false" || s === "0" || s === "off" || s === "idle" || s === "stopped") {
+      return false;
+    }
+    if (s === "true" || s === "on" || s === "running") return true;
+    if (getter.action === "GET_TIME_SERIES" && getter.getTimeSeries?.key === "sys_run_state") {
+      const rn = Number(val);
+      return rn === 2 || rn === 5 || rn === 6 || rn === 9;
+    }
+    const n = Number(val);
+    return Number.isFinite(n) ? n > 0 : true;
+  }
   const op = getter.operator ?? "eq";
   const left = Number(val);
   const right = Number(getter.compareValue);
@@ -465,7 +589,7 @@ export function evaluateVisibilityRule(
   entityData: Record<string, string | number | boolean> | undefined,
 ): boolean {
   if (!rule || !rule.key) return true;
-  const raw = entityData?.[rule.key];
+  const raw = readEntityMetricWithCarrierFallback(entityData, rule.key);
   if (raw === undefined || raw === null || raw === "") {
     // 「满足条件才显示」（如故障警示灯）在无数据时默认隐藏；「满足条件隐藏」在无数据时默认保持可见
     return rule.mode === "hide_when";
@@ -511,22 +635,26 @@ export function evaluateElementLiveRender(
   const onClickType = sym.interactions?.onClick?.type ?? "NONE";
   const onDblType = sym.interactions?.onDoubleClick?.type ?? "NONE";
   const hasInteractiveAction = onClickType !== "NONE" || onDblType !== "NONE";
-  const resolved = resolveTbTargetEntity(sym.targetDevice, aliases);
-  const hasSlotAlias = (sym.dataKeys ?? []).some((d) => Boolean(d.entityAliasId));
+  const dataKeys = Array.isArray(sym.dataKeys) ? sym.dataKeys : [];
+  const targetDevice = sym.targetDevice;
+  const resolved =
+    resolveTbTargetEntity(targetDevice, aliases) ??
+    resolveSlotEntity(dataKeys[0], sym, aliases);
+  const hasSlotAlias = dataKeys.some((d) => Boolean(d?.entityAliasId));
   const hasTarget = Boolean(
-    resolved?.id || sym.targetDevice.entityAliasId || sym.targetDevice.deviceId || hasSlotAlias,
+    resolved?.id || targetDevice?.entityAliasId || targetDevice?.deviceId || hasSlotAlias,
   );
   if (!hasTarget && !hasInteractiveAction) return null;
 
   const entityData = resolved ? liveValues[resolved.id] : undefined;
-  const resolvedLabel = sym.targetDevice.label || resolved?.label || resolved?.name || "";
+  const resolvedLabel = targetDevice?.label || resolved?.label || resolved?.name || "";
 
-  const dk0 = sym.dataKeys[0];
-  const dk1 = sym.dataKeys[1];
+  const dk0 = dataKeys[0];
+  const dk1 = dataKeys[1];
   const raw0 = readSlotRawValue(dk0, sym, aliases, liveValues);
   const raw1 = readSlotRawValue(dk1, sym, aliases, liveValues);
 
-  const slotThHits = (sym.dataKeys ?? []).map((dk) =>
+  const slotThHits = dataKeys.map((dk) =>
     evaluateThresholdRules(readSlotRawValue(dk, sym, aliases, liveValues), dk?.thresholds),
   );
   const th0 = slotThHits[0] ?? { blink: false };
@@ -557,7 +685,7 @@ export function evaluateElementLiveRender(
     } else if ("sys_run_state" in entityData) {
       const rn = Number(entityData.sys_run_state);
       if (Number.isFinite(rn)) {
-        isRunning = rn === 1 || rn === 2 || rn === 5 || rn === 6;
+        isRunning = rn === 2 || rn === 5 || rn === 6 || rn === 9;
       } else if (typeof entityData.sys_run_state === "boolean") {
         isRunning = entityData.sys_run_state;
       }
@@ -591,13 +719,14 @@ export function evaluateScadaSymbolState(
   aliases: Record<string, TbEntityAlias>,
   liveValues: HmiLiveValueMap,
 ): DerivedScadaSymbolState {
+  const dataKeys = Array.isArray(sym.dataKeys) ? sym.dataKeys : [];
   const resolved = resolveTbTargetEntity(sym.targetDevice, aliases);
   const entityData = resolved ? liveValues[resolved.id] : undefined;
-  const resolvedLabel = sym.targetDevice.label || resolved?.label || resolved?.name || "";
+  const resolvedLabel = sym.targetDevice?.label || resolved?.label || resolved?.name || "";
   const isGateway = /网关|gateway/i.test(resolvedLabel);
 
-  const dk0 = sym.dataKeys[0];
-  const dk1 = sym.dataKeys[1];
+  const dk0 = dataKeys[0];
+  const dk1 = dataKeys[1];
   const raw0 = readSlotRawValue(dk0, sym, aliases, liveValues);
   const raw1 = readSlotRawValue(dk1, sym, aliases, liveValues);
   const pLabel = dk0?.label || (isGateway ? "总功率" : "出水");
@@ -620,9 +749,10 @@ export function evaluateScadaSymbolState(
   const runRaw =
     readBehaviorValue(sym.behavior?.runningState, entityData) ?? entityData?.sys_run_state;
   const runNum = runRaw !== undefined ? Number(runRaw) : NaN;
-  const explicitRunMatch = sym.behavior?.runningState
-    ? matchesCondition(runRaw, sym.behavior.runningState)
-    : undefined;
+  const explicitRunMatch =
+    sym.behavior?.runningState && runRaw !== undefined
+      ? matchesCondition(runRaw, sym.behavior.runningState)
+      : undefined;
 
   const isCritical =
     matchesCondition(readBehaviorValue(sym.behavior?.criticalState, entityData), sym.behavior?.criticalState) ||
@@ -668,14 +798,14 @@ export function evaluateScadaSymbolState(
       isRunning = false;
     }
   } else {
-    if (runNum === 1 || runNum === 5 || runNum === 2) {
+    if (runNum === 5 || runNum === 2 || runNum === 6 || runNum === 9) {
       statusFilter = "green";
-      stateText = "运行";
+      stateText = runNum === 2 ? "启动中" : "运行";
       stateColor = "#4ade80";
       isRunning = true;
-    } else if (runNum === 0 || runNum === 3) {
+    } else if (runNum === 1 || runNum === 0 || runNum === 3) {
       statusFilter = "gray";
-      stateText = "停机";
+      stateText = runNum === 0 ? "初始化" : runNum === 3 ? "关机中" : "停机";
       stateColor = "#94a3b8";
       isRunning = false;
     }
@@ -714,7 +844,7 @@ export function readPrimarySlotNumericValue(
   aliases: Record<string, TbEntityAlias>,
   liveValues: HmiLiveValueMap,
 ): number | undefined {
-  if (!sym || sym.dataKeys.length === 0) return undefined;
+  if (!sym || !Array.isArray(sym.dataKeys) || sym.dataKeys.length === 0) return undefined;
   const raw = readSlotRawValue(sym.dataKeys[0], sym, aliases, liveValues);
   if (raw === undefined || raw === null || raw === "") return undefined;
   const n = Number(raw);
@@ -727,13 +857,14 @@ export function formatScadaBoundText(
   aliases: Record<string, TbEntityAlias>,
   liveValues: HmiLiveValueMap,
 ): string {
-  const dk0 = sym.dataKeys[0];
+  const dataKeys = Array.isArray(sym.dataKeys) ? sym.dataKeys : [];
+  const dk0 = dataKeys[0];
   if (!dk0?.name) return fallbackContent;
 
   const slots = extractNumericSlotsFromText(fallbackContent);
   if (slots.length > 0) {
     const formatted = slots.map((_, idx) => {
-      const dk = sym.dataKeys[idx];
+      const dk = dataKeys[idx];
       if (!dk?.name) return undefined;
       const raw = readSlotRawValue(dk, sym, aliases, liveValues);
       const th = evaluateThresholdRules(raw, dk.thresholds);
@@ -745,10 +876,10 @@ export function formatScadaBoundText(
     const baseReplaced = replaceNumericSlotsInTemplate(
       fallbackContent,
       formatted,
-      sym.dataKeys.length === 1 ? dk0.label : undefined,
+      dataKeys.length === 1 ? dk0.label : undefined,
     );
-    if (sym.dataKeys.length > slots.length) {
-      const extraLines = sym.dataKeys.slice(slots.length).map((dk) => {
+    if (dataKeys.length > slots.length) {
+      const extraLines = dataKeys.slice(slots.length).map((dk) => {
         const raw = readSlotRawValue(dk, sym, aliases, liveValues);
         const pfx = dk.label && dk.label !== dk.prefix ? `${dk.label} ` : "";
         return `${pfx}${formatTbDataKeyValue(raw, dk)}`;

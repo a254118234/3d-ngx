@@ -21,3 +21,6 @@ packages/hmi-core/types/
 # 本地临时部署日志与截图目录
 logs/
 tmp_shots/
+reports/
+fixtures/synthetic/
+.live-inspector/

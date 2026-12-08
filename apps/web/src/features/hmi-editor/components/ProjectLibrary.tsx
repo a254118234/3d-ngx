@@ -61,19 +61,25 @@ import { withDerivedSrc } from "@idt/hmi-core/store";
 
 import { useStudioBusStore } from "@/stores/useStudioBusStore";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
+import { ngxConfirm } from "./ngxConfirm";
 
 import {
   deleteHmiProject,
   listHmiProjects,
   loadHmiProject,
-  loadHmiProjectBinding,
   loadHmiProjectBindingDocument,
+  loadHmiProjectMeta,
   saveHmiProject,
   type HmiProjectSummary,
 } from "../api/projects";
 import { parseProjectDetailed } from "@idt/hmi-core/project-json";
 
 import { useHmiBindingStore } from "../stores/binding.store";
+import {
+  formatReimportDiffNotice,
+  reconcileBindingsOnReimport,
+  runSilentAutoMatchAfterImport,
+} from "./lightweightBindingHelper";
 import { NgxSelect } from "./NgxSelect";
 import { useStudio } from "./StudioContext";
 
@@ -579,9 +585,9 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
 
       void (async () => {
         try {
-          let [raw, bindingInfo, bindingDoc] = await Promise.all([
+          const [raw, metaInfo, bindingDoc] = await Promise.all([
             loadHmiProject(busAuth, hmiId),
-            loadHmiProjectBinding(busAuth, hmiId),
+            loadHmiProjectMeta(busAuth, hmiId),
             loadHmiProjectBindingDocument(busAuth, hmiId),
           ]);
           if (cancelled) return;
@@ -601,14 +607,15 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
           } catch {
             /* ignore */
           }
-          const resolvedTitle = localTitle || "二维工艺组态";
+          const resolvedTitle = metaInfo.title || localTitle || "二维工艺组态";
+          const resolvedCustomerId = metaInfo.customerId || localCustomerId || "";
           setPlatformName(resolvedTitle);
-          if (bindingInfo) setBinding(bindingInfo);
+          if (metaInfo.binding) setBinding(metaInfo.binding);
           else resetBinding();
           setScreenMeta({
             id: hmiId,
             title: resolvedTitle,
-            customerId: localCustomerId,
+            customerId: resolvedCustomerId,
           });
           setBindingDocument(bindingDoc, { recordHistory: false });
           setPlatformMsg(
@@ -618,7 +625,9 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
           );
         } catch (error) {
           if (!cancelled) {
-            finished = true;
+            if (autoLoadedRef.current === hmiId) {
+              autoLoadedRef.current = null;
+            }
             setPlatformMsg(`自动打开失败：${error instanceof Error ? error.message : String(error)}`);
           }
         } finally {
@@ -739,7 +748,13 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
   const handleDeleteFromPlatform = useCallback(async () => {
     if (!platformSelected) return;
     const summary = platformProjects.find((p) => p.id === platformSelected);
-    if (!window.confirm(`删除平台图纸「${summary?.name ?? platformSelected}」？此操作不可撤销。`)) return;
+    const ok = await ngxConfirm({
+      title: "删除图纸",
+      message: `确认删除图纸「${summary?.name ?? platformSelected}」？此操作不可撤销。`,
+      confirmText: "删除",
+      danger: true,
+    });
+    if (!ok) return;
     setPlatformBusy(true);
     try {
       await deleteHmiProject(busAuth, platformSelected);
@@ -783,34 +798,37 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
             return;
           }
           const project = check.project;
-          // `zn()` wipes both history stacks as it replaces the project, so an
-          // import cannot be undone — and that wipe is also what keeps the bar
-          // silent: without it the derived text sees the previously selected
-          // object disappear and announces `已删除 N 个所选对象`, which the live
-          // page never writes here (measured both ends, §差异 B of the report).
+          const prevObjects = store.project.objects;
+          const beforeState = useHmiBindingStore.getState();
+          const diffRes = reconcileBindingsOnReimport({
+            prevObjects,
+            nextObjects: project.objects,
+            existingAliases: beforeState.entityAliases,
+            existingSymbols: beforeState.symbolBindings,
+          });
           store.setProject(project, { resetHistory: true });
-          /*
-           * `zn()` does not stop at replacing the project: it also selects the
-           * file's FIRST PIPE and clears every other selection (bundle @461586 —
-           * `F(null), I(r.pipes[0]?.id ?? ``), L(null), R(null),
-           * N(r.pipes[0] ? [`pipe:${r.pipes[0].id}`] : []), Ee(`select`)`). The
-           * inspector therefore opens on 「液体铺设 / 管线对象」 instead of
-           * 「未选择对象」 — measured on the live site after importing a project
-           * with 4 pipes (review/VERIFY-导入工程语义.md).
-           *
-           * The pipe is the first entry of the WIRE's `pipes[]` array (`yc` maps
-           * that array in order), which is not the same as our first pipe in
-           * `layerOrder` order — see `importedSelection`.
-           *
-           * `zn` writes NO status message at all in this path (it never calls
-           * its status setter), so the bar keeps whatever it showed before the
-           * import — unless batch54's repair notice has something to say below.
-           */
+          if (diffRes.changed) {
+            beforeState.setBindingDocument({
+              schemaVersion: "tb-scada/1.0",
+              entityAliases: diffRes.aliases,
+              symbolBindings: diffRes.symbols,
+            });
+          }
           store.select(
             importedSelection(text).filter((id) => project.objects.some((o) => o.id === id)),
           );
           const repairNotice = importRepairNotice(check.repairs);
-          if (repairNotice) setStatusMessage(repairNotice);
+          const diffNote = formatReimportDiffNotice(diffRes);
+          void runSilentAutoMatchAfterImport(project.objects, busAuth).then((autoRes) => {
+            const autoTotal = autoRes.matchedDeviceCount + autoRes.matchedTextCount;
+            if (repairNotice) {
+              setStatusMessage(repairNotice);
+            } else if (autoTotal > 0 || diffNote) {
+              setStatusMessage(
+                `已导入「${file.name.replace(/\.json$/i, "")}」（自动绑定 ${autoTotal} 项）${diffNote}`,
+              );
+            }
+          });
         } catch (error) {
           // 批54：文件读不出来 / 写入过程抛错也不能静默（原为空 catch ⇒ 用户
           // 完全看不出「点了没反应」是因为文件坏了）。工程保持不动。
@@ -821,7 +839,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
       };
       reader.readAsText(file);
     },
-    [store, setStatusMessage],
+    [busAuth, store, setStatusMessage],
   );
 
   return (
@@ -897,7 +915,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
       </section>
 
       {/*
-        平台图纸：存在 guard-server（一张图 = 一个 hmi_project 资产）。
+        平台图纸：每张图纸对应一条项目资产。
         与上面的本地文件导出并存 —— 本地那条给「拷走/发人」，这条给「换电脑继续编」。
       */}
       <section className={SECTION}>
@@ -921,7 +939,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
           aria-label="选择平台图纸"
         >
           <option value="">
-            {platformProjects.length === 0 ? "（还没有平台图纸，先保存一张）" : "（选择一张图纸）"}
+            {platformProjects.length === 0 ? "暂无图纸" : "选择图纸"}
           </option>
           {platformProjects.map((item) => {
             /* 后缀只拼**非空**的那一级，否则会出现「名字 · 」这种空尾巴 */
@@ -958,7 +976,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
           className="mt-2 w-full rounded border border-[#2a394d] bg-[#141d2b] px-2 py-1.5 text-xs text-[#e0e9f4] disabled:opacity-50"
           value={platformName}
           onChange={(event) => setPlatformName(event.target.value)}
-          placeholder="图纸名（保存到平台用）"
+          placeholder="图纸名"
           aria-label="图纸名"
           disabled={platformBusy}
         />

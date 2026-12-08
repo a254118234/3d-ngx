@@ -13,6 +13,7 @@
  * 这里保持同样**形状**（入参 auth、抛 HTTP 错误），位置独立。
  */
 
+import { platformAuthedFetch } from "@/auth/platform-token-refresh";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 
 /** 平台实体引用：所有 id 都是 {entityType, id}。 */
@@ -143,7 +144,7 @@ function headers(auth: AuthHeadersConfig): Record<string, string> {
 }
 
 async function getJson<T>(url: string, auth: AuthHeadersConfig): Promise<T> {
-  const res = await fetch(url, { headers: headers(auth), cache: "no-store" });
+  const res = await platformAuthedFetch(url, { cache: "no-store" }, auth, headers);
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`HTTP ${res.status}${text ? `: ${text.slice(0, 200)}` : ""}`);
@@ -156,13 +157,34 @@ export function fetchPlatformSites(auth: AuthHeadersConfig): Promise<TbVisibleSi
   return getJson<TbVisibleSitesResponse>("/api/energy/visible-sites", auth);
 }
 
+const UUID_CHECK_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 严格校验是否为 Guard 平台合法非空实体 UUID（拦截 asset-park-001 / asset-hvac-001 等种子占位符，杜绝 HTTP 400）。 */
+export function isValidPlatformUuid(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const s = value.trim();
+  if (!UUID_CHECK_RE.test(s)) return false;
+  const lower = s.toLowerCase();
+  if (
+    lower === "00000000-0000-0000-0000-000000000000" ||
+    lower === "13814000-1dd2-11b2-8080-808080808080"
+  ) {
+    return false;
+  }
+  return true;
+}
+
 /** 某场站下的设备（单页）。 */
-export function fetchPlatformDevices(
+export async function fetchPlatformDevices(
   auth: AuthHeadersConfig,
   siteId: string,
   options: { nameFilter?: string; pageSize?: number; page?: number } = {},
 ): Promise<TbSiteDevicesResponse> {
-  const search = new URLSearchParams({ siteId });
+  const realSiteId = await resolvePlatformSiteUuid(auth, siteId);
+  if (!isValidPlatformUuid(realSiteId)) {
+    return { siteId, data: [], totalElements: 0, hasNext: false, truncated: false };
+  }
+  const search = new URLSearchParams({ siteId: realSiteId });
   if (options.nameFilter?.trim()) search.set("nameFilter", options.nameFilter.trim());
   search.set("pageSize", String(options.pageSize ?? 500));
   search.set("page", String(options.page ?? 0));
@@ -216,11 +238,15 @@ export async function fetchAllPlatformDevices(
 }
 
 /** 场站声明的能源品种及指标位号。 */
-export function fetchPlatformMetricParams(
+export async function fetchPlatformMetricParams(
   auth: AuthHeadersConfig,
   siteId: string,
 ): Promise<TbMetricParamsResponse> {
-  const search = new URLSearchParams({ siteId, energyOnly: "true" });
+  const realSiteId = await resolvePlatformSiteUuid(auth, siteId);
+  if (!isValidPlatformUuid(realSiteId)) {
+    return { siteId, energyTypes: [], params: [] } as unknown as TbMetricParamsResponse;
+  }
+  const search = new URLSearchParams({ siteId: realSiteId, energyOnly: "true" });
   return getJson<TbMetricParamsResponse>(`/api/energy/metric-params?${search.toString()}`, auth);
 }
 
@@ -231,12 +257,16 @@ export function fetchPlatformMetricParams(
  * `nature` 用能性质 / `space` 空间位置。物理结构视图没有分组维度，
  * 返回的 `dimension` 是 false 且 `options` 为空 —— 调用方据此隐藏分组下拉。
  */
-export function fetchPlatformScopeOptions(
+export async function fetchPlatformScopeOptions(
   auth: AuthHeadersConfig,
   siteId: string,
   viewType = "item",
 ): Promise<TbScopeOptionsResponse> {
-  const search = new URLSearchParams({ siteId, viewType });
+  const realSiteId = await resolvePlatformSiteUuid(auth, siteId);
+  if (!isValidPlatformUuid(realSiteId)) {
+    return { siteId, viewType, dimension: false, options: [] } as unknown as TbScopeOptionsResponse;
+  }
+  const search = new URLSearchParams({ siteId: realSiteId, viewType });
   return getJson<TbScopeOptionsResponse>(
     `/api/energy/topologies/scope-options?${search.toString()}`,
     auth,
@@ -264,7 +294,7 @@ export async function filterDevicesByGroup(
   groupId: string,
   candidates: TbSiteDevice[],
 ): Promise<TbSiteDevice[]> {
-  if (!groupId) return candidates;
+  if (!groupId || !isValidPlatformUuid(groupId)) return candidates;
   const deviceIds = new Set<string>();
   const visitedAssets = new Set<string>();
   let frontier = [groupId];
@@ -272,7 +302,7 @@ export async function filterDevicesByGroup(
 
   while (frontier.length > 0 && depth < 8) {
     depth += 1;
-    const batch = frontier.filter((id) => Boolean(id) && !visitedAssets.has(id));
+    const batch = frontier.filter((id) => isValidPlatformUuid(id) && !visitedAssets.has(id));
     frontier = [];
     if (batch.length === 0) break;
     batch.forEach((id) => visitedAssets.add(id));
@@ -289,7 +319,7 @@ export async function filterDevicesByGroup(
         if (!toId) continue;
         if (toType === "DEVICE") {
           deviceIds.add(toId);
-        } else if (toType === "ASSET" && !visitedAssets.has(toId)) {
+        } else if (toType === "ASSET" && isValidPlatformUuid(toId) && !visitedAssets.has(toId)) {
           frontier.push(toId);
         }
       }
@@ -299,7 +329,6 @@ export async function filterDevicesByGroup(
   return candidates.filter((device) => deviceIds.has(device.id));
 }
 
-const UUID_CHECK_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
 const resolvedSiteUuidCache = new Map<string, string>();
 
 /** 将种子场站别名（如 asset-park-001）自动解析为 Guard 平台真实场站 UUID（如 mig-asset-park-001 -> ea4dfa00-...） */
@@ -308,7 +337,7 @@ export async function resolvePlatformSiteUuid(
   siteId: string,
   siteName?: string,
 ): Promise<string> {
-  if (!siteId || UUID_CHECK_RE.test(siteId)) return siteId;
+  if (!siteId || isValidPlatformUuid(siteId)) return siteId;
   const cached = resolvedSiteUuidCache.get(siteId);
   if (cached) return cached;
   try {
@@ -323,7 +352,7 @@ export async function resolvePlatformSiteUuid(
           })
         : undefined;
     const hit = byMig ?? byLabel;
-    if (hit?.id?.id) {
+    if (hit?.id?.id && isValidPlatformUuid(hit.id.id)) {
       resolvedSiteUuidCache.set(siteId, hit.id.id);
       return hit.id.id;
     }
@@ -342,7 +371,9 @@ export async function fetchScopedPlatformDevices(
 ): Promise<TbSiteDevice[]> {
   if (!siteId) return [];
   const realSiteId = await resolvePlatformSiteUuid(auth, siteId, siteName);
-  const effectiveGroupId = !groupId || groupId === siteId ? "" : groupId;
+  if (!isValidPlatformUuid(realSiteId)) return [];
+  const effectiveGroupId =
+    !groupId || groupId === siteId || !isValidPlatformUuid(groupId) ? "" : groupId;
   const res = await fetchAllPlatformDevices(auth, realSiteId, { pageSize: 200 });
   if (effectiveGroupId && effectiveGroupId !== realSiteId) {
     try {
@@ -402,32 +433,13 @@ export async function fetchScopedPlatformAssets(
 ): Promise<TbScopedAsset[]> {
   if (!siteId) return [];
   const realSiteId = await resolvePlatformSiteUuid(auth, siteId, siteName);
-  const effectiveGroupId = !groupId || groupId === siteId ? "" : groupId;
-  try {
-    const qs = new URLSearchParams({
-      siteId: realSiteId,
-      ...(effectiveGroupId ? { groupId: effectiveGroupId } : {}),
-      viewType: viewType || "space",
-    });
-    const res = await getJson<{ data?: Array<{ id: string; name?: string; label?: string; type?: string }> }>(
-      `/api/energy/scoped-assets?${qs.toString()}`,
-      auth,
-    );
-    if (Array.isArray(res.data) && res.data.length > 0) {
-      return res.data.map((a) => ({
-        id: a.id,
-        name: a.name || a.id,
-        label: a.label || a.name || a.id,
-        type: a.type || "ASSET",
-        entityType: "ASSET",
-      }));
-    }
-  } catch {
-    /* 回退标准 scope-options 树筛选 */
-  }
+  if (!isValidPlatformUuid(realSiteId)) return [];
+  const effectiveGroupId =
+    !groupId || groupId === siteId || !isValidPlatformUuid(groupId) ? "" : groupId;
+  const normalizedViewType = !viewType || viewType === "physical" ? "space" : viewType;
 
   try {
-    const scope = await fetchPlatformScopeOptions(auth, realSiteId, viewType || "space");
+    const scope = await fetchPlatformScopeOptions(auth, realSiteId, normalizedViewType);
     const opts = scope.options ?? [];
     if (effectiveGroupId && effectiveGroupId !== realSiteId) {
       const rootOpt = opts.find((o) => o.id === effectiveGroupId);
@@ -496,52 +508,74 @@ export const ALARM_SEVERITY_CN: Record<string, string> = {
   INDETERMINATE: "提示",
 };
 
-/** 按大屏创建时选定的「场站 + 具体分组」严格拉取该范围内的活动告警列表。 */
+/** 按大屏创建时选定的「场站 + 具体分组」严格拉取该范围内的活动告警列表（统一走 `/api/energy/alarm-events`）。 */
 export async function fetchScopedPlatformAlarms(
   auth: AuthHeadersConfig,
   siteId: string,
   groupId?: string,
-  viewType = "space",
+  _viewType = "space",
   candidateIds?: ReadonlySet<string>,
 ): Promise<TbPlatformAlarm[]> {
   if (!siteId) return [];
   try {
+    const realSiteId = await resolvePlatformSiteUuid(auth, siteId);
     const qs = new URLSearchParams({
-      limit: "20",
-      siteId,
-      ...(groupId ? { groupId } : {}),
-      viewType: viewType || "space",
+      tab: "all",
+      statusList: "ACTIVE",
+      pageSize: "20",
+      page: "0",
     });
+    if (isValidPlatformUuid(realSiteId)) {
+      qs.set("siteId", realSiteId);
+    }
+    if (groupId && isValidPlatformUuid(groupId) && groupId !== realSiteId) {
+      qs.set("groupId", groupId);
+    }
     const raw = await getJson<
       | Array<Record<string, unknown>>
       | { data?: Array<Record<string, unknown>> }
-    >(`/api/alarms?${qs.toString()}`, auth);
+    >(`/api/energy/alarm-events?${qs.toString()}`, auth);
     const list = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
     const normalized: TbPlatformAlarm[] = [];
     for (const item of list) {
+      if (item.cleared === true || String(item.status || "").startsWith("CLEARED")) {
+        continue;
+      }
       const rawId = item.id as string | { id?: string } | undefined;
       const id = typeof rawId === "string" ? rawId : rawId?.id || "";
       const origObj = item.originator as { entityType?: string; id?: string } | undefined;
-      const origId = String(origObj?.id || item.originator_id || "");
+      const origId = String(item.originatorId || origObj?.id || item.originator_id || "");
       if (!origId) continue;
       if (candidateIds && candidateIds.size > 0 && !candidateIds.has(origId)) {
         continue;
       }
       const details = (item.details as Record<string, unknown> | undefined) ?? {};
       const typeStr = String(item.type || "运行告警");
-      const msg = String(details.message || details.description || typeStr);
+      const msg = String(item.message || details.message || details.description || typeStr);
+      const ack = Boolean(item.acknowledged) || String(item.status || "").endsWith("_ACK");
       normalized.push({
         id: id || `alm-${origId}-${normalized.length}`,
         originatorId: origId,
         originatorEntityType: origObj?.entityType === "ASSET" ? "ASSET" : "DEVICE",
-        originatorName: String(item.originatorName || origId),
+        originatorName: String(item.deviceName || item.originatorName || origId),
         type: typeStr,
         severity: String(item.severity || "MAJOR").toUpperCase(),
-        status: String(item.status || "ACTIVE_UNACK"),
-        startTs: Number(item.start_ts || item.startTs || item.createdTime || Date.now()),
+        status: String(item.status || (ack ? "ACTIVE_ACK" : "ACTIVE_UNACK")),
+        startTs: Number(item.startTs || item.start_ts || item.createdTime || Date.now()),
         message: msg,
       });
     }
+    const sevRank: Record<string, number> = {
+      CRITICAL: 5,
+      MAJOR: 4,
+      MINOR: 3,
+      WARNING: 2,
+      INDETERMINATE: 1,
+    };
+    normalized.sort(
+      (a, b) =>
+        (sevRank[b.severity] ?? 0) - (sevRank[a.severity] ?? 0) || b.startTs - a.startTs,
+    );
     return normalized;
   } catch {
     return [];
@@ -856,11 +890,15 @@ export async function executeTbDeviceRpc(
   params: Record<string, unknown> = {},
   timeout = 5000,
 ): Promise<void> {
-  const res = await fetch(`/api/plugins/rpc/oneway/${deviceId}`, {
-    method: "POST",
-    headers: headers(auth),
-    body: JSON.stringify({ method, params, timeout }),
-  });
+  const res = await platformAuthedFetch(
+    `/api/plugins/rpc/oneway/${deviceId}`,
+    {
+      method: "POST",
+      body: JSON.stringify({ method, params, timeout }),
+    },
+    auth,
+    headers,
+  );
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`RPC 下发失败 HTTP ${res.status}${text ? `: ${text.slice(0, 160)}` : ""}`);
@@ -876,11 +914,15 @@ export async function writeTbEntityAttributes(
   scope: "SERVER_SCOPE" | "SHARED_SCOPE",
   payload: Record<string, unknown>,
 ): Promise<void> {
-  const res = await fetch(`/api/plugins/telemetry/${entityType}/${entityId}/attributes/${scope}`, {
-    method: "POST",
-    headers: headers(auth),
-    body: JSON.stringify(payload),
-  });
+  const res = await platformAuthedFetch(
+    `/api/plugins/telemetry/${entityType}/${entityId}/attributes/${scope}`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    auth,
+    headers,
+  );
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`属性写入失败 HTTP ${res.status}${text ? `: ${text.slice(0, 140)}` : ""}`);
@@ -927,37 +969,41 @@ export async function listJumpableScreens(auth: AuthHeadersConfig): Promise<Jump
       }
     }
   } catch { /* ignore */ }
-  // Always ensure the baseline 3D & 2D companion screens are available for cross-dimensional jump
-  const builtins: JumpableScreenOption[] = [
-    { id: "7ab70310-ef37-11f1-ab10-4ba0b32640cd", title: "天骄科技园 · 9台开利风冷热泵群三维孪生", screenKind: "3d" },
-    { id: "hmi-tianjiao-heatpump-2d", title: "天骄科技园 · 风冷热泵冷热机柜组（二维组态）", screenKind: "2d" },
-    { id: "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd", title: "山西省第五人民医院 · 全院区三维总览", screenKind: "3d" },
-    { id: "7b24b900-ef37-11f1-ab10-4ba0b32640cd", title: "山西省第五人民医院 · 10号楼地下冷热源机房", screenKind: "3d" },
-    { id: "hmi-sx5h-basement-2d", title: "山西省第五人民医院 · 10号楼地下冷热源机房（二维组态）", screenKind: "2d" },
-  ];
-  for (const b of builtins) {
-    if (!seen.has(b.id)) {
-      seen.add(b.id);
-      out.push(b);
+  if (auth.token) {
+    try {
+      const topoRes = await getJson<{ data?: Array<{ id: string; label?: string; name?: string; customerId?: string; siteName?: string }>; items?: Array<{ id: string; title?: string; name?: string; customerId?: string; siteName?: string }> }>(
+        "/api/energy/topologies?page=0&pageSize=100",
+        auth,
+      );
+      for (const r of topoRes.data ?? topoRes.items ?? []) {
+        if (!r?.id || seen.has(r.id) || r.id === "7a46dc20-ef37-11f1-ab10-4ba0b32640cd") continue;
+        seen.add(r.id);
+        out.push({
+          id: r.id,
+          title: (r as { label?: string; title?: string }).label || (r as { title?: string }).title || r.name || r.id,
+          screenKind: "3d",
+          customerId: r.customerId ?? null,
+          siteName: r.siteName ?? "",
+        });
+      }
+    } catch { /* ignore */ }
+  }
+  // 仅在无平台登录令牌的纯离线本地演示态下兜底展示内置演示大屏，避免多租户跨客户泄露其他客户名称与场景 ID
+  if (!auth.token && out.length === 0) {
+    const builtins: JumpableScreenOption[] = [
+      { id: "7ab70310-ef37-11f1-ab10-4ba0b32640cd", title: "天骄科技园 · 9台开利风冷热泵群三维孪生", screenKind: "3d" },
+      { id: "hmi-tianjiao-heatpump-2d", title: "天骄科技园 · 风冷热泵冷热机柜组（二维组态）", screenKind: "2d" },
+      { id: "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd", title: "山西省第五人民医院 · 全院区三维总览", screenKind: "3d" },
+      { id: "7b24b900-ef37-11f1-ab10-4ba0b32640cd", title: "山西省第五人民医院 · 10号楼地下冷热源机房", screenKind: "3d" },
+      { id: "hmi-sx5h-basement-2d", title: "山西省第五人民医院 · 10号楼地下冷热源机房（二维组态）", screenKind: "2d" },
+    ];
+    for (const b of builtins) {
+      if (!seen.has(b.id)) {
+        seen.add(b.id);
+        out.push(b);
+      }
     }
   }
-  try {
-    const topoRes = await getJson<{ data?: Array<{ id: string; label?: string; name?: string; customerId?: string; siteName?: string }>; items?: Array<{ id: string; title?: string; name?: string; customerId?: string; siteName?: string }> }>(
-      "/api/energy/topologies?page=0&pageSize=100",
-      auth,
-    );
-    for (const r of topoRes.data ?? topoRes.items ?? []) {
-      if (!r?.id || seen.has(r.id) || r.id === "7a46dc20-ef37-11f1-ab10-4ba0b32640cd") continue;
-      seen.add(r.id);
-      out.push({
-        id: r.id,
-        title: (r as { label?: string; title?: string }).label || (r as { title?: string }).title || r.name || r.id,
-        screenKind: "3d",
-        customerId: r.customerId ?? null,
-        siteName: r.siteName ?? "",
-      });
-    }
-  } catch { /* ignore */ }
   return out;
 }
 
@@ -968,6 +1014,7 @@ export type ControlReceiptState =
   | "timeout_unchanged"
   | "unverifiable"
   | "rejected"
+  | "rejected_fault"
   | "planned_offline"
   | "simulated";
 
@@ -1052,7 +1099,7 @@ export const DEFAULT_CONTROL_TUNING_SPECS: readonly TuningParameterSpec[] = [
     readbackTolerance: 0.5,
     rpcMethod: "setChilledWaterSetpoint",
     physicsNote: "蒸发温度每提升 1°C，离心/螺杆冷机单位冷量电耗下降约 3.2%~3.8%",
-    telemetryAliases: ["chilled_water_setpoint", "chilled_supply_temp", "cool_setpoint_c", "supply_temp", "outlet_water_temp_c"],
+    telemetryAliases: ["chilled_water_setpoint", "sys_setpoint", "chilled_supply_temp", "cool_setpoint_c", "supply_temp", "water_out_temp", "outlet_water_temp_c"],
   },
   {
     key: "heating_water_setpoint",
@@ -1064,7 +1111,7 @@ export const DEFAULT_CONTROL_TUNING_SPECS: readonly TuningParameterSpec[] = [
     readbackTolerance: 0.8,
     rpcMethod: "setHeatingWaterSetpoint",
     physicsNote: "热泵/锅炉冷凝供水温度每合理降低 1°C，制热 COP 提升约 2.5%~3.2%",
-    telemetryAliases: ["heating_water_setpoint", "hot_water_temp", "heat_setpoint_c", "supply_temp", "outlet_water_temp_c"],
+    telemetryAliases: ["heating_water_setpoint", "sys_setpoint", "hot_water_temp", "heat_setpoint_c", "supply_temp", "water_out_temp", "outlet_water_temp_c"],
   },
   {
     key: "pump_freq_setpoint",
@@ -1076,7 +1123,7 @@ export const DEFAULT_CONTROL_TUNING_SPECS: readonly TuningParameterSpec[] = [
     readbackTolerance: 0.8,
     rpcMethod: "setPumpFrequency",
     physicsNote: "流体相似定律 P₂/P₁=(f₂/f₁)³，消除大流量小温差输送损耗",
-    telemetryAliases: ["pump_freq_setpoint", "freq_setpoint", "frequency", "freq", "vfd_freq_hz"],
+    telemetryAliases: ["pump_freq_setpoint", "pump_freq", "freq_setpoint", "frequency", "freq", "vfd_freq_hz"],
   },
   {
     key: "ac_temp_setpoint",
@@ -1155,22 +1202,26 @@ export async function executeControlledTune(
     sceneId?: string;
   },
 ): Promise<ControlledTuneApiResponse> {
-  const res = await fetch("/api/energy/control/tune", {
-    method: "POST",
-    headers: headers(auth),
-    body: JSON.stringify({
-      deviceId: input.deviceId,
-      paramKey: input.paramKey,
-      targetValue: input.targetValue,
-      ...(input.currentValue !== undefined && input.currentValue !== null
-        ? { currentValue: input.currentValue }
-        : {}),
-      dryRun: Boolean(input.dryRun),
-      allowOfflinePlan: Boolean(input.allowOfflinePlan),
-      reason: input.reason || "2D/3D运行态原位受控节能微调",
-      ...(input.sceneId ? { sceneId: input.sceneId } : {}),
-    }),
-  });
+  const res = await platformAuthedFetch(
+    "/api/energy/control/tune",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        deviceId: input.deviceId,
+        paramKey: input.paramKey,
+        targetValue: input.targetValue,
+        ...(input.currentValue !== undefined && input.currentValue !== null
+          ? { currentValue: input.currentValue }
+          : {}),
+        dryRun: Boolean(input.dryRun),
+        allowOfflinePlan: Boolean(input.allowOfflinePlan),
+        reason: input.reason || "2D/3D运行态原位受控节能微调",
+        ...(input.sceneId ? { sceneId: input.sceneId } : {}),
+      }),
+    },
+    auth,
+    headers,
+  );
   const text = await res.text().catch(() => "");
   if (!res.ok) {
     let detail = "";
@@ -1277,7 +1328,7 @@ export function recommendTuningSpecsForDevice(
   }
 
   if (/(热泵|heat.?pump|30rq)/i.test(sig)) {
-    const sup = Number(bucket?.supply_temp ?? bucket?.outlet_water_temp_c ?? NaN);
+    const sup = Number(bucket?.supply_temp ?? bucket?.water_out_temp ?? bucket?.outlet_water_temp_c ?? NaN);
     const coolingNow = Number.isFinite(sup) && sup > 2 && sup < 20;
     const order = coolingNow
       ? ["chilled_water_setpoint", "heating_water_setpoint", "standby_eco_mode"]
@@ -1320,16 +1371,20 @@ export async function executeControlledSwitch(
     sceneId?: string;
   },
 ): Promise<ControlledSwitchApiResponse> {
-  const res = await fetch("/api/energy/control/switch", {
-    method: "POST",
-    headers: headers(auth),
-    body: JSON.stringify({
-      deviceId: input.deviceId,
-      targetState: input.targetState,
-      reason: input.reason || "值班受控启停",
-      ...(input.sceneId ? { sceneId: input.sceneId } : {}),
-    }),
-  });
+  const res = await platformAuthedFetch(
+    "/api/energy/control/switch",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        deviceId: input.deviceId,
+        targetState: input.targetState,
+        reason: input.reason || "值班受控启停",
+        ...(input.sceneId ? { sceneId: input.sceneId } : {}),
+      }),
+    },
+    auth,
+    headers,
+  );
   const text = await res.text().catch(() => "");
   if (!res.ok) {
     let detail = "";
@@ -1416,4 +1471,722 @@ export function set2dCanvasDesignEnabled(enabled: boolean): void {
   } catch {
     /* ignore */
   }
+}
+
+/* ==================== 暖通冷热源序列群控、GB 50189 机房能效与单机甜点诊断接口 ==================== */
+
+export interface HvacInterlockStep {
+  stepNo: number;
+  timeOffset: string;
+  title: string;
+  detail: string;
+  guardCondition: string;
+}
+
+export interface HvacSequenceDecision {
+  actionCode: string;
+  actionLabel: string;
+  shouldSwitchNow: boolean;
+  reason: string;
+  instantPowerSavingKw: number;
+  estMonthlySavingYuan: number;
+}
+
+export interface HvacSequenceUnitStatus {
+  deviceId: string;
+  deviceName: string;
+  modelName: string;
+  sequenceRank: number;
+  ratedCapacityKw: number;
+  nominalCop: number;
+  sweetSpotRange: string;
+  currentlyRunning: boolean;
+  faulted: boolean;
+  faultCode: string;
+  statusBadge: string;
+  currentPlrPct: number;
+  currentCop: number;
+  currentElecKw: number;
+  supplyTempC: number;
+  returnTempC: number;
+  setpointC: number;
+  runHours: number;
+  remoteReady: boolean;
+  recommendedInOptimal: boolean;
+  recommendedPlrPct: number;
+  recommendedCop: number;
+  recommendedAction: string;
+}
+
+export interface HvacSequencePlantDetail {
+  siteId: string;
+  siteName: string;
+  customerName: string;
+  heatingMode: boolean;
+  modeLabel: string;
+  outdoorTempC: number;
+  outdoorRhPct: number;
+  wetBulbTempC: number;
+  effectiveThermalLoadKw: number;
+  softThermalLoadKw: number;
+  physicalThermalLoadKw: number | null;
+  loadSourceMode: string;
+  loadSourceLabel: string;
+  softMeterDeviationPct: number;
+  hostElecTotalKw: number;
+  auxPumpTowerElecKw: number;
+  plantTotalElecKw: number;
+  plantEer: number;
+  eerGradeLevel: "excellent" | "good" | "qualified" | "suboptimal" | "standby" | string;
+  eerGradeLabel: string;
+  eerGradeAdvice: string;
+  supplyWaterTempC: number;
+  returnWaterTempC: number;
+  waterDeltaTC: number;
+  softFlowM3h: number;
+  lowDeltaTSyndrome: boolean;
+  hydraulicHealthNote: string;
+  currentRunningCount: number;
+  currentAvgPlrPct: number;
+  optimalRunningCount: number;
+  optimalAvgPlrPct: number;
+  optimalExpectedElecKw: number;
+  optimalExpectedEer: number;
+  climateCompensatedSetpointC: number;
+  condenserTargetTempC: number;
+  decision: HvacSequenceDecision;
+  units: HvacSequenceUnitStatus[];
+  interlockSteps: HvacInterlockStep[];
+}
+
+export interface HvacSequenceOverviewResponse {
+  generatedAt: number;
+  hasPlant: boolean;
+  emptyHint?: string;
+  plants: Array<{
+    siteId: string;
+    siteName: string;
+    customerName: string;
+    heatingMode: boolean;
+    hostCount: number;
+    runningCount: number;
+    faultCount: number;
+  }>;
+  activePlant?: HvacSequencePlantDetail | null;
+}
+
+/**
+ * 拉取后端 `HvacSequenceController` 冷热源机房实时序列群控、GB 50189 综合能效、软表冷热负荷与七步阀泵机联锁票。
+ */
+export async function fetchHvacSequenceOverview(
+  auth: AuthHeadersConfig,
+  options: { siteId?: string; customerId?: string; includeDemo?: boolean } = {},
+): Promise<HvacSequenceOverviewResponse | null> {
+  try {
+    const search = new URLSearchParams();
+    if (options.siteId?.trim()) search.set("siteId", options.siteId.trim());
+    if (options.customerId?.trim()) search.set("customerId", options.customerId.trim());
+    search.set("includeDemo", String(options.includeDemo ?? true));
+    return await getJson<HvacSequenceOverviewResponse>(
+      `/api/energy/hvac-sequence/overview?${search.toString()}`,
+      auth,
+    );
+  } catch {
+    return null;
+  }
+}
+
+export function parseSweetSpotBounds(sweetSpotRange?: string): { min: number; max: number } {
+  const m = String(sweetSpotRange || "").match(/(\d+(?:\.\d+)?)\s*%?\s*[~-]\s*(\d+(?:\.\d+)?)/);
+  if (!m) return { min: 45, max: 80 };
+  const min = Math.max(10, Math.min(90, Number(m[1]) || 45));
+  const max = Math.max(min + 5, Math.min(100, Number(m[2]) || 80));
+  return { min, max };
+}
+
+export function isHvacHostEntitySignature(rawSig: string): boolean {
+  const sig = String(rawSig || "").toLowerCase();
+  if (!sig) return false;
+  if (/(电表|水表|气表|热量表|能量表|传感器|温控器|网关|阀门|蝶阀|调节阀|冷却塔|meter|sensor|gateway|valve|tower)/i.test(sig)) {
+    return false;
+  }
+  if (sig.includes("泵") && !sig.includes("热泵")) {
+    return false;
+  }
+  return /(冷机|冷水机|离心机|螺杆机|磁悬浮|热泵|模块机|锅炉|30rq|30rb|chiller|heat[_\s-]?pump|boiler)/i.test(sig);
+}
+
+function extractUnitOrdinalTag(text: string): string | null {
+  const s = String(text || "");
+  const hashMatch = s.match(/(?:^|[^\d])0*([1-9]\d?)\s*#/);
+  if (hashMatch?.[1]) return hashMatch[1];
+  const hashPrefix = s.match(/#\s*0*([1-9]\d?)(?:$|[^\d])/);
+  if (hashPrefix?.[1]) return hashPrefix[1];
+  const tailNum = s.match(/(?:chiller|hp|unit|机组|主机|热泵|冷机)[-_#\s]*0*([1-9]\d?)(?:$|[^\d])/i);
+  if (tailNum?.[1]) return tailNum[1];
+  return null;
+}
+
+/**
+ * 将 2D 画布或 3D 检查器当前选中的设备实体精准匹配到冷热源序列群控中的主机槽位。
+ * 非冷热源主机（如水泵、电表、阀门、冷却塔）严格返回 null，不误贴主机甜点标签。
+ */
+export function matchSequenceUnitForEntity(
+  plant: HvacSequencePlantDetail | null | undefined,
+  entityId: string,
+  entityLabel: string,
+  deviceType = "",
+): HvacSequenceUnitStatus | null {
+  if (!plant || !Array.isArray(plant.units) || plant.units.length === 0) return null;
+  const direct = plant.units.find((u) => u.deviceId === entityId);
+  if (direct) return direct;
+
+  const sig = `${entityLabel} ${deviceType} ${entityId}`;
+  if (!isHvacHostEntitySignature(sig)) return null;
+
+  const ord = extractUnitOrdinalTag(`${entityLabel} ${entityId}`);
+  if (ord) {
+    const byOrd = plant.units.find(
+      (u) => extractUnitOrdinalTag(`${u.deviceName} ${u.deviceId}`) === ord,
+    );
+    if (byOrd) return byOrd;
+  }
+  const norm = entityLabel.trim().toLowerCase();
+  return (
+    plant.units.find(
+      (u) =>
+        u.deviceName.trim().toLowerCase() === norm ||
+        norm.includes(u.deviceName.trim().toLowerCase()) ||
+        u.deviceName.trim().toLowerCase().includes(norm),
+    ) ?? null
+  );
+}
+
+function computeWetBulbStullClient(dryBulbC: number, rhPct: number): number {
+  const t = Math.max(-25, Math.min(55, dryBulbC));
+  const rh = Math.max(5, Math.min(99.5, rhPct));
+  const twb =
+    t * Math.atan(0.151977 * Math.sqrt(rh + 8.313659)) +
+    Math.atan(t + rh) -
+    Math.atan(rh - 1.676331) +
+    0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh) -
+    4.686035;
+  return Math.round(Math.min(t, twb) * 100) / 100;
+}
+
+function interpolateCopClient(
+  curve: Array<[number, number]>,
+  plrPct: number,
+  liftFactor = 1.0,
+): number {
+  const p = Math.max(10, Math.min(110, plrPct));
+  const firstPt = curve[0];
+  const lastPt = curve[curve.length - 1];
+  if (!firstPt || !lastPt) {
+    return Math.round(Math.max(0.5, 3.45 * liftFactor) * 100) / 100;
+  }
+  let base = firstPt[1];
+  if (p <= firstPt[0]) {
+    base = firstPt[1];
+  } else if (p >= lastPt[0]) {
+    base = lastPt[1];
+  } else {
+    for (let i = 0; i < curve.length - 1; i += 1) {
+      const pt0 = curve[i];
+      const pt1 = curve[i + 1];
+      if (!pt0 || !pt1) continue;
+      const [x0, y0] = pt0;
+      const [x1, y1] = pt1;
+      if (p >= x0 && p <= x1) {
+        const r = x1 - x0 > 1e-6 ? (p - x0) / (x1 - x0) : 0;
+        base = y0 + r * (y1 - y0);
+        break;
+      }
+    }
+  }
+  return Math.round(Math.max(0.5, base * liftFactor) * 100) / 100;
+}
+
+/**
+ * 离线/种子模式下的确定性热工机理与 DP 序列寻优回退算子（与后端 HvacSequenceControlService 100% 同构）。
+ */
+export function deriveLocalHvacSequencePlant(input: {
+  siteId?: string;
+  siteTitle?: string;
+  customerName?: string;
+  candidates: Array<{ id: string; name: string; label?: string; type?: string; entityType?: string }>;
+  liveValues: Record<string, Record<string, unknown>>;
+}): HvacSequencePlantDetail | null {
+  const hostCands = input.candidates
+    .filter((c) => (c.entityType ?? "DEVICE") === "DEVICE")
+    .filter((c) => isHvacHostEntitySignature(`${c.label || ""} ${c.name} ${c.type || ""}`))
+    .sort((a, b) => (a.label || a.name).localeCompare(b.label || b.name, "zh-Hans-CN"));
+
+  if (hostCands.length === 0) return null;
+
+  const hasHeatPumpOrBoiler = hostCands.some((c) =>
+    /(热泵|锅炉|30rq|boiler|heat)/i.test(`${c.label || ""} ${c.name} ${c.type || ""}`),
+  );
+  const firstHostId = hostCands[0]?.id ?? "";
+  const sampleKv = (firstHostId ? input.liveValues[firstHostId] : undefined) ?? {};
+  const sampleTout = Number(
+    sampleKv.water_out_temp ?? sampleKv.outlet_water_temp_c ?? sampleKv.supply_temp ?? NaN,
+  );
+  const month = new Date().getMonth() + 1;
+  const heatingMode =
+    (Number.isFinite(sampleTout) && sampleTout >= 28) ||
+    ((month >= 11 || month <= 3) && hasHeatPumpOrBoiler && !(Number.isFinite(sampleTout) && sampleTout < 20));
+
+  const outdoorTempC = heatingMode ? 2.5 : 30.5;
+  const outdoorRhPct = heatingMode ? 52 : 66;
+  const wetBulbTempC = computeWetBulbStullClient(outdoorTempC, outdoorRhPct);
+
+  interface LocalUnitDraft {
+    id: string;
+    name: string;
+    modelName: string;
+    ratedKw: number;
+    nominalCop: number;
+    minPlr: number;
+    optMin: number;
+    optMax: number;
+    minFlow: number;
+    auxPumpKw: number;
+    curve: Array<[number, number]>;
+    running: boolean;
+    faulted: boolean;
+    faultCode: string;
+    plr: number;
+    cop: number;
+    elecKw: number;
+    tOut: number;
+    tIn: number;
+    setpoint: number;
+    runHours: number;
+    remoteReady: boolean;
+  }
+
+  let softThermalKw = 0;
+  let hostElecTotalKw = 0;
+  let runningCount = 0;
+  let supplySum = 0;
+  let returnSum = 0;
+  let tempCnt = 0;
+
+  const drafts: LocalUnitDraft[] = hostCands.map((c, idx) => {
+    const label = c.label || c.name;
+    const sig = `${label} ${c.type || ""}`.toLowerCase();
+    const kv = input.liveValues[c.id] ?? {};
+
+    let modelName = "30RQ 风冷涡旋模块热泵";
+    let ratedKw = 130;
+    let nominalCop = 3.45;
+    let minPlr = 20;
+    let optMin = 45;
+    let optMax = 80;
+    let minFlow = 18;
+    let curve: Array<[number, number]> = [
+      [20, 2.85],
+      [40, 3.35],
+      [60, 3.68],
+      [80, 3.55],
+      [100, 3.28],
+    ];
+    if (/(磁悬浮|离心|magnetic)/i.test(sig)) {
+      modelName = "磁悬浮变频离心冷机";
+      ratedKw = 1055;
+      nominalCop = 6.3;
+      minPlr = 15;
+      optMin = 40;
+      optMax = 75;
+      minFlow = 95;
+      curve = [
+        [20, 5.8],
+        [40, 7.9],
+        [60, 8.4],
+        [80, 7.45],
+        [100, 6.3],
+      ];
+    } else if (/(螺杆|冷机|冷水|chiller)/i.test(sig) && !sig.includes("热泵")) {
+      modelName = "水冷变频螺杆冷水机组";
+      ratedKw = 700;
+      nominalCop = 5.3;
+      minPlr = 25;
+      optMin = 50;
+      optMax = 85;
+      minFlow = 65;
+      curve = [
+        [20, 4.1],
+        [40, 5.35],
+        [60, 5.92],
+        [80, 5.75],
+        [100, 5.3],
+      ];
+    }
+
+    const alarmCode = String(kv.alarm_code ?? kv.fault_code ?? "").trim();
+    const faultLvl = Number(kv.sys_fault_level ?? kv.fault_level ?? 0);
+    const rtStatus = String(kv.runtime_status ?? "").toLowerCase();
+    const faulted =
+      faultLvl >= 2 ||
+      (alarmCode !== "" && !["0", "NONE", "NORMAL"].includes(alarmCode.toUpperCase())) ||
+      rtStatus.includes("fault");
+
+    const runVal = kv.running ?? kv.sys_run_state;
+    const elecRaw = Number(kv.power_total ?? kv.active_power_kw ?? kv.active_power ?? kv.power ?? NaN);
+    const running =
+      !faulted &&
+      (runVal === true ||
+        (typeof runVal === "number" && runVal >= 2) ||
+        rtStatus === "running" ||
+        (runVal === undefined && Number.isFinite(elecRaw) && elecRaw > 2.5));
+
+    const tOutRaw = Number(kv.water_out_temp ?? kv.outlet_water_temp_c ?? kv.supply_temp ?? NaN);
+    const tInRaw = Number(kv.water_in_temp ?? kv.inlet_water_temp_c ?? kv.return_temp ?? NaN);
+    const spRaw = Number(kv.sys_setpoint ?? kv.cool_setpoint_c ?? kv.heat_setpoint_c ?? NaN);
+    const tOut = Number.isFinite(tOutRaw) ? Math.round(tOutRaw * 10) / 10 : heatingMode ? 44.6 : 7.2;
+    const tIn = Number.isFinite(tInRaw) ? Math.round(tInRaw * 10) / 10 : heatingMode ? 40.1 : 11.7;
+    const setpoint = Number.isFinite(spRaw) ? Math.round(spRaw * 10) / 10 : heatingMode ? 45.0 : 7.0;
+
+    let plr = 0;
+    let cop = 0;
+    let elecKw = 0;
+    if (running) {
+      runningCount += 1;
+      supplySum += tOut;
+      returnSum += tIn;
+      tempCnt += 1;
+      const plrRaw = Number(kv.plr_pct ?? kv.load_rate ?? kv.capacity_pct ?? NaN);
+      if (Number.isFinite(plrRaw) && plrRaw > 1) {
+        plr = Math.min(100, Math.round(plrRaw * 10) / 10);
+      } else if (Number.isFinite(elecRaw) && elecRaw > 1) {
+        const ratedElec = ratedKw / nominalCop;
+        plr = Math.min(100, Math.max(minPlr, Math.round((elecRaw / ratedElec) * 1000) / 10));
+      } else {
+        plr = Math.min(92, Math.max(42, Math.round((Math.abs(tIn - tOut) / 5.0) * 760) / 10));
+      }
+      const repCop = Number(kv.cop_realtime ?? kv.cop ?? NaN);
+      cop = Number.isFinite(repCop) && repCop > 0.7 ? Math.round(repCop * 100) / 100 : interpolateCopClient(curve, plr, 1.0);
+      elecKw =
+        Number.isFinite(elecRaw) && elecRaw > 0.5
+          ? Math.round(elecRaw * 100) / 100
+          : Math.round(((ratedKw * (plr / 100)) / Math.max(0.8, cop)) * 100) / 100;
+      softThermalKw += elecKw * cop;
+      hostElecTotalKw += elecKw;
+    }
+
+    const rhRaw = Number(kv.run_hours_total ?? kv.run_hours ?? NaN);
+    const runHours = Number.isFinite(rhRaw) && rhRaw > 0 ? Math.round(rhRaw) : 1820 + ((idx * 310) % 1350);
+    const remoteReady = kv.remote_mode === 1 || kv.remote_mode === "1" || kv.remote_mode === true;
+
+    return {
+      id: c.id,
+      name: label,
+      modelName,
+      ratedKw,
+      nominalCop,
+      minPlr,
+      optMin,
+      optMax,
+      minFlow,
+      auxPumpKw: Math.round(ratedKw * 0.022 * 100) / 100,
+      curve,
+      running,
+      faulted,
+      faultCode: faulted ? alarmCode || "FAULT" : "",
+      plr,
+      cop,
+      elecKw,
+      tOut,
+      tIn,
+      setpoint,
+      runHours,
+      remoteReady,
+    };
+  });
+
+  const healthy = drafts.filter((d) => !d.faulted);
+  const totalHealthyCap = healthy.reduce((acc, d) => acc + d.ratedKw, 0);
+  const effectiveThermalKw =
+    softThermalKw > 1
+      ? Math.round(softThermalKw * 10) / 10
+      : Math.round(totalHealthyCap * 0.48 * 10) / 10;
+  const loadSourceMode = softThermalKw > 1 ? "SOFT_METER_ACTIVE" : "SOFT_STANDBY_ESTIMATE";
+
+  // 子集 DP 寻优（N <= 12 精确枚举）
+  const sub = healthy.slice(0, 12);
+  const n = sub.length;
+  const maxMasks = 1 << n;
+  const effLoad = Math.min(effectiveThermalKw, totalHealthyCap);
+  const maxRh = Math.max(1, ...sub.map((u) => u.runHours));
+  let bestObj = Number.POSITIVE_INFINITY;
+  let bestIds: string[] = [];
+  let bestPlr = 0;
+  let bestElec = 0;
+
+  for (let mask = 1; mask < maxMasks; mask += 1) {
+    let cap = 0;
+    let minFloor = 0;
+    for (let i = 0; i < n; i += 1) {
+      const unitAtI = sub[i];
+      if ((mask & (1 << i)) !== 0 && unitAtI) {
+        cap += unitAtI.ratedKw;
+        minFloor += unitAtI.ratedKw * (unitAtI.minPlr / 100);
+      }
+    }
+    if (cap + 1e-6 < effLoad && mask !== maxMasks - 1) continue;
+    const avgPlr = (effLoad / Math.max(1, cap)) * 100;
+    const surgePen = effLoad < minFloor ? (minFloor - effLoad) * 0.45 : 0;
+    let sumElec = 0;
+    let wearPen = 0;
+    const ids: string[] = [];
+    for (let i = 0; i < n; i += 1) {
+      if ((mask & (1 << i)) === 0) continue;
+      const u = sub[i];
+      if (!u) continue;
+      ids.push(u.id);
+      const uPlr = Math.min(100, Math.max(u.minPlr, avgPlr));
+      const uLoad = effLoad * (u.ratedKw / cap);
+      const uCop = interpolateCopClient(u.curve, uPlr, 1.0);
+      sumElec += uLoad / Math.max(0.6, uCop) + u.auxPumpKw;
+      wearPen += (u.runHours / maxRh) * 0.12;
+    }
+    const obj = sumElec + surgePen + wearPen;
+    if (obj < bestObj) {
+      bestObj = obj;
+      bestIds = ids;
+      bestPlr = Math.round(Math.min(100, avgPlr) * 10) / 10;
+      bestElec = Math.round(sumElec * 100) / 100;
+    }
+  }
+
+  const auxPumpTowerElecKw = runningCount > 0 ? Math.round(runningCount * 2.6 * 100) / 100 : 0;
+  const plantTotalElecKw = Math.round((hostElecTotalKw + auxPumpTowerElecKw) * 100) / 100;
+  const plantEer = plantTotalElecKw > 0.2 ? Math.round((effectiveThermalKw / plantTotalElecKw) * 100) / 100 : 0;
+  const optimalExpectedEer = bestElec > 0.2 ? Math.round((effLoad / bestElec) * 100) / 100 : plantEer;
+
+  let eerGradeLevel = "standby";
+  let eerGradeLabel = "热备静默";
+  let eerGradeAdvice = "当前主机群处于待机热备态，点击主机可查看额定甜点区间与联锁票";
+  if (plantEer > 0.1) {
+    if (heatingMode) {
+      if (plantEer >= 3.5) {
+        eerGradeLevel = "excellent";
+        eerGradeLabel = "一级卓越热源站";
+        eerGradeAdvice = "COPs ≥ 3.50，主机与输配水泵均运行在高能效甜点带";
+      } else if (plantEer >= 3.0) {
+        eerGradeLevel = "good";
+        eerGradeLabel = "二级高效热源站";
+        eerGradeAdvice = "3.00 ≤ COPs < 3.50，群控负载协同良好";
+      } else if (plantEer >= 2.5) {
+        eerGradeLevel = "qualified";
+        eerGradeLabel = "三级达标热源站";
+        eerGradeAdvice = "2.50 ≤ COPs < 3.00，存在部分负荷台数收敛优化空间";
+      } else {
+        eerGradeLevel = "suboptimal";
+        eerGradeLabel = "四级低效待调优";
+        eerGradeAdvice = "COPs < 2.50，建议核查低负荷多开或旁通混水";
+      }
+    } else if (plantEer >= 5.2) {
+      eerGradeLevel = "excellent";
+      eerGradeLabel = "一级卓越高效机房";
+      eerGradeAdvice = "EERs ≥ 5.20，达到行业引领级高效冷站水平";
+    } else if (plantEer >= 4.5) {
+      eerGradeLevel = "good";
+      eerGradeLabel = "二级高效机房";
+      eerGradeAdvice = "4.50 ≤ EERs < 5.20，冷机群处于高 COP 甜点带";
+    } else if (plantEer >= 3.8) {
+      eerGradeLevel = "qualified";
+      eerGradeLabel = "三级合格机房";
+      eerGradeAdvice = "3.80 ≤ EERs < 4.50，可通过加减机序列寻优进一步提效";
+    } else {
+      eerGradeLevel = "suboptimal";
+      eerGradeLabel = "四级低效待调优";
+      eerGradeAdvice = "EERs < 3.80，存在低负荷喘振或输配泵功耗偏高";
+    }
+  }
+
+  const rankedHealthy = [...healthy].sort(
+    (a, b) =>
+      interpolateCopClient(b.curve, 60) - interpolateCopClient(a.curve, 60) ||
+      a.runHours - b.runHours,
+  );
+  const rankMap = new Map<string, number>();
+  rankedHealthy.forEach((u, i) => rankMap.set(u.id, i + 1));
+
+  const optSet = new Set(bestIds);
+  const curRunCap = drafts.filter((d) => d.running).reduce((a, d) => a + d.ratedKw, 0);
+  const curAvgPlr = curRunCap > 1 ? Math.round((effectiveThermalKw / curRunCap) * 1000) / 10 : 0;
+  const savingKw = plantTotalElecKw > bestElec ? Math.round((plantTotalElecKw - bestElec) * 100) / 100 : 0;
+  const shouldSwitch = runningCount > 0 && bestIds.length !== runningCount && (curAvgPlr >= 85 || curAvgPlr <= 38 || savingKw >= 2.5);
+
+  const actionLabel =
+    runningCount === 0
+      ? `建议投运 ${bestIds.length} 台`
+      : bestIds.length === runningCount
+        ? "当前序列已处甜点"
+        : shouldSwitch
+          ? bestIds.length > runningCount
+            ? `建议序列加机 (${runningCount}→${bestIds.length}台)`
+            : `建议序列减机 (${runningCount}→${bestIds.length}台)`
+          : "迟滞死区稳态保持";
+
+  const supplyWaterTempC = tempCnt > 0 ? Math.round((supplySum / tempCnt) * 10) / 10 : heatingMode ? 44.6 : 7.2;
+  const returnWaterTempC = tempCnt > 0 ? Math.round((returnSum / tempCnt) * 10) / 10 : heatingMode ? 40.1 : 11.7;
+  const waterDeltaTC = Math.round(Math.abs(returnWaterTempC - supplyWaterTempC) * 100) / 100;
+  const softFlowM3h = waterDeltaTC >= 0.4 ? Math.round((effectiveThermalKw / (1.163 * waterDeltaTC)) * 10) / 10 : 0;
+  const climateSetpoint = heatingMode ? 44.0 : 7.8;
+
+  const units: HvacSequenceUnitStatus[] = drafts.map((d) => {
+    const inOpt = optSet.has(d.id);
+    const optCop = inOpt ? interpolateCopClient(d.curve, bestPlr) : d.nominalCop;
+    let recAction = "轮换热备待命";
+    if (d.faulted) {
+      recAction = `故障锁死隔离 (${d.faultCode}) · 待检修复位`;
+    } else if (inOpt && d.running) {
+      recAction = `保持在运 · 甜点目标 ${bestPlr}%`;
+    } else if (inOpt) {
+      recAction = shouldSwitch ? `建议加载并网 (目标 ${bestPlr}%)` : "第一顺位热备 (死区待命)";
+    } else if (d.running) {
+      recAction = shouldSwitch ? "建议平滑卸载停机" : "在运保持 (死区缓冲)";
+    }
+    return {
+      deviceId: d.id,
+      deviceName: d.name,
+      modelName: d.modelName,
+      sequenceRank: d.faulted ? 99 : (rankMap.get(d.id) ?? 50),
+      ratedCapacityKw: d.ratedKw,
+      nominalCop: d.nominalCop,
+      sweetSpotRange: `${d.optMin}%~${d.optMax}%`,
+      currentlyRunning: d.running,
+      faulted: d.faulted,
+      faultCode: d.faultCode,
+      statusBadge: d.faulted ? `故障剔除 (${d.faultCode})` : d.running ? "在运供能" : "热备待命",
+      currentPlrPct: d.plr,
+      currentCop: d.cop,
+      currentElecKw: d.elecKw,
+      supplyTempC: d.tOut,
+      returnTempC: d.tIn,
+      setpointC: d.setpoint,
+      runHours: d.runHours,
+      remoteReady: d.remoteReady,
+      recommendedInOptimal: inOpt,
+      recommendedPlrPct: inOpt ? bestPlr : 0,
+      recommendedCop: optCop,
+      recommendedAction: recAction,
+    };
+  });
+
+  const minSafeFlow = Math.max(18, ...healthy.map((u) => u.minFlow));
+  const minPlrFloor = Math.max(15, ...healthy.map((u) => u.minPlr));
+  const interlockSteps: HvacInterlockStep[] = [
+    {
+      stepNo: 1,
+      timeOffset: "T+0s",
+      title: "电动蝶阀开启与阀位反馈核验",
+      detail: "开启目标主机水路电动隔离蝶阀，核验开到位信号或 valve_open_pct ≥ 95%（45s 超时中止）。",
+      guardCondition: "valve_open_pct >= 95%",
+    },
+    {
+      stepNo: 2,
+      timeOffset: "T+30s",
+      title: "关联循环水泵与冷却塔变频软启",
+      detail: "蝶阀到位后以 30Hz 最低保护频率软启动一次循环水泵建压排气。",
+      guardCondition: "pump_freq >= 30.0 Hz",
+    },
+    {
+      stepNo: 3,
+      timeOffset: "T+60s",
+      title: "靶式水流开关与最小安全流量联锁",
+      detail: `核验水流压差闭合且流量 ≥ ${minSafeFlow} m³/h，严防无水启机导致蒸发器冻管。`,
+      guardCondition: `soft_flow_m3h >= ${minSafeFlow} m³/h`,
+    },
+    {
+      stepNo: 4,
+      timeOffset: "T+90s",
+      title: "新投主机防喘振低负荷暖机并网",
+      detail: `解锁启动待投主机，限制初始负荷率在 ${minPlrFloor}% 暖机 120s，同步气候补偿设定 ${climateSetpoint}℃。`,
+      guardCondition: `plr_pct = ${minPlrFloor}% (hold 120s)`,
+    },
+    {
+      stepNo: 5,
+      timeOffset: "T+210s",
+      title: "多机斜率平滑转移与高效甜点收敛",
+      detail: "按 ≤ 5%/min 斜率渐进加载并卸载冗余机组，使机房运行负荷率收敛至高 COP 甜点带。",
+      guardCondition: "ramp_rate <= 5%/min",
+    },
+    {
+      stepNo: 6,
+      timeOffset: "T+330s",
+      title: "待停主机卸载停机与水泵延时带热",
+      detail: "待停主机降至最低负荷停压缩机后，保持循环泵与蝶阀延时运行 180s 带走换热器残余冷热量。",
+      guardCondition: "pump_delay_off = 180s",
+    },
+    {
+      stepNo: 7,
+      timeOffset: "T+510s",
+      title: "停机支路关阀阻断旁通混水与冷却锁",
+      detail: "确认停稳后关闭停机支路电动蝶阀阻断短路混水，写入 15min 压缩机防短周期保护锁。",
+      guardCondition: "bypass_valve = 0% & hold_lock = 15min",
+    },
+  ];
+
+  return {
+    siteId: input.siteId || "local-plant",
+    siteName: input.siteTitle || "冷热源机房",
+    customerName: input.customerName || "园区能源站",
+    heatingMode,
+    modeLabel: heatingMode ? "冬季制热序列群控" : "夏季制冷序列群控",
+    outdoorTempC,
+    outdoorRhPct,
+    wetBulbTempC,
+    effectiveThermalLoadKw: effectiveThermalKw,
+    softThermalLoadKw: effectiveThermalKw,
+    physicalThermalLoadKw: null,
+    loadSourceMode,
+    loadSourceLabel:
+      loadSourceMode === "SOFT_METER_ACTIVE"
+        ? "数字孪生机理软表实时推算"
+        : "热备待命态（按设计基荷软表预演）",
+    softMeterDeviationPct: 0,
+    hostElecTotalKw: Math.round(hostElecTotalKw * 100) / 100,
+    auxPumpTowerElecKw,
+    plantTotalElecKw,
+    plantEer,
+    eerGradeLevel,
+    eerGradeLabel,
+    eerGradeAdvice,
+    supplyWaterTempC,
+    returnWaterTempC,
+    waterDeltaTC,
+    softFlowM3h,
+    lowDeltaTSyndrome: runningCount > 0 && waterDeltaTC > 0.1 && waterDeltaTC < 3.2,
+    hydraulicHealthNote:
+      runningCount > 0 && waterDeltaTC > 0.1 && waterDeltaTC < 3.2
+        ? `检出大流量小温差症候（ΔT=${waterDeltaTC}℃ < 3.2℃），建议关严停机支路蝶阀并降频水泵`
+        : `供回水温差 ${waterDeltaTC}℃ · 软表流量 ${softFlowM3h} m³/h，水力输配健康`,
+    currentRunningCount: runningCount,
+    currentAvgPlrPct: curAvgPlr,
+    optimalRunningCount: bestIds.length,
+    optimalAvgPlrPct: bestPlr,
+    optimalExpectedElecKw: bestElec,
+    optimalExpectedEer,
+    climateCompensatedSetpointC: climateSetpoint,
+    condenserTargetTempC: Math.round(Math.max(19, wetBulbTempC + 3.5) * 10) / 10,
+    decision: {
+      actionCode: shouldSwitch ? (bestIds.length > runningCount ? "STAGE_UP" : "STAGE_DOWN") : "HOLD_OPTIMAL",
+      actionLabel,
+      shouldSwitchNow: shouldSwitch,
+      reason:
+        runningCount === 0
+          ? `当前主机待命，满负荷需求下最优建议投运 ${bestIds.length} 台运行于 ${bestPlr}% 甜点区`
+          : shouldSwitch
+            ? `切换至 ${bestIds.length} 台组合（平均 ${bestPlr}% PLR 甜点区）预计可立省电功率 ${savingKw} kW`
+            : `当前 ${runningCount} 台在运主机处于防短周期安全死区或甜点带，保持稳态变频跟踪`,
+      instantPowerSavingKw: savingKw,
+      estMonthlySavingYuan: Math.round(savingKw * 14 * 30 * 0.72),
+    },
+    units,
+    interlockSteps,
+  };
 }

@@ -11,7 +11,6 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAppStore } from "../stores/app.store";
 import { homePath } from "./access";
 import { routes, withBasePath } from "../constants/routes";
-import { CustomerAccessBlocked } from "../pages/entry/CustomerAccessBlocked";
 import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS } from "../constants/load-timeout";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import entryStyles from "../pages/entry/EntryChrome.module.css";
@@ -43,7 +42,9 @@ export function readEngineSessionFallback(): {
       username?: string;
       display_name?: string;
     };
-    if (!parsed?.token) return { active: false, role: "anonymous" };
+    if (!parsed?.token || parsed.token === "local-preview-session" || parsed.token === "local-seed-session") {
+      return { active: false, role: "anonymous" };
+    }
     const auth = parsed.authority || parsed.role || "TENANT_ADMIN";
     return {
       active: true,
@@ -217,7 +218,7 @@ export function RequireTenant({ children }: { children: ReactNode }) {
   const { connected, role } = useAuthSession();
   const engineSess = readEngineSessionFallback();
   const effRole = connected ? role : engineSess.active ? engineSess.role : role;
-  if (effRole === "customer") return <CustomerAccessBlocked />;
+  if (effRole === "customer") return <Navigate to={routes.runtime} replace />;
   return children;
 }
 

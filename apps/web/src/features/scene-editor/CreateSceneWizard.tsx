@@ -678,7 +678,7 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
           </>
         ) : (
           <Typography.Paragraph type="secondary">
-            尚未连接后端。现在可以先建本地场景、导入模型做可视化。要按场站和设备拓扑筛选设备，请先到「设置」连接 guard-server。
+            尚未连接服务端，可先建本地场景并导入模型。按场站筛选设备请先在「设置」中连接。
           </Typography.Paragraph>
         )}
 

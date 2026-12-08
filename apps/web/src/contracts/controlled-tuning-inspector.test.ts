@@ -1,20 +1,18 @@
-import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_CONTROL_TUNING_SPECS,
+  deriveLocalHvacSequencePlant,
   evaluateClientTuningGuardrail,
+  matchSequenceUnitForEntity,
+  parseSweetSpotBounds,
   recommendTuningSpecsForDevice,
   resolveLiveValueForTuningSpec,
 } from "../features/hmi-editor/api/platform";
 
 const publicDir = path.resolve(__dirname, "../../public");
 const srcDir = path.resolve(__dirname, "..");
-
-function sha256File(p: string): string {
-  return crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
-}
 
 describe("2D/3D 运行态右侧设备检查器 · 五道工控护栏受控参数微调闭环契约", () => {
   it("五道护栏白名单规格与 guard-server EnergyControlSwitchController 完全同构", () => {
@@ -126,17 +124,20 @@ describe("2D/3D 运行态右侧设备检查器 · 五道工控护栏受控参数
     expect(hostCode).not.toContain("<select");
   });
 
-  it("3D 运行态右侧设备检查器（#deviceDrawer）升级为贴边全高面板、接入 tuning-specs/tune/receipt 且保持院领导总览只读隔离与双包 SHA-256 同构", () => {
+  it("3D 运行态右侧设备检查器（#deviceDrawer）升级为贴边全高面板、接入 tuning-specs/tune/receipt、保持院领导总览只读隔离且收敛为单一真相源（移除冗余镜像与裸 RPC 穿透）", () => {
     const v3HtmlPath = path.join(publicDir, "twin-visual-v3.html");
     const engineHtmlPath = path.join(publicDir, "twin-engine.html");
     const bridgePath = path.join(publicDir, "twin-api-bridge.js");
     const bridgeV3Path = path.join(publicDir, "twin-api-bridge-v3.js");
 
-    expect(sha256File(v3HtmlPath)).toBe(sha256File(engineHtmlPath));
-    expect(sha256File(bridgePath)).toBe(sha256File(bridgeV3Path));
+    expect(fs.existsSync(v3HtmlPath)).toBe(true);
+    expect(fs.existsSync(bridgeV3Path)).toBe(true);
+    expect(fs.existsSync(engineHtmlPath)).toBe(false);
+    expect(fs.existsSync(bridgePath)).toBe(false);
 
     const html = fs.readFileSync(v3HtmlPath, "utf8");
-    const bridge = fs.readFileSync(bridgePath, "utf8");
+    const bridge = fs.readFileSync(bridgeV3Path, "utf8");
+    expect(bridge).not.toContain('p.startsWith("/api/plugins/rpc/oneway/")');
 
     expect(html).toContain('id="deviceDrawer" data-testid="twin-runtime-device-inspector"');
     expect(html).toContain('id="drawerGuardTuneWrap"');
@@ -289,5 +290,85 @@ describe("2D/3D 运行态右侧设备检查器 · 五道工控护栏受控参数
     );
     expect(wizardCode).toContain("getSceneTemplateApi().instantiate(");
     expect(wizardCode).toContain("autoBind: true");
+  });
+
+  it("冷热源序列群控、GB 50189 机房能效、软表冷热负荷与单机甜点诊断在 2D 组态与 3D 机房检查器同构闭环", () => {
+    const seed = JSON.parse(
+      fs.readFileSync(path.join(publicDir, "seed/tb-visual-seed.json"), "utf8"),
+    );
+    const candidates = Array.from({ length: 9 }, (_, idx) => {
+      const id = `dev-chiller-00${idx + 1}`;
+      const d = seed.devices[id];
+      return {
+        id,
+        name: d.name,
+        label: d.label || `${idx + 1}# 开利风冷热泵`,
+        type: d.type,
+        entityType: "DEVICE" as const,
+      };
+    });
+    candidates.push({
+      id: "dev-pump-001",
+      name: "一次循环水泵#1",
+      label: "一次循环水泵#1",
+      type: "hvac_pump",
+      entityType: "DEVICE" as const,
+    });
+
+    const plant = deriveLocalHvacSequencePlant({
+      siteId: "asset-park-001",
+      siteTitle: "天骄风冷热泵能源站",
+      customerName: "天骄科技园",
+      candidates,
+      liveValues: seed.tsLatest,
+    });
+    expect(plant).not.toBeNull();
+    expect(plant!.units.length).toBe(9);
+    expect(plant!.currentRunningCount).toBe(7);
+    expect(plant!.effectiveThermalLoadKw).toBeGreaterThan(100);
+    expect(plant!.plantEer).toBeGreaterThan(2.0);
+    expect(plant!.interlockSteps.length).toBe(7);
+
+    // 8# 故障机 (TH702) 自动剔除且不进入推荐最优集
+    const u8 = matchSequenceUnitForEntity(plant, "dev-chiller-008", "8# 开利风冷热泵", "heat_pump");
+    expect(u8).not.toBeNull();
+    expect(u8!.faulted).toBe(true);
+    expect(u8!.faultCode).toBe("TH702");
+    expect(u8!.recommendedInOptimal).toBe(false);
+
+    // 非主机设备（水泵、电表）严格返回 null，不误贴主机甜点卡片
+    expect(matchSequenceUnitForEntity(plant, "dev-pump-001", "一次循环水泵#1", "hvac_pump")).toBeNull();
+    expect(parseSweetSpotBounds("40%~75%")).toEqual({ min: 40, max: 75 });
+
+    // 2D 运行态检查器与顶部机房能效铭牌契约
+    const hostCode = fs.readFileSync(
+      path.join(srcDir, "features/hmi-editor/components/HmiRuntimeActionHost.tsx"),
+      "utf8",
+    );
+    expect(hostCode).toContain('data-testid="hmi-plant-sequence-hud"');
+    expect(hostCode).toContain('data-testid="hmi-unit-sequence-card"');
+    expect(hostCode).toContain("fetchHvacSequenceOverview");
+    expect(hostCode).toContain("冷热源序列与甜点诊断");
+    expect(hostCode).toContain("GB 50189");
+    expect(hostCode).toContain("七步联锁票");
+    // 光学比例护栏：EnergyGlyph 尺寸严格 >= 15px
+    expect(hostCode).not.toMatch(/size=\{(1[0-3]|[0-9])\}/);
+
+    // 3D 运行态右侧检查器与底部工况总览栏及单一真相源契约
+    const v3HtmlPath = path.join(publicDir, "twin-visual-v3.html");
+    const engineHtmlPath = path.join(publicDir, "twin-engine.html");
+    const bridgePath = path.join(publicDir, "twin-api-bridge.js");
+    const bridgeV3Path = path.join(publicDir, "twin-api-bridge-v3.js");
+    expect(fs.existsSync(engineHtmlPath)).toBe(false);
+    expect(fs.existsSync(bridgePath)).toBe(false);
+
+    const html = fs.readFileSync(v3HtmlPath, "utf8");
+    const bridge = fs.readFileSync(bridgeV3Path, "utf8");
+    expect(html).toContain('id="drawerSequenceWrap"');
+    expect(html).toContain("renderDeviceHvacSequenceCard3d");
+    expect(html).toContain("/api/energy/hvac-sequence/overview");
+    expect(html).toContain("GB 50189 能效");
+    expect(html).toContain("软表冷热负荷");
+    expect(bridge).toContain('if (p === "/api/energy/hvac-sequence/overview" && method === "GET")');
   });
 });

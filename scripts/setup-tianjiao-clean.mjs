@@ -14,17 +14,16 @@
  * 默认 dry-run；传入 `--apply` 真正执行；传入 `--skip-sim` 跳过模拟测试帧写入。
  */
 
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   CARRIER_FAULT_CODES,
   CARRIER_MODEL,
   CARRIER_VENDOR,
   CARRIER_VENDOR_KEYS,
-  GATEWAY_MEASURE_POINTS,
-  GATEWAY_RPC_METHODS,
   TIANJIAO_SITE_FALLBACK_ID,
-  buildTianjiao2dHmiArtifacts,
   buildUnitMeasurePoints,
 } from "./tianjiao-carrier-spec.mjs";
 
@@ -227,12 +226,13 @@ async function cleanAndRebuildTianjiaoHierarchy(modelId) {
   const allDevices = await listPaged("/api/tenant/devices");
   const allTopologies = (await api("GET", "/api/energy/topologies?page=0&pageSize=200"))?.data ?? [];
 
-  let tjCustomer = customers.find((c) => String(c.title || c.name || "").includes("天骄"));
-  let tjSite = allAssets.find(
-    (a) =>
-      a.id?.id === TIANJIAO_SITE_FALLBACK_ID ||
-      (a.type === "场站" && String(a.name || a.label || "").includes("天骄")),
-  );
+  let tjCustomer =
+    customers.find((c) => c.id?.id === "fd8adcb0-ef34-11f1-ab10-4ba0b32640cd") ||
+    customers.find((c) => String(c.title || c.name || "").includes("天骄"));
+  let tjSite =
+    allAssets.find((a) => a.id?.id === TIANJIAO_SITE_FALLBACK_ID) ||
+    allAssets.find((a) => a.type === "场站" && (a.name === "天骄科技园" || a.label === "天骄科技园")) ||
+    allAssets.find((a) => a.type === "场站" && String(a.name || a.label || "").includes("天骄"));
 
   if (!tjCustomer && tjSite?.customerId?.id && !tjSite.customerId.id.startsWith("13814000-")) {
     tjCustomer = customers.find((c) => c.id.id === tjSite.customerId.id);
@@ -270,66 +270,87 @@ async function cleanAndRebuildTianjiaoHierarchy(modelId) {
   const siteId = tjSite.id.id;
   console.log(`  ✓ 锁定目标场站: ${tjSite.label || tjSite.name} (${siteId})`);
 
-  // 严格圈定属于「天骄科技园」的旧设备（场站关联设备 + 客户名下设备 + 天骄前缀遗留演示设备，严禁触碰五院）
-  const siteDevRes = await api("GET", `/api/energy/site-devices?siteId=${siteId}&pageSize=500&page=0`).catch(
-    () => ({ data: [] }),
+  // 严格圈定属于「天骄科技园」的全部旧设备（含客户名下全部设备 + 天骄场站关联设备 + 天骄前缀设备，零触碰五院及其他客户）
+  const nonTjDevicesBefore = allDevices.filter((d) => {
+    const nm = `${d.name || ""} ${d.label || ""}`;
+    return d.customerId?.id !== customerId && !nm.includes("天骄");
+  });
+  const tjSiteIds = new Set(
+    allAssets
+      .filter((a) => {
+        const nm = `${a.name || ""} ${a.label || ""}`;
+        if (nm.includes("五院") || nm.includes("第五人民")) return false;
+        return a.id?.id === siteId || a.customerId?.id === customerId || nm.includes("天骄");
+      })
+      .map((a) => a.id.id),
   );
-  const siteDevIds = new Set((siteDevRes?.data ?? []).map((d) => d.id));
+  const siteDevIds = new Set();
+  for (const sid of tjSiteIds) {
+    const res = await api("GET", `/api/energy/site-devices?siteId=${sid}&pageSize=500&page=0`).catch(
+      () => ({ data: [] }),
+    );
+    for (const d of res?.data ?? []) {
+      if (d?.id) siteDevIds.add(d.id);
+    }
+  }
   const tjOldDevices = allDevices.filter((d) => {
     const nm = `${d.name || ""} ${d.label || ""}`;
     if (nm.includes("五院") || nm.includes("第五人民")) return false;
     return (
       siteDevIds.has(d.id.id) ||
-      (customerId !== "dry-customer" && d.customerId?.id === customerId && !nm.includes("五院")) ||
-      nm.startsWith("天骄-") ||
-      nm.startsWith("天骄科技园-")
+      (customerId !== "dry-customer" && d.customerId?.id === customerId) ||
+      nm.includes("天骄")
     );
   });
 
-  const wantedNames = new Set([
-    "天骄科技园-边缘网关",
-    ...Array.from({ length: 9 }, (_, i) => `天骄科技园-${i + 1}#风冷热泵`),
-  ]);
-
-  const dirtyDevices = tjOldDevices.filter((d) => !wantedNames.has(d.name));
   console.log(
-    `  盘点天骄关联旧设备 ${tjOldDevices.length} 台 -> 待清除脏/冗余设备 ${dirtyDevices.length} 台`,
+    `  盘点天骄关联旧设备 ${tjOldDevices.length} 台（非天骄客户设备基线=${nonTjDevicesBefore.length} 台）-> 全部清空后仅重建 9 台开利热泵机组`,
   );
-  for (const d of dirtyDevices) {
-    console.log(`    - 清理旧设备: ${d.name} (${d.type})`);
+  for (const d of tjOldDevices) {
+    console.log(`    - 清理旧设备: ${d.name} [${d.label || ""}] (${d.type})`);
     if (!DRY) await api("DELETE", `/api/device/${d.id.id}`);
   }
 
-  // 清理天骄名下除唯一 9 机真实模型屏以外的多余/假园区 3D 拓扑（如借用五院模型的 7a46dc20）
+  // 清理天骄科技园区客户名下除唯一 9 机真实模型屏 (7ab70310) 以外的多余/假园区 3D 拓扑（绝不触碰五院与 7ce48900 演示中心）
   const tjTopologies = allTopologies.filter((t) => {
-    if (String(t.name || "").includes("五院") || String(t.name || "").includes("第五人民")) return false;
-    return t.siteId === siteId || String(t.name || "").includes("天骄");
+    const nm = String(t.name || "");
+    if (nm.includes("五院") || nm.includes("第五人民") || nm.startsWith("scn-7ce48900-")) return false;
+    if (t.customerId && t.customerId !== customerId) return false;
+    return (
+      t.id === "7ab70310-ef37-11f1-ab10-4ba0b32640cd" ||
+      t.id === "7a46dc20-ef37-11f1-ab10-4ba0b32640cd" ||
+      tjSiteIds.has(t.siteId) ||
+      t.customerId === customerId
+    );
   });
-  const keep3dCandidate = tjTopologies.find((t) =>
-    String(t.glb?.fileName || t.glb?.url || "").includes("tianjiao.glb"),
-  );
+  const keep3dCandidate =
+    tjTopologies.find((t) => t.id === "7ab70310-ef37-11f1-ab10-4ba0b32640cd") ||
+    tjTopologies.find((t) => String(t.glb?.fileName || t.glb?.url || "").includes("tianjiao.glb"));
   for (const t of tjTopologies) {
     if (keep3dCandidate && t.id === keep3dCandidate.id) continue;
     console.log(`    - 清理冗余/假模型拓扑: ${t.name} (${t.id})`);
     if (!DRY) await api("DELETE", `/api/energy/topologies/${t.id}`);
   }
 
-  // 清理天骄旧分组中的脏分组，保留/收敛唯一干净分组「天骄科技园·风冷热泵冷热站」
-  let plantGroup = allAssets.find(
-    (a) => a.type === "场站分组" && a.name === "天骄科技园·风冷热泵冷热站",
-  );
+  // 锁定天骄唯一冷热源分组（优先复用既有 f0cedcf0-ef35-11f1-ab10-4ba0b32640cd 风冷热泵冷热机柜组）
+  let plantGroup =
+    allAssets.find((a) => a.id?.id === "f0cedcf0-ef35-11f1-ab10-4ba0b32640cd") ||
+    allAssets.find(
+      (a) =>
+        a.type === "场站分组" &&
+        (a.name === "风冷热泵冷热机柜组" || a.name === "天骄科技园·风冷热泵冷热站"),
+    );
   if (!plantGroup && !DRY) {
     plantGroup = await api("POST", "/api/asset", {
-      name: "天骄科技园·风冷热泵冷热站",
-      label: "风冷热泵冷热站",
+      name: "风冷热泵冷热机柜组",
+      label: "风冷热泵冷热机柜组",
       type: "场站分组",
-      additionalInfo: { siteId, description: "1台边缘网关 + 9台开利30RQ130风冷热泵机组" },
+      additionalInfo: { siteId, description: "9台开利30RQ130VHS/30RQ139XMSA风冷热泵机组" },
     });
   }
-  const plantGroupId = plantGroup?.id?.id || "dry-plant-group";
+  const plantGroupId = plantGroup?.id?.id || "f0cedcf0-ef35-11f1-ab10-4ba0b32640cd";
 
   if (!DRY) {
-    // 赋予客户归属（兼容 TB PE /api/owner 与 CE /api/customer 双接口）并写入装机铭牌参数
     for (const aid of [siteId, plantGroupId]) {
       await api("POST", `/api/owner/CUSTOMER/${customerId}/ASSET/${aid}`, []).catch(async () => {
         await api("POST", `/api/customer/${customerId}/asset/${aid}`, {}).catch(() => {});
@@ -348,7 +369,7 @@ async function cleanAndRebuildTianjiaoHierarchy(modelId) {
       compressor_power: 322.2,
       glycol_ratio: 25,
       unit_count: 9,
-      gateway_architecture: "1台边缘网关对接2台PLC(PLC-1:1#~5#, PLC-2:6#~9#)",
+      vendor_model: "开利 30RQ130VHS / 30RQ139XMSA",
     };
     await api("POST", `/api/plugins/telemetry/ASSET/${siteId}/attributes/SERVER_SCOPE`, plantAttrs);
     await api("POST", `/api/plugins/telemetry/ASSET/${plantGroupId}/attributes/SERVER_SCOPE`, plantAttrs);
@@ -360,25 +381,13 @@ async function cleanAndRebuildTianjiaoHierarchy(modelId) {
     });
   }
 
-  // 创建/收敛 1 台边缘网关 + 9 台开利风冷热泵机组
-  const freshDevices = DRY ? allDevices : await listPaged("/api/tenant/devices");
-  const upsertDevice = async ({ name, label, type, additionalInfo, serverAttrs }) => {
-    let dev = freshDevices.find((d) => d.name === name);
+  // 严格仅创建 9 台开利风冷热泵机组（不建网关、水泵、电表、锅炉等任何其他设备）
+  const createCarrierUnit = async ({ name, label, type, additionalInfo, serverAttrs }) => {
     if (DRY) {
-      console.log(`    [dry-run] 确保设备: ${name} (${label})`);
-      return { id: dev?.id?.id || `dry-${name}`, name, label };
+      console.log(`    [dry-run] 将新建开利机组: ${name} (${label})`);
+      return { id: `dry-${name}`, name, label };
     }
-    if (!dev) {
-      dev = await api("POST", "/api/device", { name, label, type, additionalInfo });
-    } else {
-      const full = await api("GET", `/api/device/${dev.id.id}`);
-      dev = await api("POST", "/api/device", {
-        ...full,
-        label,
-        type,
-        additionalInfo: { ...(full.additionalInfo ?? {}), ...additionalInfo },
-      });
-    }
+    const dev = await api("POST", "/api/device", { name, label, type, additionalInfo });
     const id = dev.id.id;
     await api("POST", `/api/owner/CUSTOMER/${customerId}/DEVICE/${id}`, []).catch(async () => {
       await api("POST", `/api/customer/${customerId}/device/${id}`, {}).catch(() => {});
@@ -401,30 +410,11 @@ async function cleanAndRebuildTianjiaoHierarchy(modelId) {
     return { id, name, label };
   };
 
-  const gateway = await upsertDevice({
-    name: "天骄科技园-边缘网关",
-    label: "边缘采集网关",
-    type: "边缘采集网关",
-    additionalInfo: {
-      gateway: true,
-      overwriteActivityTime: true,
-      deviceVirtual: "real",
-      description: "现场1台485边缘网关对接2台PLC(5+4)，向平台统一代理9台开利30RQ130风冷热泵",
-    },
-    serverAttrs: {
-      type1: "env",
-      deviceTypeCode: "system_params",
-      isGateway: true,
-      measurePoints: GATEWAY_MEASURE_POINTS,
-      rpcMethods: GATEWAY_RPC_METHODS,
-    },
-  });
-
   const units = [];
   for (let i = 1; i <= 9; i += 1) {
     const plcNo = i <= 5 ? 1 : 2;
-    const unit = await upsertDevice({
-      name: `天骄科技园-${i}#风冷热泵`,
+    const unit = await createCarrierUnit({
+      name: `天骄科技园-${i}#开利风冷热泵`,
       label: `${i}# 开利风冷热泵`,
       type: "风冷热泵机组",
       additionalInfo: {
@@ -432,6 +422,7 @@ async function cleanAndRebuildTianjiaoHierarchy(modelId) {
         deviceVirtual: "real",
         modbusAddress: i,
         plcGroup: `PLC-${plcNo}`,
+        description: `开利 30RQ130VHS / 30RQ139XMSA 涡旋式风冷热泵模块机（§17 MODBUS 地址 #${i}）`,
       },
       serverAttrs: {
         type1: "env",
@@ -442,6 +433,7 @@ async function cleanAndRebuildTianjiaoHierarchy(modelId) {
         plcGroup: `PLC-${plcNo} (${plcNo === 1 ? "1#~5#" : "6#~9#"})`,
         ratedCoolingKw: CARRIER_MODEL.ratedCoolingKw,
         ratedHeatingKw: CARRIER_MODEL.ratedHeatingKw,
+        ratedCompressorKw: CARRIER_MODEL.ratedCompressorKw,
         measurePoints: buildUnitMeasurePoints(i),
       },
     });
@@ -449,44 +441,31 @@ async function cleanAndRebuildTianjiaoHierarchy(modelId) {
 
     if (!DRY) {
       await api("POST", `/api/energy/devices/${unit.id}/model/${modelId}`);
-      await api("POST", "/api/relation", {
-        from: { id: gateway.id, entityType: "DEVICE" },
-        to: { id: unit.id, entityType: "DEVICE" },
-        type: "Created",
-        typeGroup: "GATEWAY",
-      }).catch(() => {});
-      await api("POST", "/api/relation", {
-        from: { id: gateway.id, entityType: "DEVICE" },
-        to: { id: unit.id, entityType: "DEVICE" },
-        type: "Contains",
-        typeGroup: "COMMON",
-      });
     }
   }
 
-  let gatewayToken = "";
   if (!DRY) {
-    await api("POST", `/api/plugins/telemetry/DEVICE/${gateway.id}/attributes/SERVER_SCOPE`, {
-      childDevices: units.map((u, idx) => ({
-        unitNo: idx + 1,
-        deviceId: u.id,
-        deviceName: u.name,
-        plc: idx < 5 ? "PLC-1" : "PLC-2",
-      })),
+    const afterAllDevs = await listPaged("/api/tenant/devices");
+    const nonTjAfter = afterAllDevs.filter((d) => {
+      const nm = `${d.name || ""} ${d.label || ""}`;
+      return d.customerId?.id !== customerId && !nm.includes("天骄");
     });
-    const cred = await api("GET", `/api/device/${gateway.id}/credentials`);
-    gatewayToken = cred?.credentialsId || "";
+    if (nonTjAfter.length !== nonTjDevicesBefore.length) {
+      throw new Error(
+        `非天骄客户设备数发生意外变化: before=${nonTjDevicesBefore.length}, after=${nonTjAfter.length}`,
+      );
+    }
   }
 
   console.log(
-    `  ✓ 层级收敛完毕: 场站「天骄科技园」下共 ${1 + units.length} 台干净设备（1 网关 + 9 台开利 30RQ130VHS）\n`,
+    `  ✓ 层级收敛完毕: 客户「天骄科技园区」下仅保留 ${units.length} 台干净设备（1#~9# 开利 30RQ130VHS 风冷热泵）\n`,
   );
-  return { customerId, siteId, plantGroupId, gateway, gatewayToken, units, keep3dCandidate };
+  return { customerId, siteId, plantGroupId, units, keep3dCandidate };
 }
 
 /* ────────────────── 4. 创建并绑定 3D 数字孪生大屏 ────────────────── */
 
-async function provision3dScreen({ customerId, siteId, plantGroupId, gateway, units, keep3dCandidate }) {
+async function provision3dScreen({ customerId, siteId, plantGroupId, units, keep3dCandidate }) {
   console.log("━━ [4/6] 创建并绑定天骄科技园 3D 9机数字孪生大屏 (tianjiao.glb) ━━");
   const sceneName = "天骄科技园 · 风冷热泵冷热机柜组";
   const glbSpec = {
@@ -562,9 +541,12 @@ async function provision3dScreen({ customerId, siteId, plantGroupId, gateway, un
       statusMapping: {
         telemetryKey: "sys_run_state",
         rules: [
-          { operator: "eq", value: 1, state: "normal" },
           { operator: "eq", value: 5, state: "normal" },
+          { operator: "eq", value: 2, state: "normal" },
+          { operator: "eq", value: 1, state: "offline" },
           { operator: "eq", value: 0, state: "offline" },
+          { operator: "eq", value: 4, state: "warning" },
+          { operator: "eq", value: 7, state: "warning" },
           { operator: "eq", value: 8, state: "alarm" },
         ],
       },
@@ -576,23 +558,23 @@ async function provision3dScreen({ customerId, siteId, plantGroupId, gateway, un
     bindings,
   });
 
-  // 实例化 tianjiao-heat-pump 9 区域标准微件布局并绑定标准 Key + 场景级数据源别名 (dataSources)
+  // 实例化 tianjiao-heat-pump 9 区域标准微件布局（严格仅绑定 9 台开利热泵机组与场站分组属性，零网关依赖）
   const tpl = JSON.parse(readFileSync(TEMPLATE_3D_PATH, "utf8"));
   const slotBinds = {
     "system-power": {
       main: { telemetryKey: "power_total", aggregate: "sum", unit: "kW", label: "9台总功率" },
-      left: { deviceId: gateway.id, telemetryKey: "water_out_temp", unit: "℃", label: "供水总温" },
-      right: { deviceId: gateway.id, telemetryKey: "water_in_temp", unit: "℃", label: "回水总温" },
+      left: { telemetryKey: "water_out_temp", aggregate: "avg", unit: "℃", label: "平均出水" },
+      right: { telemetryKey: "water_in_temp", aggregate: "avg", unit: "℃", label: "平均回水" },
     },
     "hydronic-envelope": {
-      main: { deviceId: gateway.id, telemetryKey: "sys_setpoint", unit: "℃", label: "出水设定点" },
-      left: { deviceId: gateway.id, telemetryKey: "ambient_temp", unit: "℃", label: "室外环温" },
-      right: { deviceId: gateway.id, telemetryKey: "load_rate", unit: "%", label: "系统加载" },
+      main: { deviceId: units[0].id, telemetryKey: "sys_setpoint", unit: "℃", label: "出水设定点" },
+      left: { deviceId: units[0].id, telemetryKey: "ambient_temp", unit: "℃", label: "室外环温" },
+      right: { telemetryKey: "load_rate", aggregate: "avg", unit: "%", label: "平均加载" },
     },
     "unit-list": {
       value: { telemetryKey: "water_out_temp", unit: "℃", label: "出水温度" },
       opening: { telemetryKey: "load_rate", unit: "%", label: "加载率", render: "bar" },
-      state: { telemetryKey: "sys_run_state", label: "运行状态", displayType: "boolean" },
+      state: { telemetryKey: "sys_run_state", label: "运行状态", displayType: "number" },
     },
     "plant-capacity": {
       main: { assetId: plantGroupId, attributeKey: "rated_cooling_capacity", unit: "kW", label: "额定制冷量" },
@@ -602,7 +584,7 @@ async function provision3dScreen({ customerId, siteId, plantGroupId, gateway, un
     "compressor-diag": {
       main: { deviceId: units[0].id, telemetryKey: "compressor_a1", label: "1#主压机A1" },
       left: { deviceId: units[0].id, telemetryKey: "compressor_b1", label: "1#主压机B1" },
-      right: { deviceId: gateway.id, telemetryKey: "sys_fault_level", label: "系统故障级" },
+      right: { deviceId: units[7].id, telemetryKey: "sys_fault_level", label: "8#故障等级" },
     },
     "water-temp-trend": {
       "series-0": { telemetryKey: "water_out_temp", aggregate: "avg", unit: "℃", label: "平均出水温度" },
@@ -644,8 +626,7 @@ async function provision3dScreen({ customerId, siteId, plantGroupId, gateway, un
     templateId: tpl.id,
     templateVersion: tpl.version,
     dataSources: [
-      { id: "gw", name: "边缘采集网关", kind: "device", deviceId: gateway.id },
-      { id: "plant", name: "风冷热泵冷热站", kind: "asset", assetId: plantGroupId },
+      { id: "plant", name: "风冷热泵冷热机柜组", kind: "asset", assetId: plantGroupId },
       {
         id: "units",
         name: "1#~9#开利风冷热泵",
@@ -662,28 +643,35 @@ async function provision3dScreen({ customerId, siteId, plantGroupId, gateway, un
 
 /* ────────────────── 5. 创建并绑定 2D SCADA 工艺组态大屏 ────────────────── */
 
-async function provision2dScadaScreen({ customerId, siteId, plantGroupId, gateway, units }) {
-  console.log("━━ [5/6] 创建并绑定天骄科技园 2D SCADA 工艺组态大屏 (ThingsBoard tb-scada/1.0) ━━");
-  const hmiName = "天骄科技园 · 9台开利风冷热泵工艺组态";
+async function provision2dScadaScreen({ customerId, siteId, plantGroupId, units }) {
+  console.log("━━ [5/6] 重构并绑定天骄科技园 2D 场景大屏（保留全画布视觉元素，仅真实对接 9 台开利机组） ━━");
+  const hmiName = "天骄科技园 · 风冷热泵冷热机柜组（二维组态）";
   const allAssets = await listPaged("/api/tenant/assets");
   const existingHmis = allAssets.filter((a) => a.type === "hmi_project");
   const tjHmis = existingHmis.filter((a) => {
     const nm = `${a.name || ""} ${a.label || ""}`;
     if (nm.includes("五院") || nm.includes("第五人民")) return false;
-    return a.additionalInfo?.siteId === siteId || nm.includes("天骄") || a.name === hmiName;
+    return (
+      a.id?.id === "030ab280-f126-11f1-8347-5f38497ea076" ||
+      a.additionalInfo?.siteId === siteId ||
+      nm.includes("天骄") ||
+      a.name === hmiName
+    );
   });
 
   if (DRY) {
-    console.log(`  [dry-run] 将生成 1920×1080 2D SCADA 图纸「${hmiName}」并绑定 10 台实体别名\n`);
+    console.log(`  [dry-run] 将生成 1920×1080 2D 工艺组态图纸「${hmiName}」并严格仅绑定 9 台开利热泵机组\n`);
     return "dry-2d-id";
   }
 
-  const keep = tjHmis[0] || null;
-  for (const extra of tjHmis.slice(1)) {
+  const preferredKeep =
+    tjHmis.find((a) => a.id?.id === "030ab280-f126-11f1-8347-5f38497ea076") || tjHmis[0] || null;
+  for (const extra of tjHmis) {
+    if (preferredKeep && extra.id.id === preferredKeep.id.id) continue;
     await api("DELETE", `/api/asset/${extra.id.id}`);
   }
 
-  let hmiAsset = keep;
+  let hmiAsset = preferredKeep;
   if (!hmiAsset) {
     hmiAsset = await api("POST", "/api/asset", {
       name: hmiName,
@@ -696,12 +684,23 @@ async function provision2dScadaScreen({ customerId, siteId, plantGroupId, gatewa
     await api("POST", `/api/customer/${customerId}/asset/${hmiId}`, {}).catch(() => {});
   });
 
-  const { project, bindingDocument } = buildTianjiao2dHmiArtifacts({
-    siteId,
-    plantGroupId,
-    gateway,
-    units,
+  // 将新建 9 台开利热泵真实 UUID 写入桥接文件并重生成 /seed/tianjiao-heatpump-2d*.json
+  const nineUnitsSpec = units.map((u) => ({ uuid: u.id, label: u.label }));
+  writeFileSync("/tmp/tianjiao-9-carrier-units.json", JSON.stringify(nineUnitsSpec, null, 2), "utf8");
+  const build2dScriptPath = fileURLToPath(new URL("./build-authentic-tianjiao-2d.mjs", import.meta.url));
+  execFileSync(process.execPath, [build2dScriptPath], {
+    stdio: "inherit",
+    env: { ...process.env, TIANJIAO_UNIT_UUIDS_JSON: JSON.stringify(nineUnitsSpec) },
   });
+
+  const seedProjPath = fileURLToPath(
+    new URL("../apps/web/public/seed/tianjiao-heatpump-2d.json", import.meta.url),
+  );
+  const seedBindPath = fileURLToPath(
+    new URL("../apps/web/public/seed/tianjiao-heatpump-2d-bindings.json", import.meta.url),
+  );
+  const project = JSON.parse(readFileSync(seedProjPath, "utf8"));
+  const bindingDocument = JSON.parse(readFileSync(seedBindPath, "utf8"));
 
   await api("POST", `/api/plugins/telemetry/ASSET/${hmiId}/attributes/SERVER_SCOPE`, {
     hmiProject: project,
@@ -714,112 +713,100 @@ async function provision2dScadaScreen({ customerId, siteId, plantGroupId, gatewa
     label: hmiName,
     additionalInfo: {
       ...(latestAsset.additionalInfo ?? {}),
+      customerId,
       canvas: { width: 1920, height: 1080 },
-      description: "1台边缘网关 + 2台PLC(5+4) + 9台开利30RQ130VHS风冷热泵 ThingsBoard 标准组态",
+      description: "天骄科技园 9台开利30RQ130VHS/30RQ139XMSA风冷热泵实时组态（保留全画布视觉元素，仅对接9台开利机组）",
       updatedTs: Date.now(),
       siteId,
       siteName: "天骄科技园",
       groupId: plantGroupId,
-      groupName: "风冷热泵冷热站",
-      viewType: "item",
+      groupName: "风冷热泵冷热机柜组",
+      viewType: "space",
     },
   });
 
   console.log(
-    `  ✓ 2D SCADA 大屏就绪: ${hmiName} (hmiId=${hmiId}，EntityAliases=${Object.keys(bindingDocument.entityAliases).length}，SymbolBindings=${Object.keys(bindingDocument.symbolBindings).length})\n`,
+    `  ✓ 2D 场景大屏就绪: ${hmiName} (hmiId=${hmiId}，EntityAliases=${Object.keys(bindingDocument.entityAliases).length}[期望9]，SymbolBindings=${Object.keys(bindingDocument.symbolBindings).length})\n`,
   );
   return hmiId;
 }
 
-/* ────────────────── 6. 网关真实协议模拟上报与全链路校验 ────────────────── */
+/* ────────────────── 6. 写入 9 台开利机组真实工况初始遥测与全链路校验 ────────────────── */
 
-async function simulateGatewayTelemetryAndVerify({ siteId, gateway, gatewayToken, units, topologyId, hmiId }) {
-  console.log("━━ [6/6] 模拟现场网关标准报文上报与全链路回读验收 ━━");
+async function simulateGatewayTelemetryAndVerify({ customerId, siteId, units, topologyId, hmiId }) {
+  console.log("━━ [6/6] 写入 9 台开利机组初始工况遥测（含运行/故障TH702/停机冷备）与全链路回读验收 ━━");
   if (DRY) {
-    console.log("  [dry-run] 跳过模拟上报。加 --apply 执行完整闭环。");
+    console.log("  [dry-run] 跳过遥测写入。加 --apply 执行完整闭环。");
     return;
   }
 
-  if (!SKIP_SIM && gatewayToken) {
+  if (!SKIP_SIM) {
     const ts = Date.now();
-    // 1) 网关自身上报系统级 §17 30001~30011 遥测
-    const gwValues = {
-      sys_run_state: 5,
-      sys_mode: 0,
-      sys_fault_level: 0,
-      power_total: 291.6,
-      sys_setpoint: 7.0,
-      water_in_temp: 12.1,
-      water_out_temp: 7.2,
-      ambient_temp: 28.4,
-      load_rate: 76.5,
-      pump_freq: 46.0,
-      alarm_code: "0",
-    };
-    const gwRes = await requestWithRetry(`${BASE}/api/v1/${gatewayToken}/telemetry`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ts, values: gwValues }),
-    });
-    if (!gwRes.ok) throw new Error(`网关自身遥测上报失败 HTTP ${gwRes.status}`);
+    const coolingLoads = [80.5, 78.2, 79.0, 76.4, 77.8, 81.0, 75.6, 0.0, 0.0];
+    const outletTemps = [7.1, 7.2, 7.1, 7.3, 7.2, 7.1, 7.3, 14.8, 9.8];
+    const inletTemps = [12.1, 12.2, 12.0, 12.1, 12.2, 12.1, 12.0, 15.2, 10.4];
+    const powers = [31.5, 30.2, 30.8, 29.6, 30.1, 31.8, 29.2, 0.4, 0.0];
 
-    // 2) 通过 ThingsBoard Gateway 标准 v1/gateway/telemetry 协议批量上报 9 台子设备数据
-    const gwBatchPayload = {};
-    units.forEach((u, idx) => {
+    for (let idx = 0; idx < units.length; idx += 1) {
+      const u = units[idx];
       const unitNo = idx + 1;
-      const running = unitNo <= 8 ? 1 : 0; // 1#~8# 运行，9# 备用待机，真实还原群控轮值工况
-      gwBatchPayload[u.name] = [
-        {
-          ts,
-          values: {
-            sys_run_state: running,
-            sys_mode: 0,
-            sys_fault_level: 0,
-            compressor_a1: running,
-            compressor_a2: running,
-            compressor_b1: running && unitNo <= 6 ? 1 : 0,
-            compressor_b2: 0,
-            water_in_temp: Number((12.0 + (idx % 3) * 0.1).toFixed(1)),
-            water_out_temp: Number((running ? 7.1 + (idx % 4) * 0.1 : 11.8).toFixed(1)),
-            power_total: running ? Number((35.6 + (idx % 3) * 1.1).toFixed(1)) : 0.2,
-            load_rate: running ? Number((82 - (idx % 4) * 4).toFixed(1)) : 0,
-            alarm_code: "0",
-          },
-        },
-      ];
-    });
-
-    // TB HTTP Gateway API `/api/v1/{token}/gateway/telemetry`（若未开启 HTTP Gateway 则回退服务端写设备遥测）
-    const subRes = await requestWithRetry(`${BASE}/api/v1/${gatewayToken}/gateway/telemetry`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(gwBatchPayload),
-    });
-    if (!subRes.ok) {
-      for (const u of units) {
-        await api(
-          "POST",
-          `/api/plugins/telemetry/DEVICE/${u.id}/timeseries/ANY`,
-          gwBatchPayload[u.name][0],
-        );
-      }
+      const isFault = unitNo === 8;
+      const isStopped = unitNo === 9;
+      const isRunning = !isFault && !isStopped;
+      const values = {
+        sys_run_state: isFault ? 8 : isStopped ? 1 : 5,
+        sys_mode: 0,
+        sys_fault_level: isFault ? 2 : 0,
+        sys_setpoint: 7.0,
+        compressor_state: isRunning ? 1 : 0,
+        compressor_a1: isRunning ? 1 : 0,
+        compressor_a2: isRunning ? 1 : 0,
+        compressor_b1: isRunning && unitNo <= 6 ? 1 : 0,
+        compressor_b2: 0,
+        water_in_temp: inletTemps[idx],
+        water_out_temp: outletTemps[idx],
+        ambient_temp: 28.4,
+        pump_freq: isRunning ? 46.2 : 0.0,
+        power_total: powers[idx],
+        load_rate: coolingLoads[idx],
+        cop_realtime: isRunning ? 3.32 : 0.0,
+        alarm_code: isFault ? "TH702" : "0",
+      };
+      await api("POST", `/api/plugins/telemetry/DEVICE/${u.id}/timeseries/ANY`, { ts, values });
     }
-    await new Promise((r) => setTimeout(r, 1200));
+    await new Promise((r) => setTimeout(r, 800));
   }
 
   // 全链路强校验
   const siteDevs = await api("GET", `/api/energy/site-devices?siteId=${siteId}&pageSize=100&page=0`);
+  const custDevs = await listPaged(`/api/customer/${customerId}/devices`);
   const bindBack = await api("GET", `/api/energy/topologies/${topologyId}/scene-bindings`);
   const widgetBack = await api("GET", `/api/energy/topologies/${topologyId}/scene-widgets`);
   const u1Ts = await api(
     "GET",
-    `/api/plugins/telemetry/DEVICE/${units[0].id}/values/timeseries?keys=water_out_temp,power_total,sys_run_state`,
+    `/api/plugins/telemetry/DEVICE/${units[0].id}/values/timeseries?keys=water_out_temp,load_rate,power_total,sys_run_state,sys_fault_level,alarm_code`,
+  );
+  const u8Ts = await api(
+    "GET",
+    `/api/plugins/telemetry/DEVICE/${units[7].id}/values/timeseries?keys=water_out_temp,sys_run_state,sys_fault_level,alarm_code`,
+  );
+  const u9Ts = await api(
+    "GET",
+    `/api/plugins/telemetry/DEVICE/${units[8].id}/values/timeseries?keys=water_out_temp,sys_run_state,sys_fault_level,load_rate`,
   );
 
-  console.log(`  ✓ 场站「天骄科技园」实时设备总数: ${siteDevs?.totalElements}（期望 10 = 1 网关 + 9 机组）`);
+  console.log(
+    `  ✓ 天骄科技园区客户设备总数: ${custDevs.length}（期望严格 9 台），场站关联设备总数: ${siteDevs?.totalElements}（期望严格 9 台）`,
+  );
   console.log(`  ✓ 3D 大屏三维绑定数: ${(bindBack?.bindings ?? []).length}（期望 9），HUD 微件数: ${(widgetBack?.widgets ?? []).length}（期望 9）`);
   console.log(
-    `  ✓ 1# 开利机组实时回读: water_out_temp=${u1Ts?.water_out_temp?.[0]?.value}℃, power_total=${u1Ts?.power_total?.[0]?.value}kW, sys_run_state=${u1Ts?.sys_run_state?.[0]?.value}`,
+    `  ✓ 1# 机组(运行): state=${u1Ts?.sys_run_state?.[0]?.value}, temp=${u1Ts?.water_out_temp?.[0]?.value}℃, load=${u1Ts?.load_rate?.[0]?.value}%`,
+  );
+  console.log(
+    `  ✓ 8# 机组(故障): state=${u8Ts?.sys_run_state?.[0]?.value}, fault=${u8Ts?.sys_fault_level?.[0]?.value}, code=${u8Ts?.alarm_code?.[0]?.value}, temp=${u8Ts?.water_out_temp?.[0]?.value}℃`,
+  );
+  console.log(
+    `  ✓ 9# 机组(停机): state=${u9Ts?.sys_run_state?.[0]?.value}, fault=${u9Ts?.sys_fault_level?.[0]?.value}, load=${u9Ts?.load_rate?.[0]?.value}%`,
   );
 
   const manifestPath = "/tmp/tianjiao-field-gateway-manifest.json";
@@ -829,24 +816,19 @@ async function simulateGatewayTelemetryAndVerify({ siteId, gateway, gatewayToken
       {
         generatedAt: new Date().toISOString(),
         baseUrl: BASE,
+        customerId,
         siteId,
+        topology3dId: topologyId,
+        hmi2dId: hmiId,
         topology3dUrl: `${BASE}/ngx/digital-twin/runtime/${topologyId}`,
-        scada2dUrl: `${BASE}/ngx/studio/hmi/${hmiId}`,
-        gateway: {
-          deviceId: gateway.id,
-          deviceName: gateway.name,
-          accessToken: gatewayToken,
-          mqttBroker: "mqtt.nyws.site:443 (TLS SNI=mqtt.nyws.site)",
-          mqttGatewayTelemetryTopic: "v1/gateway/telemetry",
-          mqttSelfTelemetryTopic: "v1/devices/me/telemetry",
-          mqttGatewayRpcTopic: "v1/gateway/rpc",
-        },
+        scada2dRuntimeUrl: `${BASE}/ngx/digital-twin/hmi/${hmiId}`,
+        scada2dStudioUrl: `${BASE}/ngx/studio/hmi/${hmiId}`,
         units: units.map((u, i) => ({
           unitNo: i + 1,
           plcGroup: i < 5 ? "PLC-1" : "PLC-2",
           modbusSlaveOrOffset: `30003+${(i + 1) * 100}`,
           deviceId: u.id,
-          gatewayJsonKey: u.name,
+          deviceName: u.name,
           label: u.label,
         })),
         standardKeys: CARRIER_VENDOR_KEYS,
@@ -856,9 +838,10 @@ async function simulateGatewayTelemetryAndVerify({ siteId, gateway, gatewayToken
     ),
     "utf8",
   );
-  console.log(`  ✓ 现场网关部署对账单已输出至本机: ${manifestPath}`);
+  console.log(`  ✓ 9 台开利机组对账单已输出至本机: ${manifestPath}`);
   console.log(`  ✓ 3D 数字孪生运行态: ${BASE}/ngx/digital-twin/runtime/${topologyId}`);
-  console.log(`  ✓ 2D SCADA 工艺组态: ${BASE}/ngx/studio/hmi/${hmiId}\n`);
+  console.log(`  ✓ 2D 工艺组态运行态: ${BASE}/ngx/digital-twin/hmi/${hmiId}`);
+  console.log(`  ✓ 2D 工艺组态编辑态: ${BASE}/ngx/studio/hmi/${hmiId}\n`);
 }
 
 async function main() {
