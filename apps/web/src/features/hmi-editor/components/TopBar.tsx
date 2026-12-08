@@ -34,7 +34,7 @@ import {
 } from "./ExportMenu";
 import {
   formatReimportDiffNotice,
-  isPrimaryBindableTarget,
+  isUnboundPendingObject,
   reconcileBindingsOnReimport,
   runSilentAutoMatchAfterImport,
 } from "./lightweightBindingHelper";
@@ -84,9 +84,11 @@ export function TopBar({
   const undoBinding = useHmiBindingStore((s) => s.undoBinding);
   const redoBinding = useHmiBindingStore((s) => s.redoBinding);
   const markSaved = useHmiBindingStore((s) => s.markSaved);
-  const boundCount = Object.keys(symbolBindings).length;
-  const pendingPrimaryCount = store.project.objects.filter(
-    (o) => !o.hidden && isPrimaryBindableTarget(o) && !symbolBindings[o.id],
+  const boundCount = Object.values(symbolBindings).filter((s) =>
+    Boolean(s?.targetDevice?.entityAliasId),
+  ).length;
+  const pendingPrimaryCount = store.project.objects.filter((o) =>
+    isUnboundPendingObject(o, symbolBindings),
   ).length;
   const wsStatus = useHmiBindingStore((s) => s.wsStatus);
   const { preview, toggle: togglePreview } = useSguePreview();
@@ -208,7 +210,9 @@ export function TopBar({
           bindingDocument: useHmiBindingStore.getState().getBindingDocument(),
         });
         setScreenMeta({ id: saved.id, title: inferredTitle });
-        markSaved();
+        if (!saved.savedLocallyOnly) {
+          markSaved();
+        }
       } catch {
         /* 离线缓存由 saveHmiProject 兜底 */
       }
@@ -242,10 +246,16 @@ export function TopBar({
         bindingDocument: useHmiBindingStore.getState().getBindingDocument(),
       });
       setScreenMeta({ id: result.id, title: effectiveTitle });
-      markSaved();
-      setStatusMessage(
-        `已保存（${aliasCount} 个别名 · ${boundCount} 个绑定）`,
-      );
+      if (result.savedLocallyOnly) {
+        setStatusMessage(
+          `仅暂存本机浏览器，未同步至平台（${result.syncError || "请检查登录或网络后重新保存"}）`,
+        );
+      } else {
+        markSaved();
+        setStatusMessage(
+          `已保存（${aliasCount} 个别名 · ${boundCount} 个绑定）`,
+        );
+      }
     } catch (err) {
       setStatusMessage(
         `保存失败：${err instanceof Error ? err.message : String(err)}`,
@@ -296,7 +306,7 @@ export function TopBar({
             className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-slate-700/85 bg-slate-900/85 px-2.5 py-1 text-[12px] font-medium text-sky-300 no-underline transition hover:border-sky-400/55 hover:text-sky-200"
             title="返回客户大屏列表"
           >
-            <EnergyGlyph name="dashboard-kpi" size={16} />
+            <EnergyGlyph name="dashboard-kpi" size={17} />
             返回
           </Link>
         ) : (
@@ -304,7 +314,7 @@ export function TopBar({
             href={withBasePath(backPath)}
             className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-slate-700/85 bg-slate-900/85 px-2.5 py-1 text-[12px] font-medium text-sky-300 no-underline transition hover:border-sky-400/55 hover:text-sky-200"
           >
-            <EnergyGlyph name="dashboard-kpi" size={16} />
+            <EnergyGlyph name="dashboard-kpi" size={17} />
             返回
           </a>
         )}
@@ -321,7 +331,7 @@ export function TopBar({
               type="button"
               className={TOP_ACTION}
               onClick={onOpenSummaryModal || onOpenHealthModal}
-              title="打开绑定总表与联调体检（批量核对、查看异常并点击定位）"
+              title="绑定总表"
             >
               <EnergyGlyph name="audit-trail" size={18} className="text-sky-400" />
               总表体检
@@ -355,7 +365,7 @@ export function TopBar({
               onClick={() => void handleSaveBindingAndScreen()}
             >
               <EnergyGlyph name="cloud-edge-sync" size={18} className="text-sky-300" />
-              {savingPlatform ? "保存中…" : `保存（${boundCount}）`}
+              {savingPlatform ? "保存中…" : `保存 (${boundCount})`}
               {bindingDirty ? (
                 <span
                   className="inline-block h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_6px_#fbbf24]"
@@ -397,7 +407,7 @@ export function TopBar({
               type="button"
               className={TOP_ACTION}
               onClick={onOpenSummaryModal || onOpenHealthModal}
-              title="打开绑定总表与联调体检（批量核对、查看异常并点击定位）"
+              title="绑定总表"
             >
               <EnergyGlyph name="audit-trail" size={18} className="text-sky-400" />
               总表体检
@@ -472,7 +482,7 @@ export function TopBar({
               title={bindingDirty ? "有未保存的绑定改动，点击保存" : "保存画面与绑定"}
             >
               <EnergyGlyph name="cloud-edge-sync" size={18} className="text-sky-300" />
-              {savingPlatform ? "保存中…" : `保存（${boundCount}）`}
+              {savingPlatform ? "保存中…" : `保存 (${boundCount})`}
               {bindingDirty ? (
                 <span
                   className="inline-block h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_6px_#fbbf24]"

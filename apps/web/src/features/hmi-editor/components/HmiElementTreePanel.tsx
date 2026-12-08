@@ -15,6 +15,7 @@ import {
   extractObjectRawText,
   formatHmiObjectDisplayName,
   isPrimaryBindableTarget,
+  isUnboundPendingObject,
   runHmiBindingHealthCheck,
   type HmiBindableRole,
 } from "./lightweightBindingHelper";
@@ -110,7 +111,7 @@ export function HmiElementTreePanel({
       total += 1;
       const isBound = Boolean(symbolBindings[obj.id]?.targetDevice?.entityAliasId);
       if (isBound) bound += 1;
-      else if (isPrimaryBindableTarget(obj)) pending += 1;
+      else if (isUnboundPendingObject(obj, symbolBindings)) pending += 1;
       if (issueObjectIds.has(obj.id)) issue += 1;
     }
     return { total, bound, pending, issue };
@@ -123,7 +124,7 @@ export function HmiElementTreePanel({
       if (obj.hidden || obj.kind === "group") return false;
       const sym = symbolBindings[obj.id];
       const isBound = Boolean(sym?.targetDevice?.entityAliasId);
-      const isPending = !isBound && isPrimaryBindableTarget(obj);
+      const isPending = isUnboundPendingObject(obj, symbolBindings);
       const hasIssue = issueObjectIds.has(obj.id);
       if (filter === "bound" && !isBound) return false;
       if (filter === "pending" && !isPending) return false;

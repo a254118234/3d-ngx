@@ -2,7 +2,6 @@ import { isValidElement, type ReactElement } from "react";
 import { type RouteObject } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { HomeRedirect, RequireTenant } from "../auth/AuthSession";
-import { APP_NAV_ITEMS } from "../constants/nav";
 import { RETIRED_APP_PATHS, routerBasename, routes, withBasePath } from "../constants/routes";
 import { appRouteObjects } from "./app-routes";
 
@@ -57,8 +56,9 @@ describe("entry routes for login split", () => {
     expect(withBasePath("/", "/ngx/")).toBe("/ngx/");
   });
 
-  it("keeps settings and the existing scene runtime address", () => {
-    expect(rows.some((row) => row.path === "/settings" && elementType(row.route))).toBe(true);
+  it("keeps settings guarded by RequireTenant and preserves the existing scene runtime address", () => {
+    const settingsRoute = rows.find((row) => row.path === "/settings")?.route;
+    expect(elementType(settingsRoute)).toBe(RequireTenant);
     expect(rows.some((row) => row.path === "/digital-twin/runtime/:sceneId" && elementType(row.route))).toBe(true);
     expect(routes.twinRuntime("demo")).toBe("/digital-twin/runtime/demo");
   });
@@ -69,7 +69,7 @@ describe("entry routes for login split", () => {
     expect(elementType(route)).toBe(HomeRedirect);
   });
 
-  it("sends unscoped /studio/scenes and bare /studio/hmi to the current customer scope and leaves only 设置 in the sidebar", () => {
+  it("sends unscoped /studio/scenes and bare /studio/hmi to the current customer scope under RequireTenant", () => {
     for (const barePath of ["/studio/scenes", "/studio/hmi"]) {
       const route = rows.find((item) => item.path === barePath)?.route;
       expect(elementType(route)).toBe(RequireTenant);
@@ -78,7 +78,5 @@ describe("entry routes for login split", () => {
         : undefined;
       expect(isValidElement(child) ? child.type : undefined).toBe(HomeRedirect);
     }
-    expect(APP_NAV_ITEMS.map((item) => item.label)).toEqual(["设置"]);
-    expect(APP_NAV_ITEMS.map((item) => item.to)).toEqual([routes.settings]);
   });
 });

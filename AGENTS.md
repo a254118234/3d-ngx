@@ -1,12 +1,13 @@
-# AGENTS.md · 3d-ngx 静态资产仓库说明（注意：活跃主平台已迁移至 `../3d-api`）
+# AGENTS.md · 3d-ngx 工业二维/三维数字孪生前端
 
-> **★ 跨模型重要导航提示（DeepSeek / WorkBuddy / Codewhale 必读）**
-> - 当前实际运行的唯一三维数字孪生主平台为 **`http://127.0.0.1:8090/`**，代码位于兄弟仓库 **`/Volumes/Data/workspace/3d-api`**（请优先阅读 [`../AGENTS.md`](../AGENTS.md) 与 [`../3d-api/AGENTS.md`](../3d-api/AGENTS.md)）。
-> - 本目录（`3d-ngx`）现作为共享静态模型（`apps/web/public/models/*.glb`）与母本参考包（`apps/web/public/template-packs/*`）提供给 `3d-api` 挂载读取，不再默认启动 `:5173`，且 **`apps/web/vite.config.ts` 处于冻结保护状态，禁止修改**。
+> **★ 本机运行架构约定**
+> - 本目录（`3d-ngx`）为活跃的 2D 工艺组态与 3D 数字孪生前端仓库（React + TypeScript + Vite + PlayCanvas，默认端口 `:5173`），后端对接同工作区兄弟仓库 `../iot-rule-engine/guard-server`（默认端口 `:8090`）。
+> - 核心对接规范（`README` + `01–04`）位于 `../iot-rule-engine/gemini/可视化大屏对接接口/`，动手前先按任务路由查阅。
+> - **`apps/web/vite.config.ts` 处于保护状态，非必要不要改动。**
 
 ## ★ 第一件事：读产品铁律
 
-**动手之前先读 [`../3d-api/docs/ARCHITECTURE-AND-BOUNDARIES.md`](../3d-api/docs/ARCHITECTURE-AND-BOUNDARIES.md) 与 [`docs/PRODUCT-CHARTER.md`](./docs/PRODUCT-CHARTER.md)。**
+**动手之前先读 [`docs/PRODUCT-CHARTER.md`](./docs/PRODUCT-CHARTER.md)。**
 
 那是本项目的最高优先级指令。客户原话立下的铁律：
 
@@ -73,6 +74,6 @@ node scripts/diagnose-platform-data.mjs
 ## 环境约定
 
 - 后端 8090（Docker `energy-server`）、前端 5173 由用户本人启动，不要自行重启。
-- 平台凭证：`tenant@126.com` / `12345678`（令牌会过期，需重新登录）。
+- 平台凭证：从本机 `$HOME/.config/guard-test-accounts.env` 读取（令牌会过期，需重新登录；严禁将明文密码提交入库）。
 - 天骄场景：`dfbc1da0-e66c-11f1-9554-01523035eefa`（仅用于本机测试，
   **不要写进代码**）。

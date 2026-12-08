@@ -72,7 +72,7 @@ export function StudioLoginGate({ onAuthenticated }: StudioLoginGateProps) {
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="用户名（zh / kh）"
+            placeholder="用户名"
             style={{ padding: "10px 12px", background: "#020617", border: "1px solid #334155", borderRadius: 8, color: "#f8fafc" }}
           />
           <input
@@ -82,7 +82,7 @@ export function StudioLoginGate({ onAuthenticated }: StudioLoginGateProps) {
             onKeyDown={(e) => {
               if (e.key === "Enter") void submitLogin(username, password);
             }}
-            placeholder="密码（123456）"
+            placeholder="密码"
             style={{ padding: "10px 12px", background: "#020617", border: "1px solid #334155", borderRadius: 8, color: "#f8fafc" }}
           />
           <button
@@ -107,8 +107,8 @@ export function StudioLoginGate({ onAuthenticated }: StudioLoginGateProps) {
 
         <div style={{ borderTop: "1px solid #1e293b", paddingTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
           {[
-            { u: "zh", p: "123456", title: "租户管理员（双 GLB 模板库 · 22 款微件库 · AI 双轨构建）", sub: "管理山西省第五人民医院院区总览与风冷热泵冷热机柜组", color: "#4ade80" },
-            { u: "kh", p: "123456", title: "客户账号：山西省第五人民医院（院区冷热源 + 冷热机柜组）", sub: "纯 GLB 科技感转场 · HMI Schema 状态动作绑定", color: "#38bdf8" },
+            { u: "zh", p: "123456", title: "租户管理员", sub: "管理山西省第五人民医院院区总览与风冷热泵冷热机柜组", color: "#4ade80" },
+            { u: "kh", p: "123456", title: "客户账号：山西省第五人民医院", sub: "纯 GLB 科技感转场 · HMI Schema 状态动作绑定", color: "#38bdf8" },
           ].map((acct) => (
             <button
               key={acct.u}
@@ -315,7 +315,7 @@ export function TenantConsolePanel({
      */
     try {
       await studioApi.updateTenantSettings(settings, auth);
-      setNotice("✓ 运营配置已保存到平台（TENANT / SERVER_SCOPE）");
+      setNotice("✓ 配置已保存");
     } catch (error) {
       setNotice(`✗ 保存失败：${error instanceof Error ? error.message : String(error)}`);
     }
@@ -608,11 +608,11 @@ export function TenantConsolePanel({
                 <div style={{ fontWeight: 700, color: "#c084fc", marginBottom: 4 }}>AI 大模型网关</div>
                 <p style={CONFIG_HINT}>
                   兼容 DeepSeek / OpenAI 接口。支持 <code>测试连通性</code> 需要在后端提供代理端点，
-                  当前 guard-server 未提供 —— 保存本身不受影响。
+                  服务端暂未提供，不影响保存。
                 </p>
 
                 <div style={CONFIG_FIELD}>
-                  <div style={CONFIG_LABEL}>服务商（provider）</div>
+                  <div style={CONFIG_LABEL}>服务商</div>
                   <select
                     value={settings.llm_provider}
                     onChange={(e) => setSettings({ ...settings, llm_provider: e.target.value })}
@@ -647,7 +647,7 @@ export function TenantConsolePanel({
                 </div>
 
                 <div style={CONFIG_FIELD}>
-                  <div style={CONFIG_LABEL}>模型名称（Model）</div>
+                  <div style={CONFIG_LABEL}>模型</div>
                   <input
                     value={settings.llm_model}
                     onChange={(e) => setSettings({ ...settings, llm_model: e.target.value })}
@@ -670,14 +670,14 @@ export function TenantConsolePanel({
                 </p>
 
                 <div style={CONFIG_FIELD}>
-                  <div style={CONFIG_LABEL}>气象数据源（weather_provider）</div>
+                  <div style={CONFIG_LABEL}>气象源</div>
                   <select
                     value={settings.weather_provider}
                     onChange={(e) => setSettings({ ...settings, weather_provider: e.target.value })}
                     style={CONFIG_INPUT}
                   >
                     <option value="qweather">qweather · 和风天气</option>
-                    <option value="open_meteo">open_meteo · Open-Meteo（免 Key 兜底）</option>
+                    <option value="open_meteo">Open-Meteo</option>
                     <option value="sensor_only">sensor_only · 仅场站气象站 + 本地天文</option>
                   </select>
                 </div>
@@ -747,7 +747,7 @@ export function TenantConsolePanel({
           }}
         >
           <div style={{ width: 450, maxWidth: "100%", background: "#0f172a", border: "1px solid #7c3aed", borderRadius: 14, padding: 22, display: "flex", flexDirection: "column", gap: 10 }}>
-            <div style={{ fontSize: 16, fontWeight: 700 }}>新建客户可视化大屏（动态拓扑自动绑定）</div>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>新建大屏</div>
             <div>
               <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>大屏名称</div>
               <input
@@ -789,7 +789,7 @@ export function TenantConsolePanel({
               </select>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>选择场站（来自平台根资产）</div>
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>场站</div>
               <select
                 value={wizSite?.id ?? ""}
                 onChange={(e) => {
@@ -806,7 +806,7 @@ export function TenantConsolePanel({
               </select>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>选择分区域（来自场站 Contains 子资产树）</div>
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>分区域</div>
               <select
                 value={wizRegionId}
                 onChange={(e) => {
@@ -823,7 +823,7 @@ export function TenantConsolePanel({
               </select>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>初始 3D 实景模型（来自平台模型目录）</div>
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>3D 模型</div>
               <select
                 value={wizSceneId}
                 onChange={(e) => setWizSceneId(e.target.value)}

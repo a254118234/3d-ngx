@@ -52,8 +52,21 @@ function ngxDevLiveInspectorPlugin(rootDir: string): Plugin {
 
         if ((pathname === "/__ngx_dev/heartbeat" || pathname === "/__ngx_dev/report") && req.method === "POST") {
           const chunks: Buffer[] = [];
+          let settled = false;
+          const finishJson = (code: number, payload: Record<string, unknown>) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(safetyTimer);
+            if (!res.writableEnded) {
+              res.statusCode = code;
+              res.end(JSON.stringify(payload));
+            }
+          };
+          const safetyTimer = setTimeout(() => finishJson(200, { ok: false, timeout: true }), 1500);
           req.on("data", (c: Buffer) => chunks.push(c));
+          req.on("error", (err) => finishJson(400, { ok: false, error: String(err) }));
           req.on("end", () => {
+            if (settled) return;
             try {
               const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
               if (pathname === "/__ngx_dev/heartbeat") {
@@ -81,10 +94,9 @@ function ngxDevLiveInspectorPlugin(rootDir: string): Plugin {
                   JSON.stringify({ ...meta, receivedAt: Date.now() }, null, 2),
                 );
               }
-              res.end(JSON.stringify({ ok: true }));
+              finishJson(200, { ok: true });
             } catch (err) {
-              res.statusCode = 400;
-              res.end(JSON.stringify({ ok: false, error: String(err) }));
+              finishJson(400, { ok: false, error: String(err) });
             }
           });
           return;
@@ -99,6 +111,9 @@ function ngxDevLiveInspectorPlugin(rootDir: string): Plugin {
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   const tbBase = env.VITE_TB_BASE_URL || "https://43.143.117.44";
+  if (command === "serve" && tbBase.startsWith("https://")) {
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+  }
 
   const apiProxy = {
     "/api": {
@@ -126,8 +141,7 @@ export default defineConfig(({ mode, command }) => {
       strictPort: true,
       proxy: apiProxy,
       watch: {
-        usePolling: true,
-        interval: 300,
+        ignored: ["**/public/**", "**/dist/**", "**/reports/**", "**/.live-inspector/**"],
       },
     },
     preview: {

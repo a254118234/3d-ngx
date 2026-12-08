@@ -48,9 +48,11 @@ export function normalizeSgueAssetUrl(src: unknown): string {
 function readRuntimeSitesBase(): string {
   try {
     const env = (import.meta as unknown as { env?: Record<string, unknown> }).env;
+    const globalBase = (globalThis as unknown as { __NGX_ASSET_BASE?: unknown }).__NGX_ASSET_BASE;
     const raw =
       (typeof env?.VITE_ASSET_BASE_SITES === "string" && env.VITE_ASSET_BASE_SITES.trim()) ||
       (typeof env?.VITE_ASSET_BASE === "string" && env.VITE_ASSET_BASE.trim()) ||
+      (typeof globalBase === "string" && globalBase.trim()) ||
       (typeof env?.BASE_URL === "string" && env.BASE_URL.trim()) ||
       "";
     return raw.replace(/\/+$/, "");

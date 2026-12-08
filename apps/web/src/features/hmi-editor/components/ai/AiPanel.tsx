@@ -390,7 +390,7 @@ export function AiPanel() {
     const contentType = response.headers.get("content-type") ?? "";
     if (response.status === 404 || response.status === 405 || !contentType.includes("application/json")) {
       throw new AiEndpointUnavailableError(
-        "AI 助手未启用：当前后端没有 /api/ai/chat 端点。guard-server 是唯一后端，" +
+        "AI 助手未启用：当前服务端未开启对话接口。" +
           "需在其侧提供该端点（或由 nginx 反代到 AI 网关）后此面板才会生效。",
       );
     }

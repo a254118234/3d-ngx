@@ -67,7 +67,7 @@ import {
   type SguePoint,
   type SgueTextObject,
 } from "./model";
-import { uiDataUrl } from "./ui-render";
+import { normalizeSgueAssetUrl, uiDataUrl } from "./ui-render";
 // The anchor hit test lives with the rest of the pipe geometry. Importing it
 // here is what makes the import path able to normalise anchors the way the live
 // page's `yc()` does (bundle @593896 → `Ds` @529658) — see `wireToPipe`.
@@ -1077,7 +1077,7 @@ function uiBlockOf(
       dropped += 1;
       continue;
     }
-    out[key] = value;
+    out[key] = key === "src" && typeof value === "string" ? normalizeSgueAssetUrl(value) : value;
   }
   if (dropped > 0) repairs.note("non-finite-number", dropped);
   return out;
@@ -1184,7 +1184,7 @@ export function parseProjectDetailed(input: unknown): ParseProjectResult {
       // Faithful on both counts: the value the file had, and whether it had one.
       locked: wireLock.value,
       hidden: false,
-      src: str(d.src, ""),
+      src: normalizeSgueAssetUrl(str(d.src, "")),
       ...(status !== undefined ? { status } : {}),
       ...(bounds !== undefined ? { contentBounds: bounds } : {}),
       // Kept verbatim: it is the only record of how the UI component redraws
@@ -1290,7 +1290,7 @@ export function parseProjectDetailed(input: unknown): ParseProjectResult {
   // already in the file is replaced, not stacked — the live page replaces it too.
   // Without an imported backdrop the list is left exactly as it is: a project that
   // already carries such an object (saved by this app) keeps it.
-  const source = str(wire.backgroundSrc, "");
+  const source = normalizeSgueAssetUrl(str(wire.backgroundSrc, ""));
   const objects = source
     ? [
         backgroundObject(source, width, height),

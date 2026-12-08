@@ -13,6 +13,8 @@ export {
   connectGuard,
   disconnectGuard,
   restoreGuardConnection,
+  getPendingGuardRestore,
+  getActiveOrConnectingGuardClient,
   loadSavedGuardSettings,
   clearSavedGuardSettings,
   hasRefreshSession,

@@ -50,13 +50,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝色网格科技",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/blue-grid-frame.png",
+    "src": "/sites/ui-assets/backgrounds/blue-grid-frame.webp",
     "title": "切换为 蓝色网格科技",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/blue-grid-frame.png"
+      "src": "/sites/ui-assets/backgrounds/blue-grid-frame.webp"
     }
   },
   {
@@ -64,13 +64,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "深蓝标题边框",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/blue-dark-header-frame.png",
+    "src": "/sites/ui-assets/backgrounds/blue-dark-header-frame.webp",
     "title": "切换为 深蓝标题边框",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/blue-dark-header-frame.png"
+      "src": "/sites/ui-assets/backgrounds/blue-dark-header-frame.webp"
     }
   },
   {
@@ -78,13 +78,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "浅绿工业面板",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/green-light-industrial.png",
+    "src": "/sites/ui-assets/backgrounds/green-light-industrial.webp",
     "title": "切换为 浅绿工业面板",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/green-light-industrial.png"
+      "src": "/sites/ui-assets/backgrounds/green-light-industrial.webp"
     }
   },
   {
@@ -92,13 +92,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "青金数据大屏",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/cyan-gold-data-frame.png",
+    "src": "/sites/ui-assets/backgrounds/cyan-gold-data-frame.webp",
     "title": "切换为 青金数据大屏",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/cyan-gold-data-frame.png"
+      "src": "/sites/ui-assets/backgrounds/cyan-gold-data-frame.webp"
     }
   },
   {
@@ -106,13 +106,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "青光碳纤维",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/cyan-carbon-stripes.png",
+    "src": "/sites/ui-assets/backgrounds/cyan-carbon-stripes.webp",
     "title": "切换为 青光碳纤维",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/cyan-carbon-stripes.png"
+      "src": "/sites/ui-assets/backgrounds/cyan-carbon-stripes.webp"
     }
   },
   {
@@ -120,13 +120,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝白波纹面板",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/blue-white-wave-panel.png",
+    "src": "/sites/ui-assets/backgrounds/blue-white-wave-panel.webp",
     "title": "切换为 蓝白波纹面板",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/blue-white-wave-panel.png"
+      "src": "/sites/ui-assets/backgrounds/blue-white-wave-panel.webp"
     }
   },
   {
@@ -134,13 +134,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "浅蓝导航面板",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/light-blue-navigation.png",
+    "src": "/sites/ui-assets/backgrounds/light-blue-navigation.webp",
     "title": "切换为 浅蓝导航面板",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/light-blue-navigation.png"
+      "src": "/sites/ui-assets/backgrounds/light-blue-navigation.webp"
     }
   },
   {
@@ -148,13 +148,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "银色金属导航",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/silver-metal-navigation.png",
+    "src": "/sites/ui-assets/backgrounds/silver-metal-navigation.webp",
     "title": "切换为 银色金属导航",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/silver-metal-navigation.png"
+      "src": "/sites/ui-assets/backgrounds/silver-metal-navigation.webp"
     }
   },
   {
@@ -162,13 +162,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "红黑科技环",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/red-black-tech-ring.png",
+    "src": "/sites/ui-assets/backgrounds/red-black-tech-ring.webp",
     "title": "切换为 红黑科技环",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/red-black-tech-ring.png"
+      "src": "/sites/ui-assets/backgrounds/red-black-tech-ring.webp"
     }
   },
   {
@@ -176,13 +176,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "浅蓝科技",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/background-light-tech.png",
+    "src": "/sites/ui-assets/background-light-tech.webp",
     "title": "切换为 浅蓝科技",
     "kind": "background",
     "className": "asset-bg-1",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/background-light-tech.png"
+      "src": "/sites/ui-assets/background-light-tech.webp"
     }
   },
   {
@@ -190,13 +190,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "银白边框",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/background-silver-panel.png",
+    "src": "/sites/ui-assets/background-silver-panel.webp",
     "title": "切换为 银白边框",
     "kind": "background",
     "className": "asset-bg-2",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/background-silver-panel.png"
+      "src": "/sites/ui-assets/background-silver-panel.webp"
     }
   },
   {
@@ -204,13 +204,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "深蓝全息",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/background-dark-holo.png",
+    "src": "/sites/ui-assets/background-dark-holo.webp",
     "title": "切换为 深蓝全息",
     "kind": "background",
     "className": "asset-bg-3",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/background-dark-holo.png"
+      "src": "/sites/ui-assets/background-dark-holo.webp"
     }
   },
   {
@@ -218,13 +218,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "湖面公路",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/road-lake-blue.png",
+    "src": "/sites/ui-assets/backgrounds/road-lake-blue.webp",
     "title": "切换为 湖面公路",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/road-lake-blue.png"
+      "src": "/sites/ui-assets/backgrounds/road-lake-blue.webp"
     }
   },
   {
@@ -232,13 +232,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "紫色透视",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/purple-perspective-grid.png",
+    "src": "/sites/ui-assets/backgrounds/purple-perspective-grid.webp",
     "title": "切换为 紫色透视",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/purple-perspective-grid.png"
+      "src": "/sites/ui-assets/backgrounds/purple-perspective-grid.webp"
     }
   },
   {
@@ -246,13 +246,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "暗湖金属",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/dark-lake-metal.png",
+    "src": "/sites/ui-assets/backgrounds/dark-lake-metal.webp",
     "title": "切换为 暗湖金属",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/dark-lake-metal.png"
+      "src": "/sites/ui-assets/backgrounds/dark-lake-metal.webp"
     }
   },
   {
@@ -260,13 +260,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "白色柔光",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/white-tech-soft.png",
+    "src": "/sites/ui-assets/backgrounds/white-tech-soft.webp",
     "title": "切换为 白色柔光",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/white-tech-soft.png"
+      "src": "/sites/ui-assets/backgrounds/white-tech-soft.webp"
     }
   },
   {
@@ -274,13 +274,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝紫科技",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/blue-purple-tech.png",
+    "src": "/sites/ui-assets/backgrounds/blue-purple-tech.webp",
     "title": "切换为 蓝紫科技",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/blue-purple-tech.png"
+      "src": "/sites/ui-assets/backgrounds/blue-purple-tech.webp"
     }
   },
   {
@@ -288,13 +288,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "深蓝蜂巢",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/deep-blue-hex.png",
+    "src": "/sites/ui-assets/backgrounds/deep-blue-hex.webp",
     "title": "切换为 深蓝蜂巢",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/deep-blue-hex.png"
+      "src": "/sites/ui-assets/backgrounds/deep-blue-hex.webp"
     }
   },
   {
@@ -302,13 +302,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "白红柔光",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/white-red-soft.png",
+    "src": "/sites/ui-assets/backgrounds/white-red-soft.webp",
     "title": "切换为 白红柔光",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/white-red-soft.png"
+      "src": "/sites/ui-assets/backgrounds/white-red-soft.webp"
     }
   },
   {
@@ -316,13 +316,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "墨绿科技",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/green-dark-tech.png",
+    "src": "/sites/ui-assets/backgrounds/green-dark-tech.webp",
     "title": "切换为 墨绿科技",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/green-dark-tech.png"
+      "src": "/sites/ui-assets/backgrounds/green-dark-tech.webp"
     }
   },
   {
@@ -344,13 +344,13 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "深蓝金属面板",
     "category": "背景",
     "action": "background",
-    "src": "/sites/ui-assets/backgrounds/dark-metal-panel.png",
+    "src": "/sites/ui-assets/backgrounds/dark-metal-panel.webp",
     "title": "切换为 深蓝金属面板",
     "kind": "background",
     "className": "asset-thumb",
     "props": {
       "fill": "transparent",
-      "src": "/sites/ui-assets/backgrounds/dark-metal-panel.png"
+      "src": "/sites/ui-assets/backgrounds/dark-metal-panel.webp"
     }
   },
   {
@@ -372,14 +372,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "移动长条光",
     "category": "动画素材",
     "action": "add",
-    "src": "/sites/ui-assets/animations/moving-bar-light.png",
+    "src": "/sites/ui-assets/animations/moving-bar-light.webp",
     "title": "添加 移动长条光",
     "kind": "animation",
     "className": "asset-thumb",
     "props": {
       "w": 520,
       "h": 42,
-      "src": "/sites/ui-assets/animations/moving-bar-light.png",
+      "src": "/sites/ui-assets/animations/moving-bar-light.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -390,14 +390,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "扎点",
     "category": "动画素材",
     "action": "add",
-    "src": "/sites/ui-assets/animations/pin-point.png",
+    "src": "/sites/ui-assets/animations/pin-point.webp",
     "title": "添加 扎点",
     "kind": "animation",
     "className": "asset-thumb",
     "props": {
       "w": 164,
       "h": 160,
-      "src": "/sites/ui-assets/animations/pin-point.png",
+      "src": "/sites/ui-assets/animations/pin-point.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -408,14 +408,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "移动光",
     "category": "动画素材",
     "action": "add",
-    "src": "/sites/ui-assets/animations/moving-light.png",
+    "src": "/sites/ui-assets/animations/moving-light.webp",
     "title": "添加 移动光",
     "kind": "animation",
     "className": "asset-thumb",
     "props": {
       "w": 498,
       "h": 81,
-      "src": "/sites/ui-assets/animations/moving-light.png",
+      "src": "/sites/ui-assets/animations/moving-light.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -426,14 +426,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "移动圆点",
     "category": "动画素材",
     "action": "add",
-    "src": "/sites/ui-assets/animations/moving-dot.png",
+    "src": "/sites/ui-assets/animations/moving-dot.webp",
     "title": "添加 移动圆点",
     "kind": "animation",
     "className": "asset-thumb",
     "props": {
       "w": 54,
       "h": 54,
-      "src": "/sites/ui-assets/animations/moving-dot.png",
+      "src": "/sites/ui-assets/animations/moving-dot.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -522,14 +522,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "分层底座",
     "category": "动画素材",
     "action": "add",
-    "src": "/sites/ui-assets/animations/blue-platform-layer.png",
+    "src": "/sites/ui-assets/animations/blue-platform-layer.webp",
     "title": "添加 分层底座",
     "kind": "animation",
     "className": "asset-thumb",
     "props": {
       "w": 260,
       "h": 260,
-      "src": "/sites/ui-assets/animations/blue-platform-layer.png",
+      "src": "/sites/ui-assets/animations/blue-platform-layer.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0,
@@ -596,14 +596,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "冰蓝竖向面板",
     "category": "边框",
     "action": "add",
-    "src": "/sites/ui-assets/borders/ice-blue-tall.png",
+    "src": "/sites/ui-assets/borders/ice-blue-tall.webp",
     "title": "添加 冰蓝竖向面板",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 250,
       "h": 302,
-      "src": "/sites/ui-assets/borders/ice-blue-tall.png",
+      "src": "/sites/ui-assets/borders/ice-blue-tall.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -614,14 +614,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "白蓝方形面板",
     "category": "边框",
     "action": "add",
-    "src": "/sites/ui-assets/borders/white-blue-square.png",
+    "src": "/sites/ui-assets/borders/white-blue-square.webp",
     "title": "添加 白蓝方形面板",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 280,
       "h": 280,
-      "src": "/sites/ui-assets/borders/white-blue-square.png",
+      "src": "/sites/ui-assets/borders/white-blue-square.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -632,14 +632,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "深蓝冰晶面板",
     "category": "边框",
     "action": "add",
-    "src": "/sites/ui-assets/borders/dark-blue-small.png",
+    "src": "/sites/ui-assets/borders/dark-blue-small.webp",
     "title": "添加 深蓝冰晶面板",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 262,
       "h": 197,
-      "src": "/sites/ui-assets/borders/dark-blue-small.png",
+      "src": "/sites/ui-assets/borders/dark-blue-small.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -650,14 +650,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝色玻璃竖框",
     "category": "边框",
     "action": "add",
-    "src": "/sites/ui-assets/borders/glass-blue-tall.png",
+    "src": "/sites/ui-assets/borders/glass-blue-tall.webp",
     "title": "添加 蓝色玻璃竖框",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 228,
       "h": 360,
-      "src": "/sites/ui-assets/borders/glass-blue-tall.png",
+      "src": "/sites/ui-assets/borders/glass-blue-tall.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -668,14 +668,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "暗绿宽屏面板",
     "category": "边框",
     "action": "add",
-    "src": "/sites/ui-assets/borders/dark-green-wide.png",
+    "src": "/sites/ui-assets/borders/dark-green-wide.webp",
     "title": "添加 暗绿宽屏面板",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 400,
       "h": 250,
-      "src": "/sites/ui-assets/borders/dark-green-wide.png",
+      "src": "/sites/ui-assets/borders/dark-green-wide.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -686,14 +686,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "深蓝竖向面板",
     "category": "边框",
     "action": "add",
-    "src": "/sites/ui-assets/borders/deep-blue-tall.png",
+    "src": "/sites/ui-assets/borders/deep-blue-tall.webp",
     "title": "添加 深蓝竖向面板",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 266,
       "h": 360,
-      "src": "/sites/ui-assets/borders/deep-blue-tall.png",
+      "src": "/sites/ui-assets/borders/deep-blue-tall.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -704,14 +704,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "青色竖向面板",
     "category": "边框",
     "action": "add",
-    "src": "/sites/ui-assets/borders/cyan-panel-tall.png",
+    "src": "/sites/ui-assets/borders/cyan-panel-tall.webp",
     "title": "添加 青色竖向面板",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 260,
       "h": 360,
-      "src": "/sites/ui-assets/borders/cyan-panel-tall.png",
+      "src": "/sites/ui-assets/borders/cyan-panel-tall.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -722,14 +722,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "白色发光宽框",
     "category": "边框",
     "action": "add",
-    "src": "/sites/ui-assets/borders/white-glow-wide.png",
+    "src": "/sites/ui-assets/borders/white-glow-wide.webp",
     "title": "添加 白色发光宽框",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 360,
       "h": 233,
-      "src": "/sites/ui-assets/borders/white-glow-wide.png",
+      "src": "/sites/ui-assets/borders/white-glow-wide.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -794,14 +794,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "青色金边长按钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/07-青色金边长按钮.png",
+    "src": "/sites/inline/all/07-青色金边长按钮.webp",
     "title": "添加 青色金边长按钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 400,
       "h": 95,
-      "src": "/sites/ui-assets/buttons/huaban-6650347376.png?v=20260907",
+      "src": "/sites/ui-assets/buttons/huaban-6650347376.webp?v=20260907",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -812,14 +812,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "青色科技长按钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/08-青色科技长按钮.png",
+    "src": "/sites/inline/all/08-青色科技长按钮.webp",
     "title": "添加 青色科技长按钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 400,
       "h": 400,
-      "src": "/sites/ui-assets/buttons/huaban-3751735799.png",
+      "src": "/sites/ui-assets/buttons/huaban-3751735799.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -830,14 +830,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝色冰晶方按钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/09-蓝色冰晶方按钮.png",
+    "src": "/sites/inline/all/09-蓝色冰晶方按钮.webp",
     "title": "添加 蓝色冰晶方按钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 164,
       "h": 123,
-      "src": "/sites/ui-assets/buttons/huaban-4242839969.png",
+      "src": "/sites/ui-assets/buttons/huaban-4242839969.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -848,14 +848,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "深蓝悬浮按钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/10-深蓝悬浮按钮.png",
+    "src": "/sites/inline/all/10-深蓝悬浮按钮.webp",
     "title": "添加 深蓝悬浮按钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 230,
       "h": 96,
-      "src": "/sites/ui-assets/buttons/huaban-5718868577.png",
+      "src": "/sites/ui-assets/buttons/huaban-5718868577.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -866,14 +866,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝色斜光按钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/11-蓝色斜光按钮.png",
+    "src": "/sites/inline/all/11-蓝色斜光按钮.webp",
     "title": "添加 蓝色斜光按钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 240,
       "h": 240,
-      "src": "/sites/ui-assets/buttons/huaban-7103273599.png",
+      "src": "/sites/ui-assets/buttons/huaban-7103273599.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -884,14 +884,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "科技长面板",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-5249893180.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-5249893180.webp",
     "title": "添加 科技长面板",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 360,
       "h": 106,
-      "src": "/sites/ui-assets/buttons/button-huaban-5249893180.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-5249893180.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -902,14 +902,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "浅蓝胶囊",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-6463884004.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-6463884004.webp",
     "title": "添加 浅蓝胶囊",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 360,
       "h": 72,
-      "src": "/sites/ui-assets/buttons/button-huaban-6463884004.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-6463884004.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -920,14 +920,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "紫色胶囊",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-6043932440.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-6043932440.webp",
     "title": "添加 紫色胶囊",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 258,
       "h": 87,
-      "src": "/sites/ui-assets/buttons/button-huaban-6043932440.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-6043932440.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -938,14 +938,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "红色方按钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-3928331468.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-3928331468.webp",
     "title": "添加 红色方按钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 150,
       "h": 150,
-      "src": "/sites/ui-assets/buttons/button-huaban-3928331468.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-3928331468.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -956,14 +956,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "绿色短按钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-6643436818.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-6643436818.webp",
     "title": "添加 绿色短按钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 220,
       "h": 88,
-      "src": "/sites/ui-assets/buttons/button-huaban-6643436818.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-6643436818.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -974,14 +974,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "紫色长按钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-5879579916.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-5879579916.webp",
     "title": "添加 紫色长按钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 360,
       "h": 85,
-      "src": "/sites/ui-assets/buttons/button-huaban-5879579916.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-5879579916.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -992,14 +992,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝白边框",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/12-蓝白边框.png",
+    "src": "/sites/inline/all/12-蓝白边框.webp",
     "title": "添加 蓝白边框",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 320,
       "h": 92,
-      "src": "/sites/ui-assets/buttons/button-huaban-6402034074.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-6402034074.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1010,14 +1010,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "悬浮蓝台",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/13-悬浮蓝台.png",
+    "src": "/sites/inline/all/13-悬浮蓝台.webp",
     "title": "添加 悬浮蓝台",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 180,
       "h": 153,
-      "src": "/sites/ui-assets/buttons/button-huaban-6994563861.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-6994563861.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1028,14 +1028,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "青色六边",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-6994617217.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-6994617217.webp",
     "title": "添加 青色六边",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 280,
       "h": 113,
-      "src": "/sites/ui-assets/buttons/button-huaban-6994617217.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-6994617217.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1046,14 +1046,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "青色长条",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/14-青色长条.png",
+    "src": "/sites/inline/all/14-青色长条.webp",
     "title": "添加 青色长条",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 360,
       "h": 73,
-      "src": "/sites/ui-assets/buttons/button-huaban-5833986375.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-5833986375.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1064,14 +1064,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "斜切蓝按钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/15-斜切蓝按钮.png",
+    "src": "/sites/inline/all/15-斜切蓝按钮.webp",
     "title": "添加 斜切蓝按钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 240,
       "h": 126,
-      "src": "/sites/ui-assets/buttons/button-huaban-4952316578.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-4952316578.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1082,14 +1082,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "圆点标签",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-6831843097.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-6831843097.webp",
     "title": "添加 圆点标签",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 234,
       "h": 76,
-      "src": "/sites/ui-assets/buttons/button-huaban-6831843097.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-6831843097.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1100,14 +1100,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "线纹胶囊",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/16-线纹胶囊.png",
+    "src": "/sites/inline/all/16-线纹胶囊.webp",
     "title": "添加 线纹胶囊",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 320,
       "h": 118,
-      "src": "/sites/ui-assets/buttons/button-huaban-5871262216.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-5871262216.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1118,14 +1118,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "灯点胶囊",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-6090748260.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-6090748260.webp",
     "title": "添加 灯点胶囊",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 320,
       "h": 117,
-      "src": "/sites/ui-assets/buttons/button-huaban-6090748260.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-6090748260.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1136,14 +1136,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝色胶囊",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-5505745766.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-5505745766.webp",
     "title": "添加 蓝色胶囊",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 320,
       "h": 109,
-      "src": "/sites/ui-assets/buttons/button-huaban-5505745766.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-5505745766.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1154,14 +1154,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "绿色胶囊",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-5989365997.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-5989365997.webp",
     "title": "添加 绿色胶囊",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 320,
       "h": 89,
-      "src": "/sites/ui-assets/buttons/button-huaban-5989365997.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-5989365997.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1172,14 +1172,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "宽屏发光",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/17-宽屏发光.png",
+    "src": "/sites/inline/all/17-宽屏发光.webp",
     "title": "添加 宽屏发光",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 360,
       "h": 65,
-      "src": "/sites/ui-assets/buttons/button-huaban-6277935222.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-6277935222.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1190,14 +1190,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝色矩形",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-5871263595.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-5871263595.webp",
     "title": "添加 蓝色矩形",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 320,
       "h": 90,
-      "src": "/sites/ui-assets/buttons/button-huaban-5871263595.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-5871263595.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1208,14 +1208,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "斜角科技",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-6910056318.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-6910056318.webp",
     "title": "添加 斜角科技",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 360,
       "h": 67,
-      "src": "/sites/ui-assets/buttons/button-huaban-6910056318.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-6910056318.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1226,14 +1226,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "白色胶囊",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/18-白色胶囊.png",
+    "src": "/sites/inline/all/18-白色胶囊.webp",
     "title": "添加 白色胶囊",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 260,
       "h": 155,
-      "src": "/sites/ui-assets/buttons/button-huaban-7218876973.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-7218876973.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1244,14 +1244,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "灰白长胶囊",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-2679398707.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-2679398707.webp",
     "title": "添加 灰白长胶囊",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 360,
       "h": 80,
-      "src": "/sites/ui-assets/buttons/button-huaban-2679398707.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-2679398707.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1262,14 +1262,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "粉色胶囊",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/19-粉色胶囊.png",
+    "src": "/sites/inline/all/19-粉色胶囊.webp",
     "title": "添加 粉色胶囊",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 360,
       "h": 136,
-      "src": "/sites/ui-assets/buttons/button-huaban-7040318696.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-7040318696.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1280,14 +1280,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "青蓝高光",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/20-青蓝高光.png",
+    "src": "/sites/inline/all/20-青蓝高光.webp",
     "title": "添加 青蓝高光",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 280,
       "h": 120,
-      "src": "/sites/ui-assets/buttons/button-huaban-6895450146.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-6895450146.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1298,14 +1298,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "浅白胶囊",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-huaban-6642901226.png",
+    "src": "/sites/ui-assets/buttons/button-huaban-6642901226.webp",
     "title": "添加 浅白胶囊",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 320,
       "h": 80,
-      "src": "/sites/ui-assets/buttons/button-huaban-6642901226.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-6642901226.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1316,14 +1316,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "斜面按钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-slant-blue.png",
+    "src": "/sites/ui-assets/buttons/button-slant-blue.webp",
     "title": "添加 斜面按钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 174,
       "h": 44,
-      "src": "/sites/ui-assets/buttons/button-slant-blue.png",
+      "src": "/sites/ui-assets/buttons/button-slant-blue.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1334,14 +1334,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "细条蓝钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-slim-blue.png",
+    "src": "/sites/ui-assets/buttons/button-slim-blue.webp",
     "title": "添加 细条蓝钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 121,
       "h": 34,
-      "src": "/sites/ui-assets/buttons/button-slim-blue.png",
+      "src": "/sites/ui-assets/buttons/button-slim-blue.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1352,14 +1352,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "扁平蓝钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/21-扁平蓝钮.png",
+    "src": "/sites/inline/all/21-扁平蓝钮.webp",
     "title": "添加 扁平蓝钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 264,
       "h": 76,
-      "src": "/sites/ui-assets/buttons/button-flat-blue.png",
+      "src": "/sites/ui-assets/buttons/button-flat-blue.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1370,14 +1370,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "圆角蓝钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-rounded-blue.png",
+    "src": "/sites/ui-assets/buttons/button-rounded-blue.webp",
     "title": "添加 圆角蓝钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 160,
       "h": 64,
-      "src": "/sites/ui-assets/buttons/button-rounded-blue.png",
+      "src": "/sites/ui-assets/buttons/button-rounded-blue.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1388,14 +1388,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "迷你斜钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/ui-assets/buttons/button-diagonal-mini.png",
+    "src": "/sites/ui-assets/buttons/button-diagonal-mini.webp",
     "title": "添加 迷你斜钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 73,
       "h": 35,
-      "src": "/sites/ui-assets/buttons/button-diagonal-mini.png",
+      "src": "/sites/ui-assets/buttons/button-diagonal-mini.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1406,14 +1406,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "发光暗钮",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/22-发光暗钮.png",
+    "src": "/sites/inline/all/22-发光暗钮.webp",
     "title": "添加 发光暗钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 219,
       "h": 98,
-      "src": "/sites/ui-assets/buttons/button-glow-frame.png",
+      "src": "/sites/ui-assets/buttons/button-glow-frame.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1424,14 +1424,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "超大青色面板",
     "category": "按钮",
     "action": "add",
-    "src": "/sites/inline/all/23-超大青色面板.png",
+    "src": "/sites/inline/all/23-超大青色面板.webp",
     "title": "添加 超大青色面板",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 360,
       "h": 185,
-      "src": "/sites/ui-assets/buttons/button-huaban-4496238629.png",
+      "src": "/sites/ui-assets/buttons/button-huaban-4496238629.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1442,14 +1442,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "青色斜角标签",
     "category": "标签",
     "action": "add",
-    "src": "/sites/ui-assets/labels/label-cyan-angular.png",
+    "src": "/sites/ui-assets/labels/label-cyan-angular.webp",
     "title": "添加 青色斜角标签",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 296,
       "h": 72,
-      "src": "/sites/ui-assets/labels/label-cyan-angular.png",
+      "src": "/sites/ui-assets/labels/label-cyan-angular.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1460,14 +1460,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "青色指示标签",
     "category": "标签",
     "action": "add",
-    "src": "/sites/ui-assets/labels/label-cyan-pointer.png",
+    "src": "/sites/ui-assets/labels/label-cyan-pointer.webp",
     "title": "添加 青色指示标签",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 220,
       "h": 152,
-      "src": "/sites/ui-assets/labels/label-cyan-pointer.png",
+      "src": "/sites/ui-assets/labels/label-cyan-pointer.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1478,14 +1478,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝色引线标签",
     "category": "标签",
     "action": "add",
-    "src": "/sites/ui-assets/labels/label-blue-callout.png",
+    "src": "/sites/ui-assets/labels/label-blue-callout.webp",
     "title": "添加 蓝色引线标签",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 394,
       "h": 143,
-      "src": "/sites/ui-assets/labels/label-blue-callout.png",
+      "src": "/sites/ui-assets/labels/label-blue-callout.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1496,14 +1496,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "全息网格标签",
     "category": "标签",
     "action": "add",
-    "src": "/sites/ui-assets/labels/label-hologram-grid.png",
+    "src": "/sites/ui-assets/labels/label-hologram-grid.webp",
     "title": "添加 全息网格标签",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 320,
       "h": 88,
-      "src": "/sites/ui-assets/labels/label-hologram-grid.png",
+      "src": "/sites/ui-assets/labels/label-hologram-grid.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1514,14 +1514,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝色玻璃标签",
     "category": "标签",
     "action": "add",
-    "src": "/sites/ui-assets/labels/label-blue-glass-wide.png",
+    "src": "/sites/ui-assets/labels/label-blue-glass-wide.webp",
     "title": "添加 蓝色玻璃标签",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 400,
       "h": 93,
-      "src": "/sites/ui-assets/labels/label-blue-glass-wide.png",
+      "src": "/sites/ui-assets/labels/label-blue-glass-wide.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1532,14 +1532,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝色展台标签",
     "category": "标签",
     "action": "add",
-    "src": "/sites/ui-assets/labels/label-blue-stage.png",
+    "src": "/sites/ui-assets/labels/label-blue-stage.webp",
     "title": "添加 蓝色展台标签",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 360,
       "h": 139,
-      "src": "/sites/ui-assets/labels/label-blue-stage.png",
+      "src": "/sites/ui-assets/labels/label-blue-stage.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1550,14 +1550,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "宽屏科技标签",
     "category": "标签",
     "action": "add",
-    "src": "/sites/ui-assets/labels/label-tech-panel-wide.png",
+    "src": "/sites/ui-assets/labels/label-tech-panel-wide.webp",
     "title": "添加 宽屏科技标签",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 400,
       "h": 113,
-      "src": "/sites/ui-assets/labels/label-tech-panel-wide.png",
+      "src": "/sites/ui-assets/labels/label-tech-panel-wide.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1568,14 +1568,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "绿色平台标签",
     "category": "标签",
     "action": "add",
-    "src": "/sites/ui-assets/labels/label-green-platform.png",
+    "src": "/sites/ui-assets/labels/label-green-platform.webp",
     "title": "添加 绿色平台标签",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 320,
       "h": 75,
-      "src": "/sites/ui-assets/labels/label-green-platform.png",
+      "src": "/sites/ui-assets/labels/label-green-platform.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1586,14 +1586,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝色折角标签",
     "category": "标签",
     "action": "add",
-    "src": "/sites/ui-assets/labels/label-blue-corner-line.png",
+    "src": "/sites/ui-assets/labels/label-blue-corner-line.webp",
     "title": "添加 蓝色折角标签",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 400,
       "h": 72,
-      "src": "/sites/ui-assets/labels/label-blue-corner-line.png",
+      "src": "/sites/ui-assets/labels/label-blue-corner-line.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1712,14 +1712,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "立体警告",
     "category": "图标",
     "action": "add",
-    "src": "/sites/ui-assets/icons/warning-3d.png",
+    "src": "/sites/ui-assets/icons/warning-3d.webp",
     "title": "添加 立体警告",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 175,
       "h": 200,
-      "src": "/sites/ui-assets/icons/warning-3d.png",
+      "src": "/sites/ui-assets/icons/warning-3d.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1730,14 +1730,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝色播放",
     "category": "图标",
     "action": "add",
-    "src": "/sites/ui-assets/icons/play-blue.png",
+    "src": "/sites/ui-assets/icons/play-blue.webp",
     "title": "添加 蓝色播放",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 160,
       "h": 160,
-      "src": "/sites/ui-assets/icons/play-blue.png",
+      "src": "/sites/ui-assets/icons/play-blue.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1748,14 +1748,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "红色停止",
     "category": "图标",
     "action": "add",
-    "src": "/sites/ui-assets/icons/stop-red.png",
+    "src": "/sites/ui-assets/icons/stop-red.webp",
     "title": "添加 红色停止",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 160,
       "h": 160,
-      "src": "/sites/ui-assets/icons/stop-red.png",
+      "src": "/sites/ui-assets/icons/stop-red.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1766,14 +1766,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "红色圆形按钮",
     "category": "图标",
     "action": "add",
-    "src": "/sites/ui-assets/icons/round-red-button.png",
+    "src": "/sites/ui-assets/icons/round-red-button.webp",
     "title": "添加 红色圆形按钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 180,
       "h": 180,
-      "src": "/sites/ui-assets/icons/round-red-button.png",
+      "src": "/sites/ui-assets/icons/round-red-button.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1784,14 +1784,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "暖色开启开关",
     "category": "图标",
     "action": "add",
-    "src": "/sites/ui-assets/icons/toggle-warm-on.png",
+    "src": "/sites/ui-assets/icons/toggle-warm-on.webp",
     "title": "添加 暖色开启开关",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 240,
       "h": 121,
-      "src": "/sites/ui-assets/icons/toggle-warm-on.png",
+      "src": "/sites/ui-assets/icons/toggle-warm-on.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1802,14 +1802,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "深色关闭开关",
     "category": "图标",
     "action": "add",
-    "src": "/sites/ui-assets/icons/toggle-dark-off.png",
+    "src": "/sites/ui-assets/icons/toggle-dark-off.webp",
     "title": "添加 深色关闭开关",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 240,
       "h": 121,
-      "src": "/sites/ui-assets/icons/toggle-dark-off.png",
+      "src": "/sites/ui-assets/icons/toggle-dark-off.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1820,14 +1820,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "金属 OFF 开关",
     "category": "图标",
     "action": "add",
-    "src": "/sites/ui-assets/icons/switch-off-metal.png",
+    "src": "/sites/ui-assets/icons/switch-off-metal.webp",
     "title": "添加 金属 OFF 开关",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 260,
       "h": 126,
-      "src": "/sites/ui-assets/icons/switch-off-metal.png",
+      "src": "/sites/ui-assets/icons/switch-off-metal.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1838,14 +1838,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "金属 ON 开关",
     "category": "图标",
     "action": "add",
-    "src": "/sites/ui-assets/icons/switch-on-metal.png",
+    "src": "/sites/ui-assets/icons/switch-on-metal.webp",
     "title": "添加 金属 ON 开关",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 260,
       "h": 126,
-      "src": "/sites/ui-assets/icons/switch-on-metal.png",
+      "src": "/sites/ui-assets/icons/switch-on-metal.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1856,14 +1856,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "黑色金属旋钮",
     "category": "图标",
     "action": "add",
-    "src": "/sites/ui-assets/icons/knob-black-metal.png",
+    "src": "/sites/ui-assets/icons/knob-black-metal.webp",
     "title": "添加 黑色金属旋钮",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 220,
       "h": 207,
-      "src": "/sites/ui-assets/icons/knob-black-metal.png",
+      "src": "/sites/ui-assets/icons/knob-black-metal.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1874,14 +1874,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝紫渐变圆环",
     "category": "图标",
     "action": "add",
-    "src": "/sites/ui-assets/icons/ring-blue-purple.png",
+    "src": "/sites/ui-assets/icons/ring-blue-purple.webp",
     "title": "添加 蓝紫渐变圆环",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 200,
       "h": 200,
-      "src": "/sites/ui-assets/icons/ring-blue-purple.png",
+      "src": "/sites/ui-assets/icons/ring-blue-purple.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1892,14 +1892,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "蓝色发光电源",
     "category": "图标",
     "action": "add",
-    "src": "/sites/ui-assets/icons/power-blue-glow.png",
+    "src": "/sites/ui-assets/icons/power-blue-glow.webp",
     "title": "添加 蓝色发光电源",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 200,
       "h": 200,
-      "src": "/sites/ui-assets/icons/power-blue-glow.png",
+      "src": "/sites/ui-assets/icons/power-blue-glow.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1910,14 +1910,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "薄荷绿圆形仪表",
     "category": "图标",
     "action": "add",
-    "src": "/sites/ui-assets/icons/dial-mint.png",
+    "src": "/sites/ui-assets/icons/dial-mint.webp",
     "title": "添加 薄荷绿圆形仪表",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 200,
       "h": 200,
-      "src": "/sites/ui-assets/icons/dial-mint.png",
+      "src": "/sites/ui-assets/icons/dial-mint.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0
@@ -1928,14 +1928,14 @@ export const SGUE_ASSETS: SgueAsset[] = [
     "name": "能量圆形仪表",
     "category": "图标",
     "action": "add",
-    "src": "/sites/ui-assets/icons/dial-energy.png",
+    "src": "/sites/ui-assets/icons/dial-energy.webp",
     "title": "添加 能量圆形仪表",
     "kind": "image",
     "className": "asset-thumb",
     "props": {
       "w": 200,
       "h": 200,
-      "src": "/sites/ui-assets/icons/dial-energy.png",
+      "src": "/sites/ui-assets/icons/dial-energy.webp",
       "fill": "transparent",
       "stroke": "transparent",
       "strokeWidth": 0

@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { assetUrl } from "../config/asset-base";
 import type { CameraPose, Scene3DItem, SpatialProxy } from "../core/schema";
 import { stripUrlHash } from "../utils/gsplat-converter";
 
@@ -187,7 +188,7 @@ export class PlayCanvas3DGSEngine {
     const isGlb = Boolean(modelUrl && (scene.modelType === "glb" || modelUrl.toLowerCase().endsWith(".glb")));
 
     if (isGlb && modelUrl) {
-      this.app.assets.loadFromUrl(stripUrlHash(modelUrl), "container", (err, asset) => {
+      this.app.assets.loadFromUrl(assetUrl(stripUrlHash(modelUrl)), "container", (err, asset) => {
         if (err || !asset || !asset.resource) return;
         const container = asset.resource as pc.ContainerResource;
         const glbEntity = container.instantiateRenderEntity();

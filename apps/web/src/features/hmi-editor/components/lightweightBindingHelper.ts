@@ -186,10 +186,10 @@ function inferMetricKeyFromHint(hint: string, unit: string): string {
  * 同时兼容具体示例值（`12.1°C`、`312.5 kW`）与设计师留空占位符（`-- ℃`、`--.-- MPa`、`{value} kW`、`?? %`）。
  */
 const UNIT_GROUP_SRC =
-  "℃|°C|°F|K|kWh|千瓦时|MWh|兆瓦时|kVA|kVar|kW|千瓦|MW|兆瓦|W\\/m²|W|瓦|Hz|赫兹|kPa|千帕|MPa|兆帕|Pa|帕|bar|巴|Nm³\\/h|m³\\/h|方\\/时|t\\/h|吨\\/时|L\\/min|升\\/分|L\\/s|升\\/秒|m³|立方米|tCO₂|t|吨|%RH|%|kV|千伏|V|伏|A|安|r\\/min|rpm|转\\/分|μS\\/cm|uS\\/cm|mg\\/L|ppm|pH|lux|RT|冷吨|GJ|吉焦|元|台|条|次|个";
+  "℃|°C|°F|kWh|千瓦时|MWh|兆瓦时|kVar|kVA|kW|千瓦|MW|兆瓦|W\\/m²|W|瓦|Hz|赫兹|kPa|千帕|MPa|兆帕|Pa|帕|bar|巴|Nm³\\/h|m³\\/h|方\\/时|t\\/h|吨\\/时|L\\/min|升\\/分|L\\/s|升\\/秒|m³|立方米|tCO₂|t|吨|%RH|%|kV|千伏|K|V|伏|A|安|r\\/min|rpm|转\\/分|μS\\/cm|uS\\/cm|mg\\/L|ppm|pH|lux|RT|冷吨|GJ|吉焦|元|台|条|次|个";
 
 const SLOT_TOKEN_RE = new RegExp(
-  `(-?\\d+(?:\\.\\d+)?|--+(?:\\.-+)?|\\?\\?+|\\{[^{}\\s]{1,24}\\})(\\s*)(${UNIT_GROUP_SRC})?`,
+  `(-?\\d+(?:\\.\\d+)?|--+(?:\\.-+)?|\\?\\?+|\\{[^{}\\s]{1,24}\\})(?:(\\s*)(${UNIT_GROUP_SRC}))?`,
   "gi",
 );
 
@@ -408,22 +408,39 @@ function normalizeMatchText(raw: string): string {
 }
 
 function extractEquipmentIndex(raw: string): number | null {
-  const m1 = raw.match(/(\d+)\s*[#＃号]/);
+  const m1 = raw.match(/(\d+)\s*[#＃号台]/);
   if (m1?.[1]) return Number(m1[1]);
-  const m2 = raw.match(/[#＃](\d+)/);
+  const m2 = raw.match(/[#＃]\s*(\d+)/);
   if (m2?.[1]) return Number(m2[1]);
+  const m3 = raw.match(/(?:^|[^\d])([1-9])(?=130\s*模块)/);
+  if (m3?.[1]) return Number(m3[1]);
+  const m4 = raw.match(/(?:chiller|ch|hp|pump|unit|机组|主机|热泵|冷机|模块机|水泵|循环泵|锅炉)[-_:\s]*0*([1-9]\d?)(?:$|[^\d])/i);
+  if (m4?.[1]) return Number(m4[1]);
   return null;
+}
+
+function classifyEquipmentSubKind(raw: string, devType = ""): string {
+  const s = `${raw} ${devType}`.toLowerCase();
+  if (/锅炉|boiler/.test(s)) return "boiler";
+  if (/磁悬浮|离心机|离心冷|magnetic|centrifugal/.test(s)) return "mag_chiller";
+  if (/热泵|模块机|heat[_\s-]?pump|30rq/.test(s)) return "heat_pump";
+  if (/螺杆|冷水|冷机|chiller|30rb/.test(s)) return "chiller";
+  return "";
 }
 
 function classifyEquipmentCategory(raw: string, devType = ""): string {
   const s = `${raw} ${devType}`.toLowerCase();
-  if (/热泵|模块机|冷水|冷机|chiller|heat_pump|30rb/.test(s)) return "chiller_hp";
-  if (/泵|离心泵|循环泵|pump|inv/.test(s)) return "pump";
-  if (/电表|进线|电能|meter/.test(s)) return "meter";
+  if (/热泵|模块机|冷水|冷机|磁悬浮|离心机|离心冷|螺杆|锅炉|chiller|heat[_\s-]?pump|boiler|30rq|30rb/.test(s)) {
+    return "chiller_hp";
+  }
+  if (/泵|离心泵|循环泵|pump|inv/.test(s)) {
+    return "pump";
+  }
+  if (/电表|进线|电能|热量表|冷量表|meter/.test(s)) return "meter";
   if (/气象|环境|温湿度|env|weather/.test(s)) return "weather";
   if (/plc|群控|控制柜|网关|gateway/.test(s)) return "plc_gw";
-  if (/阀|valve/.test(s)) return "valve";
-  if (/塔|tower/.test(s)) return "tower";
+  if (/阀|蝶阀|valve/.test(s)) return "valve";
+  if (/冷却塔|塔|tower/.test(s)) return "tower";
   return "other";
 }
 
@@ -516,9 +533,10 @@ export function autoMatchProjectBindings(params: {
     });
     if (containsHits.length === 1) return containsHits[0]!;
 
-    // 3. 编号 + 设备大类唯一匹配（如「模块机 1#」↔「1# 风冷热泵机组」）
+    // 3. 编号 + 设备大类唯一匹配（如「模块机 1#」↔「1# 风冷热泵机组」；混合机房内同时有 1#热泵/1#磁悬浮/1#锅炉时按子族精确消歧）
     const idx = extractEquipmentIndex(rawName);
     const cat = classifyEquipmentCategory(rawName);
+    const subKind = classifyEquipmentSubKind(rawName);
     if (cat !== "other" && idx !== null) {
       const byIdxAndCat = devices.filter(
         (d) =>
@@ -526,19 +544,31 @@ export function autoMatchProjectBindings(params: {
           extractEquipmentIndex(`${d.label || ""} ${d.name || ""}`) === idx,
       );
       if (byIdxAndCat.length === 1) return byIdxAndCat[0]!;
+      if (byIdxAndCat.length > 1 && subKind) {
+        const bySub = byIdxAndCat.filter(
+          (d) => classifyEquipmentSubKind(`${d.label || ""} ${d.name || ""}`, d.type) === subKind,
+        );
+        if (bySub.length === 1) return bySub[0]!;
+      }
     }
     if (cat !== "other" && idx === null) {
       const byCatOnly = devices.filter(
         (d) => classifyEquipmentCategory(`${d.label || ""} ${d.name || ""}`, d.type) === cat,
       );
       if (byCatOnly.length === 1) return byCatOnly[0]!;
+      if (byCatOnly.length > 1 && subKind) {
+        const bySubOnly = byCatOnly.filter(
+          (d) => classifyEquipmentSubKind(`${d.label || ""} ${d.name || ""}`, d.type) === subKind,
+        );
+        if (bySubOnly.length === 1) return bySubOnly[0]!;
+      }
     }
     return null;
   };
 
   const matchedCanvasDevToPlatform = new Map<string, { dev: TbSiteDevice; aliasId: string; label: string }>();
 
-  // 第一轮：配对画布上的工艺设备图元
+  // 第一轮：配对画布上的工艺设备图元（适配原版 2d-ngx 导出的纯名称/编号/混合机房子族匹配）
   for (const obj of objects) {
     if (classifyHmiObjectRole(obj) !== "device") continue;
     if (nextSymbols[obj.id]) continue;
@@ -623,6 +653,51 @@ export function autoMatchProjectBindings(params: {
       },
     };
     matchedTextCount += 1;
+  }
+
+  // 第三轮：对覆盖在已配对工艺设备正上方的动态动画（风机旋转、水泵叶轮、水箱液位）自动继承底层父设备绑定
+  for (const obj of objects) {
+    if (obj.kind !== "animation") continue;
+    if (nextSymbols[obj.id]) continue;
+    const role = classifyHmiObjectRole(obj);
+    if (role !== "flow_anim" && role !== "level_anim") continue;
+    const underDevObjId = findUnderlyingDeviceIdForAnimation(obj, objects);
+    if (!underDevObjId) continue;
+    const parentHit = matchedCanvasDevToPlatform.get(underDevObjId);
+    if (!parentHit) continue;
+
+    if (role === "level_anim") {
+      nextSymbols[obj.id] = {
+        targetDevice: {
+          type: "entity",
+          entityAliasId: parentHit.aliasId,
+          label: parentHit.label,
+        },
+        dataKeys: [
+          {
+            name: "liquid_level",
+            label: "液位",
+            type: "timeseries",
+            entityAliasId: parentHit.aliasId,
+            units: "%",
+            decimals: 1,
+          },
+        ],
+      };
+    } else {
+      nextSymbols[obj.id] = {
+        targetDevice: {
+          type: "entity",
+          entityAliasId: parentHit.aliasId,
+          label: parentHit.label,
+        },
+        dataKeys: [],
+        behavior: {
+          runningState: { action: "GET_TIME_SERIES", getTimeSeries: { key: "running" } },
+        },
+      };
+    }
+    matchedDeviceCount += 1;
   }
 
   return {
@@ -1852,6 +1927,20 @@ export function applyGroupQuickBind(
 }
 
 /**
+ * 统一判定某个图元是否处于「待绑定」队列（全界面唯一真相源：元素树、顶栏、右侧面板、Tab 流水线共用）。
+ */
+export function isUnboundPendingObject(
+  obj: SgueObject,
+  symbolBindings: Record<string, TbScadaSymbolBinding>,
+): boolean {
+  if (obj.hidden || obj.kind === "group") return false;
+  if (!isPrimaryBindableTarget(obj)) return false;
+  const sym = symbolBindings[obj.id];
+  if (sym?.styleConfig?.ignoreUnbound) return false;
+  return !sym?.targetDevice?.entityAliasId;
+}
+
+/**
  * 按画布「从上到下、从左到右」自然阅读顺序查找下一个未绑定的核心可绑图元 ID，供 `Tab` 键批改流水线调用。
  */
 export function findNextUnboundObjectId(
@@ -1860,11 +1949,7 @@ export function findNextUnboundObjectId(
   currentObjectId?: string | null,
 ): string | null {
   const pending = objects
-    .filter((obj) => {
-      if (!isPrimaryBindableTarget(obj)) return false;
-      const sym = symbolBindings[obj.id];
-      return !sym?.targetDevice?.entityAliasId;
-    })
+    .filter((obj) => isUnboundPendingObject(obj, symbolBindings))
     .sort((a, b) => {
       const ay = Math.round(a.y / 60);
       const by = Math.round(b.y / 60);

@@ -1819,7 +1819,7 @@ export function ShowcaseViewport({
             {/* 24h Solar Slider */}
             <div className={styles.wxSectionBox}>
               <div className={styles.wxSectionTitle}>
-                <span>⏱ 24h 连续日照轨迹滑杆（含正午直射与实时阴影）</span>
+                <span>⏱ 日照轨迹</span>
                 <span style={{ color: "#38bdf8", fontFamily: "ui-monospace, monospace" }}>
                   {manualSolarMinutes !== null ? formatMinutesHHMM(manualSolarMinutes) : activePeriodLabel}
                 </span>
@@ -1842,7 +1842,7 @@ export function ShowcaseViewport({
             {/* Day / Noon / Night 6-Period Presets */}
             <div className={styles.wxSectionBox}>
               <div className={styles.wxSectionTitle}>
-                <span>☀ 时段光影切换（黎明 · 白天 · 中午 · 黄昏 · 夜晚 · 深夜）</span>
+                <span>☀ 时段光影</span>
               </div>
               <div className={styles.wxChipGrid}>
                 <button
@@ -1877,7 +1877,7 @@ export function ShowcaseViewport({
             {/* 15 Weather Presets */}
             <div className={styles.wxSectionBox}>
               <div className={styles.wxSectionTitle}>
-                <span>❄ 三维体积云 · 六瓣雪花 · 大风流线 · 雨洼雷电（15 种天气）</span>
+                <span>❄ 天气效果</span>
                 {manualWeatherId === "thunderstorm" ? (
                   <button
                     type="button"
@@ -1923,7 +1923,7 @@ export function ShowcaseViewport({
             {/* Wind Force Slider (0~10 Beaufort) */}
             <div className={styles.wxSectionBox}>
               <div className={styles.wxSectionTitle}>
-                <span>🌬 实时风力等级（驱动树木摇曳 · 飞雪倾角 · 高速大风流线）</span>
+                <span>🌬 风力等级</span>
                 <span style={{ color: "#38bdf8" }}>{effectiveWindScale} 级风</span>
               </div>
               <input
@@ -2208,7 +2208,7 @@ export function ShowcaseViewport({
           {selectedEquipDetail.metricDefs.length > 0 ? (
             <div className={styles.wxSectionBox} style={{ marginBottom: 8 }}>
               <div className={styles.wxSectionTitle}>
-                <span>📡 实时运行测点{selectedEquipDetail.device ? "（已绑定平台设备）" : ""}</span>
+                <span>📡 实时测点</span>
               </div>
               {selectedEquipDetail.metricDefs.map((m) => {
                 const rawVal = selectedEquipDetail.status.tele?.[m.key];
@@ -2265,7 +2265,7 @@ export function ShowcaseViewport({
 
           {/* 6-State & Modbus RPC Control Buttons */}
           <div style={{ fontSize: 11, fontWeight: 700, color: "#7dd3fc", marginBottom: 5 }}>
-            ⚡ 远程联锁与工况指令（Modbus 40051 / 40057）
+            ⚡ 远程控制
           </div>
           <div className={styles.wxChipGrid}>
             <button
@@ -2343,7 +2343,7 @@ export function ShowcaseViewport({
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <div style={{ fontSize: 11, color: "#94a3b8" }}>管道介质回路显隐（勾选实时过滤 3D 管网）</div>
+              <div style={{ fontSize: 11, color: "#94a3b8" }}>管网显隐</div>
               {(sceneSpec.plantEnv?.pipeColorRules || []).map((r: any) => {
                 const checked = !hiddenPipeMedia.has(r.medium);
                 return (

@@ -819,7 +819,10 @@ export const studioApi = {
     ),
 
   listAlarms: (auth: AuthHeadersConfig, limit = 12) =>
-    apiJson<AlarmRecord[]>(`/api/alarms?limit=${limit}`, auth),
+    apiJson<AlarmRecord[]>(
+      `/api/energy/alarm-events?tab=all&statusList=ACTIVE&pageSize=${limit}&page=0`,
+      auth,
+    ),
 
   ackAlarm: (alarmId: string, auth: AuthHeadersConfig) =>
     apiJson<{ id: string; status: string }>(`/api/alarm/${encodeURIComponent(alarmId)}/ack`, auth, { method: "POST" }),

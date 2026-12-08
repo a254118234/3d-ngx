@@ -149,7 +149,7 @@ export function HmiHealthCheckModal({
         entityAliases: res.aliases,
         symbolBindings: res.symbols,
       });
-      const msg = `已自动补齐 ${total} 项未绑元素（设备 ${res.matchedDeviceCount} 台 · 数值卡 ${res.matchedTextCount} 项）`;
+      const msg = `已补齐 ${total} 项绑定`;
       setActionNotice(msg);
       setStatusMessage(msg);
     } else {

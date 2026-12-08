@@ -261,7 +261,7 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
         </span>
         <div className="flex items-center gap-1.5">
           {wsStatus === "open" ? (
-            <span className="inline-flex items-center gap-1 text-[10px] text-[#4ade80]" title="ThingsBoard /api/ws 实时流已连接">
+            <span className="inline-flex items-center gap-1 text-[10px] text-[#4ade80]" title="实时流已连接">
               <Radio size={10} />
               WS
             </span>
@@ -281,7 +281,7 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
 
       {!siteId ? (
         <p className="text-[11px] leading-relaxed text-[#8299b8]">
-          请先在左侧「平台」面板选择所属场站，即可按 ThingsBoard 标准绑定设备或实体别名（Entity Alias）。
+          请先在左侧选择场站，再绑定设备或别名。
         </p>
       ) : (
         <>
@@ -332,7 +332,7 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
                   );
                 }}
               >
-                <option value="">（选择实体别名）</option>
+                <option value="">选择别名</option>
                 {aliasList.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.alias} ({a.filter.type})
@@ -373,7 +373,7 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
                   );
                 }}
               >
-                <option value="">（未绑定平台设备）</option>
+                <option value="">未绑定</option>
                 {current?.targetDevice.deviceId &&
                 !devices.some((d) => d.id === current.targetDevice.deviceId) ? (
                   <option value={current.targetDevice.deviceId}>
@@ -414,7 +414,7 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
                     value={current.dataKeys[1]?.name ?? ""}
                     onChange={(e) => handleDataKeyChange(1, e.target.value)}
                   >
-                    <option value="">（无副测点）</option>
+                    <option value="">无</option>
                     {availableKeys.map((item) => (
                       <option key={item.name} value={item.name}>
                         {item.label} ({item.name}){item.units ? ` [${item.units}]` : ""}

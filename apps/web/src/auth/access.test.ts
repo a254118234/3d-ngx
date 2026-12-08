@@ -106,28 +106,41 @@ describe("login split and route access", () => {
   it("does not let a customer open management by changing the address", () => {
     const customer = { connected: true as const, role: "customer" as const };
     expect(resolveAccess({ ...customer, pathname: routes.customerScenes("cust-1") })).toEqual({
-      type: "block",
+      type: "redirect",
+      to: routes.runtime,
     });
     expect(resolveAccess({ ...customer, pathname: routes.selectCustomer })).toEqual({
-      type: "block",
+      type: "redirect",
+      to: routes.runtime,
+    });
+    expect(resolveAccess({ ...customer, pathname: routes.templates })).toEqual({
+      type: "redirect",
+      to: routes.runtime,
     });
     expect(resolveAccess({ ...customer, pathname: routes.studioScenes })).toEqual({
-      type: "block",
+      type: "redirect",
+      to: routes.runtime,
     });
     expect(resolveAccess({ ...customer, pathname: routes.studioHmi })).toEqual({
-      type: "block",
+      type: "redirect",
+      to: routes.runtime,
     });
     expect(resolveAccess({ ...customer, pathname: routes.studioHmiProject("hmi-1") })).toEqual({
-      type: "block",
+      type: "redirect",
+      to: routes.runtime,
     });
     expect(resolveAccess({ ...customer, pathname: routes.studioEditor("scene-1") })).toEqual({
-      type: "block",
+      type: "redirect",
+      to: routes.runtime,
+    });
+    expect(resolveAccess({ ...customer, pathname: routes.settings })).toEqual({
+      type: "redirect",
+      to: routes.runtime,
     });
     expect(resolveAccess({ connected: true, role: "tenant", customerId: "cust-1", pathname: routes.studioHmi })).toEqual({
       type: "redirect",
       to: routes.customerScenes("cust-1"),
     });
-    expect(resolveAccess({ ...customer, pathname: routes.settings })).toEqual({ type: "allow" });
     expect(resolveAccess({ ...customer, pathname: routes.runtime })).toEqual({ type: "allow" });
     expect(resolveAccess({ ...customer, pathname: routes.twinRuntime("scene-1") })).toEqual({ type: "allow" });
   });

@@ -307,10 +307,14 @@ export function ResourcePanel({ hidden }: { hidden?: boolean } = {}) {
         place(fitted.width, fitted.height, sized);
         return;
       }
+      const resolvedProbeSrc = resolveSgueRuntimeAssetUrl(asset.src);
       const probe = new Image();
+      if (/^https?:\/\//i.test(resolvedProbeSrc)) {
+        probe.crossOrigin = "anonymous";
+      }
       probe.onload = () => place(probe.naturalWidth || 160, probe.naturalHeight || 120);
       probe.onerror = () => place(160, 120);
-      probe.src = resolveSgueRuntimeAssetUrl(asset.src);
+      probe.src = resolvedProbeSrc;
     },
     [store],
   );

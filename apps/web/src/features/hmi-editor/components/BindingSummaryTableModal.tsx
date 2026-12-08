@@ -19,6 +19,7 @@ import {
 } from "@/components/EnergyGlyph";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 import { useStudioBusStore } from "@/stores/useStudioBusStore";
+import { ngxConfirm } from "./ngxConfirm";
 import {
   extractChildScopeGroups,
   fetchScopedPlatformAssets,
@@ -194,7 +195,7 @@ export function BindingSummaryTableModal({
   );
 
   const targetEntityOptions = useMemo<NgxSelectOption[]>(() => {
-    const opts: NgxSelectOption[] = [{ value: "", label: "未绑定（点击选择设备）" }];
+    const opts: NgxSelectOption[] = [{ value: "", label: "未绑定" }];
     for (const dev of devices) {
       opts.push({
         value: `dev:${dev.id}`,
@@ -224,7 +225,7 @@ export function BindingSummaryTableModal({
     entityId?: string,
     currentKey?: string,
   ): NgxSelectOption[] => {
-    const list: NgxSelectOption[] = [{ value: "__none__", label: "不挂指标（仅状态/动作）" }];
+    const list: NgxSelectOption[] = [{ value: "__none__", label: "不显数值" }];
     const seen = new Set<string>();
     const liveBucket = entityId ? liveValues[entityId] ?? {} : {};
 
@@ -525,7 +526,7 @@ export function BindingSummaryTableModal({
       entityAliases: res.aliases,
       symbolBindings: res.symbols,
     });
-    const msg = `格式刷已套用到 ${res.appliedCount} 个同类元素（自动匹配现场设备 ${res.matchedEntityCount} 项）`;
+    const msg = `已套用到 ${res.appliedCount} 个元素，匹配 ${res.matchedEntityCount} 项`;
     setBannerNotice(msg);
     setStatusMessage(msg);
   };
@@ -544,7 +545,7 @@ export function BindingSummaryTableModal({
         entityAliases: res.aliases,
         symbolBindings: res.symbols,
       });
-      const msg = `智能配对新增绑定 ${total} 项（设备 ${res.matchedDeviceCount} 台 · 数值卡 ${res.matchedTextCount} 项）`;
+      const msg = `已新增绑定 ${total} 项`;
       setBannerNotice(msg);
       setStatusMessage(msg);
     } else {
@@ -907,7 +908,14 @@ export function BindingSummaryTableModal({
                           {sym ? (
                             <button
                               type="button"
-                              onClick={() => removeSymbol(obj.id)}
+                              onClick={() => {
+                                void ngxConfirm({
+                                  title: "解除绑定",
+                                  message: `确认解除「${obj.name || obj.id}」的数据绑定？`,
+                                  confirmText: "解除",
+                                  danger: true,
+                                }).then((ok) => { if (ok) removeSymbol(obj.id); });
+                              }}
                               title="解除该元素绑定"
                               className="grid h-[32px] w-[32px] cursor-pointer place-items-center rounded-[7px] border border-rose-500/35 bg-rose-950/30 text-rose-300 transition hover:border-rose-400 hover:text-rose-100"
                             >

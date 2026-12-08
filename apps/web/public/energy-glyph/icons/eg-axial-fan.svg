@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-<rect x="4" y="4" width="16" height="16" rx="1.8"/>
-      <g transform="translate(12 12)"><circle r="6"/><path d="M0 0C0.96 -3.00 3.48 -4.80 4.80 -2.04C5.52 -0.12 2.52 0.90 0 0" transform="rotate(0)" fill="currentColor" fill-opacity=".14" stroke-width="1.05"/><path d="M0 0C0.96 -3.00 3.48 -4.80 4.80 -2.04C5.52 -0.12 2.52 0.90 0 0" transform="rotate(90)" fill="currentColor" fill-opacity=".14" stroke-width="1.05"/><path d="M0 0C0.96 -3.00 3.48 -4.80 4.80 -2.04C5.52 -0.12 2.52 0.90 0 0" transform="rotate(180)" fill="currentColor" fill-opacity=".14" stroke-width="1.05"/><path d="M0 0C0.96 -3.00 3.48 -4.80 4.80 -2.04C5.52 -0.12 2.52 0.90 0 0" transform="rotate(270)" fill="currentColor" fill-opacity=".14" stroke-width="1.05"/><circle r="0.72" fill="currentColor" stroke="none"/></g>
-      <circle cx="6.3" cy="6.3" r="0.5" fill="currentColor" stroke="none"/>
-      <circle cx="17.7" cy="6.3" r="0.5" fill="currentColor" stroke="none"/>
-      <circle cx="6.3" cy="17.7" r="0.5" fill="currentColor" stroke="none"/>
-      <circle cx="17.7" cy="17.7" r="0.5" fill="currentColor" stroke="none"/>
-</svg>

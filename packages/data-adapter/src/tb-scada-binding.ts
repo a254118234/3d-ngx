@@ -191,6 +191,8 @@ export interface TbElementStyleBinding {
   blinkOnAlarm?: boolean;
   stopFlowWhenIdle?: boolean;
   hideWhenIdle?: boolean;
+  /** 标记免绑/忽略：静态或无需绑数的图元移出 Tab 待绑流水线与待绑计数 */
+  ignoreUnbound?: boolean;
   /** 元素条件显隐规则（运行态按条件显示/隐藏，编辑绑定态半透明防丢失） */
   visibilityRule?: TbVisibilityRule;
 }
@@ -478,10 +480,25 @@ export function parseTbHmiBindingDocument(raw: unknown): TbHmiBindingDocument {
       obj.entityAliases && typeof obj.entityAliases === "object"
         ? (obj.entityAliases as Record<string, TbEntityAlias>)
         : {};
-    const symbolBindings =
+    const rawSymbols =
       obj.symbolBindings && typeof obj.symbolBindings === "object"
-        ? (obj.symbolBindings as Record<string, TbScadaSymbolBinding>)
+        ? (obj.symbolBindings as Record<string, unknown>)
         : {};
+    const symbolBindings: Record<string, TbScadaSymbolBinding> = {};
+    for (const [key, value] of Object.entries(rawSymbols)) {
+      if (!value || typeof value !== "object") continue;
+      const rec = value as Record<string, unknown>;
+      const td =
+        rec.targetDevice && typeof rec.targetDevice === "object"
+          ? (rec.targetDevice as TbScadaSymbolBinding["targetDevice"])
+          : ({ type: "entity", entityAliasId: "" } as TbScadaSymbolBinding["targetDevice"]);
+      const dataKeys = Array.isArray(rec.dataKeys) ? (rec.dataKeys as TbDataKey[]) : [];
+      symbolBindings[key] = {
+        ...(rec as unknown as TbScadaSymbolBinding),
+        targetDevice: td,
+        dataKeys,
+      };
+    }
     return { schemaVersion: "tb-scada/1.0", entityAliases, symbolBindings };
   }
 

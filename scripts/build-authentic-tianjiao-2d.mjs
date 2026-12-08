@@ -431,24 +431,72 @@ kpiCards.forEach((c, idx) => {
   );
 });
 
-/* ---------------- 真实设备区 1：9 台风冷冷水模块机 (模块机 1# ~ 9#) ---------------- */
-const CHILLERS = [
-  { id: "tj-hp-01", uuid: "f3af8eb0-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 1#", temp: "7.1", load: "80.5" },
-  { id: "tj-hp-02", uuid: "f3c894f0-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 2#", temp: "7.2", load: "78.2" },
-  { id: "tj-hp-03", uuid: "f3e21060-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 3#", temp: "7.1", load: "79.0" },
-  { id: "tj-hp-04", uuid: "f3fb16a0-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 4#", temp: "7.3", load: "76.4" },
-  { id: "tj-hp-05", uuid: "f413a7b0-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 5#", temp: "7.2", load: "77.8" },
-  { id: "tj-hp-06", uuid: "f42e5ba0-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 6#", temp: "7.1", load: "81.0" },
-  { id: "tj-hp-07", uuid: "f446c5a0-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 7#", temp: "7.3", load: "75.6", presetState: "running" },
-  { id: "tj-hp-08", uuid: "f45d81f0-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 8#", temp: "14.8", load: "0.0", presetState: "fault" },
-  { id: "tj-hp-09", uuid: "f476af40-ef35-11f1-ab10-4ba0b32640cd", label: "模块机 9#", temp: "15.6", load: "0.0", presetState: "stopped" },
+/* ---------------- 真实设备区 1：9 台开利 30RQ130VHS 风冷热泵机组 (1# ~ 9#) ---------------- */
+const DEFAULT_NINE_UNITS = [
+  { uuid: "f3af8eb0-ef35-11f1-ab10-4ba0b32640cd", label: "1# 开利风冷热泵" },
+  { uuid: "f3c894f0-ef35-11f1-ab10-4ba0b32640cd", label: "2# 开利风冷热泵" },
+  { uuid: "f3e21060-ef35-11f1-ab10-4ba0b32640cd", label: "3# 开利风冷热泵" },
+  { uuid: "f3fb16a0-ef35-11f1-ab10-4ba0b32640cd", label: "4# 开利风冷热泵" },
+  { uuid: "f413a7b0-ef35-11f1-ab10-4ba0b32640cd", label: "5# 开利风冷热泵" },
+  { uuid: "f42e5ba0-ef35-11f1-ab10-4ba0b32640cd", label: "6# 开利风冷热泵" },
+  { uuid: "f446c5a0-ef35-11f1-ab10-4ba0b32640cd", label: "7# 开利风冷热泵" },
+  { uuid: "f45d81f0-ef35-11f1-ab10-4ba0b32640cd", label: "8# 开利风冷热泵" },
+  { uuid: "f476af40-ef35-11f1-ab10-4ba0b32640cd", label: "9# 开利风冷热泵" },
 ];
+
+function resolveNineCarrierUnits() {
+  try {
+    if (process.env.TIANJIAO_UNIT_UUIDS_JSON) {
+      const parsed = JSON.parse(process.env.TIANJIAO_UNIT_UUIDS_JSON);
+      if (Array.isArray(parsed) && parsed.length === 9) return parsed;
+    }
+    if (fs.existsSync("/tmp/tianjiao-9-carrier-units.json")) {
+      const parsed = JSON.parse(fs.readFileSync("/tmp/tianjiao-9-carrier-units.json", "utf8"));
+      if (Array.isArray(parsed) && parsed.length === 9) return parsed;
+    }
+  } catch {
+    /* fallback to default */
+  }
+  return DEFAULT_NINE_UNITS;
+}
+
+const RESOLVED_NINE_UNITS = resolveNineCarrierUnits();
+const UNIT_SAMPLE_METRICS = [
+  { temp: "7.1", load: "80.5" },
+  { temp: "7.2", load: "78.2" },
+  { temp: "7.1", load: "79.0" },
+  { temp: "7.3", load: "76.4" },
+  { temp: "7.2", load: "77.8" },
+  { temp: "7.1", load: "81.0" },
+  { temp: "7.3", load: "75.6" },
+  { temp: "14.8", load: "0.0" },
+  { temp: "9.8", load: "0.0" },
+];
+
+const CHILLERS = RESOLVED_NINE_UNITS.map((u, idx) => ({
+  id: `tj-hp-0${idx + 1}`,
+  uuid: u.uuid || u.id,
+  label: u.label || `${idx + 1}# 开利风冷热泵`,
+  temp: UNIT_SAMPLE_METRICS[idx].temp,
+  load: UNIT_SAMPLE_METRICS[idx].load,
+}));
+
+const CARRIER_RUN_STATE_MAP = {
+  "0": "初始化",
+  "1": "停机",
+  "2": "启动中",
+  "3": "关机中",
+  "4": "待机",
+  "5": "运行",
+  "6": "水系统",
+  "7": "防冻",
+  "8": "故障",
+  "9": "测试",
+};
 
 CHILLERS.forEach((ch, idx) => {
   const x = 468 + idx * 156;
   const y = 248;
-  const isFaultUnit = ch.presetState === "fault";
-  const isStoppedUnit = ch.presetState === "stopped";
   devices.push(
     makeProcessDevice({
       id: ch.id,
@@ -460,7 +508,7 @@ CHILLERS.forEach((ch, idx) => {
       h: 108,
     }),
   );
-  // 原版 2d-ngx 四叶风机旋转动画：1#~7# 冰青全速旋转、8# 绯红低速反转卡滞警示、9# 石板灰停机低速静止基线
+  // 原版 2d-ngx 四叶风机旋转动画：统一标准运行态基线，故障红闪反转与停机灰态静止完全由实时遥测动态驱动
   effects.push(
     makeEffect({
       id: `effect-179653500000${idx}-fan0${idx + 1}`,
@@ -469,22 +517,22 @@ CHILLERS.forEach((ch, idx) => {
       y: y + 18,
       w: 36,
       h: 36,
-      color: isFaultUnit ? "#ef4444" : isStoppedUnit ? "#64748b" : "#38bdf8",
-      speed: isFaultUnit ? 0.24 : isStoppedUnit ? 0.1 : 1.4,
+      color: "#38bdf8",
+      speed: 1.4,
     }),
   );
-  // 右上角原生 2d-ngx 故障告警角标（配置「故障时显示」条件显隐：大屏正常态自动隐藏，编辑态半透明防丢）
+  // 右上角原生 2d-ngx 故障告警角标（配置「故障时显示 sys_fault_level >= 1」实时遥测条件显隐 + 动态故障码）
   devices.push(
     makeUiObject({
       id: `badge-hp-fault-0${idx + 1}`,
       name: `${ch.label}故障告警角标`,
-      x: x + 76,
+      x: x + 56,
       y: y - 14,
-      w: 64,
+      w: 84,
       h: 22,
       uiPatch: {
         kind: "label",
-        text: "故障告警",
+        text: "故障 {code}",
         fontSize: 11,
         fontWeight: 700,
         fill: "#450a0a",
@@ -495,29 +543,25 @@ CHILLERS.forEach((ch, idx) => {
       },
     }),
   );
-  // 下方原生 2d-ngx 数据标签（双槽位：出水温度 + 负载率）
+  // 下方原生 2d-ngx 三槽位实时数据标签（开利状态文字 + 出水温度越限变色 + 加载率单位/小数）
   devices.push(
     makeUiObject({
       id: `lbl-hp-0${idx + 1}`,
-      name: `${ch.label}出水与负载`,
-      x: x - 4,
+      name: `${ch.label}状态温度与负载`,
+      x: x - 8,
       y: y + 124,
-      w: 144,
+      w: 152,
       h: 38,
       uiPatch: {
         kind: "label",
-        text: isFaultUnit
-          ? `${idx + 1}# 故障 TH702 | ${ch.temp} ℃`
-          : isStoppedUnit
-            ? `${idx + 1}# 停机冷备 | ${ch.load}%`
-            : `${idx + 1}# ${ch.temp} ℃ | ${ch.load}%`,
-        fontSize: 13,
+        text: `${idx + 1}# {状态} | ${ch.temp} ℃ | ${ch.load}%`,
+        fontSize: 12,
         fontWeight: 700,
-        fill: isFaultUnit ? "#3b0a10" : isStoppedUnit ? "#0f172a" : "#081523",
-        stroke: isFaultUnit ? "#ef4444" : isStoppedUnit ? "#64748b" : "#28b8ff",
-        strokeWidth: isFaultUnit ? 1.5 : 1,
+        fill: "#081523",
+        stroke: "#28b8ff",
+        strokeWidth: 1,
         radius: 5,
-        textColor: isFaultUnit ? "#fecaca" : isStoppedUnit ? "#94a3b8" : "#dff8ff",
+        textColor: "#dff8ff",
       },
     }),
   );
@@ -735,12 +779,12 @@ const authenticProject = {
   canvasSize: { width: 1920, height: 1080 },
 };
 
-/* ==================== 2. 构建配套的真实设备绑定与多级阈值变色文档 ==================== */
+/* ==================== 2. 构建仅绑定 9 台开利热泵机组的纯净绑定与多级阈值/状态/显隐文档 ==================== */
 const entityAliases = {};
 const symbolBindings = {};
 
-function regDeviceAlias(uuid, label) {
-  const aid = `alias_${uuid.slice(0, 8)}`;
+function regCarrierUnitAlias(unitNo, uuid, label) {
+  const aid = `alias_tj_hp_0${unitNo}`;
   entityAliases[aid] = {
     id: aid,
     alias: label,
@@ -753,60 +797,92 @@ function regDeviceAlias(uuid, label) {
   return aid;
 }
 
-function bindProcessDev(canvasId, uuid, label, primaryMetric) {
-  const aid = regDeviceAlias(uuid, label);
-  symbolBindings[canvasId] = {
-    targetDevice: { type: "entity", entityAliasId: aid, label },
-    dataKeys: primaryMetric ? [primaryMetric] : [],
-    behavior: {
-      runningState: { action: "GET_TIME_SERIES", getTimeSeries: { key: "running" } },
-      warningState: { action: "GET_TIME_SERIES", getTimeSeries: { key: "alarm_active" }, operator: "gte", compareValue: 1 },
-      criticalState: { action: "GET_TIME_SERIES", getTimeSeries: { key: "sys_fault_level" }, operator: "gte", compareValue: 2 },
-    },
+// 严格仅绑定 9 台开利热泵机组（其余水泵、锅炉、PLC、电表、气象站、KPI 卡片视觉元素全部保留但不绑定）
+const chillerAids = [];
+CHILLERS.forEach((ch, idx) => {
+  const unitNo = idx + 1;
+  const aid = regCarrierUnitAlias(unitNo, ch.uuid, ch.label);
+  chillerAids.push({ aid, label: ch.label });
+
+  // 1) 机组本体：关联开利机组 + 显示出水温度与加载率 + 自动按开利 sys_run_state / sys_fault_level 驱动运行绿/警告黄/故障红/停机灰与风扇联动
+  symbolBindings[ch.id] = {
+    targetDevice: { type: "entity", entityAliasId: aid, label: ch.label },
+    dataKeys: [
+      {
+        name: "water_out_temp",
+        type: "timeseries",
+        label: "出水",
+        entityAliasId: aid,
+        units: "℃",
+        decimals: 1,
+        thresholds: [
+          { operator: "gte", value: 13, color: "#ef4444", blink: true },
+          { operator: "gte", value: 10.5, color: "#f59e0b", blink: false },
+        ],
+      },
+      {
+        name: "load_rate",
+        type: "timeseries",
+        label: "加载",
+        entityAliasId: aid,
+        units: "%",
+        decimals: 1,
+      },
+    ],
     interactions: {
       onClick: { type: "OPEN_DEVICE_DRAWER" },
     },
   };
-  return aid;
-}
 
-// 绑定 9 台模块机、故障告警条件显隐角标及下方双槽位标签
-const chillerAids = [];
-CHILLERS.forEach((ch, idx) => {
-  const aid = bindProcessDev(ch.id, ch.uuid, ch.label);
-  chillerAids.push({ aid, label: ch.label });
-  symbolBindings[`badge-hp-fault-0${idx + 1}`] = {
+  // 2) 右上角故障角标：+ 条件显隐（sys_fault_level >= 1 时实时弹出）+ 动态显示开利手册 §18 故障码（如 TH702）
+  symbolBindings[`badge-hp-fault-0${unitNo}`] = {
     targetDevice: { type: "entity", entityAliasId: aid, label: ch.label },
     dataKeys: [
       {
-        name: "active_alarm_count",
-        type: "alarm",
-        label: "故障告警",
+        name: "alarm_code",
+        type: "timeseries",
+        label: "故障",
         entityAliasId: aid,
-        decimals: 0,
-        thresholds: [{ operator: "gte", value: 1, color: "#ef4444", blink: true }],
+        valueMap: { "0": "报警", "NONE": "报警" },
+        thresholds: [{ operator: "ne", value: "__NEVER__", color: "#ef4444", blink: true }],
       },
     ],
     styleConfig: {
-      displayMode: "badge",
-      badgePosition: "hidden",
+      displayMode: "replace_text",
       visibilityRule: {
         mode: "show_when",
-        key: "active_alarm_count",
-        sourceType: "alarm",
+        key: "sys_fault_level",
+        sourceType: "timeseries",
         operator: "gte",
         value: 1,
       },
     },
     interactions: { onClick: { type: "OPEN_DEVICE_DRAWER" } },
   };
-  symbolBindings[`lbl-hp-0${idx + 1}`] = {
+
+  // 3) 底部三槽位实时数据牌：完整挂载「+ 状态文字」「+ 越限变色」「+ 单位/小数」
+  symbolBindings[`lbl-hp-0${unitNo}`] = {
     targetDevice: { type: "entity", entityAliasId: aid, label: ch.label },
     dataKeys: [
       {
+        name: "sys_run_state",
+        type: "timeseries",
+        label: `${unitNo}#`,
+        entityAliasId: aid,
+        units: "",
+        decimals: 0,
+        valueMap: { ...CARRIER_RUN_STATE_MAP },
+        thresholds: [
+          { operator: "eq", value: 8, color: "#ef4444", blink: true },
+          { operator: "eq", value: 7, color: "#f59e0b", blink: false },
+          { operator: "eq", value: 4, color: "#f59e0b", blink: false },
+          { operator: "eq", value: 1, color: "#94a3b8", blink: false },
+        ],
+      },
+      {
         name: "water_out_temp",
         type: "timeseries",
-        label: `${idx + 1}#`,
+        label: "出水",
         entityAliasId: aid,
         units: "℃",
         decimals: 1,
@@ -833,7 +909,7 @@ CHILLERS.forEach((ch, idx) => {
   };
 });
 
-// 绑定冷热源主供回水管网：按运行模式 (sys_mode) 冬夏冷热动态换色（0=制冷冰蓝 / 1=制热暖橙）并联动运行启停水流
+// 4) 仅绑定 9 台机组之间的并联母管（按开利 sys_mode 0=制冷冰蓝 / 1=制热暖橙动态换色，停机自动停流）
 function bindSeasonModePipe(pipeId, aid, label) {
   symbolBindings[pipeId] = {
     targetDevice: { type: "entity", entityAliasId: aid, label },
@@ -851,9 +927,6 @@ function bindSeasonModePipe(pipeId, aid, label) {
         ],
       },
     ],
-    behavior: {
-      runningState: { action: "GET_TIME_SERIES", getTimeSeries: { key: "running" } },
-    },
     styleConfig: {
       displayMode: "pipe_flow",
       badgePosition: "hidden",
@@ -861,181 +934,19 @@ function bindSeasonModePipe(pipeId, aid, label) {
   };
 }
 
-bindSeasonModePipe("pipe-sup-p1-hp1", chillerAids[0].aid, chillerAids[0].label);
-bindSeasonModePipe("pipe-sup-p2-hp2", chillerAids[1].aid, chillerAids[1].label);
 for (let i = 0; i < CHILLERS.length - 1; i += 1) {
   bindSeasonModePipe(`pipe-hp-link-${i + 1}`, chillerAids[i].aid, chillerAids[i].label);
 }
 
-// 绑定群控、总电表、气象站
-for (const cd of CTRL_DEVICES) {
-  bindProcessDev(cd.id, cd.uuid, cd.label);
-}
-const meterAid = regDeviceAlias("f4f7c620-ef35-11f1-ab10-4ba0b32640cd", "冷热源中心总进线电表");
-const weatherAid = regDeviceAlias("f511ddd0-ef35-11f1-ab10-4ba0b32640cd", "院区屋顶室外气象站");
-const hp1Aid = regDeviceAlias("f3af8eb0-ef35-11f1-ab10-4ba0b32640cd", "模块机 1#");
-
-symbolBindings["lbl-meter-pf"] = {
-  targetDevice: { type: "entity", entityAliasId: meterAid, label: "冷热源中心总进线电表" },
-  dataKeys: [
-    { name: "power_factor", type: "timeseries", label: "因数", entityAliasId: meterAid, units: "", decimals: 2, thresholds: [{ operator: "lte", value: 0.88, color: "#ef4444", blink: true }, { operator: "lte", value: 0.92, color: "#f59e0b", blink: false }] },
-    { name: "frequency_hz", type: "timeseries", label: "频率", entityAliasId: meterAid, units: "Hz", decimals: 1 },
-  ],
-  styleConfig: { displayMode: "replace_text" },
-};
-symbolBindings["lbl-weather-irr"] = {
-  targetDevice: { type: "entity", entityAliasId: weatherAid, label: "院区屋顶室外气象站" },
-  dataKeys: [
-    { name: "irradiance_wm2", type: "timeseries", label: "辐照", entityAliasId: weatherAid, units: "W/m²", decimals: 0 },
-  ],
-  styleConfig: { displayMode: "replace_text" },
-};
-
-// 绑定 2 台立式管道离心泵及标签
-PUMPS.forEach((pm, idx) => {
-  const aid = bindProcessDev(pm.id, pm.uuid, pm.label);
-  symbolBindings[`lbl-pump-0${idx + 1}`] = {
-    targetDevice: { type: "entity", entityAliasId: aid, label: pm.label },
-    dataKeys: [
-      { name: "pump_freq", type: "timeseries", label: `${idx + 1}#泵`, entityAliasId: aid, units: "Hz", decimals: 1 },
-      { name: "pv_power_kw", type: "timeseries", label: "功率", entityAliasId: aid, units: "kW", decimals: 1, thresholds: [{ operator: "gte", value: 24, color: "#ef4444", blink: true }, { operator: "gte", value: 21, color: "#f59e0b", blink: false }] },
-    ],
-    styleConfig: { displayMode: "replace_text" },
-    interactions: { onClick: { type: "OPEN_DEVICE_DRAWER" } },
-  };
-});
-
-// 绑定 A栋锅炉、热水泵、新风机组、室内环境传感器
-for (const bd of BUILDING_A_DEVS) {
-  bindProcessDev(bd.id, bd.uuid, bd.label);
-}
-const envAAid = regDeviceAlias("e259b9c0-f11e-11f1-9546-5545522c0b38", "A栋 室内环境");
-symbolBindings["lbl-building-a-room"] = {
-  targetDevice: { type: "entity", entityAliasId: envAAid, label: "A栋 室内环境" },
-  dataKeys: [
-    {
-      name: "temperature",
-      type: "timeseries",
-      label: "A栋办公区室内温度",
-      entityAliasId: envAAid,
-      units: "℃",
-      decimals: 1,
-      thresholds: [
-        { operator: "gte", value: 28, color: "#ef4444", blink: true },
-        { operator: "gte", value: 26, color: "#f59e0b", blink: false },
-      ],
-    },
-  ],
-  styleConfig: { displayMode: "replace_text" },
-};
-
-// 绑定顶部 6 张核心 KPI 数字卡片（含二级阈值变色）
-symbolBindings["kpi-total-power"] = {
-  targetDevice: { type: "entity", entityAliasId: meterAid, label: "冷热源中心总进线电表" },
-  dataKeys: [
-    {
-      name: "active_power_kw",
-      type: "timeseries",
-      label: "总进线功率",
-      entityAliasId: meterAid,
-      units: "kW",
-      decimals: 1,
-      thresholds: [
-        { operator: "gte", value: 520, color: "#ef4444", blink: true },
-        { operator: "gte", value: 485, color: "#f59e0b", blink: false },
-      ],
-    },
-  ],
-  styleConfig: { displayMode: "replace_text" },
-};
-symbolBindings["kpi-total-energy"] = {
-  targetDevice: { type: "entity", entityAliasId: meterAid, label: "冷热源中心总进线电表" },
-  dataKeys: [
-    { name: "active_energy_kwh", type: "timeseries", label: "累计总电量", entityAliasId: meterAid, units: "kWh", decimals: 0 },
-  ],
-  styleConfig: { displayMode: "replace_text" },
-};
-symbolBindings["kpi-ambient-temp"] = {
-  targetDevice: { type: "entity", entityAliasId: weatherAid, label: "院区屋顶室外气象站" },
-  dataKeys: [
-    {
-      name: "ambient_temp",
-      type: "timeseries",
-      label: "室外环境温度",
-      entityAliasId: weatherAid,
-      units: "℃",
-      decimals: 1,
-      thresholds: [
-        { operator: "gte", value: 38, color: "#ef4444", blink: true },
-        { operator: "gte", value: 35, color: "#f59e0b", blink: false },
-      ],
-    },
-  ],
-  styleConfig: { displayMode: "replace_text" },
-};
-symbolBindings["kpi-supply-temp"] = {
-  targetDevice: { type: "entity", entityAliasId: hp1Aid, label: "模块机 1#" },
-  dataKeys: [
-    {
-      name: "water_out_temp",
-      type: "timeseries",
-      label: "供水总管温度",
-      entityAliasId: hp1Aid,
-      units: "℃",
-      decimals: 1,
-      thresholds: [
-        { operator: "gte", value: 12.5, color: "#ef4444", blink: true },
-        { operator: "gte", value: 10.0, color: "#f59e0b", blink: false },
-      ],
-    },
-  ],
-  styleConfig: { displayMode: "replace_text" },
-};
-symbolBindings["kpi-return-temp"] = {
-  targetDevice: { type: "entity", entityAliasId: hp1Aid, label: "模块机 1#" },
-  dataKeys: [
-    {
-      name: "water_in_temp",
-      type: "timeseries",
-      label: "回水总管温度",
-      entityAliasId: hp1Aid,
-      units: "℃",
-      decimals: 1,
-      thresholds: [
-        { operator: "gte", value: 16.0, color: "#ef4444", blink: true },
-        { operator: "gte", value: 13.8, color: "#f59e0b", blink: false },
-      ],
-    },
-  ],
-  styleConfig: { displayMode: "replace_text" },
-};
-symbolBindings["kpi-delta-p"] = {
-  targetDevice: { type: "entity", entityAliasId: hp1Aid, label: "模块机 1#" },
-  dataKeys: [
-    {
-      name: "water_pressure_drop_kpa",
-      type: "timeseries",
-      label: "板换水压降",
-      entityAliasId: hp1Aid,
-      units: "kPa",
-      decimals: 1,
-      thresholds: [
-        { operator: "gte", value: 90, color: "#ef4444", blink: true },
-        { operator: "gte", value: 80, color: "#f59e0b", blink: false },
-      ],
-    },
-  ],
-  styleConfig: { displayMode: "replace_text" },
-};
+// 5) 保留 2D -> 3D 跳转按钮动作（不额外绑定任何非 9 机组设备别名）
 symbolBindings["btn-jump-3d"] = {
-  targetDevice: { type: "entity", entityAliasId: hp1Aid, label: "模块机 1#" },
   dataKeys: [],
   interactions: {
     onClick: {
       type: "NAVIGATE_SCREEN",
       targetScreenId: "7ab70310-ef37-11f1-ab10-4ba0b32640cd",
       targetScreenKind: "3d",
-      targetScreenTitle: "天骄科技园 · 风冷热泵机柜组3D实景",
+      targetScreenTitle: "天骄科技园 · 风冷热泵冷热机柜组",
     },
   },
 };

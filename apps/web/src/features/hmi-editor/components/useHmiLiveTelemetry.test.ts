@@ -19,6 +19,12 @@ import {
   resolveScopeDimensionLabelCn,
 } from "../api/platform";
 import {
+  HMI_PROJECT_ASSET_TYPE,
+  listHmiProjects,
+  loadHmiProjectMeta,
+  saveHmiProject,
+} from "../api/projects";
+import {
   PIPE_COLOR_PRESETS,
   VALUE_MAP_PRESETS,
   VISIBILITY_RULE_PRESETS,
@@ -56,6 +62,7 @@ import {
   readPrimarySlotNumericValue,
   sortThresholdRulesForEval,
 } from "./useHmiLiveTelemetry";
+import { isJwtExpiringSoon, platformAuthedFetch } from "@/auth/platform-token-refresh";
 
 const ALIASES: Record<string, TbEntityAlias> = {
   alias_hp_1: {
@@ -457,7 +464,7 @@ describe("2D 系统可设计权限开关与全元素别名动态数据/动作评
     expect(scadaState.blink).toBe(true);
   });
 
-  it("validates rebuilt authentic 2d-ngx tianjiao-heatpump-2d.json with zero repairs, native effects[], and 100% real devices", () => {
+  it("validates rebuilt authentic 2d-ngx tianjiao-heatpump-2d.json with zero repairs, native effects[], and strict 9 Carrier units binding", () => {
     const projPath = path.resolve(__dirname, "../../../../public/seed/tianjiao-heatpump-2d.json");
     const bindPath = path.resolve(__dirname, "../../../../public/seed/tianjiao-heatpump-2d-bindings.json");
     const rawProj = JSON.parse(fs.readFileSync(projPath, "utf8"));
@@ -466,9 +473,10 @@ describe("2D 系统可设计权限开关与全元素别名动态数据/动作评
     expect(rawProj.app).toBe("industrial-config-editor");
     expect(rawProj.version).toBe(1);
     expect(rawProj.effects.length).toBeGreaterThanOrEqual(10);
-    // 严禁再出现虚构的末端占位节点
-    expect(rawProj.devices.some((d: { id: string }) => d.id === "tj-return-inlet")).toBe(false);
-    expect(rawProj.devices.some((d: { id: string }) => d.id === "tj-supply-outlet")).toBe(false);
+    // 保留全部非热泵视觉图元（水泵、锅炉、PLC、电表、气象站、KPI 卡片不删除）
+    expect(rawProj.devices.some((d: { id: string }) => d.id === "tj-pump-01")).toBe(true);
+    expect(rawProj.devices.some((d: { id: string }) => d.id === "tj-boiler-01")).toBe(true);
+    expect(rawProj.devices.some((d: { id: string }) => d.id === "kpi-total-power")).toBe(true);
 
     const parsed = parseProjectDetailed(rawProj);
     expect(parsed.repairs).toEqual([]);
@@ -477,45 +485,46 @@ describe("2D 系统可设计权限开关与全元素别名动态数据/动作评
     );
 
     const bindDoc = parseTbHmiBindingDocument(rawBind);
-    expect(Object.keys(bindDoc.entityAliases).length).toBe(21);
-    expect(bindDoc.symbolBindings["kpi-return-temp"]?.dataKeys[0]?.name).toBe("water_in_temp");
-    expect(bindDoc.symbolBindings["kpi-return-temp"]?.dataKeys[0]?.thresholds?.length).toBe(2);
+    // 严格仅绑定 9 台开利风冷热泵，零非热泵冗余绑定
+    expect(Object.keys(bindDoc.entityAliases).length).toBe(9);
+    expect(bindDoc.symbolBindings["tj-pump-01"]).toBeUndefined();
+    expect(bindDoc.symbolBindings["tj-meter-01"]).toBeUndefined();
+    expect(bindDoc.symbolBindings["kpi-total-power"]).toBeUndefined();
 
-    // 验证主供回水管线（10条）已接入冬夏冷热动态换色（0=制冷冰蓝 / 1=制热暖橙）
-    const mainPipeIds = [
-      "pipe-sup-p1-hp1",
-      "pipe-sup-p2-hp2",
-      ...Array.from({ length: 8 }, (_, i) => `pipe-hp-link-${i + 1}`),
-    ];
+    const hp1Alias = bindDoc.entityAliases["alias_tj_hp_01"];
+    expect(hp1Alias).toBeDefined();
+    const hp1DeviceUuid = hp1Alias!.filter.singleEntity!.id;
+
+    // 验证 9 台机组并联母管（8条）已接入冬夏冷热动态换色（0=制冷冰蓝 / 1=制热暖橙）
+    const mainPipeIds = Array.from({ length: 8 }, (_, i) => `pipe-hp-link-${i + 1}`);
     for (const pid of mainPipeIds) {
       const sym = bindDoc.symbolBindings[pid];
       expect(sym?.dataKeys[0]?.name).toBe("sys_mode");
       expect(sym?.styleConfig?.badgePosition).toBe("hidden");
     }
-    const hp1DeviceUuid = "f3af8eb0-ef35-11f1-ab10-4ba0b32640cd";
     const supPipeCool = evaluateElementLiveRender(
-      bindDoc.symbolBindings["pipe-sup-p1-hp1"],
+      bindDoc.symbolBindings["pipe-hp-link-1"],
       bindDoc.entityAliases,
-      { [hp1DeviceUuid]: { sys_mode: 0, running: 1 } },
+      { [hp1DeviceUuid]: { sys_mode: 0, sys_run_state: 5 } },
     );
     expect(supPipeCool?.thresholdColor).toBe("#0ea5e9");
     expect(derivePipeDynamicPalette(supPipeCool!.thresholdColor!).color).toBe("#0ea5e9");
     const supPipeHeat = evaluateElementLiveRender(
-      bindDoc.symbolBindings["pipe-sup-p1-hp1"],
+      bindDoc.symbolBindings["pipe-hp-link-1"],
       bindDoc.entityAliases,
-      { [hp1DeviceUuid]: { sys_mode: 1, running: 1 } },
+      { [hp1DeviceUuid]: { sys_mode: 1, sys_run_state: 5 } },
     );
     expect(supPipeHeat?.thresholdColor).toBe("#f97316");
 
-    // 验证 9 台模块机右上角故障告警角标按条件显隐（正常隐藏、故障时亮红闪烁）
+    // 验证 9 台开利机组右上角故障角标按实时遥测 sys_fault_level >= 1 条件显隐 + 显示故障码
     for (let i = 1; i <= 9; i += 1) {
       const bid = `badge-hp-fault-0${i}`;
       expect(rawProj.devices.some((d: { id: string }) => d.id === bid)).toBe(true);
       const sym = bindDoc.symbolBindings[bid];
       expect(sym?.styleConfig?.visibilityRule).toEqual({
         mode: "show_when",
-        key: "active_alarm_count",
-        sourceType: "alarm",
+        key: "sys_fault_level",
+        sourceType: "timeseries",
         operator: "gte",
         value: 1,
       });
@@ -524,17 +533,53 @@ describe("2D 系统可设计权限开关与全元素别名动态数据/动作评
       evaluateElementLiveRender(
         bindDoc.symbolBindings["badge-hp-fault-01"],
         bindDoc.entityAliases,
-        { [hp1DeviceUuid]: { active_alarm_count: 0 } },
+        { [hp1DeviceUuid]: { sys_fault_level: 0, alarm_code: "0" } },
       )?.isVisible,
     ).toBe(false);
     const hp1Fault = evaluateElementLiveRender(
       bindDoc.symbolBindings["badge-hp-fault-01"],
       bindDoc.entityAliases,
-      { [hp1DeviceUuid]: { active_alarm_count: 2 } },
+      { [hp1DeviceUuid]: { sys_fault_level: 2, alarm_code: "TH702" } },
     );
     expect(hp1Fault?.isVisible).toBe(true);
     expect(hp1Fault?.thresholdColor).toBe("#ef4444");
     expect(hp1Fault?.blink).toBe(true);
+    expect(
+      formatScadaBoundText(
+        "故障 {code}",
+        bindDoc.symbolBindings["badge-hp-fault-01"]!,
+        bindDoc.entityAliases,
+        { [hp1DeviceUuid]: { sys_fault_level: 2, alarm_code: "TH702" } },
+      ),
+    ).toBe("故障 TH702");
+
+    // 验证底部三槽位标签同时覆盖「+ 状态文字」「+ 越限变色」「+ 单位/小数」以及开利 1=停机 / 5=运行 / 8=故障
+    const lbl1 = bindDoc.symbolBindings["lbl-hp-01"]!;
+    expect(
+      formatScadaBoundText("1# {状态} | 7.1 ℃ | 80.5%", lbl1, bindDoc.entityAliases, {
+        [hp1DeviceUuid]: { sys_run_state: 5, water_out_temp: 7.14, load_rate: 80.46 },
+      }),
+    ).toBe("1# 运行 | 7.1℃ | 80.5%");
+    expect(
+      formatScadaBoundText("1# {状态} | 7.1 ℃ | 80.5%", lbl1, bindDoc.entityAliases, {
+        [hp1DeviceUuid]: { sys_run_state: 1, water_out_temp: 9.8, load_rate: 0 },
+      }),
+    ).toBe("1# 停机 | 9.8℃ | 0.0%");
+    const overLimitEval = evaluateElementLiveRender(lbl1, bindDoc.entityAliases, {
+      [hp1DeviceUuid]: { sys_run_state: 8, water_out_temp: 14.8, load_rate: 0 },
+    });
+    expect(overLimitEval?.thresholdColor).toBe("#ef4444");
+    expect(overLimitEval?.blink).toBe(true);
+
+    // 验证开利手册 sys_run_state=1 严格判为停机灰态（与 3D 100% 一致）
+    const stoppedScada = evaluateScadaSymbolState(
+      bindDoc.symbolBindings["tj-hp-01"]!,
+      bindDoc.entityAliases,
+      { [hp1DeviceUuid]: { sys_run_state: 1, sys_fault_level: 0, water_out_temp: 9.8, load_rate: 0 } },
+    );
+    expect(stoppedScada.isRunning).toBe(false);
+    expect(stoppedScada.statusFilter).toBe("gray");
+    expect(stoppedScada.stateText).toBe("停机");
   });
 
   it("dynamically adapts arbitrary unknown 2d-ngx scenes (wastewater/steam/PV, /workbench/sites/ paths, Ctrl+G groups, -- placeholders, non-numeric text, SVG icons, and all 46 animations)", () => {
@@ -1642,5 +1687,350 @@ describe("2D 系统可设计权限开关与全元素别名动态数据/动作评
     const reloadedPipe7 = reloaded.objects.find((o) => o.id === "L-ret-7")!;
     expect(reloadedPipe7.name).toBe("3#主机回水支管");
     expect(formatHmiObjectDisplayName(reloadedPipe7, reloaded.objects)).toBe("3#主机回水支管");
+  });
+
+  it("原版未改动的 2d-ngx 导出 JSON 导入 3d-ngx 时：完整适配混合机房子族消歧（1#热泵/1#磁悬浮/1#锅炉/1#水泵）、邻近多槽位卡片与叠加风机动画自动绑定", () => {
+    const pure2dNgxWire = {
+      app: "industrial-config-editor",
+      version: 1,
+      canvasSize: { width: 1400, height: 820 },
+      backgroundSrc: "/workbench/sites/ui-assets/background/bg-01.png",
+      devices: [
+        {
+          id: "dev-hp-1",
+          name: "1# 热泵",
+          src: "/workbench/sites/process/anim-1.svg",
+          x: 120,
+          y: 160,
+          w: 160,
+          h: 110,
+          rotation: 0,
+          status: "original" as const,
+        },
+        {
+          id: "dev-plain-pump",
+          name: "1# 离心泵",
+          src: "data:image/svg+xml;utf8,<svg/>",
+          x: 420,
+          y: 160,
+          w: 140,
+          h: 100,
+          rotation: 0,
+          status: "original" as const,
+        },
+        {
+          id: "dev-mag-chiller",
+          name: "1# 磁悬浮主机",
+          src: "data:image/svg+xml;utf8,<svg/>",
+          x: 700,
+          y: 160,
+          w: 180,
+          h: 120,
+          rotation: 0,
+          status: "original" as const,
+        },
+        {
+          id: "dev-boiler-1",
+          name: "1# 锅炉",
+          src: "data:image/svg+xml;utf8,<svg/>",
+          x: 980,
+          y: 160,
+          w: 160,
+          h: 110,
+          rotation: 0,
+          status: "original" as const,
+        },
+        {
+          name: "出水温度卡",
+          x: 130,
+          y: 285,
+          w: 140,
+          h: 36,
+          ui: { kind: "text", text: "出水 7.2℃ | 负载 68.5%", fontSize: 14 },
+          id: "ui-hp-kpi",
+          rotation: 0,
+          src: "data:image/svg+xml;utf8,<svg/>",
+        },
+      ],
+      pipes: [],
+      effects: [
+        {
+          id: "eff-fan-top",
+          kind: "fan",
+          x: 165,
+          y: 180,
+          w: 64,
+          h: 64,
+          speed: 1,
+          color: "#38bdf8",
+          opacity: 1,
+          density: 5,
+          amplitude: 10,
+          liquidLevel: 65,
+          effectDirection: "up",
+          loop: true,
+          rotation: 0,
+          shapePoints: [],
+          removeTranslucentBackground: false,
+        },
+      ],
+      texts: [],
+      layerOrder: [
+        { kind: "device", id: "dev-hp-1" },
+        { kind: "effect", id: "eff-fan-top" },
+        { kind: "device", id: "dev-plain-pump" },
+        { kind: "device", id: "dev-mag-chiller" },
+        { kind: "device", id: "dev-boiler-1" },
+        { kind: "device", id: "ui-hp-kpi" },
+      ],
+    };
+
+    const parsed = parseProjectDetailed(pure2dNgxWire);
+    expect(parsed.rejected).toBeUndefined();
+    expect(parsed.project.canvas.width).toBe(1400);
+    expect(parsed.project.canvas.height).toBe(820);
+    const importedHpObj = parsed.project.objects.find((o) => o.id === "dev-hp-1");
+    expect(importedHpObj && "src" in importedHpObj ? importedHpObj.src : "").toBe(
+      "/sites/process/anim-1.svg",
+    );
+
+    // 混合机房内同时存在 1# 热泵、1# 磁悬浮冷机、1# 锅炉、1# 离心水泵时，纯靠 3d-ngx 单侧适配精准消歧
+    const siteDevices = [
+      { id: "f3af8eb0-ef35-11f1-ab10-4ba0b32640cd", name: "SX-HP-01", label: "1# 风冷涡旋热泵模块机", type: "air_source_heat_pump" },
+      { id: "f48ea410-ef35-11f1-ab10-4ba0b32640cd", name: "SX-PUMP-01", label: "1# 立式管道离心泵", type: "hvac_pump" },
+      { id: "c9911000-ef35-11f1-ab10-4ba0b32640cd", name: "SX-MAG-01", label: "1# 900RT磁悬浮变频离心冷水机组", type: "chiller" },
+      { id: "b7722000-ef35-11f1-ab10-4ba0b32640cd", name: "SX-BLR-01", label: "1# 低氮真空热水锅炉", type: "hvac_boiler" },
+    ];
+    const matched = autoMatchProjectBindings({
+      objects: parsed.project.objects,
+      devices: siteDevices,
+      existingAliases: {},
+      existingSymbols: {},
+    });
+
+    const hpSym = matched.symbols["dev-hp-1"]!;
+    const hpAlias = matched.aliases[hpSym.targetDevice!.entityAliasId!]!;
+    expect(hpAlias.filter.singleEntity?.id).toBe("f3af8eb0-ef35-11f1-ab10-4ba0b32640cd");
+    expect(hpSym.dataKeys?.[0]?.name).toBe("outlet_water_temp_c");
+
+    const pumpSym = matched.symbols["dev-plain-pump"]!;
+    const pumpAlias = matched.aliases[pumpSym.targetDevice!.entityAliasId!]!;
+    expect(pumpAlias.filter.singleEntity?.id).toBe("f48ea410-ef35-11f1-ab10-4ba0b32640cd");
+    expect(pumpSym.dataKeys?.[0]?.name).toBe("pump_freq");
+
+    const magSym = matched.symbols["dev-mag-chiller"]!;
+    const magAlias = matched.aliases[magSym.targetDevice!.entityAliasId!]!;
+    expect(magAlias.filter.singleEntity?.id).toBe("c9911000-ef35-11f1-ab10-4ba0b32640cd");
+    expect(magSym.dataKeys?.[0]?.name).toBe("outlet_water_temp_c");
+
+    const boilerSym = matched.symbols["dev-boiler-1"]!;
+    const boilerAlias = matched.aliases[boilerSym.targetDevice!.entityAliasId!]!;
+    expect(boilerAlias.filter.singleEntity?.id).toBe("b7722000-ef35-11f1-ab10-4ba0b32640cd");
+
+    const fanSym = matched.symbols["eff-fan-top"]!;
+    expect(fanSym.targetDevice?.entityAliasId).toBe(hpSym.targetDevice?.entityAliasId);
+    expect(fanSym.behavior?.runningState?.getTimeSeries?.key).toBe("running");
+
+    const kpiSym = matched.symbols["ui-hp-kpi"]!;
+    expect(kpiSym.targetDevice?.entityAliasId).toBe(hpSym.targetDevice?.entityAliasId);
+    expect(kpiSym.dataKeys?.length).toBe(2);
+  });
+
+  it("saveHmiProject 与 loadHmiProjectMeta 对接 guard-server：生成防重名技术名、写入客户实体归属并在跨浏览器打开时完整恢复标题与范围", async () => {
+    const calls: Array<{ url: string; method: string; body?: unknown }> = [];
+    const origFetch = globalThis.fetch;
+    const custUuid = "a1b2c3d4-ef35-11f1-ab10-4ba0b32640cd";
+    const createdAssetUuid = "b9876543-ef35-11f1-ab10-4ba0b32640cd";
+    let storedAsset: Record<string, unknown> = {};
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method || "GET").toUpperCase();
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      calls.push({ url, method, body });
+
+      if (url === "/api/asset" && method === "POST") {
+        storedAsset = {
+          id: { id: createdAssetUuid },
+          type: HMI_PROJECT_ASSET_TYPE,
+          ...body,
+        };
+        return new Response(JSON.stringify(storedAsset), { status: 200 });
+      }
+      if (url === `/api/asset/${createdAssetUuid}` && method === "GET") {
+        return new Response(JSON.stringify(storedAsset), { status: 200 });
+      }
+      if (url.includes(`/api/plugins/telemetry/ASSET/${createdAssetUuid}/attributes/SERVER_SCOPE`)) {
+        return new Response("", { status: 200 });
+      }
+      if (url.startsWith(`/api/customer/${custUuid}/assets`)) {
+        return new Response(
+          JSON.stringify({ data: [storedAsset], totalElements: 1, hasNext: false }),
+          { status: 200 },
+        );
+      }
+      return new Response("{}", { status: 404 });
+    }) as typeof fetch;
+
+    try {
+      const tenantAuth = {
+        role: "TENANT_ADMIN" as const,
+        tenantId: "tenant-001",
+        actor: "tenant@example.com",
+        token: "jwt-test-token",
+      };
+      const res = await saveHmiProject(tenantAuth, {
+        name: "10号楼冷热源工艺大屏",
+        customerId: custUuid,
+        project: { app: "industrial-config-editor", version: 1, canvasSize: { width: 1400, height: 820 } },
+        canvas: { width: 1400, height: 820 },
+        binding: {
+          siteId: "f25be590-ef35-11f1-ab10-4ba0b32640cd",
+          siteName: "山西省第五人民医院",
+          groupId: "f272f000-ef35-11f1-ab10-4ba0b32640cd",
+          groupName: "10号楼地下冷热源机房",
+          viewType: "space",
+        },
+        bindingDocument: { schemaVersion: "tb-scada/1.0", entityAliases: {}, symbolBindings: {} },
+      });
+
+      expect(res.id).toBe(createdAssetUuid);
+      expect(res.created).toBe(true);
+
+      const createCall = calls.find((c) => c.url === "/api/asset" && c.method === "POST")!;
+      const createPayload = createCall.body as Record<string, unknown>;
+      expect(String(createPayload.name)).toMatch(/^10号楼冷热源工艺大屏__[a-z0-9]+$/i);
+      expect(createPayload.label).toBe("10号楼冷热源工艺大屏");
+      expect(createPayload.customerId).toEqual({ entityType: "CUSTOMER", id: custUuid });
+
+      // 模拟换另一台空缓存浏览器打开该 UUID：Node 环境下无 localStorage 也能从 guard-server 完整恢复干净标题、customerId 与场站范围
+      globalThis.localStorage?.removeItem("3dvisual.hmiScreens.v1");
+      const meta = await loadHmiProjectMeta(tenantAuth, createdAssetUuid);
+      expect(meta.title).toBe("10号楼冷热源工艺大屏");
+      expect(meta.customerId).toBe(custUuid);
+      expect(meta.binding?.groupName).toBe("10号楼地下冷热源机房");
+
+      // 模拟客户角色登录拉取列表：自动走 /api/customer/{cid}/assets?type=hmi_project 端点而不触发租户端点 403
+      const custList = await listHmiProjects({
+        role: "CUSTOMER_USER",
+        tenantId: "tenant-001",
+        customerId: custUuid,
+        actor: "customer@example.com",
+        token: "jwt-cust-token",
+      });
+      expect(custList.some((p) => p.id === createdAssetUuid && p.name === "10号楼冷热源工艺大屏")).toBe(true);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it("天骄开利风冷热泵仅上报 sys_run_state/water_out_temp 时，兼容 runningState(running) 与 outlet_water_temp_c 且过期 JWT 自动 401 续期重试", async () => {
+    const aliases: Record<string, TbEntityAlias> = {
+      alias_tj_hp_01: {
+        id: "alias_tj_hp_01",
+        alias: "1# 开利风冷热泵",
+        filter: {
+          type: "singleEntity",
+          resolveMultiple: false,
+          singleEntity: { entityType: "DEVICE", id: "347d7780-f2bb-11f1-bfd6-d7a5a824d1bc" },
+        },
+      },
+    };
+    const sym: TbScadaSymbolBinding = {
+      targetDevice: { type: "entity", entityAliasId: "alias_tj_hp_01", label: "1# 开利风冷热泵" },
+      dataKeys: [
+        {
+          name: "outlet_water_temp_c",
+          type: "timeseries",
+          label: "出水",
+          entityAliasId: "alias_tj_hp_01",
+          units: "℃",
+          decimals: 1,
+        },
+      ],
+      behavior: {
+        runningState: { action: "GET_TIME_SERIES", getTimeSeries: { key: "running" } },
+        warningState: {
+          action: "GET_TIME_SERIES",
+          getTimeSeries: { key: "alarm_active" },
+          operator: "gte",
+          compareValue: 1,
+        },
+      },
+    };
+
+    const runState = evaluateScadaSymbolState(sym, aliases, {
+      "347d7780-f2bb-11f1-bfd6-d7a5a824d1bc": {
+        sys_run_state: "5",
+        sys_fault_level: "0",
+        water_out_temp: "7.1",
+        water_in_temp: "12.1",
+      },
+    });
+    expect(runState.statusFilter).toBe("green");
+    expect(runState.stateText).toBe("运行");
+    expect(runState.isRunning).toBe(true);
+    expect(runState.primaryText).toBe("出水 7.1℃");
+
+    const stopState = evaluateScadaSymbolState(sym, aliases, {
+      "347d7780-f2bb-11f1-bfd6-d7a5a824d1bc": {
+        sys_run_state: "1",
+        sys_fault_level: "0",
+        water_out_temp: "18.2",
+      },
+    });
+    expect(stopState.statusFilter).toBe("gray");
+    expect(stopState.stateText).toBe("停机");
+    expect(stopState.isRunning).toBe(false);
+
+    const makeJwt = (expSec: number) =>
+      `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ exp: expSec })).toString("base64url")}.sig`;
+    const expiredTok = makeJwt(Math.floor(Date.now() / 1000) - 120);
+    const freshTok = makeJwt(Math.floor(Date.now() / 1000) + 3600);
+    expect(isJwtExpiringSoon(expiredTok)).toBe(true);
+    expect(isJwtExpiringSoon(freshTok)).toBe(false);
+
+    const origWin = (globalThis as { window?: unknown }).window;
+    const origSess = (globalThis as { sessionStorage?: Storage }).sessionStorage;
+    const origFetch = globalThis.fetch;
+    const mem = new Map<string, string>([["idt-3d-ngx-guard-refresh", "rt-valid-1"]]);
+    const fakeSS = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+      removeItem: (k: string) => void mem.delete(k),
+    } as unknown as Storage;
+    (globalThis as { sessionStorage?: Storage }).sessionStorage = fakeSS;
+    if (!origWin) {
+      (globalThis as { window?: unknown }).window = {
+        dispatchEvent: () => true,
+      };
+    }
+    try {
+      const seenAuth: string[] = [];
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const u = String(input);
+        if (u === "/api/auth/token") {
+          return new Response(JSON.stringify({ token: freshTok, refreshToken: "rt-valid-2" }), { status: 200 });
+        }
+        const h = (init?.headers ?? {}) as Record<string, string>;
+        seenAuth.push(h["X-Authorization"] ?? "");
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }) as typeof fetch;
+
+      const res = await platformAuthedFetch(
+        "/api/energy/site-devices?siteId=s1",
+        {},
+        { role: "TENANT_ADMIN", tenantId: "t1", actor: "a", token: expiredTok },
+        (a): Record<string, string> => (a.token ? { "X-Authorization": `Bearer ${a.token}` } : {}),
+      );
+      expect(res.status).toBe(200);
+      expect(seenAuth).toEqual([`Bearer ${freshTok}`]);
+      expect(mem.get("idt-3d-ngx-guard-refresh")).toBe("rt-valid-2");
+    } finally {
+      globalThis.fetch = origFetch;
+      if (!origWin) delete (globalThis as { window?: unknown }).window;
+      if (origSess) (globalThis as { sessionStorage?: Storage }).sessionStorage = origSess;
+      else delete (globalThis as { sessionStorage?: Storage }).sessionStorage;
+    }
   });
 });

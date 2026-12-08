@@ -374,7 +374,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
                   }`}
                   title="一键开启或关闭管线内部流动光效"
                 >
-                  {isFlowActive ? "● 流光流动中" : "○ 流光已关闭（点击开启）"}
+                  {isFlowActive ? "● 流光中" : "○ 已关闭"}
                 </button>
               )}
             </div>
@@ -730,7 +730,7 @@ export function InspectorPanel({
                 : "text-[#a4b8d4] hover:bg-[#14253d] hover:text-white"
             }`}
           >
-            <Palette size={18} />
+            <Palette size={20} />
             样式
           </button>
           <button
@@ -742,7 +742,7 @@ export function InspectorPanel({
                 : "text-[#a4b8d4] hover:bg-[#14253d] hover:text-white"
             }`}
           >
-            <Database size={18} />
+            <Database size={20} />
             数据
           </button>
           <button
@@ -754,7 +754,7 @@ export function InspectorPanel({
                 : "text-[#a4b8d4] hover:bg-[#14253d] hover:text-white"
             }`}
           >
-            <Zap size={18} />
+            <Zap size={20} />
             动作
           </button>
         </div>

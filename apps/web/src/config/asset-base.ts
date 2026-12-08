@@ -171,3 +171,23 @@ export function assetUrl(path: string): string {
   }
   return assetUrlWithBase(path, assetBaseUrl(), prefixBases);
 }
+
+/**
+ * 将 COS 静态资源解析桥挂载到宿主 Window（及同源 3D iframe contentWindow），
+ * 供 `public/twin-api-bridge-v3.js` 与 `public/twin-visual-v3.html` 在首次请求前直接消费。
+ */
+export function installGlobalAssetUrlBridge(targetWin?: Window | null): void {
+  const win = (targetWin ?? (typeof window !== "undefined" ? window : null)) as
+    | (Window & {
+        __NGX_ASSET_BASE?: string;
+        __NGX_ASSET_URL?: (rawPath: string) => string;
+      })
+    | null;
+  if (!win) return;
+  try {
+    win.__NGX_ASSET_BASE = assetBaseUrl();
+    win.__NGX_ASSET_URL = assetUrl;
+  } catch {
+    /* ignore cross-origin or frozen window */
+  }
+}

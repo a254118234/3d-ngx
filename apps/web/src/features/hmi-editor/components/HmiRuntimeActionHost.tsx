@@ -41,19 +41,24 @@ import {
 import {
   ALARM_SEVERITY_CN,
   DEFAULT_CONTROL_TUNING_SPECS,
+  deriveLocalHvacSequencePlant,
   evaluateClientTuningGuardrail,
   executeControlledSwitch,
   executeControlledTune,
   executeTbDeviceRpc,
   fetchControlReceipt,
   fetchControlTuningSpecs,
+  fetchHvacSequenceOverview,
   fetchScopedPlatformAlarms,
   fetchScopedPlatformAssets,
   fetchScopedPlatformDevices,
+  matchSequenceUnitForEntity,
+  parseSweetSpotBounds,
   recommendTuningSpecsForDevice,
   resolveLiveValueForTuningSpec,
   writeTbEntityAttributes,
   type ControlReceiptState,
+  type HvacSequencePlantDetail,
   type TbPlatformAlarm,
   type TuningParameterSpec,
 } from "../api/platform";
@@ -136,6 +141,10 @@ const RECEIPT_BADGE_CN: Record<
     label: "护栏/联锁拦截",
     cls: "border-rose-400/60 bg-rose-950/65 text-rose-200",
   },
+  rejected_fault: {
+    label: "重故障联锁拦截",
+    cls: "border-rose-400/60 bg-rose-950/65 text-rose-200",
+  },
 };
 
 const RPC_METHOD_TO_TUNING_KEY: Record<string, string> = {
@@ -160,7 +169,7 @@ export function dispatchHmiElementInteraction(
   return true;
 }
 
-export function HmiRuntimeActionHost() {
+export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: boolean } = {}) {
   const nav = useNavigate();
   const { hmiId } = useParams<{ hmiId?: string }>();
   const [searchParams] = useSearchParams();
@@ -226,6 +235,11 @@ export function HmiRuntimeActionHost() {
   const [tuneReason, setTuneReason] = useState<string>("2D工艺大屏原位节能微调");
   const [pendingTuneConfirm, setPendingTuneConfirm] = useState(false);
 
+  // 冷热源序列群控、GB 50189 机房能效与七步硬件联锁状态
+  const [remoteSequencePlant, setRemoteSequencePlant] = useState<HvacSequencePlantDetail | null>(null);
+  const [interlockModalOpen, setInterlockModalOpen] = useState(false);
+  const [drawerInterlockExpanded, setDrawerInterlockExpanded] = useState(false);
+
   const pollTimerRef = useRef<number | null>(null);
 
   const clearReceiptPoll = useCallback(() => {
@@ -246,6 +260,7 @@ export function HmiRuntimeActionHost() {
 
   // 加载后端五道护栏受控微调规格白名单
   useEffect(() => {
+    if (!auth.token) return;
     let cancelled = false;
     void fetchControlTuningSpecs(auth).then((specs) => {
       if (!cancelled && specs.length > 0) {
@@ -619,6 +634,26 @@ export function HmiRuntimeActionHost() {
     };
   }, [auth, siteId, groupId, viewType]);
 
+  useEffect(() => {
+    if (!auth.token) return;
+    let cancelled = false;
+    void fetchHvacSequenceOverview(auth, { siteId: siteId || undefined, includeDemo: true })
+      .then((res) => {
+        if (cancelled) return;
+        if (res?.hasPlant && res.activePlant) {
+          setRemoteSequencePlant(res.activePlant);
+        } else {
+          setRemoteSequencePlant(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setRemoteSequencePlant(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [auth, siteId]);
+
   const openInspectorDrawer = useCallback(
     (
       objectId: string,
@@ -938,6 +973,34 @@ export function HmiRuntimeActionHost() {
     drawerRemoteMode === true ||
     drawerRemoteMode === "REMOTE";
 
+  const effectiveSequencePlant = useMemo<HvacSequencePlantDetail | null>(() => {
+    const localDerived = deriveLocalHvacSequencePlant({
+      siteId: siteId || hmiId || "local-plant",
+      siteTitle: screenMeta.title || "冷热源机房",
+      candidates,
+      liveValues,
+    });
+    if (
+      remoteSequencePlant &&
+      Array.isArray(remoteSequencePlant.units) &&
+      remoteSequencePlant.units.length > 0 &&
+      (!siteId || remoteSequencePlant.siteId === siteId || !localDerived)
+    ) {
+      return remoteSequencePlant;
+    }
+    return localDerived ?? remoteSequencePlant;
+  }, [candidates, hmiId, liveValues, remoteSequencePlant, screenMeta.title, siteId]);
+
+  const drawerSequenceUnit = useMemo(() => {
+    if (!drawer || drawer.entityType !== "DEVICE") return null;
+    return matchSequenceUnitForEntity(
+      effectiveSequencePlant,
+      drawer.entityId,
+      `${drawer.entityLabel} ${drawer.objectLabel}`,
+      drawer.deviceType || "",
+    );
+  }, [drawer, effectiveSequencePlant]);
+
   const drawerRecommendation = useMemo(() => {
     if (!drawer || drawer.entityType !== "DEVICE") {
       return { applicable: [] as TuningParameterSpec[], primaryKey: null };
@@ -1016,8 +1079,126 @@ export function HmiRuntimeActionHost() {
     [activeTuneCurrentVal, activeTuneSpec, parsedTuneTarget],
   );
 
+  const eerBadgeClass = (level?: string): string => {
+    switch (level) {
+      case "excellent":
+        return "border-emerald-400/45 bg-emerald-500/18 text-emerald-200";
+      case "good":
+        return "border-sky-400/45 bg-sky-500/18 text-sky-200";
+      case "qualified":
+        return "border-amber-400/45 bg-amber-500/18 text-amber-200";
+      case "suboptimal":
+        return "border-rose-400/45 bg-rose-500/18 text-rose-200";
+      default:
+        return "border-slate-500/45 bg-slate-800/80 text-slate-300";
+    }
+  };
+
   return (
     <>
+      {/* 2D 运行态冷热源机房 GB 50189 能效、软表冷热负荷与序列群控总览铭牌 */}
+      {runtimeOnly && effectiveSequencePlant ? (
+        <div
+          data-testid="hmi-plant-sequence-hud"
+          className="pointer-events-auto fixed top-[54px] left-4 z-40 flex flex-wrap items-center gap-2.5 rounded-[12px] border border-[#1f324d] bg-[#081120]/92 px-3.5 py-2 text-[12px] text-[#e6f0fc] shadow-[0_8px_24px_rgba(2,6,23,0.55)] backdrop-blur"
+        >
+          <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+            <EnergyGlyph
+              name={effectiveSequencePlant.heatingMode ? "air-source-heat-pump" : "centrifugal-chiller"}
+              size={17}
+              className="shrink-0 text-[#38bdf8]"
+            />
+            <span>{effectiveSequencePlant.heatingMode ? "COPs" : "EERs"}</span>
+            <strong className="font-mono text-[13.5px] text-[#7dd3fc]">
+              {effectiveSequencePlant.plantEer > 0 ? effectiveSequencePlant.plantEer.toFixed(2) : "--"}
+            </strong>
+          </span>
+          <span
+            className={`rounded-[6px] border px-2 py-0.5 text-[11px] font-semibold ${eerBadgeClass(
+              effectiveSequencePlant.eerGradeLevel,
+            )}`}
+          >
+            GB 50189 · {effectiveSequencePlant.eerGradeLabel}
+          </span>
+          <span className="text-[#9fb5d1]">
+            软表负荷{" "}
+            <strong className="font-mono text-amber-300">
+              {effectiveSequencePlant.effectiveThermalLoadKw.toFixed(0)} kW
+            </strong>{" "}
+            · ΔT{" "}
+            <strong className="font-mono text-slate-100">
+              {effectiveSequencePlant.waterDeltaTC.toFixed(1)}℃
+            </strong>
+          </span>
+          <span className="rounded-[6px] border border-[#283d59] bg-[#0e1a2c] px-2 py-0.5 text-[11.5px] text-[#cbd5e1]">
+            序列：{effectiveSequencePlant.currentRunningCount}→{effectiveSequencePlant.optimalRunningCount}台 ·{" "}
+            <strong className="text-[#7dd3fc]">{effectiveSequencePlant.decision.actionLabel}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => setInterlockModalOpen(true)}
+            className="inline-flex h-[28px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#38bdf8]/45 bg-[#0ea5e9]/16 px-2.5 text-[11.5px] font-semibold text-[#7dd3fc] transition-colors hover:bg-[#0ea5e9]/28 hover:text-white"
+          >
+            <EnergyGlyph name="butterfly-valve" size={16} className="shrink-0" />
+            七步联锁票
+          </button>
+        </div>
+      ) : null}
+
+      {/* 2D 阀 -> 泵 -> 机七步硬件时序联锁标准票弹窗 */}
+      {interlockModalOpen && effectiveSequencePlant ? (
+        <div
+          className="fixed inset-0 z-[10045] flex items-center justify-center bg-black/70 p-4"
+          onClick={() => setInterlockModalOpen(false)}
+        >
+          <div
+            data-testid="hmi-interlock-modal"
+            className="max-h-[86vh] w-[520px] max-w-[95vw] overflow-y-auto rounded-[12px] border border-[#38bdf8]/55 bg-[#0c1626] p-5 text-[#e6f0fc] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2 border-b border-[#1f324d] pb-3">
+              <div className="flex items-center gap-2">
+                <EnergyGlyph name="butterfly-valve" size={19} className="shrink-0 text-[#38bdf8]" />
+                <div>
+                  <strong className="block text-[14.5px] font-semibold text-white">
+                    阀 → 泵 → 机七步硬件时序联锁标准操作票
+                  </strong>
+                  <span className="text-[11.5px] text-[#8ea8cb]">
+                    {effectiveSequencePlant.siteName} · {effectiveSequencePlant.decision.reason}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInterlockModalOpen(false)}
+                className="grid h-[32px] w-[32px] cursor-pointer place-items-center rounded-[8px] border border-[#283d59] bg-[#162336] text-[#98adca] hover:text-white"
+              >
+                <X size={18} className="shrink-0" />
+              </button>
+            </div>
+            <div className="space-y-2">
+              {effectiveSequencePlant.interlockSteps.map((st) => (
+                <div
+                  key={st.stepNo}
+                  className="rounded-[9px] border border-[#21354f] bg-[#0e1a2c] px-3.5 py-2.5"
+                >
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="rounded-[6px] border border-[#38bdf8]/30 bg-[#0ea5e9]/15 px-2 py-0.5 text-[11px] font-semibold text-[#7dd3fc]">
+                      Step {st.stepNo} · {st.timeOffset}
+                    </span>
+                    <code className="rounded bg-[#081120] px-2 py-0.5 font-mono text-[11px] text-amber-300">
+                      {st.guardCondition}
+                    </code>
+                  </div>
+                  <div className="text-[12.5px] font-semibold text-white">{st.title}</div>
+                  <div className="mt-0.5 text-[11.5px] leading-relaxed text-[#9fb5d1]">{st.detail}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {toast ? (
         <div
           className={`fixed top-18 left-1/2 z-[10050] -translate-x-1/2 rounded-full border px-4 py-1.5 text-xs font-semibold shadow-xl ${
@@ -1256,6 +1437,159 @@ export function HmiRuntimeActionHost() {
             );
           })()}
 
+          {/* 2.5 冷热源序列群控、GB 50189 机房能效与单机甜点诊断卡片 */}
+          {drawerSequenceUnit && effectiveSequencePlant ? (() => {
+            const bounds = parseSweetSpotBounds(drawerSequenceUnit.sweetSpotRange);
+            const livePlr = drawerSequenceUnit.currentlyRunning ? drawerSequenceUnit.currentPlrPct : 0;
+            const inSweetSpot =
+              drawerSequenceUnit.currentlyRunning &&
+              livePlr >= bounds.min &&
+              livePlr <= bounds.max;
+            return (
+              <div className={NGX_CARD_CLS} data-testid="hmi-unit-sequence-card">
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[#eaf2fd]">
+                    <EnergyGlyph
+                      name={effectiveSequencePlant.heatingMode ? "air-source-heat-pump" : "centrifugal-chiller"}
+                      size={17}
+                      className="shrink-0 text-[#38bdf8]"
+                    />
+                    冷热源序列与甜点诊断
+                  </span>
+                  <span
+                    className={`rounded-[6px] px-2 py-0.5 text-[11px] font-semibold ${
+                      drawerSequenceUnit.faulted
+                        ? "border border-rose-400/40 bg-rose-500/18 text-rose-200"
+                        : drawerSequenceUnit.recommendedInOptimal
+                          ? "border border-emerald-400/35 bg-emerald-500/16 text-emerald-200"
+                          : "border border-[#38bdf8]/30 bg-[#0ea5e9]/12 text-[#7dd3fc]"
+                    }`}
+                  >
+                    {drawerSequenceUnit.faulted
+                      ? `故障隔离 (${drawerSequenceUnit.faultCode || "FAULT"})`
+                      : drawerSequenceUnit.recommendedInOptimal
+                        ? `#${drawerSequenceUnit.sequenceRank} 主力顺位`
+                        : `#${drawerSequenceUnit.sequenceRank} 热备顺位`}
+                  </span>
+                </div>
+
+                <div className="mb-2.5 grid grid-cols-3 gap-2">
+                  <div className="rounded-[8px] border border-[#223752] bg-[#0b1525] px-2.5 py-2">
+                    <div className="text-[11px] text-[#86a0c2]">部分负荷率 PLR</div>
+                    <div className="mt-0.5 font-mono text-[13.5px] font-semibold text-white">
+                      {drawerSequenceUnit.currentlyRunning
+                        ? `${drawerSequenceUnit.currentPlrPct.toFixed(1)}%`
+                        : "待命 0%"}
+                    </div>
+                  </div>
+                  <div className="rounded-[8px] border border-[#223752] bg-[#0b1525] px-2.5 py-2">
+                    <div className="text-[11px] text-[#86a0c2]">实时/名义 COP</div>
+                    <div className="mt-0.5 font-mono text-[13.5px] font-semibold text-[#7dd3fc]">
+                      {drawerSequenceUnit.currentlyRunning
+                        ? drawerSequenceUnit.currentCop.toFixed(2)
+                        : drawerSequenceUnit.nominalCop.toFixed(2)}
+                    </div>
+                  </div>
+                  <div className="rounded-[8px] border border-[#223752] bg-[#0b1525] px-2.5 py-2">
+                    <div className="text-[11px] text-[#86a0c2]">累计运行工时</div>
+                    <div className="mt-0.5 font-mono text-[13px] font-semibold text-amber-300">
+                      {Math.round(drawerSequenceUnit.runHours)}h
+                    </div>
+                  </div>
+                </div>
+
+                {/* 甜点负荷区间可视化进度轨 */}
+                <div className="mb-2.5 rounded-[8px] border border-[#1f3249] bg-[#0b1525] px-3 py-2">
+                  <div className="mb-1.5 flex items-center justify-between text-[11.5px]">
+                    <span className="text-[#9fb5d1]">
+                      高效甜点带 <strong className="font-mono text-sky-300">{drawerSequenceUnit.sweetSpotRange}</strong>
+                    </span>
+                    <span
+                      className={`font-semibold ${
+                        drawerSequenceUnit.faulted
+                          ? "text-rose-300"
+                          : !drawerSequenceUnit.currentlyRunning
+                            ? "text-slate-400"
+                            : inSweetSpot
+                              ? "text-emerald-300"
+                              : "text-amber-300"
+                      }`}
+                    >
+                      {drawerSequenceUnit.faulted
+                        ? "故障锁定剔除"
+                        : !drawerSequenceUnit.currentlyRunning
+                          ? "轮换热备待命"
+                          : inSweetSpot
+                            ? "已处于高 COP 甜点区"
+                            : livePlr < bounds.min
+                              ? "低于甜点 · 关注卸载/减机"
+                              : "高于甜点 · 关注加机分担"}
+                    </span>
+                  </div>
+                  <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[#132238]">
+                    <div
+                      className="absolute top-0 bottom-0 bg-emerald-500/28 border-x border-emerald-400/60"
+                      style={{ left: `${bounds.min}%`, width: `${Math.max(5, bounds.max - bounds.min)}%` }}
+                    />
+                    {drawerSequenceUnit.currentlyRunning ? (
+                      <div
+                        className={`absolute top-0 bottom-0 w-2 rounded-full ${
+                          inSweetSpot ? "bg-emerald-400" : "bg-amber-400"
+                        }`}
+                        style={{ left: `calc(${Math.min(98, Math.max(2, livePlr))}% - 4px)` }}
+                      />
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* 机房综合能效与 DP 序列寻优指令 */}
+                <div className="space-y-1.5 rounded-[8px] border border-[#1f3249] bg-[#0e1a2c] px-3 py-2.5 text-[12px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#9fb5d1]">DP 群控指令</span>
+                    <strong className="text-right text-[#7dd3fc]">{drawerSequenceUnit.recommendedAction}</strong>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#9fb5d1]">GB 50189 机房能效</span>
+                    <span className="font-mono text-emerald-300">
+                      {effectiveSequencePlant.eerGradeLabel} ({effectiveSequencePlant.plantEer.toFixed(2)})
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#9fb5d1]">软表负荷 / 气候补偿</span>
+                    <span className="font-mono text-slate-200">
+                      {effectiveSequencePlant.effectiveThermalLoadKw.toFixed(0)} kW · {effectiveSequencePlant.climateCompensatedSetpointC.toFixed(1)}℃
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setDrawerInterlockExpanded((v) => !v)}
+                  className="mt-2.5 flex h-[34px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-[#283d59] bg-[#132238] text-[12px] font-semibold text-[#9fb5d1] transition-colors hover:border-[#38bdf8]/55 hover:text-white"
+                >
+                  <EnergyGlyph name="butterfly-valve" size={16} className="shrink-0 text-[#38bdf8]" />
+                  {drawerInterlockExpanded ? "收起阀→泵→机七步联锁票" : "展开阀→泵→机七步硬件联锁票"}
+                </button>
+
+                {drawerInterlockExpanded ? (
+                  <div className="mt-2 max-h-48 space-y-1.5 overflow-y-auto pr-0.5">
+                    {effectiveSequencePlant.interlockSteps.map((st) => (
+                      <div
+                        key={st.stepNo}
+                        className="rounded-[7px] border border-[#1f3249] bg-[#0b1525] px-2.5 py-1.5 text-[11.5px]"
+                      >
+                        <div className="flex items-center justify-between font-semibold text-[#7dd3fc]">
+                          <span>Step {st.stepNo} ({st.timeOffset}) · {st.title}</span>
+                        </div>
+                        <div className="mt-0.5 font-mono text-[10.5px] text-amber-300">{st.guardCondition}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })() : null}
+
           {/* 3. 五道护栏 · 受控参数微调卡片（原位节能微调核心入口） */}
           {drawer.entityType === "DEVICE" &&
           !isReadonlyProfile &&
@@ -1446,12 +1780,12 @@ export function HmiRuntimeActionHost() {
               receiptStatus.kind === "tune" ? (
                 <div
                   className={`mb-3 rounded-[9px] border px-3 py-2 text-[11.5px] leading-relaxed ${
-                    RECEIPT_BADGE_CN[receiptStatus.receiptState].cls
+                    (RECEIPT_BADGE_CN[receiptStatus.receiptState] ?? RECEIPT_BADGE_CN.rejected).cls
                   }`}
                 >
                   <div className="flex items-center justify-between font-semibold">
                     <span>
-                      微调回执：{RECEIPT_BADGE_CN[receiptStatus.receiptState].label}
+                      微调回执：{(RECEIPT_BADGE_CN[receiptStatus.receiptState] ?? RECEIPT_BADGE_CN.rejected).label}
                     </span>
                     {receiptStatus.elapsedSec !== undefined ? (
                       <span className="font-mono">{receiptStatus.elapsedSec}s</span>

@@ -16,6 +16,7 @@ import {
 } from "@idt/data-adapter";
 import type { SgueObject } from "@idt/hmi-core/model";
 import { uiCanvasRenderHref } from "@idt/hmi-core/ui-render";
+import { ngxConfirm } from "./ngxConfirm";
 import {
   EgAlarm,
   EgCheck as Check,
@@ -74,6 +75,7 @@ import {
   findPeerObjectsForFormatPainter,
   findUnderlyingDeviceIdForAnimation,
   isPrimaryBindableTarget,
+  isUnboundPendingObject,
   replaceNumericSlotsInTemplate,
 } from "./lightweightBindingHelper";
 import {
@@ -119,13 +121,13 @@ const FALLBACK_BACKEND_VARS: readonly BackendVarOption[] = [
 
 const UNIT_SELECT_OPTIONS: readonly NgxSelectOption[] = [
   { value: "", label: "无单位" },
-  { value: "℃", label: "℃（摄氏度）" },
+  { value: "℃", label: "℃" },
   { value: "千瓦", label: "千瓦 (kW)" },
   { value: "千瓦时", label: "千瓦时 (kWh)" },
   { value: "MWh", label: "兆瓦时 (MWh)" },
   { value: "赫兹", label: "赫兹 (Hz)" },
-  { value: "%", label: "%（百分比）" },
-  { value: "%RH", label: "%RH（相对湿度）" },
+  { value: "%", label: "%" },
+  { value: "%RH", label: "%RH" },
   { value: "千帕", label: "千帕 (kPa)" },
   { value: "兆帕", label: "兆帕 (MPa)" },
   { value: "Pa", label: "帕 (Pa)" },
@@ -159,7 +161,7 @@ function buildUnitOptionsWithCurrent(currentUnit?: string): NgxSelectOption[] {
   if (!norm || UNIT_SELECT_OPTIONS.some((o) => o.value === norm)) {
     return [...UNIT_SELECT_OPTIONS];
   }
-  return [{ value: norm, label: `${norm}（自定义）`, badge: "当前" }, ...UNIT_SELECT_OPTIONS];
+  return [{ value: norm, label: norm, badge: "当前" }, ...UNIT_SELECT_OPTIONS];
 }
 
 const DECIMALS_PILLS: ReadonlyArray<{ value: number; label: string }> = [
@@ -427,34 +429,40 @@ function TargetSourceField({
     <div className={NGX_LABEL_CLS}>
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-[12.5px] font-medium text-[#9fb5d1]">{label}</span>
-        <div aria-label="切换实体或别名" className="flex shrink-0 items-center gap-2">
-          {mode === "alias" ? (
-            <>
-              <button
-                type="button"
-                onClick={onOpenAliasModal}
-                className="cursor-pointer text-[11.5px] font-medium text-sky-300 transition hover:text-sky-200"
-              >
-                管理别名
-              </button>
-              <button
-                type="button"
-                onClick={() => onModeChange("entity")}
-                className="cursor-pointer text-[11.5px] font-medium text-[#7f9bc0] transition hover:text-white"
-              >
-                改选设备
-              </button>
-            </>
-          ) : (
+        <div aria-label="切换实体或别名" className="flex shrink-0 items-center gap-1.5">
+          <div className="inline-flex items-center gap-0.5 rounded-[7px] border border-[#243b58] bg-[#0b1729] p-0.5">
+            <button
+              type="button"
+              onClick={() => onModeChange("entity")}
+              className={`h-[22px] cursor-pointer rounded-[5px] px-2 text-[11px] font-semibold transition ${
+                mode === "entity"
+                  ? "bg-sky-500/25 text-sky-100 ring-1 ring-sky-400/50"
+                  : "text-[#7f9bc0] hover:text-white"
+              }`}
+            >
+              实体
+            </button>
             <button
               type="button"
               onClick={() => onModeChange("alias")}
-              className="cursor-pointer text-[11.5px] font-medium text-[#6f8cb2] transition hover:text-sky-300"
-              title="高级：复用可迁移语义别名"
+              className={`h-[22px] cursor-pointer rounded-[5px] px-2 text-[11px] font-semibold transition ${
+                mode === "alias"
+                  ? "bg-sky-500/25 text-sky-100 ring-1 ring-sky-400/50"
+                  : "text-[#7f9bc0] hover:text-white"
+              }`}
             >
-              复用别名
+              别名
             </button>
-          )}
+          </div>
+          {mode === "alias" ? (
+            <button
+              type="button"
+              onClick={onOpenAliasModal}
+              className="cursor-pointer text-[11px] font-medium text-sky-300 transition hover:text-sky-200"
+            >
+              管理
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -569,7 +577,7 @@ function ThresholdRulesEditor({
     <div className="space-y-2 rounded-[10px] border border-[#223854] bg-[#091322] p-2.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] font-semibold text-[#c5d6ec]">
-          阈值变色{list.length > 0 ? `（已设 ${list.length} 级）` : ""}
+          越限变色{list.length > 0 ? ` (${list.length})` : ""}
         </span>
         <div className="flex items-center gap-1">
           <button
@@ -718,7 +726,7 @@ function ThresholdRulesEditor({
           }}
           className="inline-flex h-[28px] w-full cursor-pointer items-center justify-center gap-1 rounded-[7px] border border-dashed border-[#2b4668] bg-[#0c1728] text-[11.5px] font-medium text-sky-300 transition hover:border-sky-400/60 hover:text-sky-200"
         >
-          <Plus size={14} className="shrink-0" /> 添加阈值条件（如：先橙色预警、再红色闪烁）
+          <Plus size={14} className="shrink-0" /> 添加阈值
         </button>
       ) : null}
     </div>
@@ -743,6 +751,44 @@ export const VALUE_MAP_PRESETS: ReadonlyArray<{
   map: Record<string, string>;
   colors?: ReadonlyArray<{ key: string; color: string; blink?: boolean }>;
 }> = [
+  {
+    id: "carrier_run_state",
+    label: "开利运行态",
+    map: {
+      "0": "初始化",
+      "1": "停机",
+      "2": "启动中",
+      "3": "关机中",
+      "4": "待机",
+      "5": "运行",
+      "6": "水系统",
+      "7": "防冻",
+      "8": "故障",
+      "9": "测试",
+    },
+    colors: [
+      { key: "0", color: "#94a3b8" },
+      { key: "1", color: "#94a3b8" },
+      { key: "2", color: "#38bdf8" },
+      { key: "3", color: "#94a3b8" },
+      { key: "4", color: "#f59e0b" },
+      { key: "5", color: "#10b981" },
+      { key: "6", color: "#38bdf8" },
+      { key: "7", color: "#f59e0b" },
+      { key: "8", color: "#ef4444", blink: true },
+      { key: "9", color: "#38bdf8" },
+    ],
+  },
+  {
+    id: "fault_level",
+    label: "故障等级",
+    map: { "0": "正常", "1": "警告", "2": "报警" },
+    colors: [
+      { key: "0", color: "#10b981" },
+      { key: "1", color: "#f59e0b" },
+      { key: "2", color: "#ef4444", blink: true },
+    ],
+  },
   {
     id: "run_stop",
     label: "启停",
@@ -848,7 +894,7 @@ function ValueMapEditor({
     <div className="space-y-2 rounded-[10px] border border-[#223854] bg-[#091322] p-2.5">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <span className="text-[12px] font-semibold text-[#c5d6ec]">
-          状态文字映射{entries.length > 0 ? `（${entries.length} 项）` : ""}
+          状态文字{entries.length > 0 ? ` (${entries.length})` : ""}
         </span>
         <div className="flex flex-wrap items-center gap-1">
           <button
@@ -971,7 +1017,7 @@ function ValueMapEditor({
         </div>
       ) : null}
 
-      {entries.length < 8 ? (
+      {entries.length < 12 ? (
         <button
           type="button"
           onClick={() => {
@@ -990,7 +1036,7 @@ function ValueMapEditor({
           }}
           className="inline-flex h-[28px] w-full cursor-pointer items-center justify-center gap-1 rounded-[7px] border border-dashed border-[#2b4668] bg-[#0c1728] text-[11.5px] font-medium text-sky-300 transition hover:border-sky-400/60 hover:text-sky-200"
         >
-          <Plus size={14} className="shrink-0" /> 添加状态映射（如 0→停机、1→运行）
+          <Plus size={14} className="shrink-0" /> 添加映射
         </button>
       ) : null}
     </div>
@@ -1004,12 +1050,12 @@ export const VISIBILITY_RULE_PRESETS: ReadonlyArray<{
 }> = [
   { id: "always", label: "始终显示" },
   {
-    id: "on_alarm",
+    id: "on_fault_telemetry",
     label: "故障时显示",
     rule: {
       mode: "show_when",
-      key: "active_alarm_count",
-      sourceType: "alarm",
+      key: "sys_fault_level",
+      sourceType: "timeseries",
       operator: "gte",
       value: 1,
     },
@@ -1021,8 +1067,8 @@ export const VISIBILITY_RULE_PRESETS: ReadonlyArray<{
       mode: "show_when",
       key: "sys_run_state",
       sourceType: "timeseries",
-      operator: "gte",
-      value: 1,
+      operator: "eq",
+      value: 5,
     },
   },
   {
@@ -1033,7 +1079,18 @@ export const VISIBILITY_RULE_PRESETS: ReadonlyArray<{
       key: "sys_run_state",
       sourceType: "timeseries",
       operator: "eq",
-      value: 0,
+      value: 1,
+    },
+  },
+  {
+    id: "on_alarm",
+    label: "平台告警时显示",
+    rule: {
+      mode: "show_when",
+      key: "active_alarm_count",
+      sourceType: "alarm",
+      operator: "gte",
+      value: 1,
     },
   },
 ];
@@ -1118,7 +1175,7 @@ function VisibilityRuleEditor({
     <div className={NGX_CARD_CLS}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
         <div className="flex items-center gap-2">
-          <strong className="text-[13px] font-semibold text-white">条件显隐规则</strong>
+          <strong className="text-[13px] font-semibold text-white">条件显隐</strong>
           {rule ? (
             <span
               className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
@@ -1346,6 +1403,7 @@ export function ElementDataAndActionTabs({
   }, [auth, subGroupFilterId, devices]);
 
   useEffect(() => {
+    if (!auth.token) return;
     let cancelled = false;
     void fetchPlatformSites(auth)
       .then((res) => {
@@ -1634,7 +1692,7 @@ export function ElementDataAndActionTabs({
     const opts: NgxSelectOption[] = [
       {
         value: "",
-        label: visibleAliases.length > 0 ? "请选择实体别名..." : "暂无实体别名（点右上角管理新建）",
+        label: visibleAliases.length > 0 ? "选择别名" : "暂无别名",
       },
     ];
     for (const al of visibleAliases) {
@@ -1798,7 +1856,12 @@ export function ElementDataAndActionTabs({
         setStatusMessage("请先为选中的管线指定关联设备，再套用换色预设");
       }
     };
-    const handleBatchFaultVisibility = () => {
+    const handleBatchFaultVisibility = async () => {
+      const boundCnt = multiItems.filter((item) => Boolean(symbolBindings[item.id])).length;
+      if (boundCnt === 0) return;
+      if (!(await ngxConfirm({ title: "批量修改显示", message: `确认将所选 ${boundCnt} 个已绑元素设为故障时显示？`, confirmText: "确认" }))) {
+        return;
+      }
       const nextSymbols = { ...symbolBindings };
       let updated = 0;
       for (const item of multiItems) {
@@ -1824,7 +1887,12 @@ export function ElementDataAndActionTabs({
         setStatusMessage(`已将 ${updated} 个已绑图元批量设为「故障时显示」`);
       }
     };
-    const handleBatchClearBindings = () => {
+    const handleBatchClearBindings = async () => {
+      const boundCnt = multiItems.filter((item) => Boolean(symbolBindings[item.id])).length;
+      if (boundCnt === 0) return;
+      if (!(await ngxConfirm({ title: "批量清空绑定", message: `确认清空所选 ${boundCnt} 个元素的绑定配置？`, confirmText: "清空", danger: true }))) {
+        return;
+      }
       const nextSymbols = { ...symbolBindings };
       let cleared = 0;
       for (const item of multiItems) {
@@ -1845,7 +1913,7 @@ export function ElementDataAndActionTabs({
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <strong className="flex items-center gap-1.5 text-[14.5px] font-semibold text-white">
               <Sparkles size={16} className="shrink-0 text-sky-400" />
-              多图元组合快绑（{multiItems.length} 项）
+              组合快绑 ({multiItems.length})
             </strong>
           </div>
           <div className="mb-3 flex flex-wrap gap-1.5 text-[11.5px]">
@@ -1890,7 +1958,7 @@ export function ElementDataAndActionTabs({
             className="flex h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-sky-400/60 bg-gradient-to-b from-sky-500/30 to-blue-600/22 px-3 text-[13px] font-semibold text-white transition hover:border-sky-300 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Sparkles size={16} className="shrink-0 text-sky-200" />
-            一键组合快绑（主机 + 标签 + 动效 + 角标）
+            一键快绑
           </button>
         </div>
 
@@ -1936,12 +2004,13 @@ export function ElementDataAndActionTabs({
 
   /* ======================= 未选中任何元素时：轻量总览面板 ======================= */
   if (!object) {
-    const primaryBindableObjects = store.project.objects.filter(
-      (o) => !o.hidden && isPrimaryBindableTarget(o),
+    const pendingObjects = store.project.objects.filter((o) =>
+      isUnboundPendingObject(o, symbolBindings),
     );
-    const pendingObjects = primaryBindableObjects.filter((o) => !symbolBindings[o.id]);
-    const boundEntries = Object.entries(symbolBindings).filter(([id]) =>
-      store.project.objects.some((o) => o.id === id),
+    const boundEntries = Object.entries(symbolBindings).filter(
+      ([id, sym]) =>
+        Boolean(sym?.targetDevice?.entityAliasId) &&
+        store.project.objects.some((o) => o.id === id),
     );
 
     return (
@@ -2035,7 +2104,7 @@ export function ElementDataAndActionTabs({
               }}
               className="mt-2.5 flex h-[36px] w-full cursor-pointer items-center justify-between rounded-[9px] border border-amber-400/40 bg-amber-500/12 px-3 text-[12.5px] font-semibold text-amber-100 transition hover:border-amber-300 hover:bg-amber-500/20"
             >
-              <span>定位下一个待绑元素（剩 {pendingObjects.length} 项）</span>
+              <span>下个待绑 ({pendingObjects.length})</span>
               <span className="rounded bg-amber-500/25 px-1.5 py-0.5 font-mono text-[11px] text-amber-200">
                 Tab →
               </span>
@@ -2103,24 +2172,32 @@ export function ElementDataAndActionTabs({
       const devId = val.slice(4);
       const hit = devices.find((d) => d.id === devId);
       const lbl = hit ? hit.label || hit.name : "设备";
-      const existingAuto = aliasList.find(
-        (a) =>
-          isAutoDirectEntityAliasId(a.id, a) &&
-          a.filter.type === "singleEntity" &&
-          a.filter.singleEntity?.entityType !== "ASSET" &&
-          a.filter.singleEntity?.id === devId,
-      );
+      const existingAuto =
+        aliasList.find(
+          (a) =>
+            isAutoDirectEntityAliasId(a.id, a) &&
+            a.filter.type === "singleEntity" &&
+            a.filter.singleEntity?.entityType !== "ASSET" &&
+            a.filter.singleEntity?.id === devId,
+        ) ??
+        aliasList.find(
+          (a) =>
+            a.filter.type === "singleEntity" &&
+            a.filter.resolveMultiple !== true &&
+            a.filter.singleEntity?.entityType !== "ASSET" &&
+            a.filter.singleEntity?.id === devId,
+        );
       const aid = existingAuto?.id ?? `alias_${devId.slice(0, 8)}`;
       upsertAlias({
         id: aid,
-        alias: lbl,
+        alias: existingAuto?.alias || lbl,
         filter: {
           type: "singleEntity",
           resolveMultiple: false,
           singleEntity: { entityType: "DEVICE", id: devId },
         },
       });
-      return { aliasId: aid, label: lbl };
+      return { aliasId: aid, label: existingAuto?.alias || lbl };
     }
     if (val.startsWith("asset:")) {
       const assetId = val.slice(6);
@@ -2173,21 +2250,40 @@ export function ElementDataAndActionTabs({
     return "";
   };
 
-  const ensureSymbol = (): TbScadaSymbolBinding => {
+  const ensureSymbol = (preferredTarget?: { aliasId: string; label: string }): TbScadaSymbolBinding => {
     if (current) return current;
+    if (preferredTarget?.aliasId) {
+      return {
+        targetDevice: {
+          type: "entity",
+          entityAliasId: preferredTarget.aliasId,
+          label: preferredTarget.label,
+        },
+        dataKeys: [],
+      };
+    }
     const firstDev = devices[0];
     if (firstDev) {
-      const aid = `alias_${firstDev.id.slice(0, 8)}`;
-      const lbl = firstDev.label || firstDev.name;
-      upsertAlias({
-        id: aid,
-        alias: lbl,
-        filter: {
-          type: "singleEntity",
-          resolveMultiple: false,
-          singleEntity: { entityType: "DEVICE", id: firstDev.id },
-        },
-      });
+      const existingSingle = aliasList.find(
+        (a) =>
+          a.filter.type === "singleEntity" &&
+          a.filter.resolveMultiple !== true &&
+          a.filter.singleEntity?.entityType !== "ASSET" &&
+          a.filter.singleEntity?.id === firstDev.id,
+      );
+      const aid = existingSingle?.id ?? `alias_${firstDev.id.slice(0, 8)}`;
+      const lbl = existingSingle?.alias || firstDev.label || firstDev.name;
+      if (!existingSingle) {
+        upsertAlias({
+          id: aid,
+          alias: lbl,
+          filter: {
+            type: "singleEntity",
+            resolveMultiple: false,
+            singleEntity: { entityType: "DEVICE", id: firstDev.id },
+          },
+        });
+      }
       return {
         targetDevice: { type: "entity", entityAliasId: aid, label: lbl },
         dataKeys: [],
@@ -2216,11 +2312,36 @@ export function ElementDataAndActionTabs({
   const parsedTextSlots = extractNumericSlotsFromText(rawText, object.name);
   const dataKeys = current?.dataKeys ?? [];
 
+  const CARRIER_METRIC_EQUIVALENTS: Record<string, string> = {
+    outlet_water_temp_c: "water_out_temp",
+    inlet_water_temp_c: "water_in_temp",
+    system_power_kw: "power_total",
+    active_power_kw: "power_total",
+    active_power: "power_total",
+    power_kw: "power_total",
+    load_capacity_pct: "load_rate",
+    cop: "cop_realtime",
+    cop_rt: "cop_realtime",
+    ambient_temp_c: "ambient_temp",
+    outdoor_temp: "ambient_temp",
+    cool_setpoint_c: "sys_setpoint",
+  };
+
+  const resolveReportedMetricKey = (rawKey: string): string => {
+    if (!rawKey) return rawKey;
+    const reportedSet = new Set(
+      backendVars.filter((b) => b.origin === "reported").map((b) => b.key),
+    );
+    if (reportedSet.size === 0 || reportedSet.has(rawKey)) return rawKey;
+    const eq = CARRIER_METRIC_EQUIVALENTS[rawKey];
+    return eq && reportedSet.has(eq) ? eq : rawKey;
+  };
+
   // 构建当前元素的虚拟默认槽位（多数字文本自动识别出多个可点击槽位！）
   const virtualSlotKeys: TbDataKey[] =
     parsedTextSlots.length > 0
       ? parsedTextSlots.map((s) => ({
-          name: s.suggestedKey,
+          name: resolveReportedMetricKey(s.suggestedKey),
           label: s.prefixLabel,
           type: "timeseries" as const,
           ...(s.unit ? { units: s.unit } : {}),
@@ -2240,7 +2361,7 @@ export function ElementDataAndActionTabs({
           ? []
           : [
               {
-                name: "outlet_water_temp_c",
+                name: resolveReportedMetricKey("outlet_water_temp_c"),
                 label: "出水",
                 type: "timeseries" as const,
                 units: "℃",
@@ -2310,8 +2431,10 @@ export function ElementDataAndActionTabs({
     const slotEnt = dk.entityAliasId
       ? resolveTbTargetEntity({ type: "entity", entityAliasId: dk.entityAliasId }, entityAliases, candidates)
       : elementDefaultEntity;
-    const bucket = slotEnt?.id ? liveValues[slotEnt.id] ?? {} : {};
-    const liveVal = bucket[dk.name];
+    const bucket = getMergedEntityLiveBucket(slotEnt?.id);
+    const liveVal =
+      bucket[dk.name] ??
+      (CARRIER_METRIC_EQUIVALENTS[dk.name] ? bucket[CARRIER_METRIC_EQUIVALENTS[dk.name]!] : undefined);
     const bHit =
       backendVars.find((b) => b.key === dk.name) ??
       FALLBACK_BACKEND_VARS.find((f) => f.key === dk.name);
@@ -2364,7 +2487,7 @@ export function ElementDataAndActionTabs({
           ? 0
           : sampleFallback ?? bHit?.sample ?? 12.1;
 
-    // 当用户在所见即所得预览栏点击「告警」按钮且配置了阈值规则时，自动模拟触发最高级阈值变色效果
+    // 当用户在预览栏点击「告警」按钮且配置了阈值规则时，自动模拟触发最高级阈值变色效果
     if (previewState === "alarm" && dk.thresholds && dk.thresholds.length > 0) {
       const topRule = sortThresholdRulesForEval(dk.thresholds)[0];
       const rv = Number(topRule?.value);
@@ -2409,9 +2532,21 @@ export function ElementDataAndActionTabs({
       ? [{ value: "__none__", label: includeEmptyOption }]
       : [];
     const seen = new Set<string>();
+    const reportedSet = new Set(
+      backendVars.filter((b) => b.origin === "reported").map((b) => b.key),
+    );
     const bucket = getMergedEntityLiveBucket(slotEntityId);
     const ranked: Array<{ rank: number; opt: NgxSelectOption }> = [];
     for (const bv of backendVars) {
+      const carrierEq = CARRIER_METRIC_EQUIVALENTS[bv.key];
+      if (
+        bv.origin !== "reported" &&
+        bv.key !== currentKeyName &&
+        carrierEq &&
+        reportedSet.has(carrierEq)
+      ) {
+        continue;
+      }
       seen.add(bv.key);
       const liveVal = bucket[bv.key];
       const hasLive = liveVal !== undefined && liveVal !== null && liveVal !== "";
@@ -2492,18 +2627,27 @@ export function ElementDataAndActionTabs({
     patch: Partial<TbDataKey>,
     alsoSetMainAlias?: { aliasId: string; label: string },
   ) => {
-    const base = ensureSymbol();
+    const base = ensureSymbol(alsoSetMainAlias);
+    const effectiveMainAid = alsoSetMainAlias?.aliasId || base.targetDevice.entityAliasId;
     const seedRows =
       base.dataKeys.length > 0
         ? [...base.dataKeys]
-        : (virtualSlotKeys.length > 0 ? virtualSlotKeys : [{ name: "outlet_water_temp_c", label: "出水", type: "timeseries" as const, units: "℃", decimals: 1 }]).map(
-            (vk) => ({
-              ...vk,
-              ...(base.targetDevice.entityAliasId
-                ? { entityAliasId: base.targetDevice.entityAliasId }
-                : {}),
-            }),
-          );
+        : (virtualSlotKeys.length > 0
+            ? virtualSlotKeys
+            : [
+                {
+                  name: resolveReportedMetricKey("outlet_water_temp_c"),
+                  label: "出水",
+                  type: "timeseries" as const,
+                  units: "℃",
+                  decimals: 1,
+                },
+              ]
+          ).map((vk) => ({
+            ...vk,
+            name: resolveReportedMetricKey(vk.name),
+            ...(effectiveMainAid ? { entityAliasId: effectiveMainAid } : {}),
+          }));
     const targetRow = seedRows[idx] ?? seedRows[0]!;
     const updatedRow: TbDataKey = { ...targetRow, ...patch };
     delete updatedRow.prefix;
@@ -2660,9 +2804,34 @@ export function ElementDataAndActionTabs({
     const imgHref = "src" in previewCardObject ? uiCanvasRenderHref(previewCardObject) : "";
 
     return (
-      <div className="mb-3.5 overflow-hidden rounded-[12px] border border-sky-400/30 bg-[#07101d] shadow-[0_6px_20px_rgba(2,6,23,0.48)]">
-        <div className="flex items-center justify-between border-b border-[#192b44] bg-[#0b1729] px-3.5 py-2">
-          <span className="text-[13px] font-semibold text-white">所见即所得预览</span>
+      <div className="mb-2.5 overflow-hidden rounded-[12px] border border-sky-400/30 bg-[#07101d] shadow-[0_6px_20px_rgba(2,6,23,0.48)]">
+        <div className="flex items-center justify-between gap-2 border-b border-[#192b44] bg-[#0b1729] px-3 py-1.5">
+          <div className="flex items-center gap-2">
+            <span className="text-[13px] font-semibold text-white">预览</span>
+            {isPrimaryBindableTarget(object) && !current?.targetDevice?.entityAliasId ? (
+              <button
+                type="button"
+                data-testid="hmi-ignore-unbound"
+                onClick={() => {
+                  const nextIgnore = !Boolean(current?.styleConfig?.ignoreUnbound);
+                  commitSymbol({
+                    styleConfig: {
+                      ...current?.styleConfig,
+                      ignoreUnbound: nextIgnore || undefined,
+                    },
+                  });
+                }}
+                className={`cursor-pointer rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
+                  current?.styleConfig?.ignoreUnbound
+                    ? "border-amber-400/60 bg-amber-500/20 text-amber-200"
+                    : "border-[#2a4263] bg-[#0d192b] text-[#9bb4d4] hover:border-sky-400/55 hover:text-white"
+                }`}
+                title="标记无需绑定后不再进入 Tab 待绑队列"
+              >
+                {current?.styleConfig?.ignoreUnbound ? "已忽略免绑" : "标记忽略"}
+              </button>
+            ) : null}
+          </div>
           {showStateSwitch ? (
             <div className="flex items-center gap-1 rounded-lg bg-[#07101d] p-0.5 text-[11.5px]">
               {(
@@ -2702,8 +2871,8 @@ export function ElementDataAndActionTabs({
           )}
         </div>
 
-        <div className="space-y-2.5 p-3">
-          <div className="flex items-center gap-3 rounded-[10px] border border-[#203652] bg-[#0c192c]/95 p-2.5">
+        <div className="space-y-2 p-2.5">
+          <div className="flex items-center gap-3 rounded-[10px] border border-[#203652] bg-[#0c192c]/95 p-2">
             {object.kind === "pipe" ? (
               <div className="w-full space-y-1.5">
                 <div className="flex items-center justify-between text-[12.5px] text-[#c5d6ec]">
@@ -2853,7 +3022,7 @@ export function ElementDataAndActionTabs({
                   onClick={handleAddExtraSlot}
                   className="inline-flex min-h-[42px] cursor-pointer items-center gap-1 rounded-[9px] border border-dashed border-sky-400/40 bg-sky-500/10 px-2.5 text-[12.5px] font-semibold text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/20"
                 >
-                  <Plus size={15} className="shrink-0" /> 加指标
+                  <Plus size={18} className="shrink-0" /> 加指标
                 </button>
               ) : null}
             </div>
@@ -2882,8 +3051,11 @@ export function ElementDataAndActionTabs({
     );
     const unboundPeersCount = peerCandidates.filter((p) => !p.alreadyBound).length;
 
-    const handleApplyPainter = () => {
+    const handleApplyPainter = async () => {
       if (activePeerIds.length === 0) return;
+      if (!(await ngxConfirm({ title: "套用绑定配置", message: `确认将当前元素的绑定配置套用到 ${activePeerIds.length} 个同类元素？`, confirmText: "套用" }))) {
+        return;
+      }
       const res = applyBindingFormatPainter({
         sourceObject: object,
         sourceBinding: current,
@@ -3153,7 +3325,7 @@ export function ElementDataAndActionTabs({
           className="flex h-[34px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-dashed border-[#2c4669] bg-[#0a1424]/80 px-3 text-[12px] font-medium text-[#8fb0d8] transition hover:border-sky-400/55 hover:text-sky-200"
         >
           <Plus size={14} className="shrink-0" />
-          添加条件显隐（如故障时显示）
+          添加显隐
         </button>
       );
     }
@@ -3259,7 +3431,7 @@ export function ElementDataAndActionTabs({
             {/* 工艺管线按运行模式 / 阈值动态换色（冬夏冷热自动换色、水温换色、超压闪红） */}
             <div className="mt-3.5 space-y-2.5 border-t border-[#1e3350] pt-3">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="text-[13px] font-semibold text-white">管线工况 / 阈值动态换色</span>
+                <span className="text-[13px] font-semibold text-white">管线换色</span>
                 <div className="flex flex-wrap items-center gap-1">
                   {PIPE_COLOR_PRESETS.map((preset) => {
                     const pipeDk0 = current?.dataKeys?.[0];
@@ -3320,7 +3492,7 @@ export function ElementDataAndActionTabs({
                       options={buildCleanMetricOptions(
                         current.dataKeys[0].name,
                         elementDefaultEntity?.id,
-                        "不按指标换色（恢复原色）",
+                        "不换色",
                       )}
                       searchable
                       searchPlaceholder="搜索工况或温度压力指标..."
@@ -3382,7 +3554,14 @@ export function ElementDataAndActionTabs({
           {current ? (
             <button
               type="button"
-              onClick={() => removeSymbol(object.id)}
+              onClick={() => {
+                void ngxConfirm({
+                  title: "解除指定绑定",
+                  message: `确认解除「${object.name || object.id}」的指定绑定并恢复自动跟随？`,
+                  confirmText: "解除",
+                  danger: true,
+                }).then((ok) => { if (ok) removeSymbol(object.id); });
+              }}
               className="flex h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-rose-500/40 bg-rose-950/35 text-[13px] font-semibold text-rose-200 transition hover:border-rose-400"
             >
               <Unlink size={16} className="shrink-0" /> 恢复自动跟随 / 解除指定
@@ -3439,7 +3618,14 @@ export function ElementDataAndActionTabs({
           {current ? (
             <button
               type="button"
-              onClick={() => removeSymbol(object.id)}
+              onClick={() => {
+                void ngxConfirm({
+                  title: "清空绑定",
+                  message: `确认清空「${object.name || object.id}」的绑定配置？`,
+                  confirmText: "清空",
+                  danger: true,
+                }).then((ok) => { if (ok) removeSymbol(object.id); });
+              }}
               className="flex h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-rose-500/40 bg-rose-950/35 text-[13px] font-semibold text-rose-200 transition hover:border-rose-400"
             >
               <Unlink size={16} className="shrink-0" /> 清空绑定
@@ -3468,7 +3654,13 @@ export function ElementDataAndActionTabs({
               onSelectValue={(val) => {
                 const picked = resolveSelectionToAliasId(val);
                 if (!picked) return;
-                const base = ensureSymbol();
+                const base = ensureSymbol(picked);
+                const prevMainAid = base.targetDevice?.entityAliasId;
+                const syncedDataKeys = (base.dataKeys ?? []).map((dk) =>
+                  !dk.entityAliasId || dk.entityAliasId === prevMainAid
+                    ? { ...dk, entityAliasId: picked.aliasId }
+                    : dk,
+                );
                 upsertSymbol(object.id, {
                   ...base,
                   targetDevice: {
@@ -3476,6 +3668,7 @@ export function ElementDataAndActionTabs({
                     entityAliasId: picked.aliasId,
                     label: picked.label,
                   },
+                  dataKeys: syncedDataKeys,
                   behavior: {
                     runningState: base.behavior?.runningState ?? {
                       action: "GET_TIME_SERIES",
@@ -3497,16 +3690,16 @@ export function ElementDataAndActionTabs({
             />
 
             <div className={NGX_LABEL_CLS}>
-              <span>设备上顺带显示哪个指标？（可选）</span>
+              <span>附加指标</span>
               <NgxSelect
                 value={primaryDk?.name || "__none__"}
                 options={buildCleanMetricOptions(
                   primaryDk?.name || "",
-                  elementDefaultEntity?.id,
-                  "不挂数值（仅显示运行/告警变色）",
+                  activeSlotEntity?.id ?? elementDefaultEntity?.id,
+                  "不显数值",
                 )}
                 searchable
-                searchPlaceholder="搜索中文指标（如：出水温度、频率、功率）..."
+                searchPlaceholder="搜索指标..."
                 onChange={(newKey) => {
                   if (!newKey || newKey === "__none__") {
                     const nextKeys = dataKeys.filter((_, i) => i !== safeActiveIdx);
@@ -3596,7 +3789,7 @@ export function ElementDataAndActionTabs({
                     onClick={() => setFormatExpanded((v) => !v)}
                     className="flex w-full cursor-pointer items-center justify-between rounded-[8px] px-1 py-1.5 text-[12.5px] font-medium text-sky-300 transition hover:text-sky-200"
                   >
-                    <span>格式微调（简称 · 单位 · 小数位）</span>
+                    <span>显示格式</span>
                     <ChevronDown
                       size={16}
                       className={`shrink-0 transition-transform ${formatExpanded ? "rotate-180" : ""}`}
@@ -3615,7 +3808,7 @@ export function ElementDataAndActionTabs({
                           />
                         </label>
                         <div className="flex flex-col gap-1">
-                          <span className="text-[12px] text-[#9fb5d1]">显示单位（支持搜索或自定义）</span>
+                          <span className="text-[12px] text-[#9fb5d1]">单位</span>
                           <NgxSelect
                             value={normalizeUnitCn(primaryDk.units)}
                             options={buildUnitOptionsWithCurrent(primaryDk.units)}
@@ -3674,7 +3867,14 @@ export function ElementDataAndActionTabs({
           {current ? (
             <button
               type="button"
-              onClick={() => removeSymbol(object.id)}
+              onClick={() => {
+                void ngxConfirm({
+                  title: "清空绑定",
+                  message: `确认清空「${object.name || object.id}」的设备绑定？`,
+                  confirmText: "清空",
+                  danger: true,
+                }).then((ok) => { if (ok) removeSymbol(object.id); });
+              }}
               className="flex h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-rose-500/40 bg-rose-950/35 text-[13px] font-semibold text-rose-200 transition hover:border-rose-400"
             >
               <Unlink size={16} className="shrink-0" /> 清空该设备绑定
@@ -3733,7 +3933,7 @@ export function ElementDataAndActionTabs({
     };
 
     return (
-      <div className="space-y-3 pt-1 text-[13.5px]">
+      <div className="space-y-2.5 pt-0.5 text-[13.5px]">
         {renderCompactLocalPreview()}
         {renderNearbyQuickClaimBar()}
 
@@ -3744,13 +3944,13 @@ export function ElementDataAndActionTabs({
         ) : null}
 
         <div className={NGX_CARD_CLS}>
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between">
             <strong className="text-[14.5px] font-semibold text-white">
               {role === "level_anim"
                 ? "液位数据来源"
                 : previewSlots.length > 1
                   ? `绑定第 ${safeActiveIdx + 1} 个数值（${slotItem.dk.label || "槽位"}）`
-                  : "选择要显示的设备与指标"}
+                  : "数据绑定"}
             </strong>
             {!slotItem.isVirtual && dataKeys.length > 1 ? (
               <button
@@ -3769,7 +3969,7 @@ export function ElementDataAndActionTabs({
 
           <TargetSourceField
             {...sharedEntityScopeProps}
-            label="1. 选择关联设备"
+            label="关联设备"
             mode={targetSourceMode}
             onModeChange={setTargetSourceMode}
             entityValue={activeSlotEntityTargetValue}
@@ -3788,9 +3988,9 @@ export function ElementDataAndActionTabs({
             }}
           />
 
-          {/* 映射 guard-server 后台变量点表：顶部提供「猜你想绑」推荐胶囊，下拉项透出实时活数据 */}
+          {/* 映射实时变量点表 */}
           <div className={NGX_LABEL_CLS}>
-            <span>{role === "level_anim" ? "2. 显示实时数据（液位%）" : "2. 显示实时数据"}</span>
+            <span>{role === "level_anim" ? "液位指标" : "实时测点"}</span>
             {quickPickPills.length > 0 ? (
               <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
                 {quickPickPills.map((pill) => {
@@ -3819,13 +4019,13 @@ export function ElementDataAndActionTabs({
               value={slotItem.dk.name}
               options={buildCleanMetricOptions(slotItem.dk.name, activeSlotEntity?.id)}
               searchable
-              searchPlaceholder="搜索中文指标（如：回水温度、有功功率）..."
+              searchPlaceholder="搜索指标..."
               onChange={applyMetricKey}
             />
           </div>
 
           {/* 3. 低频高级效果按需折叠成单行轻胶囊，首屏一屏到底零压迫感 */}
-          <div className="mt-2.5 border-t border-[#1e3350] pt-2.5">
+          <div className="mt-2 border-t border-[#1e3350] pt-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -3880,12 +4080,17 @@ export function ElementDataAndActionTabs({
                 type="button"
                 onClick={() => setFormatExpanded((v) => !v)}
                 className={`inline-flex h-[27px] cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition ${
-                  formatExpanded
-                    ? "border-sky-400/45 bg-sky-500/12 text-sky-200"
-                    : "border-[#273e5c] bg-[#0a1424] text-[#9bb4d4] hover:border-sky-400/50 hover:text-white"
+                  !slotItem.isVirtual &&
+                  Boolean(slotItem.dk.units || slotItem.dk.decimals !== undefined || slotItem.dk.label)
+                    ? "border-sky-400/60 bg-sky-500/20 text-sky-100"
+                    : formatExpanded
+                      ? "border-sky-400/45 bg-sky-500/12 text-sky-200"
+                      : "border-[#273e5c] bg-[#0a1424] text-[#9bb4d4] hover:border-sky-400/50 hover:text-white"
                 }`}
               >
-                + 单位/小数
+                {!slotItem.isVirtual && Boolean(slotItem.dk.units || slotItem.dk.decimals !== undefined)
+                  ? `● 单位/小数(${slotItem.dk.units || "无"}·${slotItem.dk.decimals ?? 1}位)`
+                  : "+ 单位/小数"}
               </button>
             </div>
 
@@ -3935,7 +4140,7 @@ export function ElementDataAndActionTabs({
                 </div>
 
                 <label className="flex flex-col gap-1">
-                  <span className="text-[12px] text-[#9fb5d1]">自定义单位（任意输入，如 Nm³/h、mg/L、元/度）</span>
+                  <span className="text-[12px] text-[#9fb5d1]">自定义单位</span>
                   <input
                     type="text"
                     value={slotItem.dk.units ?? ""}
@@ -3946,7 +4151,7 @@ export function ElementDataAndActionTabs({
                 </label>
 
                 <div>
-                  <div className="mb-1.5 text-[12px] text-[#9fb5d1]">保留小数位</div>
+                  <div className="mb-1.5 text-[12px] text-[#9fb5d1]">小数位</div>
                   <div className="grid grid-cols-4 gap-1.5">
                     {DECIMALS_PILLS.map((dp) => (
                       <button
@@ -4001,7 +4206,14 @@ export function ElementDataAndActionTabs({
         {current ? (
           <button
             type="button"
-            onClick={() => removeSymbol(object.id)}
+            onClick={() => {
+              void ngxConfirm({
+                title: "清空绑定",
+                message: `确认清空「${object.name || object.id}」的绑定配置？`,
+                confirmText: "清空",
+                danger: true,
+              }).then((ok) => { if (ok) removeSymbol(object.id); });
+            }}
             className="flex h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-rose-500/40 bg-rose-950/35 text-[13px] font-semibold text-rose-200 transition hover:border-rose-400"
           >
             <Unlink size={16} className="shrink-0" /> 清空该元素绑定
@@ -4117,7 +4329,7 @@ export function ElementDataAndActionTabs({
             <div className="mb-3 flex items-center justify-between gap-2 rounded-[9px] border border-[#223957] bg-[#091322] px-3 py-2 text-[12px]">
               <span className="truncate text-[#a7c0de]">
                 受控设备：<strong className="font-semibold text-sky-200">{boundActionDeviceLabel}</strong>
-                <span className="ml-1.5 text-[11px] text-emerald-300/90">（自动复用）</span>
+                <span className="ml-1.5 text-[11px] text-emerald-300/90">复用</span>
               </span>
               <button
                 type="button"

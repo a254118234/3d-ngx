@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-<path d="M12 3.8v16.4"/>
-      <path d="M3.8 12h16.4"/>
-      <circle cx="12" cy="12" r="3.6"  fill="currentColor" fill-opacity=".08"/>
-      <path d="M18.3 10.3 20.2 12 18.3 13.7"/>
-      <path d="M10.3 18.3 12 20.2 13.7 18.3"/>
-      <circle cx="3.8" cy="12" r="0.55" fill="currentColor" stroke="none"/><circle cx="12" cy="3.8" r="0.55" fill="currentColor" stroke="none"/>
-</svg>

@@ -56,13 +56,17 @@ export function probeNaturalSize(src: string): Promise<SizeBox | null> {
       resolve(null);
       return;
     }
+    const resolvedUrl = resolveSgueRuntimeAssetUrl(src);
     const probe = new Image();
+    if (/^https?:\/\//i.test(resolvedUrl)) {
+      probe.crossOrigin = "anonymous";
+    }
     probe.onload = () => {
       const width = probe.naturalWidth;
       const height = probe.naturalHeight;
       resolve(width > 0 && height > 0 ? { width, height } : null);
     };
     probe.onerror = () => resolve(null);
-    probe.src = resolveSgueRuntimeAssetUrl(src);
+    probe.src = resolvedUrl;
   });
 }

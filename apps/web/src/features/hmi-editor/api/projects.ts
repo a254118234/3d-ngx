@@ -28,6 +28,7 @@ import {
   parseTbHmiBindingDocument,
   type TbHmiBindingDocument,
 } from "@idt/data-adapter";
+import { platformAuthedFetch } from "@/auth/platform-token-refresh";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 
 /** 工程资产类型。与 guard-server 里其它自研资产用同一种命名风格。 */
@@ -71,8 +72,10 @@ export interface HmiProjectSummary {
 interface TbAsset {
   id: { id: string };
   name: string;
+  type?: string;
   label?: string | null;
   createdTime?: number;
+  customerId?: { entityType?: string; id?: string } | null;
   additionalInfo?: {
     canvas?: { width: number; height: number };
     description?: string;
@@ -84,6 +87,20 @@ interface TbAsset {
     groupName?: string;
     viewType?: string;
   } | null;
+}
+
+const TB_NULL_UUID_PREFIX = "13814000-";
+
+function extractValidCustomerUuid(raw?: string | null): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.startsWith(TB_NULL_UUID_PREFIX)) return null;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(trimmed) ? trimmed : null;
+}
+
+function cleanAssetDisplayTitle(asset: Pick<TbAsset, "name" | "label">): string {
+  const raw = (asset.label || asset.name || "").trim();
+  return raw.replace(/__[a-z0-9]{5,}$/i, "") || "二维工艺组态";
 }
 
 interface TbAssetPage {
@@ -114,11 +131,12 @@ function headers(auth: AuthHeadersConfig, json = false): Record<string, string> 
 }
 
 async function call<T>(url: string, init: RequestInit, auth: AuthHeadersConfig): Promise<T> {
-  const res = await fetch(url, {
-    ...init,
-    headers: { ...headers(auth, init.body !== undefined), ...(init.headers as Record<string, string>) },
-    cache: "no-store",
-  });
+  const res = await platformAuthedFetch(
+    url,
+    { ...init, cache: "no-store" },
+    auth,
+    (effAuth) => headers(effAuth, init.body !== undefined),
+  );
   const text = await res.text();
   if (!res.ok) {
     /* 不把平台原始报错直接抛给用户，但保留状态码便于定位。 */
@@ -185,26 +203,34 @@ export async function listHmiProjects(auth: AuthHeadersConfig): Promise<HmiProje
     });
   }
   try {
-  /* 平台分页最大 1000；工艺图数量远小于此，但仍按 hasNext 循环以防万一。 */
+  const custEndpointUuid =
+    auth.role === "CUSTOMER_USER" ? extractValidCustomerUuid(auth.customerId) : null;
+  /* 平台分页最大 1000；服务端直传 type=hmi_project 精准过滤，同时保留客户端 type 兜底校验。 */
   for (let page = 0; page < 10; page += 1) {
+    const listUrl = custEndpointUuid
+      ? `/api/customer/${encodeURIComponent(custEndpointUuid)}/assets?pageSize=100&page=${page}&type=${HMI_PROJECT_ASSET_TYPE}`
+      : `/api/tenant/assets?pageSize=100&page=${page}&type=${HMI_PROJECT_ASSET_TYPE}`;
     const res = await call<TbAssetPage>(
-      `/api/tenant/assets?pageSize=100&page=${page}`,
+      listUrl,
       { method: "GET" },
       auth,
     );
     for (const asset of res.data) {
-      /* ★ 平台没有按 type 过滤的参数，只能客户端筛 —— 但不能因此假定
-         「拿到的都是工艺图」，否则会把别的资产画进列表。 */
-      if ((asset as unknown as { type?: string }).type !== HMI_PROJECT_ASSET_TYPE) continue;
+      if ((asset.type ?? (asset as unknown as { type?: string }).type) !== HMI_PROJECT_ASSET_TYPE) continue;
       if (seen.has(asset.id.id)) continue;
       seen.add(asset.id.id);
+      const resolvedCustId =
+        asset.additionalInfo?.customerId ||
+        extractValidCustomerUuid(asset.customerId?.id) ||
+        null;
       out.push({
         id: asset.id.id,
-        name: asset.label || asset.name,
+        name: cleanAssetDisplayTitle(asset),
         technicalName: asset.name,
         updatedTs: asset.additionalInfo?.updatedTs ?? asset.createdTime ?? null,
         canvas: asset.additionalInfo?.canvas ?? null,
         description: asset.additionalInfo?.description ?? null,
+        customerId: resolvedCustId,
         binding: asset.additionalInfo?.siteId
           ? {
               siteId: asset.additionalInfo.siteId,
@@ -275,6 +301,101 @@ export async function loadHmiProject(auth: AuthHeadersConfig, assetId: string): 
   return { version: "1.0.0", canvas: { width: 1920, height: 1080, presetId: "1920x1080" }, devices: [], pipes: [], effects: [], texts: [], groups: [], layerOrder: [] };
 }
 
+export interface LoadedHmiProjectMeta {
+  title: string | null;
+  customerId: string | null;
+  binding: NonNullable<HmiProjectSummary["binding"]> | null;
+}
+
+/**
+ * 读取图纸的平台资产元信息（标题、所属客户 ID 与场站/分组范围），确保换电脑/清缓存打开云端资产不丢标题与归属。
+ */
+export async function loadHmiProjectMeta(
+  auth: AuthHeadersConfig,
+  assetId: string,
+): Promise<LoadedHmiProjectMeta> {
+  if (!UUID_RE.test(assetId)) {
+    const canonicalBaseline: LoadedHmiProjectMeta | null =
+      assetId === TIANJIAO_BASELINE_2D_ID
+        ? {
+            title: "天骄科技园 · 风冷热泵冷热机柜组（二维组态）",
+            customerId: "fd8adcb0-ef34-11f1-ab10-4ba0b32640cd",
+            binding: {
+              siteId: "ea4dfa00-ef35-11f1-ab10-4ba0b32640cd",
+              siteName: "天骄科技园",
+              groupId: "f0cedcf0-ef35-11f1-ab10-4ba0b32640cd",
+              groupName: "风冷热泵冷热机柜组",
+              viewType: "space",
+            },
+          }
+        : assetId === SX5H_BASEMENT_2D_ID
+          ? {
+              title: "山西省第五人民医院 · 10号楼地下冷热源机房（二维组态）",
+              customerId: "customer-002",
+              binding: {
+                siteId: "f25be590-ef35-11f1-ab10-4ba0b32640cd",
+                siteName: "山西省第五人民医院",
+                groupId: "f272f000-ef35-11f1-ab10-4ba0b32640cd",
+                groupName: "10号楼地下冷热源机房",
+                viewType: "space",
+              },
+            }
+          : null;
+
+    const store = readLocalHmiStore();
+    const rec = store[assetId];
+    if (rec) {
+      // 自愈旧版 localStorage 中残留的 asset-park-001 / asset-hvac-001 占位符，彻底清零 /api/relations HTTP 400
+      if (
+        canonicalBaseline?.binding &&
+        (!rec.binding?.siteId ||
+          !UUID_RE.test(rec.binding.siteId) ||
+          (rec.binding.groupId && !UUID_RE.test(rec.binding.groupId)))
+      ) {
+        rec.binding = { ...canonicalBaseline.binding };
+        if (!rec.customerId || !UUID_RE.test(rec.customerId)) {
+          rec.customerId = canonicalBaseline.customerId ?? rec.customerId;
+        }
+        writeLocalHmiStore(store);
+      }
+      return {
+        title: rec.name || canonicalBaseline?.title || null,
+        customerId: rec.customerId ?? canonicalBaseline?.customerId ?? null,
+        binding: rec.binding ?? canonicalBaseline?.binding ?? null,
+      };
+    }
+    if (canonicalBaseline) return canonicalBaseline;
+    return { title: null, customerId: null, binding: null };
+  }
+  try {
+    const asset = await call<TbAsset>(`/api/asset/${assetId}`, { method: "GET" }, auth);
+    const ai = asset.additionalInfo;
+    const binding = ai?.siteId
+      ? {
+          siteId: ai.siteId,
+          siteName: ai.siteName ?? "",
+          groupId: ai.groupId ?? "",
+          groupName: ai.groupName ?? "",
+          viewType: ai.groupId ? (ai.viewType ?? "space") : (ai.viewType ?? "item"),
+        }
+      : null;
+    const customerId =
+      ai?.customerId || extractValidCustomerUuid(asset.customerId?.id) || null;
+    return {
+      title: cleanAssetDisplayTitle(asset),
+      customerId,
+      binding,
+    };
+  } catch {
+    const rec = readLocalHmiStore()[assetId];
+    return {
+      title: rec?.name ?? null,
+      customerId: rec?.customerId ?? null,
+      binding: rec?.binding ?? null,
+    };
+  }
+}
+
 /**
  * 只读一张图的绑定（不拉工程本体）。
  */
@@ -282,43 +403,8 @@ export async function loadHmiProjectBinding(
   auth: AuthHeadersConfig,
   assetId: string,
 ): Promise<NonNullable<HmiProjectSummary["binding"]> | null> {
-  if (!UUID_RE.test(assetId)) {
-    const hit = readLocalHmiStore()[assetId]?.binding ?? null;
-    if (hit) return hit;
-    if (assetId === TIANJIAO_BASELINE_2D_ID) {
-      return {
-        siteId: "asset-park-001",
-        siteName: "天骄科技园",
-        groupId: "asset-hvac-001",
-        groupName: "风冷热泵冷热机柜组",
-        viewType: "space",
-      };
-    }
-    if (assetId === SX5H_BASEMENT_2D_ID) {
-      return {
-        siteId: "f25be590-ef35-11f1-ab10-4ba0b32640cd",
-        siteName: "山西省第五人民医院",
-        groupId: "f272f000-ef35-11f1-ab10-4ba0b32640cd",
-        groupName: "10号楼地下冷热源机房",
-        viewType: "space",
-      };
-    }
-    return null;
-  }
-  try {
-    const asset = await call<TbAsset>(`/api/asset/${assetId}`, { method: "GET" }, auth);
-    const ai = asset.additionalInfo;
-    if (!ai?.siteId) return null;
-    return {
-      siteId: ai.siteId,
-      siteName: ai.siteName ?? "",
-      groupId: ai.groupId ?? "",
-      groupName: ai.groupName ?? "",
-      viewType: ai.groupId ? (ai.viewType ?? "space") : (ai.viewType ?? "item"),
-    };
-  } catch {
-    return readLocalHmiStore()[assetId]?.binding ?? null;
-  }
+  const meta = await loadHmiProjectMeta(auth, assetId);
+  return meta.binding;
 }
 
 /** 读取图纸关联的 ThingsBoard 标准 EntityAlias + ScadaSymbolBinding 配置文档。 */
@@ -391,6 +477,10 @@ export interface SaveHmiProjectResult {
   id: string;
   /** true = 新建，false = 覆盖已有。 */
   created: boolean;
+  /** true = 远端平台保存失败（如 401/500/断网），仅写入本机浏览器缓存，调用方不得清除 dirty 态。 */
+  savedLocallyOnly?: boolean;
+  /** 远端同步失败原因（仅 savedLocallyOnly=true 时返回）。 */
+  syncError?: string;
 }
 
 /**
@@ -435,16 +525,23 @@ export async function saveHmiProject(
   };
 
   const originalLocalId = assetId && !UUID_RE.test(assetId) ? assetId : "";
+  const validCustomerUuid =
+    extractValidCustomerUuid(input.customerId) ??
+    extractValidCustomerUuid(auth.customerId);
   try {
   if (!assetId || originalLocalId) {
+    const uniqueTechName = `${input.name}__${Date.now().toString(36)}`;
     const asset = await call<TbAsset>(
       "/api/asset",
       {
         method: "POST",
         body: JSON.stringify({
-          name: input.name,
+          name: uniqueTechName,
           label: input.name,
           type: HMI_PROJECT_ASSET_TYPE,
+          ...(validCustomerUuid
+            ? { customerId: { entityType: "CUSTOMER", id: validCustomerUuid } }
+            : {}),
         }),
       },
       auth,
@@ -467,14 +564,11 @@ export async function saveHmiProject(
   );
 
   /*
-   * ② 元信息（画布尺寸 / 说明 / 更新时间）。
+   * ② 元信息（画布尺寸 / 说明 / 更新时间）与客户归属（确保客户账号运行态有权限读取该 2D 大屏）。
    *
    * ⚠ 平台的 `POST /api/asset` 是**全量覆盖**，不是 patch：
    * 只带 id+name+additionalInfo 会把 tenantId / assetProfileId / version
    * 一起清掉（实测会让资产从列表里消失）。所以必须先 GET 完整对象再合并。
-   *
-   * 这一步失败**不判为保存失败** —— 工程本体已经落库，用户重开就能看到内容；
-   * 只是列表里少了更新时间而已。
    */
   try {
     const current = await call<TbAsset>(`/api/asset/${assetId}`, { method: "GET" }, auth);
@@ -485,6 +579,9 @@ export async function saveHmiProject(
         body: JSON.stringify({
           ...current,
           label: input.name,
+          ...(validCustomerUuid
+            ? { customerId: { entityType: "CUSTOMER", id: validCustomerUuid } }
+            : {}),
           additionalInfo: {
             ...(current.additionalInfo ?? {}),
             ...(input.customerId ? { customerId: input.customerId } : {}),
@@ -515,11 +612,16 @@ export async function saveHmiProject(
   }
   saveLocalCopy(assetId);
   return { id: assetId, created };
-  } catch {
+  } catch (err) {
     const fallbackId = assetId || `hmi-${Date.now().toString(36)}`;
     const wasNew = !localMap[fallbackId];
     saveLocalCopy(fallbackId);
-    return { id: fallbackId, created: wasNew };
+    return {
+      id: fallbackId,
+      created: wasNew,
+      savedLocallyOnly: true,
+      syncError: err instanceof Error ? err.message : String(err),
+    };
   }
 }
 

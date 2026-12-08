@@ -1019,7 +1019,7 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
     const role = classifyHmiObjectRole(object);
     const liveEval = evaluateElementLiveRender(sym, entityAliases, liveValues);
     const underlyingDevId =
-      !sym && object.kind === "animation" && role === "flow_anim"
+      !sym?.targetDevice && !(sym?.dataKeys?.length) && object.kind === "animation" && role === "flow_anim"
         ? findUnderlyingDeviceIdForAnimation(object, editing.objects)
         : null;
     const underlyingMode = underlyingDevId !== null ? deviceVisualModeByCanvasId.get(underlyingDevId) : undefined;
@@ -1027,11 +1027,16 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
       object.kind === "animation" &&
       ["cloverFan", "fan", "coolingFan", "ahuWheel", "compressorRotor", "stirrer"].includes(object.type);
     const inheritedFault = underlyingMode === "fault";
+    const inheritedWarning = !inheritedFault && underlyingMode === "warning";
+    const inheritedRunning = underlyingMode === "running";
     const inheritedIdle =
       !inheritedFault && underlyingDevId !== null && deviceRunningByCanvasId.get(underlyingDevId) === false;
     const explicitHideIdle = Boolean(sym?.styleConfig?.hideWhenIdle && liveEval?.isRunning === false);
     const pausedByIdle = explicitHideIdle || inheritedIdle;
     const keepStaticRotorOnStop = isRotorOrFan && inheritedIdle && !explicitHideIdle;
+    const bakedFaultOrStopColor =
+      object.kind === "animation" &&
+      ["#ef4444", "#dc2626", "#ff6b6b", "#64748b", "#94a3b8"].includes((object.color || "").toLowerCase());
     const liveLevelNum =
       object.kind === "animation" && sym?.dataKeys?.length
         ? readPrimarySlotNumericValue(sym, entityAliases, liveValues)
@@ -1042,6 +1047,7 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
             ...object,
             ...(inheritedFault && isRotorOrFan
               ? {
+                  playing: true,
                   color: "#ef4444",
                   speed: 0.24,
                   effectDirection: object.effectDirection === "down" ? "up" : "down",
@@ -1051,7 +1057,19 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
                     playing: false,
                     ...(keepStaticRotorOnStop ? { color: "#64748b" } : {}),
                   }
-                : {}),
+                : inheritedWarning && isRotorOrFan
+                  ? {
+                      playing: true,
+                      color: "#f59e0b",
+                      speed: Math.max(object.speed ?? 0.45, 0.42),
+                    }
+                  : inheritedRunning && isRotorOrFan
+                    ? {
+                        playing: true,
+                        ...(bakedFaultOrStopColor ? { color: "#2dd4bf" } : {}),
+                        speed: Math.max(object.speed ?? 0.55, 0.52),
+                      }
+                    : {}),
             ...(liveLevelNum !== undefined
               ? { liquidLevel: Math.max(0, Math.min(100, liveLevelNum)) }
               : {}),
@@ -1552,10 +1570,14 @@ export function CanvasScene({ runtimeOnly = false, designEnabled = true }: Canva
       place(fitted.width, fitted.height, sized);
       return;
     }
+    const resolvedProbeSrc = resolveSgueRuntimeAssetUrl(asset.src);
     const probe = new Image();
+    if (/^https?:\/\//i.test(resolvedProbeSrc)) {
+      probe.crossOrigin = "anonymous";
+    }
     probe.onload = () => place(probe.naturalWidth || 160, probe.naturalHeight || 120);
     probe.onerror = () => place(160, 120);
-    probe.src = resolveSgueRuntimeAssetUrl(asset.src);
+    probe.src = resolvedProbeSrc;
   };
 
   const renderObject = (object: SgueObject, selected: boolean): ReactElement | null => {
