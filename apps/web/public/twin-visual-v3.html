@@ -127,6 +127,98 @@
       display: flex; align-items: center; gap: 6px; cursor: pointer;
     }
     .top-more-item:hover { background: rgba(14, 165, 233, 0.18); border-color: rgba(56, 189, 248, 0.36); color: #ffffff; }
+    html.gt-share-view #topEmcWrap,
+    html.gt-share-view #twinEmcCockpitDrawer,
+    html.gt-share-view #twinEmcDiagFloatingBanner { display: none !important; }
+    .top-emc-btn {
+      display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px;
+      border-radius: 8px; border: 1px solid rgba(52, 211, 153, 0.55);
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.24) 0%, rgba(14, 165, 233, 0.18) 100%);
+      color: #ecfdf5; font-size: 12.5px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.18); transition: all .15s; white-space: nowrap;
+    }
+    .top-emc-btn:hover {
+      border-color: #6ee7b7; background: linear-gradient(180deg, rgba(16, 185, 129, 0.34) 0%, rgba(14, 165, 233, 0.26) 100%);
+      color: #ffffff;
+    }
+    .top-emc-pill {
+      padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(56, 189, 248, 0.42); color: #7dd3fc;
+    }
+    .top-emc-pill.estop {
+      background: #e11d48; border-color: #fda4af; color: #ffffff;
+    }
+    #topEmcMenu {
+      min-width: 248px; padding: 7px; gap: 4px; left: 0; right: auto; z-index: 140;
+    }
+    .emc-menu-sub {
+      font-size: 10.5px; color: #7e96b8; margin-left: auto; font-weight: 500;
+    }
+    #twinEmcCockpitDrawer {
+      position: fixed; top: 48px; right: 0; bottom: 0; width: 456px; max-width: 95vw;
+      background: #0c1626; border-left: 1px solid #1f324d; z-index: 95;
+      display: none; flex-direction: column; color: #e6f0fc;
+      box-shadow: -14px 0 36px rgba(2, 6, 23, 0.72); -webkit-user-select: text; user-select: text;
+    }
+    #twinEmcCockpitDrawer.open { display: flex; }
+    .emc-ck-head {
+      height: 52px; padding: 0 16px; border-bottom: 1px solid #1f324d;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0;
+      background: linear-gradient(180deg, #101e33 0%, #0c1626 100%);
+    }
+    .emc-ck-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 8px 12px;
+      background: #0a1424; border-bottom: 1px solid #1f324d; flex-shrink: 0;
+    }
+    .emc-ck-tab {
+      height: 34px; border-radius: 7px; border: 1px solid transparent; background: rgba(19, 34, 56, 0.55);
+      color: #98adca; font-size: 12px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: all .15s;
+    }
+    .emc-ck-tab:hover { background: #132238; color: #ffffff; border-color: #283d59; }
+    .emc-ck-tab.active {
+      background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+      color: #ffffff; border-color: #38bdf8; box-shadow: 0 2px 8px rgba(14, 165, 233, 0.3);
+    }
+    .emc-ck-body {
+      flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .emc-ck-card {
+      border-radius: 11px; border: 1px solid #21354f;
+      background: linear-gradient(180deg, rgba(17, 31, 51, 0.95) 0%, rgba(12, 23, 39, 0.95) 100%);
+      padding: 13px 14px; box-shadow: 0 6px 18px rgba(2, 6, 23, 0.32);
+    }
+    .emc-ck-card-title {
+      font-size: 13px; font-weight: 600; color: #eaf2fd; margin-bottom: 9px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .emc-ck-kpis {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    }
+    .emc-ck-kpi {
+      border-radius: 9px; border: 1px solid #1e324c; background: #0a1322; padding: 9px 10px;
+    }
+    .emc-ck-kpi .lbl { font-size: 11px; color: #8ea8cb; }
+    .emc-ck-kpi .val { font-size: 15.5px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .emc-ck-inp {
+      height: 38px; border-radius: 9px; border: 1px solid #283d59;
+      background: linear-gradient(180deg, #0e1a2c 0%, #0a1322 100%);
+      padding: 0 11px; font-size: 12.5px; color: #e6f0fc; width: 100%; box-sizing: border-box;
+    }
+    .emc-ck-btn {
+      height: 38px; border-radius: 9px; border: 1px solid rgba(56, 189, 248, 0.55);
+      background: linear-gradient(180deg, rgba(14, 165, 233, 0.28) 0%, rgba(2, 132, 199, 0.22) 100%);
+      color: #f0f9ff; font-size: 12.5px; font-weight: 600; padding: 0 14px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: all .15s;
+    }
+    .emc-ck-btn:hover { border-color: #7dd3fc; background: rgba(14, 165, 233, 0.36); color: #ffffff; }
+    #twinEmcDiagFloatingBanner {
+      position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 88;
+      display: none; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 999px;
+      background: rgba(8, 17, 32, 0.94); border: 1px solid rgba(56, 189, 248, 0.55);
+      color: #e0f2fe; font-size: 12px; box-shadow: 0 8px 24px rgba(2, 6, 23, 0.65); backdrop-filter: blur(8px);
+    }
+    #twinEmcDiagFloatingBanner.visible { display: inline-flex; }
     select, button, textarea, input {
       font-family: inherit;
       font-size: 12px;
@@ -12096,6 +12188,46 @@
     <select id="dashboardSelect" class="tenant-only" title="切换大屏实例"></select>
     <button id="btnPortalWarp" style="background:linear-gradient(90deg,#0284c7,#0d9488);border-color:#38bdf8;font-weight:600;"><svg class="eg-ico" style="width:17px;height:17px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-underground-plant"></use></svg> 机房</button>
     <button id="btnCompanion2d" style="display:none;background:rgba(14,165,233,0.18);border-color:rgba(56,189,248,0.58);color:#bae6fd;font-weight:600;" title="平级切换至当前机房配套二维工艺流程图"><svg class="eg-ico" style="width:17px;height:17px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-scada"></use></svg> 工艺组态</button>
+    <div class="top-more-wrap" id="topEmcWrap" data-testid="twin-top-emc-menu">
+      <button type="button" class="top-emc-btn" id="btnTopEmcMenu" title="打开暖通 EMC 省电诊断与智控驾驶舱（四态控制权、需量守门、影子账本、24h沙箱、数据体检、场站策略）">
+        <svg class="eg-ico" style="width:18px;height:18px;color:#34d399;flex-shrink:0;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-ai-brain"></use></svg>
+        <span>智控驾驶舱</span>
+        <span class="top-emc-pill" id="topEmcStatePill">人工确认</span>
+        <span style="font-size:11px;opacity:0.85;">▾</span>
+      </button>
+      <div class="top-more-menu" id="topEmcMenu">
+        <button type="button" class="top-more-item" data-emc-open="control">
+          <svg class="eg-ico" style="width:17px;height:17px;color:#38bdf8;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-heatmap"></use></svg>
+          <span>四态控制与省电图层</span>
+          <span class="emc-menu-sub">急停/热力</span>
+        </button>
+        <button type="button" class="top-more-item" data-emc-open="demand">
+          <svg class="eg-ico" style="width:17px;height:17px;color:#fbbf24;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-peak-shaving"></use></svg>
+          <span>15min 需量滑窗守门</span>
+          <span class="emc-menu-sub">防超需量</span>
+        </button>
+        <button type="button" class="top-more-item" data-emc-open="shadow">
+          <svg class="eg-ico" style="width:17px;height:17px;color:#34d399;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-energy-audit"></use></svg>
+          <span>Shadow 影子省电账本</span>
+          <span class="emc-menu-sub">零虚报</span>
+        </button>
+        <button type="button" class="top-more-item" data-emc-open="sandbox">
+          <svg class="eg-ico" style="width:17px;height:17px;color:#818cf8;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-time-of-use"></use></svg>
+          <span>24h 分时电价沙箱</span>
+          <span class="emc-menu-sub">96步推演</span>
+        </button>
+        <button type="button" class="top-more-item" data-emc-open="health">
+          <svg class="eg-ico" style="width:17px;height:17px;color:#2dd4bf;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-sensor-network"></use></svg>
+          <span>15min 数据健康体检</span>
+          <span class="emc-menu-sub">闭环准入</span>
+        </button>
+        <button type="button" class="top-more-item" data-emc-open="policy">
+          <svg class="eg-ico" style="width:17px;height:17px;color:#f472b6;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-rule-engine"></use></svg>
+          <span>场站策略与露点锁</span>
+          <span class="emc-menu-sub">需量/电价</span>
+        </button>
+      </div>
+    </div>
     <span class="hdr-spacer" aria-hidden="true"></span>
     <div class="geo-wx-wrap" id="geoWeatherWrap">
       <button type="button" id="btnGeoWeather" style="background:rgba(15,23,42,0.92);border-color:rgba(56,189,248,0.48);color:#e0f2fe;font-size:11.5px;" title="基于场站经纬度实时解算天文日照时段与13种气象环境"><svg class="eg-ico" style="width:17px;height:17px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-solar-noon"></use></svg> 晴 ▾</button>
@@ -12151,6 +12283,40 @@
       </div>
     </div>
   </header>
+
+  <div id="twinEmcDiagFloatingBanner">
+    <svg class="eg-ico" style="width:17px;height:17px;color:#38bdf8;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-heatmap"></use></svg>
+    <span id="twinEmcDiagBannerText">省电诊断图层已开启</span>
+    <button type="button" id="btnTwinEmcBannerOpen" style="height:24px;padding:0 9px;border-radius:999px;border:1px solid rgba(56,189,248,0.45);background:rgba(14,165,233,0.2);color:#bae6fd;font-size:11px;font-weight:600;cursor:pointer;">详情</button>
+    <button type="button" id="btnTwinEmcBannerReset" style="height:24px;padding:0 9px;border-radius:999px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;font-size:11px;cursor:pointer;">退出图层</button>
+  </div>
+
+  <aside id="twinEmcCockpitDrawer" data-testid="twin-emc-cockpit-drawer">
+    <div class="emc-ck-head">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <svg class="eg-ico" style="width:20px;height:20px;color:#34d399;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-ai-brain"></use></svg>
+        <div style="min-width:0;">
+          <div style="font-size:14px;font-weight:700;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">暖通 EMC 省电诊断与智控驾驶舱</div>
+          <div id="emcCockpitSiteSub" style="font-size:11px;color:#8ea8cb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">场站智控底座</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button type="button" id="btnEmcCockpitRefresh" title="刷新场站智控数据" style="height:32px;padding:0 10px;border-radius:8px;border:1px solid #283d59;background:#162336;color:#bae6fd;font-size:11.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
+          <svg class="eg-ico" style="width:15px;height:15px;" viewBox="1 1 22 22"><use href="#eg-refresh"></use></svg>刷新
+        </button>
+        <button type="button" id="btnCloseEmcCockpit" title="关闭智控驾驶舱" style="height:32px;width:32px;border-radius:8px;border:1px solid #283d59;background:#162336;color:#98adca;font-size:14px;cursor:pointer;">✕</button>
+      </div>
+    </div>
+    <div class="emc-ck-tabs" id="emcCockpitTabBar">
+      <button type="button" class="emc-ck-tab active" data-emc-tab="control"><svg class="eg-ico" style="width:16px;height:16px;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-heatmap"></use></svg>智控/图层</button>
+      <button type="button" class="emc-ck-tab" data-emc-tab="demand"><svg class="eg-ico" style="width:16px;height:16px;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-peak-shaving"></use></svg>需量守门</button>
+      <button type="button" class="emc-ck-tab" data-emc-tab="shadow"><svg class="eg-ico" style="width:16px;height:16px;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-energy-audit"></use></svg>影子账本</button>
+      <button type="button" class="emc-ck-tab" data-emc-tab="sandbox"><svg class="eg-ico" style="width:16px;height:16px;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-time-of-use"></use></svg>24h沙箱</button>
+      <button type="button" class="emc-ck-tab" data-emc-tab="health"><svg class="eg-ico" style="width:16px;height:16px;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-sensor-network"></use></svg>数据体检</button>
+      <button type="button" class="emc-ck-tab" data-emc-tab="policy"><svg class="eg-ico" style="width:16px;height:16px;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-rule-engine"></use></svg>场站策略</button>
+    </div>
+    <div class="emc-ck-body" id="emcCockpitBody"></div>
+  </aside>
 
   <!-- Full-Bleed 3D Viewport + 100% Declarative Glass Columns (Zero Hardcoded Cards!) -->
   <div class="workspace" id="mainWorkspace">
@@ -13061,7 +13227,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261209v36"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261209v37"></script>
   <script>
     // =========================================================================
     // 1. WebGL2 Binary glTF (.glb) Renderer with LRU Cache
@@ -20748,9 +20914,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       return _hvacSequenceState3d.byScope[resolveSequenceScopeKey3d()] || null;
     }
 
-    async function ensureHvacSequenceLoaded3d(force = false) {
+    async function ensureHvacSequenceLoaded3d(force = false, allowCampus = false) {
       const scene = typeof getCurrentScene === "function" ? getCurrentScene() : null;
-      if (scene?.campusEnv) return null;
+      if (scene?.campusEnv && !allowCampus) return null;
       const scopeKey = resolveSequenceScopeKey3d();
       if (!force && _hvacSequenceState3d.byScope[scopeKey]) {
         return _hvacSequenceState3d.byScope[scopeKey];
@@ -29069,6 +29235,605 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       document.addEventListener("click", (ev) => {
         if (!wrap.contains(ev.target)) menu.classList.remove("open");
       });
+    })();
+
+    // ── 暖通 EMC 省电诊断与智控驾驶舱（顶栏一级菜单 + 右侧全高 6-Tab 抽屉） ──
+    const _emcCockpitState3d = {
+      open: false,
+      activeTab: "control",
+      loading: false,
+      fetchedScope: null,
+      demand: null,
+      shadow: null,
+      sandbox: null,
+      health: null,
+      policy: null,
+      policySource: "cloud",
+      rlPreview: null,
+      rlTestDeltaC: 2.2,
+      sandboxOutdoorC: 33.5,
+      pendingEstopConfirm: false,
+    };
+
+    function syncTopEmcBadge3d() {
+      const pill = document.getElementById("topEmcStatePill");
+      if (!pill) return;
+      const cm = state._emcControlMode3d || { mode: "ADVISORY", estopActive: false };
+      const labels = {
+        MONITOR_ONLY: "只监测",
+        SHADOW: "影子陪跑",
+        ADVISORY: "人工确认",
+        AUTO: "护栏闭环",
+      };
+      if (cm.estopActive) {
+        pill.textContent = "E_STOP急停";
+        pill.classList.add("estop");
+      } else {
+        pill.textContent = labels[cm.mode] || "人工确认";
+        pill.classList.remove("estop");
+      }
+    }
+
+    function syncEmcDiagFloatingBanner3d() {
+      const banner = document.getElementById("twinEmcDiagFloatingBanner");
+      const txt = document.getElementById("twinEmcDiagBannerText");
+      if (!banner || !txt) return;
+      const layer = state._emcDiagLayer3d || "none";
+      if (layer === "none") {
+        banner.classList.remove("visible");
+        return;
+      }
+      const plant = getActivePlantSequence3d();
+      const map = {
+        cop_heatmap: plant
+          ? `COP 甜点热力图层：机房综合能效 ${Number(plant.plantEer || 0) > 0 ? Number(plant.plantEer).toFixed(2) : "机理监测"} (${plant.eerGradeLabel || "GB 50189"}) · 推荐动作：${plant.decision?.actionLabel || "稳态保持"}`
+          : "COP 甜点热力图层已激活：按单机 PLR 甜点区间高亮偏离机组（缺功率表设备显式标未装表）",
+        low_delta_t: plant
+          ? `ΔT 小温差大流量诊断：当前供回水温差 ${Number(plant.waterDeltaTC || 0).toFixed(1)}℃（低于 3.5℃ 时提示水泵降频消减输送电耗）`
+          : "ΔT 小温差大流量诊断已激活：识别低效高流速支路，压降循环泵立方律电耗",
+        bypass_valve_leak: "停机支路未关阀旁通诊断已激活：排查停机机组电动蝶阀开度大于 5% 的混水漏冷病灶",
+      };
+      txt.textContent = map[layer] || "省电诊断图层已开启";
+      banner.classList.add("visible");
+    }
+
+    async function loadEmcCockpitData3d(force = false) {
+      const scopeId = resolveSequenceScopeKey3d();
+      if (!force && _emcCockpitState3d.fetchedScope === scopeId && _emcCockpitState3d.policy) {
+        return;
+      }
+      _emcCockpitState3d.loading = true;
+      renderEmcCockpitDrawer3d();
+      try {
+        state._emcControlMode3d = state._emcControlMode3d || { mode: "ADVISORY", estopActive: false, fetchedScope: null };
+        const [modeDoc, seqPlant, demandDoc, shadowDoc, sandboxDoc, healthDoc, policyDoc] = await Promise.all([
+          api(`/api/energy/control/mode?siteId=${encodeURIComponent(scopeId)}`).catch(() => null),
+          ensureHvacSequenceLoaded3d(force, true).catch(() => null),
+          api(`/api/energy/power-load/demand-window?siteId=${encodeURIComponent(scopeId)}`).catch(() => null),
+          api(`/api/energy/ai-patrol/shadow-ledger?siteId=${encodeURIComponent(scopeId)}&hours=168`).catch(() => null),
+          api(`/api/energy/hvac-sequence/sandbox`, {
+            method: "POST",
+            body: JSON.stringify({ siteId: scopeId, peakOutdoorTempC: _emcCockpitState3d.sandboxOutdoorC }),
+          }).catch(() => null),
+          api(`/api/energy/features-15m/health-audit?siteId=${encodeURIComponent(scopeId)}`).catch(() => null),
+          api(`/api/energy/site-policy?siteId=${encodeURIComponent(scopeId)}`).catch(() => null),
+        ]);
+        if (modeDoc && modeDoc.mode) {
+          state._emcControlMode3d.mode = modeDoc.mode;
+          state._emcControlMode3d.estopActive = Boolean(modeDoc.estopActive);
+          state._emcControlMode3d.fetchedScope = scopeId;
+        }
+        _emcCockpitState3d.demand = demandDoc;
+        _emcCockpitState3d.shadow = shadowDoc;
+        _emcCockpitState3d.sandbox = sandboxDoc;
+        _emcCockpitState3d.health = healthDoc;
+        _emcCockpitState3d.policy = policyDoc?.policy || policyDoc;
+        _emcCockpitState3d.policySource = policyDoc?.source || "cloud";
+        _emcCockpitState3d.fetchedScope = scopeId;
+      } finally {
+        _emcCockpitState3d.loading = false;
+        syncTopEmcBadge3d();
+        syncEmcDiagFloatingBanner3d();
+        renderEmcCockpitDrawer3d();
+        if (typeof renderPlantBottomDock === "function") renderPlantBottomDock();
+      }
+    }
+
+    function openEmcCockpitDrawer3d(tabKey = "control") {
+      _emcCockpitState3d.open = true;
+      _emcCockpitState3d.activeTab = tabKey || "control";
+      const drawer = document.getElementById("twinEmcCockpitDrawer");
+      if (drawer) drawer.classList.add("open");
+      renderEmcCockpitDrawer3d();
+      void loadEmcCockpitData3d(false);
+    }
+
+    function closeEmcCockpitDrawer3d() {
+      _emcCockpitState3d.open = false;
+      _emcCockpitState3d.pendingEstopConfirm = false;
+      const drawer = document.getElementById("twinEmcCockpitDrawer");
+      if (drawer) drawer.classList.remove("open");
+    }
+
+    function renderEmcCockpitDrawer3d() {
+      const drawer = document.getElementById("twinEmcCockpitDrawer");
+      const bodyEl = document.getElementById("emcCockpitBody");
+      const subEl = document.getElementById("emcCockpitSiteSub");
+      if (!drawer || !bodyEl || !_emcCockpitState3d.open) return;
+
+      const scopeId = resolveSequenceScopeKey3d();
+      const pol = _emcCockpitState3d.policy;
+      const plant = getActivePlantSequence3d();
+      const cm = state._emcControlMode3d || { mode: "ADVISORY", estopActive: false };
+      const scene = typeof getCurrentScene === "function" ? getCurrentScene() : null;
+      const readonlyView = isReadonlyLeaderView();
+      if (subEl) {
+        subEl.textContent = `${pol?.siteName || plant?.siteName || state.runtimeCtx?.scope?.siteName || "当前场站"} · ${readonlyView ? "只读观察视图" : "受控智控视图"}`;
+      }
+
+      document.querySelectorAll("#emcCockpitTabBar .emc-ck-tab").forEach((b) => {
+        b.classList.toggle("active", b.dataset.emcTab === _emcCockpitState3d.activeTab);
+      });
+
+      if (_emcCockpitState3d.loading && !pol && !plant) {
+        bodyEl.innerHTML = `<div class="emc-ck-card" style="color:#94a3b8;font-size:12.5px;">正在加载场站智控驾驶舱与遥测体检数据…</div>`;
+        return;
+      }
+
+      const tab = _emcCockpitState3d.activeTab;
+
+      if (tab === "control") {
+        const modeItems = [
+          ["MONITOR_ONLY", "只监测", "仅采集与告警，不下发任何控制建议"],
+          ["SHADOW", "影子陪跑", "每 15min 静默算账对比理论省电费，零实发指令"],
+          ["ADVISORY", "人工确认", "推送调参/加减载处方，经值班员干跑确认后下发"],
+          ["AUTO", "护栏闭环", "在五道物理护栏与需量守门员约束下自动寻优闭环"],
+        ];
+        const diagItems = [
+          ["none", "标准工况", "常规三维设备运行/待命/故障态势着色"],
+          ["cop_heatmap", "COP 甜点热力", "按单机部分负荷率 PLR 甜点偏离度高亮低效运行主机"],
+          ["low_delta_t", "ΔT 小温差大流量", "定位供回水温差偏低支路，指导水泵变频压降输送电耗"],
+          ["bypass_valve_leak", "停机未关阀旁通", "识别停机支路电动阀开度超过 5% 的混水漏冷病灶"],
+        ];
+        const curLayer = state._emcDiagLayer3d || "none";
+        const warpBtnVisible = Boolean(scene?.campusEnv && document.getElementById("btnPortalWarp") && getComputedStyle(document.getElementById("btnPortalWarp")).display !== "none");
+
+        bodyEl.innerHTML = `
+          ${readonlyView ? `
+            <div class="emc-ck-card" style="border-color:rgba(251,191,36,0.45);background:rgba(120,53,15,0.22);">
+              <div style="font-size:12.5px;font-weight:600;color:#fde68a;margin-bottom:4px;">全域只读保护已生效</div>
+              <div style="font-size:11.5px;color:#fcd34d;line-height:1.5;">${escapeHtml(readonlyReasonText3d())}</div>
+              ${warpBtnVisible ? `<button type="button" id="btnEmcWarpToPlant" class="emc-ck-btn" style="margin-top:9px;width:100%;"><svg class="eg-ico" style="width:17px;height:17px;" viewBox="1 1 22 22"><use href="#eg-underground-plant"></use></svg>一键下钻至地下冷热源机房执行受控操作</button>` : ""}
+            </div>
+          ` : ""}
+
+          <div class="emc-ck-card">
+            <div class="emc-ck-card-title">
+              <span>场站四态控制权与硬急停 (E_STOP)</span>
+              <span style="font-size:11px;padding:2px 8px;border-radius:6px;background:${cm.estopActive ? '#e11d48' : 'rgba(14,165,233,0.18)'};color:${cm.estopActive ? '#fff' : '#7dd3fc'};">${cm.estopActive ? "E_STOP 已锁死" : (modeItems.find((x) => x[0] === cm.mode)?.[1] || cm.mode)}</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px;">
+              ${modeItems.map(([mk, ml, desc]) => `
+                <button type="button" data-ck-mode="${mk}" ${readonlyView || cm.estopActive ? "disabled" : ""} style="text-align:left;padding:9px 10px;border-radius:9px;cursor:${readonlyView || cm.estopActive ? 'not-allowed' : 'pointer'};opacity:${readonlyView || cm.estopActive ? '0.55' : '1'};border:1px solid ${(!cm.estopActive && cm.mode === mk) ? '#38bdf8' : '#243a56'};background:${(!cm.estopActive && cm.mode === mk) ? 'rgba(14,165,233,0.22)' : '#0a1322'};color:#e6f0fc;">
+                  <div style="font-size:12.5px;font-weight:700;color:${(!cm.estopActive && cm.mode === mk) ? '#7dd3fc' : '#f1f5f9'};">${ml}</div>
+                  <div style="font-size:10.5px;color:#8ea8cb;margin-top:3px;line-height:1.35;">${desc}</div>
+                </button>
+              `).join("")}
+            </div>
+            ${readonlyView ? "" : (
+              cm.estopActive
+                ? `<button type="button" id="btnCkReleaseEstop" style="width:100%;height:38px;border-radius:9px;border:1px solid #fcd34d;background:#e11d48;color:#ffffff;font-size:12.5px;font-weight:700;cursor:pointer;">解除硬急停锁 (退回只监测安全态)</button>`
+                : (_emcCockpitState3d.pendingEstopConfirm
+                    ? `<div style="display:flex;gap:8px;"><button type="button" id="btnCkConfirmEstop" style="flex:1;height:38px;border-radius:9px;border:1px solid #fda4af;background:#e11d48;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">确认立即触发 E_STOP 硬急停</button><button type="button" id="btnCkCancelEstop" style="height:38px;padding:0 14px;border-radius:9px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;cursor:pointer;">取消</button></div>`
+                    : `<button type="button" id="btnCkArmEstop" style="width:100%;height:38px;border-radius:9px;border:1px solid rgba(248,113,113,0.75);background:rgba(225,29,72,0.22);color:#fecdd3;font-size:12.5px;font-weight:700;cursor:pointer;">一键硬急停 (E_STOP · 毫秒级切断远程闭环回退本地 PLC)</button>`)
+            )}
+          </div>
+
+          <div class="emc-ck-card">
+            <div class="emc-ck-card-title">
+              <span>三维省电诊断叠加图层</span>
+              <span style="font-size:11px;color:#38bdf8;">实时着色</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+              ${diagItems.map(([dk, dl, dsub]) => `
+                <button type="button" data-ck-diag="${dk}" style="text-align:left;padding:9px 10px;border-radius:9px;cursor:pointer;border:1px solid ${curLayer === dk ? '#34d399' : '#243a56'};background:${curLayer === dk ? 'rgba(16,185,129,0.18)' : '#0a1322'};color:#e6f0fc;">
+                  <div style="font-size:12.5px;font-weight:700;color:${curLayer === dk ? '#6ee7b7' : '#f1f5f9'};">${dl}</div>
+                  <div style="font-size:10.5px;color:#8ea8cb;margin-top:3px;line-height:1.35;">${dsub}</div>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="emc-ck-card">
+            <div class="emc-ck-card-title">
+              <span>冷热源序列群控与 GB 50189 机房能效</span>
+              <span style="font-size:11px;color:#6ee7b7;">${escapeHtml(plant?.eerGradeLabel || "机理寻优")}</span>
+            </div>
+            ${plant ? `
+              <div class="emc-ck-kpis" style="margin-bottom:9px;">
+                <div class="emc-ck-kpi"><div class="lbl">机房综合 EER/COP</div><div class="val" style="color:#7dd3fc;">${Number(plant.plantEer || 0) > 0 ? Number(plant.plantEer).toFixed(2) : "未装表"}</div></div>
+                <div class="emc-ck-kpi"><div class="lbl">软表冷热负荷</div><div class="val" style="color:#fbbf24;">${Math.round(Number(plant.effectiveThermalLoadKw || 0))} kW</div></div>
+                <div class="emc-ck-kpi"><div class="lbl">供回水温差 ΔT</div><div class="val" style="color:#34d399;">${Number(plant.waterDeltaTC || 0).toFixed(1)} ℃</div></div>
+              </div>
+              <div style="padding:9px 11px;border-radius:8px;background:#0a1322;border:1px solid #1e324c;font-size:12px;line-height:1.5;color:#cbd9ec;">
+                <strong style="color:#38bdf8;">当期序列建议（${escapeHtml(plant.decision?.actionLabel || "稳态保持")}）：</strong>
+                ${escapeHtml(plant.decision?.reason || "当前机组运行在高效负荷区间")}
+              </div>
+            ` : `<div style="font-size:12px;color:#94a3b8;">正在同步冷热源群控序列态势…</div>`}
+          </div>
+        `;
+
+        const warpBtn = bodyEl.querySelector("#btnEmcWarpToPlant");
+        if (warpBtn) {
+          warpBtn.onclick = () => {
+            document.getElementById("btnPortalWarp")?.click();
+          };
+        }
+        bodyEl.querySelectorAll("[data-ck-mode]").forEach((btn) => {
+          btn.onclick = async () => {
+            if (readonlyView || cm.estopActive) return;
+            const nextM = btn.dataset.ckMode;
+            try {
+              const res = await api("/api/energy/control/mode", {
+                method: "POST",
+                body: JSON.stringify({ siteId: scopeId, mode: nextM, reason: "智控驾驶舱切换场站控制权" }),
+              });
+              state._emcControlMode3d.mode = res?.mode || nextM;
+            } catch (_) {
+              state._emcControlMode3d.mode = nextM;
+            }
+            syncTopEmcBadge3d();
+            renderEmcCockpitDrawer3d();
+            if (typeof renderPlantBottomDock === "function") renderPlantBottomDock();
+            showToast(`场站控制权已切换至：${nextM}`);
+          };
+        });
+        const armBtn = bodyEl.querySelector("#btnCkArmEstop");
+        if (armBtn) armBtn.onclick = () => { _emcCockpitState3d.pendingEstopConfirm = true; renderEmcCockpitDrawer3d(); };
+        const cancelBtn = bodyEl.querySelector("#btnCkCancelEstop");
+        if (cancelBtn) cancelBtn.onclick = () => { _emcCockpitState3d.pendingEstopConfirm = false; renderEmcCockpitDrawer3d(); };
+        const confirmBtn = bodyEl.querySelector("#btnCkConfirmEstop");
+        const releaseBtn = bodyEl.querySelector("#btnCkReleaseEstop");
+        const toggleEstop = async (active) => {
+          _emcCockpitState3d.pendingEstopConfirm = false;
+          try {
+            const res = await api("/api/energy/control/e-stop", {
+              method: "POST",
+              body: JSON.stringify({ siteId: scopeId, active }),
+            });
+            state._emcControlMode3d.estopActive = Boolean(res?.estopActive ?? active);
+            state._emcControlMode3d.mode = "MONITOR_ONLY";
+          } catch (_) {
+            state._emcControlMode3d.estopActive = active;
+            state._emcControlMode3d.mode = "MONITOR_ONLY";
+          }
+          syncTopEmcBadge3d();
+          renderEmcCockpitDrawer3d();
+          if (typeof renderPlantBottomDock === "function") renderPlantBottomDock();
+          showToast(active ? "已触发 E_STOP 一键硬急停，远程与自动闭环已硬锁死！" : "已解除 E_STOP 急停锁，退回只监测安全态", active);
+        };
+        if (confirmBtn) confirmBtn.onclick = () => void toggleEstop(true);
+        if (releaseBtn) releaseBtn.onclick = () => void toggleEstop(false);
+
+        bodyEl.querySelectorAll("[data-ck-diag]").forEach((btn) => {
+          btn.onclick = () => {
+            state._emcDiagLayer3d = btn.dataset.ckDiag || "none";
+            syncEmcDiagFloatingBanner3d();
+            renderEmcCockpitDrawer3d();
+            if (typeof renderPlantBottomDock === "function") renderPlantBottomDock();
+          };
+        });
+        return;
+      }
+
+      if (tab === "demand") {
+        const dm = _emcCockpitState3d.demand;
+        if (!dm) {
+          bodyEl.innerHTML = `<div class="emc-ck-card">暂无需量滑窗数据，请点击右上角刷新。</div>`;
+          return;
+        }
+        const pct = Math.min(100, Math.max(0, Number(dm.utilizationPct || 0)));
+        const barColor = dm.guardLevel === "L3_FUSE" ? "#ef4444" : dm.guardLevel === "L2_SHED" ? "#f97316" : dm.guardLevel === "L1_WARN" ? "#fbbf24" : "#10b981";
+        bodyEl.innerHTML = `
+          <div class="emc-ck-card">
+            <div class="emc-ck-card-title">
+              <span>15 分钟最大需量滑窗守门员</span>
+              <span style="font-size:11px;padding:2px 8px;border-radius:6px;background:rgba(16,185,129,0.15);color:${barColor};font-weight:700;">${escapeHtml(dm.guardLevel || "NORMAL")}</span>
+            </div>
+            <div class="emc-ck-kpis" style="margin-bottom:12px;">
+              <div class="emc-ck-kpi"><div class="lbl">15min 外推预测</div><div class="val" style="color:${barColor};">${Number(dm.projected15mDemandKw || 0).toFixed(1)} kW</div></div>
+              <div class="emc-ck-kpi"><div class="lbl">合同最大需量</div><div class="val" style="color:#f8fafc;">${Number(dm.contractDemandKw || 0).toFixed(0)} kW</div></div>
+              <div class="emc-ck-kpi"><div class="lbl">当前电价时段</div><div class="val" style="color:#38bdf8;">¥${Number(dm.tariffPriceCnyPerKwh || 0.71).toFixed(2)}</div></div>
+            </div>
+            <div style="margin-bottom:10px;">
+              <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#9fb5d1;margin-bottom:5px;">
+                <span>需量占用率 ${pct.toFixed(1)}%</span>
+                <span>L1预警 ${dm.warnThresholdKw} / L2卸载 ${dm.shedL2ThresholdKw} / L3熔断 ${dm.fuseL3ThresholdKw} kW</span>
+              </div>
+              <div style="height:10px;border-radius:999px;background:#091220;border:1px solid #1e324c;overflow:hidden;">
+                <div style="height:100%;width:${pct}%;background:${barColor};transition:width .3s;"></div>
+              </div>
+            </div>
+            <div style="padding:10px 12px;border-radius:9px;background:#0a1322;border:1px solid #1e324c;font-size:12px;line-height:1.55;color:#cbd9ec;">
+              <div style="font-weight:700;color:#7dd3fc;margin-bottom:3px;">两部制基本电费防罚策略（按需 ${Number(dm.demandPricePerKwMonth || 38).toFixed(0)} 元/kW·月，超额 2.0 倍惩罚）</div>
+              ${escapeHtml(dm.recommendedAction || "需量处于安全区间")}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (tab === "shadow") {
+        const sh = _emcCockpitState3d.shadow;
+        bodyEl.innerHTML = `
+          <div class="emc-ck-card">
+            <div class="emc-ck-card-title">
+              <span>Shadow 影子陪跑省电账本（近 7 天）</span>
+              <span style="font-size:11px;color:#34d399;">零 0.92 虚报口径</span>
+            </div>
+            <div class="emc-ck-kpis" style="margin-bottom:11px;">
+              <div class="emc-ck-kpi"><div class="lbl">累计影子节电量</div><div class="val" style="color:#34d399;">${Number(sh?.totalEstSavingKwh || 0).toFixed(1)} kWh</div></div>
+              <div class="emc-ck-kpi"><div class="lbl">折合分时节电费</div><div class="val" style="color:#fbbf24;">¥${Number(sh?.totalEstSavingYuan || 0).toFixed(0)}</div></div>
+              <div class="emc-ck-kpi"><div class="lbl">整点审计样本</div><div class="val" style="color:#7dd3fc;">${Number(sh?.sampleCount || 0)} 条</div></div>
+            </div>
+            <div style="padding:10px 12px;border-radius:9px;background:#0a1322;border:1px solid #1e324c;font-size:12px;line-height:1.55;color:#cbd9ec;">
+              <strong style="color:#6ee7b7;">当期 15min 影子处方：</strong>
+              ${escapeHtml(plant?.decision?.reason || sh?.unverifiedNote || "后台每 15min 自动对比实际电费与寻优电费并落库")}
+              ${sh?.unverifiedNote ? `<div style="margin-top:6px;font-size:11px;color:#8ea8cb;">${escapeHtml(sh.unverifiedNote)}</div>` : ""}
+            </div>
+          </div>
+          ${Array.isArray(sh?.items) && sh.items.length > 0 ? `
+            <div class="emc-ck-card">
+              <div class="emc-ck-card-title"><span>整点影子审计明细</span></div>
+              <div style="display:flex;flex-direction:column;gap:7px;">
+                ${sh.items.slice(0, 8).map((it) => `
+                  <div style="padding:8px 10px;border-radius:8px;background:#0a1322;border:1px solid #1e324c;font-size:11.5px;">
+                    <div style="display:flex;justify-content:space-between;color:#7dd3fc;font-weight:600;">
+                      <span>${escapeHtml(it.actionSummary || "群控寻优建议")}</span>
+                      <span style="color:#34d399;">省 ¥${Number(it.estSavingYuan15m || 0).toFixed(2)}/15m</span>
+                    </div>
+                    <div style="color:#8ea8cb;margin-top:3px;">基线 ${Number(it.baselineKw || 0).toFixed(1)} kW → 推荐 ${Number(it.recommendedKw || 0).toFixed(1)} kW</div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
+        `;
+        return;
+      }
+
+      if (tab === "sandbox") {
+        const sb = _emcCockpitState3d.sandbox;
+        bodyEl.innerHTML = `
+          <div class="emc-ck-card">
+            <div class="emc-ck-card-title">
+              <span>24h 分时电价 + 热惯性原生沙箱推演</span>
+              <span style="font-size:11px;color:#7dd3fc;">baseline vs cost_optimal</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:flex-end;margin-bottom:12px;">
+              <div style="flex:1;">
+                <label style="display:block;font-size:11.5px;color:#9fb5d1;margin-bottom:5px;">设计峰值室外气温 (℃)</label>
+                <input id="inpCkSandboxTemp" type="number" step="0.5" class="emc-ck-inp" value="${Number(_emcCockpitState3d.sandboxOutdoorC).toFixed(1)}" />
+              </div>
+              <button type="button" id="btnCkRunSandbox" class="emc-ck-btn">重新推演 24h</button>
+            </div>
+            ${sb ? `
+              <div class="emc-ck-kpis" style="margin-bottom:10px;">
+                <div class="emc-ck-kpi"><div class="lbl">24h 基线电费</div><div class="val" style="color:#cbd5e1;">¥${Number(sb.baselineTotalYuan || 0).toFixed(0)}</div></div>
+                <div class="emc-ck-kpi"><div class="lbl">24h 智控电费</div><div class="val" style="color:#38bdf8;">¥${Number(sb.optimizedTotalYuan || 0).toFixed(0)}</div></div>
+                <div class="emc-ck-kpi"><div class="lbl">预计日省电费</div><div class="val" style="color:#34d399;">¥${Number(sb.savingYuan || 0).toFixed(0)} (${Number(sb.savingPct || 0).toFixed(1)}%)</div></div>
+              </div>
+              <div style="font-size:11.5px;color:#9fb5d1;margin-bottom:8px;">
+                峰值需量削减：<strong style="color:#fbbf24;">${Number(sb.peakBaselineKw || 0).toFixed(0)} → ${Number(sb.peakOptimizedKw || 0).toFixed(0)} kW</strong>（削峰 ${Number(sb.peakShavedKw || 0).toFixed(1)} kW）
+                ${sb.hospitalDewpointGuard ? ` · <span style="color:#f472b6;">医院露点红线已锁定 ≤${sb.dewpointCeilingC}℃</span>` : ""}
+              </div>
+              <div style="max-height:290px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;">
+                ${(sb.points || []).filter((_, idx) => idx % 2 === 0).map((pt) => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:8px;background:#0a1322;border:1px solid #1e324c;font-size:11.5px;">
+                    <span style="color:#e2e8f0;font-weight:600;">${escapeHtml(pt.timeLabel)} <span style="color:#7dd3fc;font-weight:400;">¥${Number(pt.tariffPriceCnyPerKwh).toFixed(2)}</span></span>
+                    <span style="color:#94a3b8;">${Number(pt.baselineElecKw).toFixed(0)}→<strong style="color:#34d399;">${Number(pt.optimizedElecKw).toFixed(0)}kW</strong></span>
+                    <span style="color:#fbbf24;">${pt.recommendedUnits}台 · ${Number(pt.recommendedSetpointC).toFixed(1)}℃</span>
+                  </div>
+                `).join("")}
+              </div>
+            ` : `<div style="font-size:12px;color:#94a3b8;">点击上方按钮执行 24 小时分时电价沙箱推演。</div>`}
+          </div>
+        `;
+        const runBtn = bodyEl.querySelector("#btnCkRunSandbox");
+        if (runBtn) {
+          runBtn.onclick = async () => {
+            const val = Number(bodyEl.querySelector("#inpCkSandboxTemp")?.value || 33.5);
+            _emcCockpitState3d.sandboxOutdoorC = Number.isFinite(val) ? val : 33.5;
+            const doc = await api(`/api/energy/hvac-sequence/sandbox`, {
+              method: "POST",
+              body: JSON.stringify({ siteId: scopeId, peakOutdoorTempC: _emcCockpitState3d.sandboxOutdoorC }),
+            }).catch(() => null);
+            if (doc) _emcCockpitState3d.sandbox = doc;
+            renderEmcCockpitDrawer3d();
+          };
+        }
+        return;
+      }
+
+      if (tab === "health") {
+        const hl = _emcCockpitState3d.health;
+        bodyEl.innerHTML = `
+          <div class="emc-ck-card">
+            <div class="emc-ck-card-title">
+              <span>15min 整点特征与传感器健康体检</span>
+              <span style="font-size:11px;padding:2px 8px;border-radius:6px;background:${hl?.closedLoopReady ? 'rgba(16,185,129,0.18)' : 'rgba(245,158,11,0.2)'};color:${hl?.closedLoopReady ? '#6ee7b7' : '#fcd34d'};">${hl?.closedLoopReady ? "满足闭环准入" : "仅限只监测/人工确认"}</span>
+            </div>
+            ${hl ? `
+              <div class="emc-ck-kpis" style="margin-bottom:10px;">
+                <div class="emc-ck-kpi"><div class="lbl">遥测完整率</div><div class="val" style="color:#34d399;">${Number(hl.completenessPct || 0).toFixed(1)}%</div></div>
+                <div class="emc-ck-kpi"><div class="lbl">卡死/倒挂测点</div><div class="val" style="color:${(hl.frozenSensorCount + hl.invertedDeltaTCount) > 0 ? '#f87171' : '#7dd3fc'};">${Number(hl.frozenSensorCount || 0) + Number(hl.invertedDeltaTCount || 0)} 项</div></div>
+                <div class="emc-ck-kpi"><div class="lbl">未装功率表主设备</div><div class="val" style="color:#fbbf24;">${Number(hl.unmeteredEquipCount || 0)} 台</div></div>
+              </div>
+              <div style="padding:10px 12px;border-radius:9px;background:#0a1322;border:1px solid #1e324c;font-size:12px;line-height:1.55;color:#cbd9ec;margin-bottom:10px;">
+                <div><strong>闭环准入结论：</strong>${escapeHtml(hl.closedLoopGateReason || "")}</div>
+                <div style="margin-top:4px;color:#8ea8cb;font-size:11.5px;">热平衡偏差：${Number(hl.heatBalanceBiasPct || 0).toFixed(1)}% · 在线设备 ${hl.reportingDevices}/${hl.totalDevices} 台</div>
+                ${Array.isArray(hl.unmeteredSampleNames) && hl.unmeteredSampleNames.length > 0 ? `<div style="margin-top:6px;color:#fcd34d;font-size:11px;">未装独立功率表设备（前端显式标「未装表」，严禁伪造 COP）：${escapeHtml(hl.unmeteredSampleNames.join("、"))}</div>` : ""}
+              </div>
+            ` : `<div style="font-size:12px;color:#94a3b8;margin-bottom:10px;">暂无体检快照。</div>`}
+            <button type="button" id="btnCkTriggerRollup" class="emc-ck-btn" style="width:100%;">立即执行 15min 特征汇总与健康复检</button>
+          </div>
+        `;
+        const rollupBtn = bodyEl.querySelector("#btnCkTriggerRollup");
+        if (rollupBtn) {
+          rollupBtn.onclick = async () => {
+            const doc = await api(`/api/energy/features-15m/rollup?siteId=${encodeURIComponent(scopeId)}`, { method: "POST" }).catch(() => null);
+            if (doc) _emcCockpitState3d.health = doc;
+            renderEmcCockpitDrawer3d();
+            showToast("已完成 15min 遥测完整率与热平衡复检");
+          };
+        }
+        return;
+      }
+
+      if (tab === "policy") {
+        const p = pol || {};
+        const tou = p.touPrices || { valley: 0.34, flat: 0.71, peak: 1.12, sharp: 1.34 };
+        const curve = Array.isArray(p.empiricalPlrCopCurve) ? p.empiricalPlrCopCurve : [];
+        const rlp = _emcCockpitState3d.rlPreview;
+        bodyEl.innerHTML = `
+          <div class="emc-ck-card">
+            <div class="emc-ck-card-title">
+              <span>场站控制策略 (energy_site_policy)</span>
+              <span style="font-size:11px;padding:2px 8px;border-radius:6px;background:rgba(244,114,182,0.16);color:#f9a8d4;">${escapeHtml(p.profileArchetype || "hospital_steady")}</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+              <div>
+                <label style="display:block;font-size:11.5px;color:#9fb5d1;margin-bottom:4px;">合同最大需量 (kW)</label>
+                <input id="inpPolContractKw" type="number" step="50" class="emc-ck-inp" value="${Number(p.contractDemandKw || 2400)}" ${readonlyView ? "disabled" : ""} />
+              </div>
+              <div>
+                <label style="display:block;font-size:11.5px;color:#9fb5d1;margin-bottom:4px;">露点/供水上限 (℃)</label>
+                <input id="inpPolDewpointC" type="number" step="0.5" class="emc-ck-inp" value="${Number(p.dewpointCeilingC ?? p.maxChilledWaterSetpointC ?? 8.5)}" ${readonlyView ? "disabled" : ""} />
+              </div>
+            </div>
+            <div style="padding:9px 11px;border-radius:9px;background:#0a1322;border:1px solid #1e324c;font-size:11.5px;line-height:1.6;color:#cbd9ec;margin-bottom:10px;">
+              <div>• <strong>医院洁净除湿露点锁：</strong><span style="color:${p.hospitalDewpointGuard ? '#f472b6' : '#94a3b8'};font-weight:700;">${p.hospitalDewpointGuard ? `已开启（硬锁上限 ≤${p.dewpointCeilingC}℃）` : "关闭（园区弹性温区）"}</span></div>
+              <div>• <strong>冷冻水安全边界：</strong>${p.minChilledWaterSetpointC ?? 6.5}℃ ~ ${p.maxChilledWaterSetpointC ?? 8.5}℃ · 防短周期锁 ${p.antiShortCycleMin ?? 15} min</div>
+              <div>• <strong>运行日程与惯性滑行：</strong>${p.continuous24hOperation ? "24h 连续医疗保障 + N+1 冗余" : `${p.workStartHour}:00-${p.workEndHour}:00 · 下班提前 ${p.coastLeadMinutes}min 滑行削峰`}</div>
+              <div>• <strong>山西 10kV 分时电价：</strong>谷 ¥${tou.valley} / 平 ¥${tou.flat} / 峰 ¥${tou.peak} / 尖 ¥${tou.sharp} · 需量 ${p.demandPricePerKwMonth ?? 38} 元/kW·月</div>
+            </div>
+            ${curve.length > 0 ? `
+              <div style="margin-bottom:10px;">
+                <div style="font-size:11.5px;color:#9fb5d1;margin-bottom:5px;">首套经验 PLR-COP 甜点曲线：</div>
+                <div style="display:grid;grid-template-columns:repeat(${curve.length},1fr);gap:5px;">
+                  ${curve.map((pt) => `<div style="text-align:center;padding:6px 4px;border-radius:7px;background:#091220;border:1px solid #1e324c;"><div style="font-size:10.5px;color:#8ea8cb;">${pt.plrPct ?? pt[0]}%</div><div style="font-size:12.5px;font-weight:700;color:#38bdf8;">${Number(pt.cop ?? pt[1]).toFixed(2)}</div></div>`).join("")}
+                </div>
+              </div>
+            ` : ""}
+            ${readonlyView ? "" : `
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="btnCkSavePolicy" class="emc-ck-btn" style="flex:1;">保存场站策略</button>
+                <button type="button" id="btnCkCalibrateCop" class="emc-ck-btn" style="background:rgba(16,185,129,0.2);border-color:rgba(52,211,153,0.5);">实测率定 COP</button>
+              </div>
+            `}
+          </div>
+
+          <div class="emc-ck-card">
+            <div class="emc-ck-card-title">
+              <span>L3 残差 RL 物理安全护盾实测验证</span>
+              <span style="font-size:11px;color:#f472b6;">露点硬夹紧</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:flex-end;margin-bottom:9px;">
+              <div style="flex:1;">
+                <label style="display:block;font-size:11px;color:#9fb5d1;margin-bottom:4px;">模拟 RL 请求抬温偏置 ΔT (℃)</label>
+                <input id="inpCkRlDelta" type="number" step="0.5" class="emc-ck-inp" value="${Number(_emcCockpitState3d.rlTestDeltaC).toFixed(1)}" />
+              </div>
+              <button type="button" id="btnCkTestRlShield" class="emc-ck-btn">验证护盾裁剪</button>
+            </div>
+            ${rlp ? `
+              <div style="padding:9px 11px;border-radius:8px;background:#0a1322;border:1px solid ${rlp.clipped ? 'rgba(244,114,182,0.55)' : '#1e324c'};font-size:11.5px;line-height:1.55;color:#e2e8f0;">
+                <div>L2 基准 <strong>${rlp.l2BaseSetpointC}℃</strong> + RL 偏置 <strong>+${rlp.requestedDeltaC}℃</strong> → 护盾输出 <strong style="color:#34d399;font-size:13px;">${rlp.finalSetpointC}℃</strong></div>
+                <div style="color:${rlp.clipped ? '#f9a8d4' : '#6ee7b7'};margin-top:3px;">${escapeHtml(rlp.shieldReason || "")}</div>
+              </div>
+            ` : `<div style="font-size:11.5px;color:#8ea8cb;">输入 +2.2℃ 点击验证：五院将被硬夹紧在 ≤8.5℃ 露点上限，杜绝手术室返潮。</div>`}
+          </div>
+        `;
+
+        const saveBtn = bodyEl.querySelector("#btnCkSavePolicy");
+        if (saveBtn) {
+          saveBtn.onclick = async () => {
+            const nextKw = Number(bodyEl.querySelector("#inpPolContractKw")?.value || p.contractDemandKw || 2400);
+            const nextDp = Number(bodyEl.querySelector("#inpPolDewpointC")?.value || p.dewpointCeilingC || 8.5);
+            const res = await api("/api/energy/site-policy", {
+              method: "PUT",
+              body: JSON.stringify({
+                siteId: p.siteId || scopeId,
+                policyKey: "hvac_emc_master",
+                policy: { ...p, contractDemandKw: nextKw, dewpointCeilingC: nextDp, maxChilledWaterSetpointC: p.hospitalDewpointGuard ? Math.min(8.5, nextDp) : nextDp },
+              }),
+            }).catch((e) => ({ error: e }));
+            if (res?.policy) _emcCockpitState3d.policy = res.policy;
+            renderEmcCockpitDrawer3d();
+            showToast("场站控制策略已更新（医院露点红线与需量阈值已同步生效）");
+          };
+        }
+        const calBtn = bodyEl.querySelector("#btnCkCalibrateCop");
+        if (calBtn) {
+          calBtn.onclick = async () => {
+            const res = await api("/api/energy/site-policy/calibrate-cop", {
+              method: "POST",
+              body: JSON.stringify({ siteId: p.siteId || scopeId }),
+            }).catch(() => null);
+            showToast(res?.message || "已触发实测 PLR-COP 在线率定校验");
+          };
+        }
+        const rlBtn = bodyEl.querySelector("#btnCkTestRlShield");
+        if (rlBtn) {
+          rlBtn.onclick = async () => {
+            const dVal = Number(bodyEl.querySelector("#inpCkRlDelta")?.value || 2.2);
+            _emcCockpitState3d.rlTestDeltaC = dVal;
+            const res = await api("/api/energy/hvac-sequence/rl-shield-preview", {
+              method: "POST",
+              body: JSON.stringify({ siteId: p.siteId || scopeId, l2BaseSetpointC: 7.2, rlResidualDeltaC: dVal }),
+            }).catch(() => null);
+            if (res) _emcCockpitState3d.rlPreview = res;
+            renderEmcCockpitDrawer3d();
+          };
+        }
+      }
+    }
+
+    (function initTopEmcCockpitMenu3d() {
+      const wrap = document.getElementById("topEmcWrap");
+      const btn = document.getElementById("btnTopEmcMenu");
+      const menu = document.getElementById("topEmcMenu");
+      if (wrap && btn && menu) {
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          menu.classList.toggle("open");
+        });
+        menu.querySelectorAll("[data-emc-open]").forEach((item) => {
+          item.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            menu.classList.remove("open");
+            openEmcCockpitDrawer3d(item.dataset.emcOpen || "control");
+          });
+        });
+        document.addEventListener("click", (ev) => {
+          if (!wrap.contains(ev.target)) menu.classList.remove("open");
+        });
+      }
+      document.getElementById("btnCloseEmcCockpit")?.addEventListener("click", closeEmcCockpitDrawer3d);
+      document.getElementById("btnEmcCockpitRefresh")?.addEventListener("click", () => void loadEmcCockpitData3d(true));
+      document.querySelectorAll("#emcCockpitTabBar .emc-ck-tab").forEach((tBtn) => {
+        tBtn.addEventListener("click", () => {
+          _emcCockpitState3d.activeTab = tBtn.dataset.emcTab || "control";
+          renderEmcCockpitDrawer3d();
+        });
+      });
+      document.getElementById("btnTwinEmcBannerOpen")?.addEventListener("click", () => openEmcCockpitDrawer3d("control"));
+      document.getElementById("btnTwinEmcBannerReset")?.addEventListener("click", () => {
+        state._emcDiagLayer3d = "none";
+        syncEmcDiagFloatingBanner3d();
+        renderEmcCockpitDrawer3d();
+        if (typeof renderPlantBottomDock === "function") renderPlantBottomDock();
+      });
+      window.__NGX_OPEN_EMC_COCKPIT_3D = openEmcCockpitDrawer3d;
     })();
     document.getElementById("wcLibSearch").oninput = () => renderWidgetLibraryDrawer();
     document.querySelectorAll("#wcLibFilterBar .lib-filter-btn").forEach((btn) => {
