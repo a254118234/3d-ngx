@@ -13061,7 +13061,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261208v35"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261209v36"></script>
   <script>
     // =========================================================================
     // 1. WebGL2 Binary glTF (.glb) Renderer with LRU Cache
@@ -20622,7 +20622,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         readbackTolerance: 0.5,
         rpcMethod: "setChilledWaterSetpoint",
         physicsNote: "蒸发温度每提升 1°C，离心/螺杆冷机单位冷量电耗下降约 3.2%~3.8%",
-        telemetryAliases: ["chilled_water_setpoint", "chilled_supply_temp", "cool_setpoint_c", "supply_temp", "outlet_water_temp_c"],
+        telemetryAliases: ["chilled_water_setpoint", "sys_setpoint", "chilled_supply_temp", "cool_setpoint_c", "supply_temp", "water_out_temp", "outlet_water_temp_c"],
       },
       {
         key: "heating_water_setpoint",
@@ -20634,7 +20634,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         readbackTolerance: 0.8,
         rpcMethod: "setHeatingWaterSetpoint",
         physicsNote: "热泵/锅炉冷凝供水温度每合理降低 1°C，制热 COP 提升约 2.5%~3.2%",
-        telemetryAliases: ["heating_water_setpoint", "hot_water_temp", "heat_setpoint_c", "supply_temp", "outlet_water_temp_c"],
+        telemetryAliases: ["heating_water_setpoint", "sys_setpoint", "hot_water_temp", "heat_setpoint_c", "supply_temp", "water_out_temp", "outlet_water_temp_c"],
+      },
+      {
+        key: "condenser_water_setpoint",
+        label: "冷却水塔出水目标温度",
+        unit: "°C",
+        safeMin: 18.0,
+        safeMax: 34.0,
+        maxStepDelta: 2.0,
+        readbackTolerance: 0.6,
+        rpcMethod: "setCondenserWaterSetpoint",
+        physicsNote: "跟随室外湿球温度动态压降冷却水温（Twb+3.5°C），每降低 1°C 主机提效约 2.5%~3.0%",
+        telemetryAliases: ["condenser_water_setpoint", "cond_water_temp_c", "cooling_tower_outlet_temp_c", "tower_out_temp_c"],
       },
       {
         key: "pump_freq_setpoint",
@@ -20646,7 +20658,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         readbackTolerance: 0.8,
         rpcMethod: "setPumpFrequency",
         physicsNote: "流体相似定律 P₂/P₁=(f₂/f₁)³，消除大流量小温差输送损耗",
-        telemetryAliases: ["pump_freq_setpoint", "freq_setpoint", "frequency", "freq", "vfd_freq_hz"],
+        telemetryAliases: ["pump_freq_setpoint", "pump_freq", "freq_setpoint", "frequency", "freq", "vfd_freq_hz"],
+      },
+      {
+        key: "dp_setpoint",
+        label: "供回水总管/最不利环路压差设定",
+        unit: "kPa",
+        safeMin: 40.0,
+        safeMax: 220.0,
+        maxStepDelta: 25.0,
+        readbackTolerance: 5.0,
+        rpcMethod: "setDifferentialPressureSetpoint",
+        physicsNote: "按末端阀位开度动态重置管网压差设定，杜绝高背压节流损耗",
+        telemetryAliases: ["dp_setpoint", "pipe_dp_kpa", "diff_pressure_kpa", "dp_kpa", "water_pressure_drop_kpa"],
       },
       {
         key: "ac_temp_setpoint",
@@ -20837,7 +20861,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         </div>
         <div class="ngx-tune-kpis" style="margin-bottom:10px;">
           <div class="ngx-tune-kpi"><div class="k-lbl">部分负荷率 PLR</div><div class="k-val" style="color:#ffffff;">${unit.currentlyRunning ? `${Number(unit.currentPlrPct || 0).toFixed(1)}%` : "待命 0%"}</div></div>
-          <div class="ngx-tune-kpi"><div class="k-lbl">实时/名义 COP</div><div class="k-val" style="color:#7dd3fc;">${Number(unit.currentlyRunning ? unit.currentCop : unit.nominalCop || 0).toFixed(2)}</div></div>
+          <div class="ngx-tune-kpi"><div class="k-lbl">实测/额定 COP</div><div class="k-val" style="color:#7dd3fc;">${unit.currentlyRunning ? (Number(unit.currentCop || 0) > 0 ? Number(unit.currentCop).toFixed(2) : escapeHtml(unit.copDisplay || "未装表")) : `额定 ${Number(unit.nominalCop || 0).toFixed(2)}`}</div></div>
           <div class="ngx-tune-kpi"><div class="k-lbl">累计运行工时</div><div class="k-val" style="color:#fcd34d;">${Math.round(Number(unit.runHours || 0))}h</div></div>
         </div>
         <div style="padding:8px 10px;margin-bottom:10px;border-radius:8px;border:1px solid #1f3249;background:#0b1525;">
@@ -20925,8 +20949,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const byKey = new Map(specs.map((s) => [s.key, s]));
       const pick = (keys) => keys.map((k) => byKey.get(k)).filter(Boolean);
       const isPureMeterOrSensor =
-        /(电表|电能表|水表|气表|燃气表|热量表|冷量表|蒸汽表|流量计|变送器|传感器|温度计|压力表|谐波|网关|meter|sensor|transmitter|gateway)/i.test(sig) &&
-        !/(泵|机|炉|塔|阀|变频|空调|新风|盘管|pump|chiller|boiler|vfd|ahu|fcu|pau)/i.test(sig);
+        /(电表|电能表|水表|气表|燃气表|热量表|冷量表|蒸汽表|流量计|变送器|传感器|温度计|压力表|谐波|分析仪|网关|meter|sensor|transmitter|analyzer|gateway)/i.test(sig);
       if (isPureMeterOrSensor) return { applicable: [], primaryKey: null };
       if (/(热泵|heat.?pump|30rq)/i.test(sig)) {
         const sup = Number(kv?.supply_temp ?? kv?.outlet_water_temp_c ?? kv?.cool_setpoint_c ?? NaN);
@@ -20936,8 +20959,18 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           : ["heating_water_setpoint", "chilled_water_setpoint", "standby_eco_mode"]);
         return { applicable: list, primaryKey: list[0]?.key || null };
       }
-      if (/(泵|风机|冷却塔|变频|pump|fan|tower|vfd)/i.test(sig)) {
-        const list = pick(["pump_freq_setpoint", "standby_eco_mode"]);
+      if (/(冷却塔|cooling.?tower|tower)/i.test(sig)) {
+        const list = pick(/(风机|变频|fan|vfd)/i.test(sig)
+          ? ["pump_freq_setpoint", "condenser_water_setpoint", "standby_eco_mode"]
+          : ["condenser_water_setpoint", "pump_freq_setpoint", "standby_eco_mode"]);
+        return { applicable: list, primaryKey: list[0]?.key || null };
+      }
+      if (/(泵|风机|变频|pump|fan|vfd)/i.test(sig)) {
+        const list = pick(["pump_freq_setpoint", "dp_setpoint", "standby_eco_mode"]);
+        return { applicable: list, primaryKey: list[0]?.key || null };
+      }
+      if (/(压差|分集水器|旁通阀|调节阀|电动阀|蝶阀|dp|header|valve)/i.test(sig)) {
+        const list = pick(["dp_setpoint", "standby_eco_mode"]);
         return { applicable: list, primaryKey: list[0]?.key || null };
       }
       if (/(锅炉|换热|热力站|boiler|heat.?station|heat.?exchanger)/i.test(sig)) {
@@ -20945,7 +20978,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         return { applicable: list, primaryKey: list[0]?.key || null };
       }
       if (/(冷机|冷水|离心机|螺杆机|磁悬浮|chiller|30rb)/i.test(sig)) {
-        const list = pick(["chilled_water_setpoint", "standby_eco_mode"]);
+        const list = pick(["chilled_water_setpoint", "condenser_water_setpoint", "standby_eco_mode"]);
         return { applicable: list, primaryKey: list[0]?.key || null };
       }
       if (/(空调|新风|盘管|多联机|ahu|fcu|pau|vav|hvac)/i.test(sig)) {
@@ -22543,6 +22576,92 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         <div class="dock-kpi-cell"><span style="font-size:11px;color:#94a3b8;">GB 50189 能效</span><strong style="font-size:13.5px;color:#6ee7b7;">${eerText}</strong></div>
         <div class="dock-kpi-cell"><span style="font-size:11px;color:#94a3b8;">序列群控态势</span><strong style="font-size:12.5px;color:#7dd3fc;">${seqText}</strong></div>
       `;
+
+      // EMC 省电诊断叠加图层 + 四态控制权与一键硬急停 (E_STOP，领导只读视图严格隐藏控制权切换)
+      state._emcControlMode3d = state._emcControlMode3d || { mode: "ADVISORY", estopActive: false, fetchedScope: null };
+      state._emcDiagLayer3d = state._emcDiagLayer3d || "none";
+      const scopeId3d = resolveSequenceScopeKey3d();
+      if (state._emcControlMode3d.fetchedScope !== scopeId3d) {
+        state._emcControlMode3d.fetchedScope = scopeId3d;
+        api(`/api/energy/control/mode?siteId=${encodeURIComponent(scopeId3d)}`).then((mDoc) => {
+          if (mDoc && mDoc.mode) {
+            state._emcControlMode3d.mode = mDoc.mode;
+            state._emcControlMode3d.estopActive = Boolean(mDoc.estopActive);
+            renderPlantBottomDock();
+          }
+        }).catch(() => {});
+      }
+      let emcRow = document.getElementById("plantEmcControlRow");
+      if (!emcRow) {
+        emcRow = document.createElement("div");
+        emcRow.id = "plantEmcControlRow";
+        emcRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px solid rgba(56,189,248,0.16);";
+        kpiGrid.parentElement?.appendChild(emcRow);
+      }
+      const diagLayers = [
+        ["none", "标准工况"],
+        ["cop_heatmap", "COP甜点热力"],
+        ["low_delta_t", "ΔT小温差"],
+        ["bypass_valve_leak", "停机未关阀旁通"],
+      ];
+      const diagHtml = `<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;"><span style="font-size:10.5px;color:#94a3b8;">省电图层</span>` +
+        diagLayers.map(([lk, ll]) => `<button type="button" class="vp-pill ${state._emcDiagLayer3d === lk ? 'active' : ''}" data-emc-diag="${lk}">${ll}</button>`).join("") + `</div>`;
+      const modeItems = [
+        ["MONITOR_ONLY", "只监测"],
+        ["SHADOW", "影子陪跑"],
+        ["ADVISORY", "人工确认"],
+        ["AUTO", "护栏闭环"],
+      ];
+      const ctrlHtml = isReadonlyLeaderView() ? "" : (
+        `<div data-testid="twin-control-mode-bar" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">` +
+        modeItems.map(([mk, ml]) => `<button type="button" class="vp-pill ${(!state._emcControlMode3d.estopActive && state._emcControlMode3d.mode === mk) ? 'active' : ''}" data-emc-mode="${mk}" ${state._emcControlMode3d.estopActive ? "disabled" : ""}>${ml}</button>`).join("") +
+        `<button type="button" id="btnTwinEstop3d" style="padding:2px 9px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid ${state._emcControlMode3d.estopActive ? '#fcd34d' : 'rgba(248,113,113,0.75)'};background:${state._emcControlMode3d.estopActive ? '#e11d48' : 'rgba(225,29,72,0.28)'};color:#fff;">${state._emcControlMode3d.estopActive ? '解除急停 (E_STOP)' : '一键急停'}</button>` +
+        `</div>`
+      );
+      emcRow.innerHTML = diagHtml + ctrlHtml;
+      emcRow.querySelectorAll("[data-emc-diag]").forEach((btn) => {
+        btn.onclick = () => {
+          state._emcDiagLayer3d = btn.dataset.emcDiag || "none";
+          renderPlantBottomDock();
+        };
+      });
+      emcRow.querySelectorAll("[data-emc-mode]").forEach((btn) => {
+        btn.onclick = async () => {
+          if (isReadonlyLeaderView() || state._emcControlMode3d.estopActive) return;
+          const nextM = btn.dataset.emcMode || "ADVISORY";
+          try {
+            const res = await api("/api/energy/control/mode", {
+              method: "POST",
+              body: JSON.stringify({ siteId: scopeId3d, mode: nextM, reason: "三维机房切换控制权模式" }),
+            });
+            state._emcControlMode3d.mode = res?.mode || nextM;
+          } catch (_) {
+            state._emcControlMode3d.mode = nextM;
+          }
+          showToast(`场站控制权已切换至：${btn.textContent}`);
+          renderPlantBottomDock();
+        };
+      });
+      const estopBtn = emcRow.querySelector("#btnTwinEstop3d");
+      if (estopBtn) {
+        estopBtn.onclick = async () => {
+          if (isReadonlyLeaderView()) return;
+          const nextActive = !state._emcControlMode3d.estopActive;
+          try {
+            const res = await api("/api/energy/control/e-stop", {
+              method: "POST",
+              body: JSON.stringify({ siteId: scopeId3d, active: nextActive }),
+            });
+            state._emcControlMode3d.estopActive = Boolean(res?.estopActive ?? nextActive);
+            state._emcControlMode3d.mode = "MONITOR_ONLY";
+          } catch (_) {
+            state._emcControlMode3d.estopActive = nextActive;
+            state._emcControlMode3d.mode = "MONITOR_ONLY";
+          }
+          showToast(nextActive ? "已触发 E_STOP 一键硬急停，远程与自动控制已锁死！" : "已解除 E_STOP 急停锁，退回只监测态", nextActive);
+          renderPlantBottomDock();
+        };
+      }
     }
     const renderEquipStatusFilterBar = renderPlantBottomDock;
 

@@ -1,12 +1,33 @@
 /**
- * 五院双场景大屏 v2 统一声明式绑定契约、分级新鲜度字典与双视图预设（ViewProfile）类型定义。
+ * 五院双场景大屏 v2 统一声明式绑定契约、分级新鲜度字典、水力拓扑关系与暖通 EMC 智控驾驶舱类型定义。
  *
- * 对应《五院可视化大屏-开发计划方案-v2.md》WP0.1 / WP0.2 / WP3 / WP4。
+ * 对应《五院可视化大屏-开发计划方案-v2.md》WP0.1 / WP0.2 / WP3 / WP4 及《09-暖通EMC智控平台底座与降电费开发指南》。
  */
 
 import type { SceneCameraView } from "./scene";
 
 export const TWIN_BINDING_SCHEMA_V2 = "tb-twin-binding/2.0" as const;
+
+/** 服务端 `/api/energy/topologies/{id}/scene-meta` 冻结契约版本号 */
+export const TWIN_SCENE_BINDING_API_VERSION = "2.0.0" as const;
+
+/** 暖通水力与供电拓扑五类有向边关系契约 */
+export type HydronicRelationType =
+  | "Contains"
+  | "ChilledLoop"
+  | "CondenserLoop"
+  | "Actuates"
+  | "PoweredBy";
+
+/** 场站四态控制权状态机（加上独立 E_STOP 硬急停覆写） */
+export type SiteControlAuthorityMode = "MONITOR_ONLY" | "SHADOW" | "ADVISORY" | "AUTO";
+
+/** 2D/3D 省电诊断叠加图层枚举 */
+export type DiagnosticOverlayLayer =
+  | "none"
+  | "cop_heatmap"
+  | "low_delta_t"
+  | "bypass_valve_leak";
 
 export type MetricCategory = "count" | "instant" | "cumulative" | "event" | "derived";
 
@@ -99,7 +120,10 @@ export type ControlledSwitchReceiptState =
   | "confirmed"
   | "timeout_unchanged"
   | "unverifiable"
-  | "rejected";
+  | "rejected"
+  | "rejected_fault"
+  | "simulated"
+  | "planned_offline";
 
 export interface ControlledSwitchReceipt {
   commandId: string;
@@ -120,6 +144,8 @@ export interface TwinElementBindingV2 {
   targetKind: "meshNode" | "hitVolume" | "hmiSymbol" | "widgetSlot";
   /** 必须指向语义别名槽位 */
   aliasKey: string;
+  /** 可选水力/控制/供电拓扑关系类型（默认 Contains） */
+  relationType?: HydronicRelationType;
   /** 平台枚举或指标字典中的标准键，禁止自由手填未登记字符串 */
   dataKeys: string[];
   action?: ControlledSwitchActionSpec;
@@ -160,4 +186,68 @@ export interface ViewProfileConfig {
   linkedHmiScreenId?: string;
   /** 默认相机视角（统一存服务端 twin-state，脱离本地 IndexedDB） */
   cameraView?: SceneCameraView;
+}
+
+/* ==================== 暖通 EMC 智控驾驶舱共享契约 ==================== */
+
+export interface SiteControlModeSnapshot {
+  siteId: string;
+  mode: SiteControlAuthorityMode;
+  estopActive: boolean;
+  heartbeatAgeSec: number | null;
+  autoDegraded: boolean;
+  updatedAtMs: number;
+  updatedBy?: string;
+  reason?: string;
+}
+
+export interface ShadowPrescriptionCard {
+  id: string;
+  siteId: string;
+  tsBucketMs: number;
+  baselineKw: number;
+  recommendedKw: number;
+  deltaSavingKw: number;
+  tariffPriceCnyPerKwh: number;
+  estSavingYuan15m: number;
+  actionCode: string;
+  actionSummary: string;
+  dataConfidence: "VERIFIED_TELEMETRY" | "SOFT_METER_CHECKED" | "INSUFFICIENT_TELEMETRY";
+}
+
+export interface ShadowLedgerSummary {
+  siteId: string;
+  windowHours: number;
+  sampleCount: number;
+  totalEstSavingKwh: number;
+  totalEstSavingYuan: number;
+  avgConfidencePct: number;
+  latestCards: ShadowPrescriptionCard[];
+}
+
+export interface DemandWindowForecast {
+  siteId: string;
+  contractDemandKw: number;
+  demandAlertThresholdKw: number;
+  currentWindowAvgKw: number;
+  projected15mDemandKw: number;
+  headroomKw: number;
+  overrunRisk: boolean;
+  shedStage: "NORMAL" | "STAGE_1_TRIM" | "STAGE_2_UNLOAD" | "STAGE_3_HARD_CAP";
+  recommendedAction: string;
+}
+
+export interface Feature15mHealthAudit {
+  siteId: string;
+  windowHours: number;
+  expectedBuckets: number;
+  actualBuckets: number;
+  completenessPct: number;
+  meterImbalancePct: number | null;
+  meterBalanced: boolean;
+  frozenSensorCount: number;
+  outOfBoundsCount: number;
+  thermalDriftCount: number;
+  healthyForClosedLoop: boolean;
+  summaryNote: string;
 }

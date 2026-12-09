@@ -1,6 +1,6 @@
 {
   "schemaVersion": "metrics-dict/2.0",
-  "updatedAt": "2026-12-06T02:20:00+08:00",
+  "updatedAt": "2026-12-09T00:00:00+08:00",
   "entries": [
     {
       "code": "energy.elec.kwh",
@@ -126,6 +126,19 @@
       "caliberNote": "园区1号开闭所总电表实时有功功率"
     },
     {
+      "code": "power.demand.window_kw",
+      "name": "15分钟滑窗需量",
+      "unit": "kW",
+      "category": "derived",
+      "agg": "max",
+      "freshnessTier": "metering",
+      "staleThresholdSec": 3600,
+      "dataSource": "comprehensive",
+      "telemetryKey": "demand_15m_kw",
+      "computableInSx5h": "campus_only",
+      "caliberNote": "两部制基本电费 15 分钟滑动窗口平均有功需量峰值，严守变压器合同需量红线"
+    },
+    {
       "code": "env.outdoor.temp_c",
       "name": "室外环温",
       "unit": "℃",
@@ -176,6 +189,71 @@
       "telemetryKey": "pump_freq",
       "computableInSx5h": "pending_gateway",
       "caliberNote": "循环水泵变频器反馈频率（90秒高频工况新鲜度窗口）"
+    },
+    {
+      "code": "hvac.unit.cop_realtime",
+      "name": "实时能效比",
+      "unit": "",
+      "category": "derived",
+      "agg": "avg",
+      "freshnessTier": "realtime",
+      "staleThresholdSec": 90,
+      "dataSource": "ws-telemetry",
+      "telemetryKey": "cop_realtime",
+      "computableInSx5h": "unmetered",
+      "caliberNote": "单机实测供冷热功率 ÷ 实测有功电功率；缺独立冷热量表或电表时显式标注「未装表」，严禁曲线伪造"
+    },
+    {
+      "code": "hvac.unit.plr_pct",
+      "name": "部分负荷率",
+      "unit": "%",
+      "category": "instant",
+      "agg": "avg",
+      "freshnessTier": "realtime",
+      "staleThresholdSec": 90,
+      "dataSource": "ws-telemetry",
+      "telemetryKey": "plr_pct",
+      "computableInSx5h": "pending_gateway",
+      "caliberNote": "主机压缩机实时部分负荷率（90秒新鲜度窗口），用于识别甜点区与低负荷喘振"
+    },
+    {
+      "code": "hvac.plant.soft_cooling_kw",
+      "name": "冷热源供冷热功率",
+      "unit": "kW",
+      "category": "derived",
+      "agg": "sum",
+      "freshnessTier": "realtime",
+      "staleThresholdSec": 90,
+      "dataSource": "ws-telemetry",
+      "telemetryKey": "soft_cooling_kw",
+      "computableInSx5h": "unmetered",
+      "caliberNote": "总管超声波冷热量表实测功率与数字孪生软表交叉校核（偏差大于12%告警表计漂移或旁通混水）"
+    },
+    {
+      "code": "hvac.pipe.dp_kpa",
+      "name": "管网供回水压差",
+      "unit": "kPa",
+      "category": "instant",
+      "agg": "latest",
+      "freshnessTier": "realtime",
+      "staleThresholdSec": 90,
+      "dataSource": "ws-telemetry",
+      "telemetryKey": "dp_kpa",
+      "computableInSx5h": "pending_gateway",
+      "caliberNote": "分集水器或最不利环路压差变送器实测值（90秒新鲜度窗口）"
+    },
+    {
+      "code": "hvac.valve.open_pct",
+      "name": "电动蝶阀开度",
+      "unit": "%",
+      "category": "instant",
+      "agg": "latest",
+      "freshnessTier": "realtime",
+      "staleThresholdSec": 90,
+      "dataSource": "ws-telemetry",
+      "telemetryKey": "valve_open_pct",
+      "computableInSx5h": "pending_gateway",
+      "caliberNote": "主机支路电动隔离/调节阀开度反馈（停机支路开度大于5%触发旁通串水诊断）"
     }
   ]
 }

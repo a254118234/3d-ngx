@@ -1,15 +1,21 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { TWIN_BINDING_SCHEMA_V2, type TwinBindingDocumentV2 } from "@idt/shared-types";
+import {
+  TWIN_BINDING_SCHEMA_V2,
+  TWIN_SCENE_BINDING_API_VERSION,
+  type TwinBindingDocumentV2,
+} from "@idt/shared-types";
 import {
   canDeleteSemanticAlias,
   classifySysRunState,
   evaluateMetricReading,
   evaluateSwitchReceiptState,
   findLeakedInstanceUuids,
+  hydronicRelationTypeSchema,
   metricsDictionarySchema,
   resolveSemanticAlias,
+  siteControlAuthorityModeSchema,
   stripTemplateInstanceUuids,
   twinBindingDocumentV2Schema,
   viewProfileConfigSchema,
@@ -19,14 +25,32 @@ const dictPath = path.resolve(__dirname, "../../public/dictionaries/metrics.dict
 const rawDict = JSON.parse(fs.readFileSync(dictPath, "utf8"));
 
 describe("WP0 · 五院双场景大屏 v2 契约、分级新鲜度字典与模板剥离规则", () => {
-  it("metrics.dictionary.json 通过严格 Schema 校验并具备三级差异化新鲜度阈值（90s / 600s / 3600s）", () => {
+  it("metrics.dictionary.json 通过严格 Schema 校验并具备三级差异化新鲜度阈值（90s / 600s / 3600s）与暖通 EMC 标准指标", () => {
     const parsed = metricsDictionarySchema.parse(rawDict);
-    expect(parsed.entries.length).toBeGreaterThanOrEqual(12);
+    expect(parsed.entries.length).toBeGreaterThanOrEqual(20);
+    expect(TWIN_SCENE_BINDING_API_VERSION).toBe("2.0.0");
+    expect(hydronicRelationTypeSchema.options).toEqual([
+      "Contains",
+      "ChilledLoop",
+      "CondenserLoop",
+      "Actuates",
+      "PoweredBy",
+    ]);
+    expect(siteControlAuthorityModeSchema.options).toEqual([
+      "MONITOR_ONLY",
+      "SHADOW",
+      "ADVISORY",
+      "AUTO",
+    ]);
 
     const byCode = new Map(parsed.entries.map((e) => [e.code, e]));
     expect(byCode.get("energy.elec.kwh")?.staleThresholdSec).toBe(3600);
+    expect(byCode.get("power.demand.window_kw")?.staleThresholdSec).toBe(3600);
     expect(byCode.get("env.outdoor.temp_c")?.staleThresholdSec).toBe(600);
     expect(byCode.get("hvac.chiller.outlet_temp_c")?.staleThresholdSec).toBe(90);
+    expect(byCode.get("hvac.unit.cop_realtime")?.computableInSx5h).toBe("unmetered");
+    expect(byCode.get("hvac.pipe.dp_kpa")?.staleThresholdSec).toBe(90);
+    expect(byCode.get("hvac.valve.open_pct")?.staleThresholdSec).toBe(90);
     expect(byCode.get("energy.group.kwh")?.computableInSx5h).toBe("unmetered");
   });
 

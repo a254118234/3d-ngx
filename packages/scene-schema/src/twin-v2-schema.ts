@@ -62,10 +62,26 @@ export const controlledSwitchActionSchema = z.object({
   transitionWindowSec: z.number().int().min(5).max(300).default(60),
 });
 
+export const hydronicRelationTypeSchema = z.enum([
+  "Contains",
+  "ChilledLoop",
+  "CondenserLoop",
+  "Actuates",
+  "PoweredBy",
+]);
+
+export const siteControlAuthorityModeSchema = z.enum([
+  "MONITOR_ONLY",
+  "SHADOW",
+  "ADVISORY",
+  "AUTO",
+]);
+
 export const twinElementBindingV2Schema = z.object({
   targetId: z.string().min(1),
   targetKind: z.enum(["meshNode", "hitVolume", "hmiSymbol", "widgetSlot"]),
   aliasKey: aliasKeySchema,
+  relationType: hydronicRelationTypeSchema.optional(),
   dataKeys: z.array(z.string().min(1)).default([]),
   action: controlledSwitchActionSchema.optional(),
   jumpTarget: z

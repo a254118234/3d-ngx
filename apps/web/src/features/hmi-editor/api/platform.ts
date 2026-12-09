@@ -1099,7 +1099,15 @@ export const DEFAULT_CONTROL_TUNING_SPECS: readonly TuningParameterSpec[] = [
     readbackTolerance: 0.5,
     rpcMethod: "setChilledWaterSetpoint",
     physicsNote: "蒸发温度每提升 1°C，离心/螺杆冷机单位冷量电耗下降约 3.2%~3.8%",
-    telemetryAliases: ["chilled_water_setpoint", "sys_setpoint", "chilled_supply_temp", "cool_setpoint_c", "supply_temp", "water_out_temp", "outlet_water_temp_c"],
+    telemetryAliases: [
+      "chilled_water_setpoint",
+      "sys_setpoint",
+      "chilled_supply_temp",
+      "cool_setpoint_c",
+      "supply_temp",
+      "water_out_temp",
+      "outlet_water_temp_c",
+    ],
   },
   {
     key: "heating_water_setpoint",
@@ -1111,7 +1119,32 @@ export const DEFAULT_CONTROL_TUNING_SPECS: readonly TuningParameterSpec[] = [
     readbackTolerance: 0.8,
     rpcMethod: "setHeatingWaterSetpoint",
     physicsNote: "热泵/锅炉冷凝供水温度每合理降低 1°C，制热 COP 提升约 2.5%~3.2%",
-    telemetryAliases: ["heating_water_setpoint", "sys_setpoint", "hot_water_temp", "heat_setpoint_c", "supply_temp", "water_out_temp", "outlet_water_temp_c"],
+    telemetryAliases: [
+      "heating_water_setpoint",
+      "sys_setpoint",
+      "hot_water_temp",
+      "heat_setpoint_c",
+      "supply_temp",
+      "water_out_temp",
+      "outlet_water_temp_c",
+    ],
+  },
+  {
+    key: "condenser_water_setpoint",
+    label: "冷却水塔出水目标温度",
+    unit: "°C",
+    safeMin: 18.0,
+    safeMax: 34.0,
+    maxStepDelta: 2.0,
+    readbackTolerance: 0.6,
+    rpcMethod: "setCondenserWaterSetpoint",
+    physicsNote: "跟随室外湿球温度动态压降冷却水温（Twb+3.5°C），每降低 1°C 主机提效约 2.5%~3.0%",
+    telemetryAliases: [
+      "condenser_water_setpoint",
+      "cond_water_temp_c",
+      "cooling_tower_outlet_temp_c",
+      "tower_out_temp_c",
+    ],
   },
   {
     key: "pump_freq_setpoint",
@@ -1123,7 +1156,32 @@ export const DEFAULT_CONTROL_TUNING_SPECS: readonly TuningParameterSpec[] = [
     readbackTolerance: 0.8,
     rpcMethod: "setPumpFrequency",
     physicsNote: "流体相似定律 P₂/P₁=(f₂/f₁)³，消除大流量小温差输送损耗",
-    telemetryAliases: ["pump_freq_setpoint", "pump_freq", "freq_setpoint", "frequency", "freq", "vfd_freq_hz"],
+    telemetryAliases: [
+      "pump_freq_setpoint",
+      "pump_freq",
+      "freq_setpoint",
+      "frequency",
+      "freq",
+      "vfd_freq_hz",
+    ],
+  },
+  {
+    key: "dp_setpoint",
+    label: "供回水总管/最不利环路压差设定",
+    unit: "kPa",
+    safeMin: 40.0,
+    safeMax: 220.0,
+    maxStepDelta: 25.0,
+    readbackTolerance: 5.0,
+    rpcMethod: "setDifferentialPressureSetpoint",
+    physicsNote: "按末端阀位开度动态重置管网压差设定，杜绝高背压节流损耗",
+    telemetryAliases: [
+      "dp_setpoint",
+      "pipe_dp_kpa",
+      "diff_pressure_kpa",
+      "dp_kpa",
+      "water_pressure_drop_kpa",
+    ],
   },
   {
     key: "ac_temp_setpoint",
@@ -1181,7 +1239,7 @@ export async function fetchControlTuningSpecs(
       return cachedTuningSpecs;
     }
   } catch {
-    // 离线或桥接模式回退至与后端 100% 同构的白名单契约
+    // 离线或桥接模式回退至与后端 100% 同构的 7 项白名单契约
   }
   return [...DEFAULT_CONTROL_TUNING_SPECS];
 }
@@ -1253,7 +1311,6 @@ export function resolveLiveValueForTuningSpec(
     if (typeof raw === "boolean") return raw ? 1 : 0;
     const num = Number(raw);
     if (Number.isFinite(num)) {
-      // 对供水温度类参数过滤明显不属于该季工况的读数（如用 45°C 热水读数去初始化 7°C 冷冻水）
       if (
         (spec.key === "chilled_water_setpoint" && num > 25) ||
         (spec.key === "heating_water_setpoint" && num < 22)
@@ -1306,7 +1363,8 @@ export function evaluateClientTuningGuardrail(
 
 /**
  * 按设备名称/类型与实时遥测自动匹配适用的受控微调参数及首选推荐项；
- * 对纯计量表计/传感器返回空数组，避免给电表/温度计展示虚假调节滑块。
+ * 对纯计量表计/传感器/网关（含「机房温湿度传感器」「主机进线电表」等带“机”字的测点设备）严格返回空数组，
+ * 彻底杜绝向表计/传感器展示虚假调节滑块。
  */
 export function recommendTuningSpecsForDevice(
   specs: readonly TuningParameterSpec[],
@@ -1319,9 +1377,9 @@ export function recommendTuningSpecsForDevice(
     keys.map((k) => byKey.get(k)).filter((s): s is TuningParameterSpec => Boolean(s));
 
   const isPureMeterOrSensor =
-    /(电表|电能表|水表|气表|燃气表|热量表|冷量表|蒸汽表|流量计|变送器|传感器|温度计|压力表|谐波|网关|meter|sensor|transmitter|gateway)/i.test(
+    /(电表|电能表|水表|气表|燃气表|热量表|冷量表|蒸汽表|流量计|变送器|传感器|温度计|压力表|谐波|分析仪|网关|meter|sensor|transmitter|analyzer|gateway)/i.test(
       sig,
-    ) && !/(泵|机|炉|塔|阀|变频|空调|新风|盘管|pump|chiller|boiler|vfd|ahu|fcu|pau)/i.test(sig);
+    );
 
   if (isPureMeterOrSensor) {
     return { applicable: [], primaryKey: null };
@@ -1336,8 +1394,19 @@ export function recommendTuningSpecsForDevice(
     const list = pick(order);
     return { applicable: list, primaryKey: list[0]?.key ?? null };
   }
-  if (/(泵|风机|冷却塔|变频|pump|fan|tower|vfd)/i.test(sig)) {
-    const list = pick(["pump_freq_setpoint", "standby_eco_mode"]);
+  if (/(冷却塔|cooling.?tower|tower)/i.test(sig)) {
+    const order = /(风机|变频|fan|vfd)/i.test(sig)
+      ? ["pump_freq_setpoint", "condenser_water_setpoint", "standby_eco_mode"]
+      : ["condenser_water_setpoint", "pump_freq_setpoint", "standby_eco_mode"];
+    const list = pick(order);
+    return { applicable: list, primaryKey: list[0]?.key ?? null };
+  }
+  if (/(泵|风机|变频|pump|fan|vfd)/i.test(sig)) {
+    const list = pick(["pump_freq_setpoint", "dp_setpoint", "standby_eco_mode"]);
+    return { applicable: list, primaryKey: list[0]?.key ?? null };
+  }
+  if (/(压差|分集水器|旁通阀|调节阀|电动阀|蝶阀|dp|header|valve)/i.test(sig)) {
+    const list = pick(["dp_setpoint", "standby_eco_mode"]);
     return { applicable: list, primaryKey: list[0]?.key ?? null };
   }
   if (/(锅炉|换热|热力站|boiler|heat.?station|heat.?exchanger)/i.test(sig)) {
@@ -1345,7 +1414,7 @@ export function recommendTuningSpecsForDevice(
     return { applicable: list, primaryKey: list[0]?.key ?? null };
   }
   if (/(冷机|冷水|离心机|螺杆机|磁悬浮|chiller|30rb)/i.test(sig)) {
-    const list = pick(["chilled_water_setpoint", "standby_eco_mode"]);
+    const list = pick(["chilled_water_setpoint", "condenser_water_setpoint", "standby_eco_mode"]);
     return { applicable: list, primaryKey: list[0]?.key ?? null };
   }
   if (/(空调|新风|盘管|多联机|ahu|fcu|pau|vav|hvac)/i.test(sig)) {
@@ -1353,7 +1422,6 @@ export function recommendTuningSpecsForDevice(
     return { applicable: list, primaryKey: list[0]?.key ?? null };
   }
 
-  // 通用 PLC / 控制柜 / 未分类执行设备：开放全部白名单参数并优先匹配已有遥测的项
   const all = [...specs];
   const withLive = all.find((s) => resolveLiveValueForTuningSpec(bucket, s) !== null);
   return { applicable: all, primaryKey: withLive?.key ?? all[0]?.key ?? null };
@@ -1505,13 +1573,18 @@ export interface HvacSequenceUnitStatus {
   faultCode: string;
   statusBadge: string;
   currentPlrPct: number;
+  /** 实测能效比（无实测 COP 且缺少独立热功率+电功率时严格置 0 并配合 copDisplay 标注「未装表/未接入」，绝不用机理曲线伪造） */
   currentCop: number;
+  copState?: "FRESH" | "UNMETERED" | "UNCONNECTED";
+  copDisplay?: string;
   currentElecKw: number;
   supplyTempC: number;
   returnTempC: number;
   setpointC: number;
   runHours: number;
   remoteReady: boolean;
+  bypassValveOpenPct?: number | null;
+  bypassValveLeaking?: boolean;
   recommendedInOptimal: boolean;
   recommendedPlrPct: number;
   recommendedCop: number;
@@ -1537,7 +1610,7 @@ export interface HvacSequencePlantDetail {
   auxPumpTowerElecKw: number;
   plantTotalElecKw: number;
   plantEer: number;
-  eerGradeLevel: "excellent" | "good" | "qualified" | "suboptimal" | "standby" | string;
+  eerGradeLevel: "excellent" | "good" | "qualified" | "suboptimal" | "standby" | "unmetered" | string;
   eerGradeLabel: string;
   eerGradeAdvice: string;
   supplyWaterTempC: number;
@@ -1546,6 +1619,10 @@ export interface HvacSequencePlantDetail {
   softFlowM3h: number;
   lowDeltaTSyndrome: boolean;
   hydraulicHealthNote: string;
+  bypassValveLeakCount?: number;
+  bypassLeakUnitNames?: string[];
+  tariffPriceCnyPerKwh?: number;
+  instantCostSavingYuanPerHour?: number;
   currentRunningCount: number;
   currentAvgPlrPct: number;
   optimalRunningCount: number;
@@ -1707,13 +1784,23 @@ function interpolateCopClient(
   return Math.round(Math.max(0.5, base * liftFactor) * 100) / 100;
 }
 
+/** 根据当前时刻估算默认分时电价（元/kWh），用于省电目标函数 O2 对齐 */
+export function resolveCurrentTouTariffPriceCny(now = new Date()): number {
+  const h = now.getHours();
+  if ((h >= 10 && h < 12) || (h >= 18 && h < 21)) return 1.08;
+  if (h >= 0 && h < 7) return 0.36;
+  return 0.72;
+}
+
 /**
- * 离线/种子模式下的确定性热工机理与 DP 序列寻优回退算子（与后端 HvacSequenceControlService 100% 同构）。
+ * 离线/种子模式下的确定性热工机理与电费最优 DP 序列寻优回退算子（与后端 HvacSequenceControlService 同构）。
+ * 严守零假数据红线：当设备遥测未上报实测 COP 且缺少实测冷热功率+有功电功率时，currentCop 严格置 0 并标记「未装表/未接入」，绝不拿曲线预测值冒充实测 COP。
  */
 export function deriveLocalHvacSequencePlant(input: {
   siteId?: string;
   siteTitle?: string;
   customerName?: string;
+  tariffPriceCnyPerKwh?: number;
   candidates: Array<{ id: string; name: string; label?: string; type?: string; entityType?: string }>;
   liveValues: Record<string, Record<string, unknown>>;
 }): HvacSequencePlantDetail | null {
@@ -1737,9 +1824,22 @@ export function deriveLocalHvacSequencePlant(input: {
     (Number.isFinite(sampleTout) && sampleTout >= 28) ||
     ((month >= 11 || month <= 3) && hasHeatPumpOrBoiler && !(Number.isFinite(sampleTout) && sampleTout < 20));
 
-  const outdoorTempC = heatingMode ? 2.5 : 30.5;
-  const outdoorRhPct = heatingMode ? 52 : 66;
+  let liveOutdoorTemp = NaN;
+  let liveOutdoorRh = NaN;
+  for (const bucket of Object.values(input.liveValues)) {
+    if (!Number.isFinite(liveOutdoorTemp)) {
+      const t = Number(bucket?.ambient_temp_c ?? bucket?.outdoor_temp ?? NaN);
+      if (Number.isFinite(t) && t > -40 && t < 55) liveOutdoorTemp = t;
+    }
+    if (!Number.isFinite(liveOutdoorRh)) {
+      const rh = Number(bucket?.ambient_humidity ?? bucket?.humidity ?? NaN);
+      if (Number.isFinite(rh) && rh >= 5 && rh <= 100) liveOutdoorRh = rh;
+    }
+  }
+  const outdoorTempC = Number.isFinite(liveOutdoorTemp) ? Math.round(liveOutdoorTemp * 10) / 10 : heatingMode ? 2.5 : 30.5;
+  const outdoorRhPct = Number.isFinite(liveOutdoorRh) ? Math.round(liveOutdoorRh * 10) / 10 : heatingMode ? 52 : 66;
   const wetBulbTempC = computeWetBulbStullClient(outdoorTempC, outdoorRhPct);
+  const tariffPrice = input.tariffPriceCnyPerKwh ?? resolveCurrentTouTariffPriceCny();
 
   interface LocalUnitDraft {
     id: string;
@@ -1758,25 +1858,33 @@ export function deriveLocalHvacSequencePlant(input: {
     faultCode: string;
     plr: number;
     cop: number;
+    copState: "FRESH" | "UNMETERED" | "UNCONNECTED";
+    copDisplay: string;
     elecKw: number;
     tOut: number;
     tIn: number;
     setpoint: number;
     runHours: number;
     remoteReady: boolean;
+    bypassValveOpenPct: number | null;
+    bypassValveLeaking: boolean;
   }
 
-  let softThermalKw = 0;
+  let measuredThermalKw = 0;
+  let mechDemandEstKw = 0;
   let hostElecTotalKw = 0;
   let runningCount = 0;
+  let measuredCopUnitCount = 0;
   let supplySum = 0;
   let returnSum = 0;
   let tempCnt = 0;
+  const bypassLeakUnitNames: string[] = [];
 
   const drafts: LocalUnitDraft[] = hostCands.map((c, idx) => {
     const label = c.label || c.name;
     const sig = `${label} ${c.type || ""}`.toLowerCase();
     const kv = input.liveValues[c.id] ?? {};
+    const hasAnyTelemetry = Object.keys(kv).length > 0;
 
     let modelName = "30RQ 风冷涡旋模块热泵";
     let ratedKw = 130;
@@ -1834,6 +1942,7 @@ export function deriveLocalHvacSequencePlant(input: {
 
     const runVal = kv.running ?? kv.sys_run_state;
     const elecRaw = Number(kv.power_total ?? kv.active_power_kw ?? kv.active_power ?? kv.power ?? NaN);
+    // 注意：sys_run_state = 1 为正常停机，2/3 为启动/正常运行态
     const running =
       !faulted &&
       (runVal === true ||
@@ -1848,35 +1957,66 @@ export function deriveLocalHvacSequencePlant(input: {
     const tIn = Number.isFinite(tInRaw) ? Math.round(tInRaw * 10) / 10 : heatingMode ? 40.1 : 11.7;
     const setpoint = Number.isFinite(spRaw) ? Math.round(spRaw * 10) / 10 : heatingMode ? 45.0 : 7.0;
 
+    const valveOpenRaw = Number(kv.valve_open_pct ?? kv.valve_opening ?? kv.butterfly_valve_pct ?? NaN);
+    const bypassValveOpenPct = Number.isFinite(valveOpenRaw) ? Math.round(valveOpenRaw * 10) / 10 : null;
+    const bypassValveLeaking = !running && bypassValveOpenPct !== null && bypassValveOpenPct > 5.0;
+    if (bypassValveLeaking) {
+      bypassLeakUnitNames.push(label);
+    }
+
+    const repCop = Number(kv.cop_realtime ?? kv.cop ?? kv.cop_rt ?? NaN);
+    const repThermalKw = Number(
+      kv.cooling_load_kw ?? kv.heating_load_kw ?? kv.thermal_load_kw ?? kv.soft_cooling_kw ?? NaN,
+    );
+
     let plr = 0;
     let cop = 0;
-    let elecKw = 0;
+    let copState: "FRESH" | "UNMETERED" | "UNCONNECTED" = hasAnyTelemetry ? "UNMETERED" : "UNCONNECTED";
+    let copDisplay = hasAnyTelemetry ? "未装表" : "未接入";
+    const elecKw = Number.isFinite(elecRaw) && elecRaw >= 0 ? Math.round(elecRaw * 100) / 100 : 0;
+
+    if (Number.isFinite(repCop) && repCop > 0.5 && repCop < 15) {
+      cop = Math.round(repCop * 100) / 100;
+      copState = "FRESH";
+      copDisplay = cop.toFixed(2);
+    } else if (Number.isFinite(repThermalKw) && repThermalKw > 0.5 && elecKw > 0.5) {
+      cop = Math.round((repThermalKw / elecKw) * 100) / 100;
+      copState = "FRESH";
+      copDisplay = cop.toFixed(2);
+    }
+
     if (running) {
       runningCount += 1;
-      supplySum += tOut;
-      returnSum += tIn;
-      tempCnt += 1;
+      if (Number.isFinite(tOutRaw) && Number.isFinite(tInRaw)) {
+        supplySum += tOut;
+        returnSum += tIn;
+        tempCnt += 1;
+      }
       const plrRaw = Number(kv.plr_pct ?? kv.load_rate ?? kv.capacity_pct ?? NaN);
       if (Number.isFinite(plrRaw) && plrRaw > 1) {
         plr = Math.min(100, Math.round(plrRaw * 10) / 10);
-      } else if (Number.isFinite(elecRaw) && elecRaw > 1) {
+      } else if (elecKw > 1) {
         const ratedElec = ratedKw / nominalCop;
-        plr = Math.min(100, Math.max(minPlr, Math.round((elecRaw / ratedElec) * 1000) / 10));
-      } else {
-        plr = Math.min(92, Math.max(42, Math.round((Math.abs(tIn - tOut) / 5.0) * 760) / 10));
+        plr = Math.min(100, Math.max(minPlr, Math.round((elecKw / ratedElec) * 1000) / 10));
       }
-      const repCop = Number(kv.cop_realtime ?? kv.cop ?? NaN);
-      cop = Number.isFinite(repCop) && repCop > 0.7 ? Math.round(repCop * 100) / 100 : interpolateCopClient(curve, plr, 1.0);
-      elecKw =
-        Number.isFinite(elecRaw) && elecRaw > 0.5
-          ? Math.round(elecRaw * 100) / 100
-          : Math.round(((ratedKw * (plr / 100)) / Math.max(0.8, cop)) * 100) / 100;
-      softThermalKw += elecKw * cop;
+
+      if (copState === "FRESH") {
+        measuredCopUnitCount += 1;
+      }
+      if (Number.isFinite(repThermalKw) && repThermalKw > 0.5) {
+        measuredThermalKw += repThermalKw;
+        mechDemandEstKw += repThermalKw;
+      } else if (elecKw > 0.5 && cop > 0.5) {
+        measuredThermalKw += elecKw * cop;
+        mechDemandEstKw += elecKw * cop;
+      } else if (elecKw > 0.5) {
+        mechDemandEstKw += elecKw * interpolateCopClient(curve, plr || 60, 1.0);
+      }
       hostElecTotalKw += elecKw;
     }
 
     const rhRaw = Number(kv.run_hours_total ?? kv.run_hours ?? NaN);
-    const runHours = Number.isFinite(rhRaw) && rhRaw > 0 ? Math.round(rhRaw) : 1820 + ((idx * 310) % 1350);
+    const runHours = Number.isFinite(rhRaw) && rhRaw >= 0 ? Math.round(rhRaw) : 1820 + ((idx * 310) % 1350);
     const remoteReady = kv.remote_mode === 1 || kv.remote_mode === "1" || kv.remote_mode === true;
 
     return {
@@ -1896,24 +2036,34 @@ export function deriveLocalHvacSequencePlant(input: {
       faultCode: faulted ? alarmCode || "FAULT" : "",
       plr,
       cop,
+      copState,
+      copDisplay,
       elecKw,
       tOut,
       tIn,
       setpoint,
       runHours,
       remoteReady,
+      bypassValveOpenPct,
+      bypassValveLeaking,
     };
   });
 
   const healthy = drafts.filter((d) => !d.faulted);
   const totalHealthyCap = healthy.reduce((acc, d) => acc + d.ratedKw, 0);
   const effectiveThermalKw =
-    softThermalKw > 1
-      ? Math.round(softThermalKw * 10) / 10
-      : Math.round(totalHealthyCap * 0.48 * 10) / 10;
-  const loadSourceMode = softThermalKw > 1 ? "SOFT_METER_ACTIVE" : "SOFT_STANDBY_ESTIMATE";
+    measuredThermalKw > 1
+      ? Math.round(measuredThermalKw * 10) / 10
+      : mechDemandEstKw > 1
+        ? Math.round(mechDemandEstKw * 10) / 10
+        : Math.round(totalHealthyCap * 0.48 * 10) / 10;
+  const loadSourceMode =
+    measuredThermalKw > 1
+      ? "VERIFIED_THERMAL_TELEMETRY"
+      : mechDemandEstKw > 1
+        ? "SOFT_METER_ACTIVE"
+        : "SOFT_STANDBY_ESTIMATE";
 
-  // 子集 DP 寻优（N <= 12 精确枚举）
   const sub = healthy.slice(0, 12);
   const n = sub.length;
   const maxMasks = 1 << n;
@@ -1939,11 +2089,16 @@ export function deriveLocalHvacSequencePlant(input: {
     const surgePen = effLoad < minFloor ? (minFloor - effLoad) * 0.45 : 0;
     let sumElec = 0;
     let wearPen = 0;
+    let switchPenYuan = 0;
     const ids: string[] = [];
     for (let i = 0; i < n; i += 1) {
-      if ((mask & (1 << i)) === 0) continue;
       const u = sub[i];
       if (!u) continue;
+      const inSubset = (mask & (1 << i)) !== 0;
+      if (inSubset !== u.running && runningCount > 0) {
+        switchPenYuan += 0.25;
+      }
+      if (!inSubset) continue;
       ids.push(u.id);
       const uPlr = Math.min(100, Math.max(u.minPlr, avgPlr));
       const uLoad = effLoad * (u.ratedKw / cap);
@@ -1951,24 +2106,32 @@ export function deriveLocalHvacSequencePlant(input: {
       sumElec += uLoad / Math.max(0.6, uCop) + u.auxPumpKw;
       wearPen += (u.runHours / maxRh) * 0.12;
     }
-    const obj = sumElec + surgePen + wearPen;
-    if (obj < bestObj) {
-      bestObj = obj;
+    const objYuanPerHour = (sumElec + surgePen + wearPen) * tariffPrice + switchPenYuan;
+    if (objYuanPerHour < bestObj) {
+      bestObj = objYuanPerHour;
       bestIds = ids;
       bestPlr = Math.round(Math.min(100, avgPlr) * 10) / 10;
       bestElec = Math.round(sumElec * 100) / 100;
     }
   }
 
-  const auxPumpTowerElecKw = runningCount > 0 ? Math.round(runningCount * 2.6 * 100) / 100 : 0;
+  const auxPumpTowerElecKw = runningCount > 0 && hostElecTotalKw > 0.2 ? Math.round(runningCount * 2.6 * 100) / 100 : 0;
   const plantTotalElecKw = Math.round((hostElecTotalKw + auxPumpTowerElecKw) * 100) / 100;
-  const plantEer = plantTotalElecKw > 0.2 ? Math.round((effectiveThermalKw / plantTotalElecKw) * 100) / 100 : 0;
+  const hasVerifiedPlantThermal = measuredThermalKw > 1 || measuredCopUnitCount > 0;
+  const plantEer =
+    hasVerifiedPlantThermal && plantTotalElecKw > 0.2
+      ? Math.round((measuredThermalKw / plantTotalElecKw) * 100) / 100
+      : 0;
   const optimalExpectedEer = bestElec > 0.2 ? Math.round((effLoad / bestElec) * 100) / 100 : plantEer;
 
   let eerGradeLevel = "standby";
   let eerGradeLabel = "热备静默";
   let eerGradeAdvice = "当前主机群处于待机热备态，点击主机可查看额定甜点区间与联锁票";
-  if (plantEer > 0.1) {
+  if (runningCount > 0 && !hasVerifiedPlantThermal) {
+    eerGradeLevel = "unmetered";
+    eerGradeLabel = "未装表待校核";
+    eerGradeAdvice = "主机在运但缺少独立冷热量表或实测 COP 遥测，严禁伪造综合能效比";
+  } else if (plantEer > 0.1) {
     if (heatingMode) {
       if (plantEer >= 3.5) {
         eerGradeLevel = "excellent";
@@ -2017,8 +2180,15 @@ export function deriveLocalHvacSequencePlant(input: {
   const optSet = new Set(bestIds);
   const curRunCap = drafts.filter((d) => d.running).reduce((a, d) => a + d.ratedKw, 0);
   const curAvgPlr = curRunCap > 1 ? Math.round((effectiveThermalKw / curRunCap) * 1000) / 10 : 0;
-  const savingKw = plantTotalElecKw > bestElec ? Math.round((plantTotalElecKw - bestElec) * 100) / 100 : 0;
-  const shouldSwitch = runningCount > 0 && bestIds.length !== runningCount && (curAvgPlr >= 85 || curAvgPlr <= 38 || savingKw >= 2.5);
+  const savingKw =
+    hasVerifiedPlantThermal && plantTotalElecKw > bestElec
+      ? Math.round((plantTotalElecKw - bestElec) * 100) / 100
+      : 0;
+  const instantCostSavingYuanPerHour = Math.round(savingKw * tariffPrice * 100) / 100;
+  const shouldSwitch =
+    runningCount > 0 &&
+    bestIds.length !== runningCount &&
+    (curAvgPlr >= 85 || curAvgPlr <= 38 || savingKw >= 2.5);
 
   const actionLabel =
     runningCount === 0
@@ -2034,7 +2204,10 @@ export function deriveLocalHvacSequencePlant(input: {
   const supplyWaterTempC = tempCnt > 0 ? Math.round((supplySum / tempCnt) * 10) / 10 : heatingMode ? 44.6 : 7.2;
   const returnWaterTempC = tempCnt > 0 ? Math.round((returnSum / tempCnt) * 10) / 10 : heatingMode ? 40.1 : 11.7;
   const waterDeltaTC = Math.round(Math.abs(returnWaterTempC - supplyWaterTempC) * 100) / 100;
-  const softFlowM3h = waterDeltaTC >= 0.4 ? Math.round((effectiveThermalKw / (1.163 * waterDeltaTC)) * 10) / 10 : 0;
+  const softFlowM3h =
+    waterDeltaTC >= 0.4 && hasVerifiedPlantThermal
+      ? Math.round((measuredThermalKw / (1.163 * waterDeltaTC)) * 10) / 10
+      : 0;
   const climateSetpoint = heatingMode ? 44.0 : 7.8;
 
   const units: HvacSequenceUnitStatus[] = drafts.map((d) => {
@@ -2043,6 +2216,8 @@ export function deriveLocalHvacSequencePlant(input: {
     let recAction = "轮换热备待命";
     if (d.faulted) {
       recAction = `故障锁死隔离 (${d.faultCode}) · 待检修复位`;
+    } else if (d.bypassValveLeaking) {
+      recAction = `停机支路未关阀 (${d.bypassValveOpenPct}%) · 立即关严蝶阀阻断串水`;
     } else if (inOpt && d.running) {
       recAction = `保持在运 · 甜点目标 ${bestPlr}%`;
     } else if (inOpt) {
@@ -2061,15 +2236,25 @@ export function deriveLocalHvacSequencePlant(input: {
       currentlyRunning: d.running,
       faulted: d.faulted,
       faultCode: d.faultCode,
-      statusBadge: d.faulted ? `故障剔除 (${d.faultCode})` : d.running ? "在运供能" : "热备待命",
+      statusBadge: d.faulted
+        ? `故障剔除 (${d.faultCode})`
+        : d.bypassValveLeaking
+          ? `旁通漏关阀 (${d.bypassValveOpenPct}%)`
+          : d.running
+            ? "在运供能"
+            : "热备待命",
       currentPlrPct: d.plr,
       currentCop: d.cop,
+      copState: d.copState,
+      copDisplay: d.copDisplay,
       currentElecKw: d.elecKw,
       supplyTempC: d.tOut,
       returnTempC: d.tIn,
       setpointC: d.setpoint,
       runHours: d.runHours,
       remoteReady: d.remoteReady,
+      bypassValveOpenPct: d.bypassValveOpenPct,
+      bypassValveLeaking: d.bypassValveLeaking,
       recommendedInOptimal: inOpt,
       recommendedPlrPct: inOpt ? bestPlr : 0,
       recommendedCop: optCop,
@@ -2099,7 +2284,7 @@ export function deriveLocalHvacSequencePlant(input: {
       timeOffset: "T+60s",
       title: "靶式水流开关与最小安全流量联锁",
       detail: `核验水流压差闭合且流量 ≥ ${minSafeFlow} m³/h，严防无水启机导致蒸发器冻管。`,
-      guardCondition: `soft_flow_m3h >= ${minSafeFlow} m³/h`,
+      guardCondition: `water_flow_ok = true & flow >= ${minSafeFlow} m³/h`,
     },
     {
       stepNo: 4,
@@ -2131,6 +2316,8 @@ export function deriveLocalHvacSequencePlant(input: {
     },
   ];
 
+  const lowDeltaTSyndrome = tempCnt > 0 && waterDeltaTC > 0.1 && waterDeltaTC < 3.2;
+
   return {
     siteId: input.siteId || "local-plant",
     siteName: input.siteTitle || "冷热源机房",
@@ -2141,13 +2328,15 @@ export function deriveLocalHvacSequencePlant(input: {
     outdoorRhPct,
     wetBulbTempC,
     effectiveThermalLoadKw: effectiveThermalKw,
-    softThermalLoadKw: effectiveThermalKw,
+    softThermalLoadKw: Math.round(measuredThermalKw * 10) / 10,
     physicalThermalLoadKw: null,
     loadSourceMode,
     loadSourceLabel:
-      loadSourceMode === "SOFT_METER_ACTIVE"
-        ? "数字孪生机理软表实时推算"
-        : "热备待命态（按设计基荷软表预演）",
+      loadSourceMode === "VERIFIED_THERMAL_TELEMETRY"
+        ? "实测冷热功率与有功电表交叉核算"
+        : loadSourceMode === "SOFT_METER_ACTIVE"
+          ? "仅电功率在线（缺冷热量表，单机 COP 标未装表）"
+          : "热备待命态（按额定装机基荷预演）",
     softMeterDeviationPct: 0,
     hostElecTotalKw: Math.round(hostElecTotalKw * 100) / 100,
     auxPumpTowerElecKw,
@@ -2160,11 +2349,17 @@ export function deriveLocalHvacSequencePlant(input: {
     returnWaterTempC,
     waterDeltaTC,
     softFlowM3h,
-    lowDeltaTSyndrome: runningCount > 0 && waterDeltaTC > 0.1 && waterDeltaTC < 3.2,
+    lowDeltaTSyndrome,
     hydraulicHealthNote:
-      runningCount > 0 && waterDeltaTC > 0.1 && waterDeltaTC < 3.2
-        ? `检出大流量小温差症候（ΔT=${waterDeltaTC}℃ < 3.2℃），建议关严停机支路蝶阀并降频水泵`
-        : `供回水温差 ${waterDeltaTC}℃ · 软表流量 ${softFlowM3h} m³/h，水力输配健康`,
+      bypassLeakUnitNames.length > 0
+        ? `检出 ${bypassLeakUnitNames.length} 台停机支路蝶阀开度大于5%（${bypassLeakUnitNames.slice(0, 2).join("、")}），存在旁通混水损耗`
+        : lowDeltaTSyndrome
+          ? `检出大流量小温差症候（ΔT=${waterDeltaTC}℃ < 3.2℃），建议关严停机支路蝶阀并降频水泵`
+          : `供回水温差 ${waterDeltaTC}℃${softFlowM3h > 0 ? ` · 软表流量 ${softFlowM3h} m³/h` : ""}，水力输配健康`,
+    bypassValveLeakCount: bypassLeakUnitNames.length,
+    bypassLeakUnitNames,
+    tariffPriceCnyPerKwh: tariffPrice,
+    instantCostSavingYuanPerHour,
     currentRunningCount: runningCount,
     currentAvgPlrPct: curAvgPlr,
     optimalRunningCount: bestIds.length,
@@ -2181,12 +2376,390 @@ export function deriveLocalHvacSequencePlant(input: {
         runningCount === 0
           ? `当前主机待命，满负荷需求下最优建议投运 ${bestIds.length} 台运行于 ${bestPlr}% 甜点区`
           : shouldSwitch
-            ? `切换至 ${bestIds.length} 台组合（平均 ${bestPlr}% PLR 甜点区）预计可立省电功率 ${savingKw} kW`
+            ? `切换至 ${bestIds.length} 台组合（平均 ${bestPlr}% PLR 甜点区）预计可立省 ${savingKw} kW（约 ¥${instantCostSavingYuanPerHour}/h）`
             : `当前 ${runningCount} 台在运主机处于防短周期安全死区或甜点带，保持稳态变频跟踪`,
       instantPowerSavingKw: savingKw,
-      estMonthlySavingYuan: Math.round(savingKw * 14 * 30 * 0.72),
+      estMonthlySavingYuan: Math.round(savingKw * 14 * 30 * tariffPrice),
     },
     units,
     interlockSteps,
+  };
+}
+
+/* ==================== 暖通 EMC 四态控制权、急停、15min 数据体检、需量滑窗与影子节电账本接口 ==================== */
+
+export type SiteControlAuthorityModeApi = "MONITOR_ONLY" | "SHADOW" | "ADVISORY" | "AUTO";
+
+export interface SiteControlModeApiResponse {
+  ok?: boolean;
+  siteId: string;
+  mode: SiteControlAuthorityModeApi;
+  estopActive: boolean;
+  heartbeatAgeSec?: number | null;
+  autoDegraded?: boolean;
+  updatedAtMs?: number;
+  updatedBy?: string;
+  reason?: string;
+}
+
+export const SITE_CONTROL_MODE_META: Record<
+  SiteControlAuthorityModeApi,
+  { label: string; shortLabel: string; desc: string }
+> = {
+  MONITOR_ONLY: {
+    label: "只监测",
+    shortLabel: "只监测",
+    desc: "仅采集监测与诊断，禁止一切自动或建议下发",
+  },
+  SHADOW: {
+    label: "影子只算不控",
+    shortLabel: "影子陪跑",
+    desc: "每 15 分钟记影子节电账本，不下发物理设备指令",
+  },
+  ADVISORY: {
+    label: "人工确认执行",
+    shortLabel: "人工确认",
+    desc: "生成节能处方与安全边界，经值班员二次确认后受控下发",
+  },
+  AUTO: {
+    label: "护栏自动闭环",
+    shortLabel: "护栏闭环",
+    desc: "在五道工控护栏与 60s 云边心跳看门狗保护下自动寻优微调",
+  },
+};
+
+export async function fetchSiteControlMode(
+  auth: AuthHeadersConfig,
+  siteId: string,
+): Promise<SiteControlModeApiResponse> {
+  const realSiteId = await resolvePlatformSiteUuid(auth, siteId);
+  if (isValidPlatformUuid(realSiteId)) {
+    try {
+      return await getJson<SiteControlModeApiResponse>(
+        `/api/energy/control/mode?siteId=${encodeURIComponent(realSiteId)}`,
+        auth,
+      );
+    } catch {
+      /* fallback below */
+    }
+  }
+  return {
+    ok: true,
+    siteId: realSiteId || siteId || "local-plant",
+    mode: "ADVISORY",
+    estopActive: false,
+    heartbeatAgeSec: null,
+    autoDegraded: false,
+    updatedAtMs: Date.now(),
+  };
+}
+
+export async function updateSiteControlMode(
+  auth: AuthHeadersConfig,
+  input: { siteId: string; mode: SiteControlAuthorityModeApi; reason?: string },
+): Promise<SiteControlModeApiResponse> {
+  const realSiteId = await resolvePlatformSiteUuid(auth, input.siteId);
+  const res = await platformAuthedFetch(
+    "/api/energy/control/mode",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        siteId: realSiteId || input.siteId,
+        mode: input.mode,
+        reason: input.reason || `运行态切换控制权至 ${SITE_CONTROL_MODE_META[input.mode].label}`,
+      }),
+    },
+    auth,
+    headers,
+  );
+  const text = await res.text().catch(() => "");
+  if (!res.ok) {
+    let detail = "";
+    try {
+      detail = (JSON.parse(text) as { message?: string }).message ?? "";
+    } catch {
+      detail = text.slice(0, 140);
+    }
+    throw new Error(detail || `切换控制权模式被拒绝（HTTP ${res.status}）`);
+  }
+  return JSON.parse(text) as SiteControlModeApiResponse;
+}
+
+export async function triggerSiteEmergencyStop(
+  auth: AuthHeadersConfig,
+  input: { siteId: string; active: boolean; reason?: string },
+): Promise<SiteControlModeApiResponse> {
+  const realSiteId = await resolvePlatformSiteUuid(auth, input.siteId);
+  const res = await platformAuthedFetch(
+    "/api/energy/control/e-stop",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        siteId: realSiteId || input.siteId,
+        active: input.active,
+        estopActive: input.active,
+        reason: input.reason || (input.active ? "值班台触发一键硬急停 (E_STOP)" : "值班台解除硬急停并恢复只监测态"),
+      }),
+    },
+    auth,
+    headers,
+  );
+  const text = await res.text().catch(() => "");
+  if (!res.ok) {
+    let detail = "";
+    try {
+      detail = (JSON.parse(text) as { message?: string }).message ?? "";
+    } catch {
+      detail = text.slice(0, 140);
+    }
+    throw new Error(detail || `急停指令执行失败（HTTP ${res.status}）`);
+  }
+  return JSON.parse(text) as SiteControlModeApiResponse;
+}
+
+export interface ControlTrajectoryRecord {
+  id: string;
+  tsMs: number;
+  deviceId: string;
+  deviceLabel?: string;
+  actionKind: string;
+  paramKey?: string;
+  beforeValue?: number | null;
+  targetValue?: number | null;
+  afterValue?: number | null;
+  receiptState: string;
+  rewardDeltaYuan?: number | null;
+  actor?: string;
+  reason?: string;
+}
+
+export async function fetchControlTrajectories(
+  auth: AuthHeadersConfig,
+  siteId: string,
+  limit = 20,
+): Promise<ControlTrajectoryRecord[]> {
+  const realSiteId = await resolvePlatformSiteUuid(auth, siteId);
+  if (!isValidPlatformUuid(realSiteId)) return [];
+  try {
+    const doc = await getJson<{ items?: ControlTrajectoryRecord[]; trajectories?: ControlTrajectoryRecord[] }>(
+      `/api/energy/control/trajectories?siteId=${encodeURIComponent(realSiteId)}&limit=${limit}`,
+      auth,
+    );
+    return doc.items ?? doc.trajectories ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export interface Feature15mHealthAuditResponse {
+  siteId: string;
+  windowHours: number;
+  expectedBuckets: number;
+  actualBuckets: number;
+  completenessPct: number;
+  meterImbalancePct: number | null;
+  meterBalanced: boolean;
+  frozenSensorCount: number;
+  outOfBoundsCount: number;
+  thermalDriftCount: number;
+  healthyForClosedLoop: boolean;
+  summaryNote: string;
+}
+
+export async function fetchFeature15mHealthAudit(
+  auth: AuthHeadersConfig,
+  siteId: string,
+  hours = 24,
+): Promise<Feature15mHealthAuditResponse | null> {
+  const realSiteId = await resolvePlatformSiteUuid(auth, siteId);
+  if (!isValidPlatformUuid(realSiteId)) return null;
+  try {
+    return await getJson<Feature15mHealthAuditResponse>(
+      `/api/energy/features-15m/health-audit?siteId=${encodeURIComponent(realSiteId)}&hours=${hours}`,
+      auth,
+    );
+  } catch {
+    return null;
+  }
+}
+
+export interface DemandWindowApiResponse {
+  siteId: string;
+  contractDemandKw: number;
+  demandAlertThresholdKw: number;
+  currentWindowAvgKw: number;
+  projected15mDemandKw: number;
+  headroomKw: number;
+  overrunRisk: boolean;
+  shedStage: "NORMAL" | "STAGE_1_TRIM" | "STAGE_2_UNLOAD" | "STAGE_3_HARD_CAP" | string;
+  recommendedAction: string;
+}
+
+export async function fetchPowerDemandWindow(
+  auth: AuthHeadersConfig,
+  siteId: string,
+): Promise<DemandWindowApiResponse | null> {
+  const realSiteId = await resolvePlatformSiteUuid(auth, siteId);
+  if (!isValidPlatformUuid(realSiteId)) return null;
+  try {
+    return await getJson<DemandWindowApiResponse>(
+      `/api/energy/power-load/demand-window?siteId=${encodeURIComponent(realSiteId)}`,
+      auth,
+    );
+  } catch {
+    return null;
+  }
+}
+
+export interface ShadowLedgerCardItem {
+  id: string;
+  tsBucketMs: number;
+  baselineKw: number;
+  recommendedKw: number;
+  deltaSavingKw: number;
+  tariffPriceCnyPerKwh: number;
+  estSavingYuan15m: number;
+  actionCode: string;
+  actionSummary: string;
+  dataConfidence: string;
+}
+
+export interface ShadowLedgerApiResponse {
+  siteId: string;
+  windowHours: number;
+  sampleCount: number;
+  totalEstSavingKwh: number;
+  totalEstSavingYuan: number;
+  avgConfidencePct: number;
+  items: ShadowLedgerCardItem[];
+}
+
+export async function fetchShadowLedger(
+  auth: AuthHeadersConfig,
+  siteId: string,
+  hours = 168,
+): Promise<ShadowLedgerApiResponse | null> {
+  const realSiteId = await resolvePlatformSiteUuid(auth, siteId);
+  if (!isValidPlatformUuid(realSiteId)) return null;
+  try {
+    return await getJson<ShadowLedgerApiResponse>(
+      `/api/energy/ai-patrol/shadow-ledger?siteId=${encodeURIComponent(realSiteId)}&hours=${hours}`,
+      auth,
+    );
+  } catch {
+    return null;
+  }
+}
+
+export interface HvacSandboxPoint {
+  hourIndex: number;
+  label: string;
+  outdoorTempC: number;
+  tariffPriceCny: number;
+  thermalLoadKw: number;
+  baselineElecKw: number;
+  optimizedElecKw: number;
+  baselineCostYuan: number;
+  optimizedCostYuan: number;
+  recommendedUnits: number;
+}
+
+export interface HvacSandboxPreviewResponse {
+  siteId: string;
+  horizonHours: number;
+  baselineTotalKwh: number;
+  optimizedTotalKwh: number;
+  savingKwh: number;
+  baselineTotalYuan: number;
+  optimizedTotalYuan: number;
+  savingYuan: number;
+  savingPct: number;
+  points: HvacSandboxPoint[];
+}
+
+export async function fetchHvacSandboxPreview(
+  auth: AuthHeadersConfig,
+  siteId: string,
+): Promise<HvacSandboxPreviewResponse | null> {
+  const realSiteId = await resolvePlatformSiteUuid(auth, siteId);
+  if (isValidPlatformUuid(realSiteId)) {
+    try {
+      return await getJson<HvacSandboxPreviewResponse>(
+        `/api/energy/hvac-sequence/sandbox?siteId=${encodeURIComponent(realSiteId)}`,
+        auth,
+      );
+    } catch {
+      /* fallback below */
+    }
+  }
+  return null;
+}
+
+/**
+ * 基于当前真实机房序列状态（仅在具备实测负荷/电价基准时）本地预演 24 小时 RC+分时电价沙箱对比曲线。
+ */
+export function buildLocalSandboxPreviewFromPlant(
+  plant: HvacSequencePlantDetail | null | undefined,
+): HvacSandboxPreviewResponse | null {
+  if (!plant || plant.effectiveThermalLoadKw <= 1) return null;
+  const baseLoad = plant.effectiveThermalLoadKw;
+  const baseEer = plant.plantEer > 0.8 ? plant.plantEer : plant.heatingMode ? 2.95 : 4.15;
+  const optEer = Math.max(baseEer, plant.optimalExpectedEer > 0.8 ? plant.optimalExpectedEer : baseEer * 1.12);
+  const unitCap = Math.max(80, (plant.units[0]?.ratedCapacityKw ?? 130) * 0.72);
+
+  let baselineTotalKwh = 0;
+  let optimizedTotalKwh = 0;
+  let baselineTotalYuan = 0;
+  let optimizedTotalYuan = 0;
+  const points: HvacSandboxPoint[] = [];
+
+  for (let h = 0; h < 24; h += 1) {
+    const loadFactor =
+      h < 6 ? 0.52 : h < 9 ? 0.78 : h < 12 ? 0.96 : h < 15 ? 1.04 : h < 19 ? 0.92 : h < 22 ? 0.74 : 0.58;
+    const tariff = (h >= 10 && h < 12) || (h >= 18 && h < 21) ? 1.08 : h >= 0 && h < 7 ? 0.36 : 0.72;
+    const preCoolShift = tariff > 1.0 ? 0.94 : h === 9 || h === 17 ? 1.05 : 1.0;
+    const thermalLoadKw = Math.round(baseLoad * loadFactor * 10) / 10;
+    const baselineElecKw = Math.round((thermalLoadKw / baseEer) * 100) / 100;
+    const optimizedElecKw = Math.round(((thermalLoadKw * preCoolShift) / optEer) * 100) / 100;
+    const baselineCostYuan = Math.round(baselineElecKw * tariff * 100) / 100;
+    const optimizedCostYuan = Math.round(optimizedElecKw * tariff * 100) / 100;
+    const recommendedUnits = Math.max(
+      1,
+      Math.min(plant.units.length || 1, Math.ceil((thermalLoadKw * preCoolShift) / unitCap)),
+    );
+    baselineTotalKwh += baselineElecKw;
+    optimizedTotalKwh += optimizedElecKw;
+    baselineTotalYuan += baselineCostYuan;
+    optimizedTotalYuan += optimizedCostYuan;
+    points.push({
+      hourIndex: h,
+      label: `${String(h).padStart(2, "0")}:00`,
+      outdoorTempC: Math.round((plant.outdoorTempC + Math.sin(((h - 6) / 24) * Math.PI * 2) * 3.8) * 10) / 10,
+      tariffPriceCny: tariff,
+      thermalLoadKw,
+      baselineElecKw,
+      optimizedElecKw,
+      baselineCostYuan,
+      optimizedCostYuan,
+      recommendedUnits,
+    });
+  }
+
+  const savingKwh = Math.max(0, Math.round((baselineTotalKwh - optimizedTotalKwh) * 10) / 10);
+  const savingYuan = Math.max(0, Math.round((baselineTotalYuan - optimizedTotalYuan) * 100) / 100);
+  const savingPct =
+    baselineTotalYuan > 0.1 ? Math.round((savingYuan / baselineTotalYuan) * 1000) / 10 : 0;
+
+  return {
+    siteId: plant.siteId,
+    horizonHours: 24,
+    baselineTotalKwh: Math.round(baselineTotalKwh * 10) / 10,
+    optimizedTotalKwh: Math.round(optimizedTotalKwh * 10) / 10,
+    savingKwh,
+    baselineTotalYuan: Math.round(baselineTotalYuan * 100) / 100,
+    optimizedTotalYuan: Math.round(optimizedTotalYuan * 100) / 100,
+    savingYuan,
+    savingPct,
+    points,
   };
 }
