@@ -95,7 +95,25 @@ export function TopBar({
 
   const [savingPlatform, setSavingPlatform] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [emcMenuOpen, setEmcMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
+  const emcMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!emcMenuOpen) return;
+    const onDocDown = (ev: MouseEvent) => {
+      if (emcMenuRef.current && !emcMenuRef.current.contains(ev.target as Node)) {
+        setEmcMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocDown);
+    return () => document.removeEventListener("mousedown", onDocDown);
+  }, [emcMenuOpen]);
+
+  const openEmcCockpitTab = (tab: "control" | "demand" | "shadow" | "sandbox" | "health" | "trajectory") => {
+    setEmcMenuOpen(false);
+    window.dispatchEvent(new CustomEvent("ngx-open-emc-cockpit", { detail: { tab } }));
+  };
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -325,6 +343,43 @@ export function TopBar({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        <div className="relative" ref={emcMenuRef} data-testid="hmi-top-emc-menu">
+          <button
+            type="button"
+            onClick={() => setEmcMenuOpen((v) => !v)}
+            className="flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] border border-emerald-400/55 bg-gradient-to-b from-emerald-500/24 to-sky-600/18 px-3.5 text-[12.5px] font-semibold text-emerald-50 shadow-[0_2px_10px_rgba(16,185,129,0.18)] transition-all duration-150 hover:border-emerald-300/80 hover:text-white"
+            title="打开暖通 EMC 省电诊断与智控驾驶舱"
+          >
+            <EnergyGlyph name="ai-brain" size={18} className="shrink-0 text-emerald-300" />
+            <span>智控驾驶舱</span>
+            <span className="text-[11px] opacity-85">▾</span>
+          </button>
+          {emcMenuOpen ? (
+            <div className="absolute top-[calc(100%+6px)] right-0 z-50 flex min-w-[244px] flex-col gap-1 rounded-[11px] border border-[#243b58] bg-[#0b1525]/98 p-1.5 shadow-[0_12px_28px_rgba(2,6,23,0.72)] backdrop-blur">
+              {(
+                [
+                  ["control", "heatmap", "四态控制与省电图层", "急停/热力"],
+                  ["demand", "peak-shaving", "15min 需量滑窗守门", "防超需量"],
+                  ["shadow", "energy-audit", "Shadow 影子省电账本", "零虚报"],
+                  ["sandbox", "time-of-use", "24h 分时电价沙箱", "96步推演"],
+                  ["health", "sensor-network", "15min 数据健康体检", "闭环准入"],
+                  ["trajectory", "audit-trail", "控制审计与回读轨迹", "五道护栏"],
+                ] as const
+              ).map(([tabKey, iconName, label, sub]) => (
+                <button
+                  key={tabKey}
+                  type="button"
+                  onClick={() => openEmcCockpitTab(tabKey)}
+                  className="flex h-[34px] w-full cursor-pointer items-center gap-2 rounded-[8px] px-2.5 text-left text-[12.5px] font-medium text-slate-200 transition hover:bg-sky-500/20 hover:text-white"
+                >
+                  <EnergyGlyph name={iconName} size={17} className="shrink-0 text-sky-300" />
+                  <span>{label}</span>
+                  <span className="ml-auto text-[10.5px] text-[#7e96b8]">{sub}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
         {designEnabled ? (
           <>
             <button

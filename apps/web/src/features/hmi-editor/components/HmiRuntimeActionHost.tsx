@@ -52,7 +52,9 @@ import {
   fetchControlTuningSpecs,
   fetchHvacSandboxPreview,
   fetchHvacSequenceOverview,
+  fetchFeature15mHealthAudit,
   fetchPowerDemandWindow,
+  type Feature15mHealthAuditResponse,
   fetchScopedPlatformAlarms,
   fetchScopedPlatformAssets,
   fetchScopedPlatformDevices,
@@ -266,10 +268,25 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
   const [demandWindow, setDemandWindow] = useState<DemandWindowApiResponse | null>(null);
   const [diagnosticLayer, setDiagnosticLayer] = useState<DiagnosticLayerKey>("none");
   const [emcDrawerOpen, setEmcDrawerOpen] = useState(false);
-  const [emcDrawerTab, setEmcDrawerTab] = useState<"shadow" | "sandbox" | "trajectory">("shadow");
+  const [emcDrawerTab, setEmcDrawerTab] = useState<
+    "control" | "demand" | "shadow" | "sandbox" | "health" | "trajectory"
+  >("shadow");
   const [shadowLedger, setShadowLedger] = useState<ShadowLedgerApiResponse | null>(null);
   const [remoteSandbox, setRemoteSandbox] = useState<HvacSandboxPreviewResponse | null>(null);
   const [trajectories, setTrajectories] = useState<ControlTrajectoryRecord[]>([]);
+  const [healthAudit, setHealthAudit] = useState<Feature15mHealthAuditResponse | null>(null);
+
+  useEffect(() => {
+    const onOpenCockpit = (ev: Event) => {
+      const custom = ev as CustomEvent<{
+        tab?: "control" | "demand" | "shadow" | "sandbox" | "health" | "trajectory";
+      }>;
+      setEmcDrawerTab(custom.detail?.tab || "control");
+      setEmcDrawerOpen(true);
+    };
+    window.addEventListener("ngx-open-emc-cockpit", onOpenCockpit);
+    return () => window.removeEventListener("ngx-open-emc-cockpit", onOpenCockpit);
+  }, []);
 
   const pollTimerRef = useRef<number | null>(null);
 
@@ -314,13 +331,15 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
       fetchShadowLedger(auth, effSiteId, 168),
       fetchHvacSandboxPreview(auth, effSiteId),
       fetchControlTrajectories(auth, effSiteId, 20),
-    ]).then(([modeRes, demandRes, ledgerRes, sandboxRes, trajRes]) => {
+      fetchFeature15mHealthAudit(auth, effSiteId),
+    ]).then(([modeRes, demandRes, ledgerRes, sandboxRes, trajRes, healthRes]) => {
       if (cancelled) return;
       setControlModeState(modeRes);
       setDemandWindow(demandRes);
       setShadowLedger(ledgerRes);
       setRemoteSandbox(sandboxRes);
       setTrajectories(trajRes);
+      setHealthAudit(healthRes);
     });
     return () => {
       cancelled = true;
@@ -1504,7 +1523,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
       ) : null}
 
       {/* 影子节电账本、24h RC+TOU 沙箱预演与控制轨迹回放抽屉 */}
-      {emcDrawerOpen && effectiveSequencePlant ? (
+      {emcDrawerOpen ? (
         <div
           className="fixed inset-0 z-[10042] flex justify-end bg-black/65 backdrop-blur-[2px]"
           onClick={() => setEmcDrawerOpen(false)}
@@ -1523,7 +1542,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                     EMC 省电诊断账本 · 24h 沙箱与控制轨迹
                   </strong>
                   <span className="ml-2 text-[11.5px] text-[#8ea8cb]">
-                    {effectiveSequencePlant.siteName}
+                    {effectiveSequencePlant?.siteName || siteId || "当前场站"}
                   </span>
                 </div>
               </div>
@@ -1539,9 +1558,12 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
             <div className="grid grid-cols-3 gap-1.5 border-b border-[#1f324d] bg-[#0a1424] p-2.5">
               {(
                 [
-                  ["shadow", "Shadow 影子节电账本"],
+                  ["control", "四态控制与图层"],
+                  ["demand", "15min 需量守门"],
+                  ["shadow", "Shadow 影子账本"],
                   ["sandbox", "24h 分时电价沙箱"],
-                  ["trajectory", "控制审计与回读轨迹"],
+                  ["health", "15min 数据体检"],
+                  ["trajectory", "控制审计轨迹"],
                 ] as const
               ).map(([tKey, tLabel]) => (
                 <button
@@ -1560,7 +1582,156 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
             </div>
 
             <div className="flex-1 space-y-3 overflow-y-auto p-5">
-              {emcDrawerTab === "shadow" ? (
+              {emcDrawerTab === "control" ? (
+                <div className="space-y-3">
+                  <div className={NGX_CARD_CLS}>
+                    <div className="mb-2.5 flex items-center justify-between">
+                      <strong className="text-[13px] text-white">场站四态控制权与一键硬急停 (E_STOP)</strong>
+                      <span className="rounded-[6px] bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300">
+                        {controlModeState.estopActive
+                          ? "E_STOP 硬急停已锁"
+                          : SITE_CONTROL_MODE_META[controlModeState.mode]?.label || controlModeState.mode}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(["MONITOR_ONLY", "SHADOW", "ADVISORY", "AUTO"] as const).map((mKey) => (
+                        <button
+                          key={mKey}
+                          type="button"
+                          disabled={isReadonlyProfile || controlModeState.estopActive}
+                          onClick={() => void handleSwitchControlMode(mKey)}
+                          className={`cursor-pointer rounded-[9px] border px-3 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                            !controlModeState.estopActive && controlModeState.mode === mKey
+                              ? "border-sky-400 bg-sky-500/20 text-white"
+                              : "border-[#243a56] bg-[#0a1322] text-[#cbd9ec] hover:border-sky-400/50"
+                          }`}
+                        >
+                          <div className="text-[12.5px] font-semibold">
+                            {SITE_CONTROL_MODE_META[mKey].label}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-[#8ea8cb]">
+                            {SITE_CONTROL_MODE_META[mKey].desc}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                    {!isReadonlyProfile ? (
+                      <div className="mt-3">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleEmergencyStop(!controlModeState.estopActive)}
+                          className={`h-[38px] w-full cursor-pointer rounded-[9px] border text-[12.5px] font-bold transition ${
+                            controlModeState.estopActive
+                              ? "border-amber-300 bg-rose-600 text-white"
+                              : "border-rose-400/75 bg-rose-600/25 text-rose-100 hover:bg-rose-600/40"
+                          }`}
+                        >
+                          {controlModeState.estopActive
+                            ? "解除硬急停锁 (退回只监测安全态)"
+                            : "一键硬急停 (E_STOP · 切断远程闭环回退本地 PLC)"}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className={NGX_CARD_CLS}>
+                    <div className="mb-2.5 text-[13px] font-semibold text-white">省电诊断叠加图层</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          ["none", "标准工况"],
+                          ["cop_heatmap", "COP 甜点热力"],
+                          ["low_delta_t", "ΔT 小温差大流量"],
+                          ["bypass_valve_leak", "停机支路未关阀旁通"],
+                        ] as const
+                      ).map(([lKey, lLabel]) => (
+                        <button
+                          key={lKey}
+                          type="button"
+                          onClick={() => setDiagnosticLayer(lKey)}
+                          className={`h-[36px] cursor-pointer rounded-[8px] border px-3 text-[12px] font-semibold transition ${
+                            diagnosticLayer === lKey
+                              ? "border-emerald-400 bg-emerald-500/20 text-emerald-200"
+                              : "border-[#243a56] bg-[#0a1322] text-[#cbd9ec] hover:border-emerald-400/50"
+                          }`}
+                        >
+                          {lLabel}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : emcDrawerTab === "demand" ? (
+                <div className={NGX_CARD_CLS}>
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <strong className="text-[13px] text-white">15 分钟最大需量滑窗守门员</strong>
+                    <span className="rounded-[6px] bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
+                      {demandWindow?.shedStage || "NORMAL"}
+                    </span>
+                  </div>
+                  {demandWindow ? (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-3 gap-2.5">
+                        <div className="rounded-[8px] border border-[#1e324c] bg-[#0a1322] p-2.5">
+                          <div className="text-[11px] text-[#8ea8cb]">15min 外推预测</div>
+                          <div className="mt-1 font-mono text-[16px] font-bold text-amber-300">
+                            {demandWindow.projected15mDemandKw.toFixed(1)} kW
+                          </div>
+                        </div>
+                        <div className="rounded-[8px] border border-[#1e324c] bg-[#0a1322] p-2.5">
+                          <div className="text-[11px] text-[#8ea8cb]">合同最大需量</div>
+                          <div className="mt-1 font-mono text-[16px] font-bold text-white">
+                            {demandWindow.contractDemandKw.toFixed(0)} kW
+                          </div>
+                        </div>
+                        <div className="rounded-[8px] border border-[#1e324c] bg-[#0a1322] p-2.5">
+                          <div className="text-[11px] text-[#8ea8cb]">占用率</div>
+                          <div className="mt-1 font-mono text-[16px] font-bold text-sky-300">
+                            {((demandWindow.projected15mDemandKw / Math.max(1, demandWindow.contractDemandKw)) * 100).toFixed(1)}%
+                          </div>
+                        </div>
+                      </div>
+                      <div className="rounded-[8px] border border-[#1e324c] bg-[#0a1322] p-3 text-[12px] text-[#cbd9ec]">
+                        警戒阈值 {demandWindow.demandAlertThresholdKw.toFixed(0)} kW · {demandWindow.recommendedAction}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-[12px] text-[#8ea8cb]">正在同步当前场站 15min 滑窗需量数据…</div>
+                  )}
+                </div>
+              ) : emcDrawerTab === "health" ? (
+                <div className={NGX_CARD_CLS}>
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <strong className="text-[13px] text-white">15min 整点特征与传感器健康体检</strong>
+                    <span className="rounded-[6px] bg-teal-500/15 px-2 py-0.5 text-[11px] font-semibold text-teal-300">
+                      {healthAudit?.healthyForClosedLoop ? "满足闭环准入" : "监测保护"}
+                    </span>
+                  </div>
+                  {healthAudit ? (
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div className="rounded-[8px] border border-[#1e324c] bg-[#0a1322] p-2.5">
+                        <div className="text-[11px] text-[#8ea8cb]">遥测完整率</div>
+                        <div className="mt-1 font-mono text-[16px] font-bold text-emerald-300">
+                          {healthAudit.completenessPct.toFixed(1)}%
+                        </div>
+                      </div>
+                      <div className="rounded-[8px] border border-[#1e324c] bg-[#0a1322] p-2.5">
+                        <div className="text-[11px] text-[#8ea8cb]">卡死测点数</div>
+                        <div className="mt-1 font-mono text-[16px] font-bold text-sky-300">
+                          {healthAudit.frozenSensorCount}
+                        </div>
+                      </div>
+                      <div className="rounded-[8px] border border-[#1e324c] bg-[#0a1322] p-2.5">
+                        <div className="text-[11px] text-[#8ea8cb]">温差倒挂数</div>
+                        <div className="mt-1 font-mono text-[16px] font-bold text-amber-300">
+                          {healthAudit.thermalDriftCount}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-[12px] text-[#8ea8cb]">正在拉取 15min 数据健康体检快照…</div>
+                  )}
+                </div>
+              ) : emcDrawerTab === "shadow" ? (
                 <>
                   <div className="grid grid-cols-3 gap-3">
                     <div className={NGX_CARD_CLS}>
@@ -1568,8 +1739,8 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                       <div className="mt-1 font-mono text-[18px] font-bold text-emerald-300">
                         {shadowLedger
                           ? `${shadowLedger.totalEstSavingKwh.toFixed(1)} kW·h`
-                          : effectiveSequencePlant.decision.instantPowerSavingKw > 0
-                            ? `${(effectiveSequencePlant.decision.instantPowerSavingKw * 14).toFixed(1)} kW·h/日`
+                          : (effectiveSequencePlant?.decision.instantPowerSavingKw ?? 0) > 0
+                            ? `${((effectiveSequencePlant?.decision.instantPowerSavingKw ?? 0) * 14).toFixed(1)} kW·h/日`
                             : "待实测累积"}
                       </div>
                     </div>
@@ -1578,7 +1749,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                       <div className="mt-1 font-mono text-[18px] font-bold text-amber-300">
                         {shadowLedger
                           ? `¥${shadowLedger.totalEstSavingYuan.toFixed(0)}`
-                          : effectiveSequencePlant.instantCostSavingYuanPerHour
+                          : effectiveSequencePlant?.instantCostSavingYuanPerHour
                             ? `¥${effectiveSequencePlant.instantCostSavingYuanPerHour.toFixed(2)}/h`
                             : "¥0"}
                       </div>
@@ -1586,7 +1757,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                     <div className={NGX_CARD_CLS}>
                       <div className="text-[11.5px] text-[#8ea8cb]">当前分时电价</div>
                       <div className="mt-1 font-mono text-[18px] font-bold text-sky-300">
-                        ¥{(effectiveSequencePlant.tariffPriceCnyPerKwh ?? 0.72).toFixed(2)}/kW·h
+                        ¥{(effectiveSequencePlant?.tariffPriceCnyPerKwh ?? 0.72).toFixed(2)}/kW·h
                       </div>
                     </div>
                   </div>
@@ -1596,10 +1767,10 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                       当前 15 分钟影子陪跑处方（只算不控 · 零伪造口径）
                     </div>
                     <div className="text-[12.5px] leading-relaxed text-[#cbd9ec]">
-                      {effectiveSequencePlant.decision.reason}
+                      {effectiveSequencePlant?.decision.reason || "后台每 15 分钟静默对比策略理论电费与现场实际电费并累计可审计账本"}
                     </div>
                     <div className="mt-2 text-[11.5px] text-[#8ea8cb]">
-                      负荷口径：{effectiveSequencePlant.loadSourceLabel}（严禁按 0.92 固定比例虚构节电量）
+                      负荷口径：{effectiveSequencePlant?.loadSourceLabel || "场站实测功率/软表"}（严禁按 0.92 固定比例虚构节电量）
                     </div>
                   </div>
 

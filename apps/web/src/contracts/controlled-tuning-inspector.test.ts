@@ -173,6 +173,8 @@ describe("2D/3D 运行态右侧设备检查器 · 五道工控护栏 7 项受控
     expect(html).toContain('id="deviceDrawer" data-testid="twin-runtime-device-inspector"');
     expect(html).toContain('id="drawerGuardTuneWrap"');
     expect(html).toContain('data-testid="twin-control-mode-bar"');
+    expect(html).toContain('data-testid="twin-top-emc-menu"');
+    expect(html).toContain('data-testid="twin-emc-cockpit-drawer"');
     expect(html).toContain("/api/energy/control/tuning-specs");
     expect(html).toContain("/api/energy/control/tune");
     expect(html).toContain("/api/energy/control/receipt");
