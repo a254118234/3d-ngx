@@ -13227,7 +13227,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261209v37"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261209v38"></script>
   <script>
     // =========================================================================
     // 1. WebGL2 Binary glTF (.glb) Renderer with LRU Cache
@@ -32960,9 +32960,16 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         let allowed = false;
         try {
           const u = new URL(uStr, window.location.href);
+          const cosOrigin = (() => {
+            try { return window.__NGX_ASSET_BASE ? new URL(window.__NGX_ASSET_BASE, window.location.href).origin : ""; } catch (_) { return ""; }
+          })();
           if (u.protocol === "data:" || u.protocol === "blob:") allowed = true;
           else if (u.origin === window.location.origin && method === "GET") {
-            if (/^(\/ngx)?\/(models|vendor|static|seed|docs|template-packs)\//.test(u.pathname) || u.pathname === "/api/energy/public/share-manifest" || u.pathname === "/api/energy/env/weather" || u.pathname.startsWith("/api/energy/custom-models/")) {
+            if (/^(\/ngx)?\/(models|sites|vendor|static|seed|docs|dictionaries|template-packs)\//.test(u.pathname) || u.pathname === "/api/energy/public/share-manifest" || u.pathname === "/api/energy/env/weather" || u.pathname.startsWith("/api/energy/custom-models/")) {
+              allowed = true;
+            }
+          } else if (cosOrigin && u.origin === cosOrigin && method === "GET") {
+            if (/^(\/ngx)?\/(models|sites|seed|docs|dictionaries|template-packs|assets)\//.test(u.pathname)) {
               allowed = true;
             }
           }

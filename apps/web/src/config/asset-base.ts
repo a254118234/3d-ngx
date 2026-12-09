@@ -44,7 +44,14 @@
  */
 
 /** 会被基址改写的前缀。新增静态目录时在这里登记，否则 `assetUrl` 不会处理。 */
-export const ASSET_PREFIXES = ["/models", "/sites", "/template-packs", "/docs"] as const;
+export const ASSET_PREFIXES = [
+  "/models",
+  "/sites",
+  "/template-packs",
+  "/docs",
+  "/seed",
+  "/dictionaries",
+] as const;
 
 export type AssetPrefix = (typeof ASSET_PREFIXES)[number];
 

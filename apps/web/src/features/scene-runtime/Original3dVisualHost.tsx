@@ -202,7 +202,7 @@ export function Original3dVisualHost({
     }
   }, []);
 
-  const engineRev = "20261209v37";
+  const engineRev = "20261209v38";
   const iframeSrc = useMemo(() => {
     const initCfg = initialConfigRef.current;
     const outerSearch = new URLSearchParams(initCfg.search || "");
