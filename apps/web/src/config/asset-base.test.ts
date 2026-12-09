@@ -25,6 +25,8 @@ describe("assetUrlWithBase", () => {
       "/models/tianjiao.glb",
       "/template-packs/tpl-chiller-unit/SKILL.md",
       "/docs/30RBRQ065-750VHS-manual.pdf",
+      "/seed/tb-visual-seed.json",
+      "/dictionaries/metrics.dictionary.json",
     ]) {
       expect(assetUrlWithBase(path, "")).toBe(path);
     }
@@ -34,6 +36,12 @@ describe("assetUrlWithBase", () => {
     expect(assetUrlWithBase("/models/tianjiao.glb", "https://cos.example.com")).toBe(
       "https://cos.example.com/models/tianjiao.glb",
     );
+    expect(assetUrlWithBase("/seed/tb-visual-seed.json", "https://cos.example.com")).toBe(
+      "https://cos.example.com/seed/tb-visual-seed.json",
+    );
+    expect(
+      assetUrlWithBase("/dictionaries/metrics.dictionary.json", "https://cos.example.com"),
+    ).toBe("https://cos.example.com/dictionaries/metrics.dictionary.json");
   });
 
   it("基址带尾斜杠不会拼出双斜杠", () => {
@@ -120,10 +128,21 @@ describe("assetUrl（读环境的包装）", () => {
      */
     expect(assetUrl("/models/tianjiao.glb")).toBe("/models/tianjiao.glb");
     expect(assetUrl("/docs/a.pdf")).toBe("/docs/a.pdf");
+    expect(assetUrl("/seed/tb-visual-seed.json")).toBe("/seed/tb-visual-seed.json");
+    expect(assetUrl("/dictionaries/metrics.dictionary.json")).toBe(
+      "/dictionaries/metrics.dictionary.json",
+    );
     expect(assetUrl("/api/x")).toBe("/api/x");
   });
 
-  it("白名单覆盖四个静态目录", () => {
-    expect([...ASSET_PREFIXES]).toEqual(["/models", "/sites", "/template-packs", "/docs"]);
+  it("白名单覆盖六个静态目录", () => {
+    expect([...ASSET_PREFIXES]).toEqual([
+      "/models",
+      "/sites",
+      "/template-packs",
+      "/docs",
+      "/seed",
+      "/dictionaries",
+    ]);
   });
 });

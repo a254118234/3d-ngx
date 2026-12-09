@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * 同步 `apps/web/public/{models,sites,docs,template-packs}` 静态资源至腾讯云 COS，
+ * 同步 `apps/web/public/{models,sites,docs,template-packs,seed,dictionaries}`、
+ * `apps/web/dist/assets/*`（-> `/ngx/assets/*`）与 `twin-api-bridge-v3.js`（-> `/ngx/twin-api-bridge-v3.js`）
+ * 全量静态资源至腾讯云 COS，
  * 并幂等配置 Bucket CORS 与按前缀收敛的公共读 Bucket Policy（保持 /topology/* 与 /waveform/* 私有）。
  *
  * 环境变量（从 process.env 或 ~/.config/guard-cos.env 读取，绝不打印任何密钥）：
@@ -19,8 +21,17 @@ import os from "node:os";
 import path from "node:path";
 
 const PUBLIC_ROOT = new URL("../apps/web/public/", import.meta.url).pathname;
-const STATIC_PREFIXES = ["models", "sites", "docs", "template-packs"];
-const CACHE_CONTROL = "public, max-age=2592000";
+const DIST_ASSETS_DIR = new URL("../apps/web/dist/assets/", import.meta.url).pathname;
+const BRIDGE_FILE = path.join(PUBLIC_ROOT, "twin-api-bridge-v3.js");
+const STATIC_PREFIXES = ["models", "sites", "docs", "template-packs", "seed", "dictionaries"];
+const POLICY_RESOURCE_SUFFIXES = [
+  ...STATIC_PREFIXES.map((p) => `${p}/*`),
+  "ngx/assets/*",
+  "ngx/twin-api-bridge-v3.js",
+];
+const CACHE_CONTROL_STATIC = "public, max-age=2592000";
+const CACHE_CONTROL_IMMUTABLE = "public, max-age=31536000, immutable";
+const CACHE_CONTROL_BRIDGE = "public, max-age=3600";
 
 const argv = process.argv.slice(2);
 const APPLY = argv.includes("--apply");
@@ -186,7 +197,10 @@ function contentTypeFor(relPath) {
       return "image/gif";
     case ".svg":
       return "image/svg+xml";
+    case ".ico":
+      return "image/x-icon";
     case ".json":
+    case ".map":
       return "application/json; charset=utf-8";
     case ".pdf":
       return "application/pdf";
@@ -200,6 +214,16 @@ function contentTypeFor(relPath) {
       return "application/javascript; charset=utf-8";
     case ".css":
       return "text/css; charset=utf-8";
+    case ".woff2":
+      return "font/woff2";
+    case ".woff":
+      return "font/woff";
+    case ".ttf":
+      return "font/ttf";
+    case ".otf":
+      return "font/otf";
+    case ".wasm":
+      return "application/wasm";
     default:
       return "application/octet-stream";
   }
@@ -218,29 +242,40 @@ function isExcluded(name) {
 
 function collectLocalFiles() {
   const items = [];
-  const walk = (absDir, relPrefix) => {
+  const pushFile = (abs, relKey, cacheControl, group) => {
+    const buf = fs.readFileSync(abs);
+    const md5Hex = crypto.createHash("md5").update(buf).digest("hex");
+    items.push({
+      relKey,
+      absPath: abs,
+      size: buf.length,
+      md5Hex,
+      contentType: contentTypeFor(relKey),
+      cacheControl,
+      group,
+    });
+  };
+  const walk = (absDir, relPrefix, cacheControl, group) => {
     if (!fs.existsSync(absDir)) return;
     for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
       if (isExcluded(entry.name)) continue;
       const abs = path.join(absDir, entry.name);
       const rel = `${relPrefix}/${entry.name}`;
       if (entry.isDirectory()) {
-        walk(abs, rel);
+        walk(abs, rel, cacheControl, group);
       } else if (entry.isFile()) {
-        const buf = fs.readFileSync(abs);
-        const md5Hex = crypto.createHash("md5").update(buf).digest("hex");
-        items.push({
-          relKey: rel,
-          absPath: abs,
-          size: buf.length,
-          md5Hex,
-          contentType: contentTypeFor(rel),
-        });
+        pushFile(abs, rel, cacheControl, group);
       }
     }
   };
   for (const prefix of STATIC_PREFIXES) {
-    walk(path.join(PUBLIC_ROOT, prefix), prefix);
+    walk(path.join(PUBLIC_ROOT, prefix), prefix, CACHE_CONTROL_STATIC, `/${prefix}/*`);
+  }
+  if (fs.existsSync(DIST_ASSETS_DIR)) {
+    walk(DIST_ASSETS_DIR, "ngx/assets", CACHE_CONTROL_IMMUTABLE, "/ngx/assets/*");
+  }
+  if (fs.existsSync(BRIDGE_FILE)) {
+    pushFile(BRIDGE_FILE, "ngx/twin-api-bridge-v3.js", CACHE_CONTROL_BRIDGE, "/ngx/twin-api-bridge-v3.js");
   }
   return items;
 }
@@ -284,8 +319,8 @@ async function configureScopedPolicy(cfg) {
   if (!cfg.appId) {
     throw new Error(`无法从 COS_BUCKET (${cfg.bucket}) 提取 APPID`);
   }
-  const targetResources = STATIC_PREFIXES.map(
-    (p) => `qcs::cos:${cfg.region}:uid/${cfg.appId}:${cfg.bucket}/${p}/*`,
+  const targetResources = POLICY_RESOURCE_SUFFIXES.map(
+    (suffix) => `qcs::cos:${cfg.region}:uid/${cfg.appId}:${cfg.bucket}/${suffix}`,
   );
 
   // 先读取已有策略，保留任何非静态公共读的自定义授权语句
@@ -301,8 +336,12 @@ async function configureScopedPolicy(cfg) {
       const stmts = Array.isArray(parsed?.Statement) ? parsed.Statement : [];
       preservedStatements = stmts.filter((st) => {
         const resList = Array.isArray(st?.Resource) ? st.Resource : [];
+        const isAnyoneAllow =
+          Array.isArray(st?.Principal?.qcs) &&
+          st.Principal.qcs.includes("qcs::cam::anyone:anyone") &&
+          String(st?.Effect || "").toLowerCase() === "allow";
         const isOurStmt =
-          resList.length > 0 && resList.every((r) => targetResources.includes(r));
+          isAnyoneAllow && resList.length > 0 && resList.every((r) => targetResources.includes(r));
         return !isOurStmt;
       });
     } catch {
@@ -339,8 +378,15 @@ async function configureScopedPolicy(cfg) {
     throw new Error(`配置 COS Bucket Policy 失败 (HTTP ${res.status}): ${res.body.slice(0, 400)}`);
   }
   console.log(
-    `[cos] ✓ Scoped Public-Read Policy 已生效（仅限 ${STATIC_PREFIXES.map((p) => `/${p}/*`).join(", ")}；/topology/* 与 /waveform/* 保持私有）`,
+    `[cos] ✓ Scoped Public-Read Policy 已生效（仅限 ${POLICY_RESOURCE_SUFFIXES.map((s) => `/${s}`).join(", ")}；/topology/* 与 /waveform/* 保持私有）`,
   );
+}
+
+function normalizeCacheControl(val) {
+  return String(val || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
 }
 
 async function syncOneFile(cfg, item) {
@@ -350,13 +396,13 @@ async function syncOneFile(cfg, item) {
       const head = await cosRequest(cfg, { method: "HEAD", rawPathname });
       const remoteEtag = String(head.headers?.etag || "").replace(/"/g, "").toLowerCase();
       const remoteCt = String(head.headers?.["content-type"] || "").toLowerCase();
-      const remoteCc = String(head.headers?.["cache-control"] || "");
+      const remoteCc = normalizeCacheControl(head.headers?.["cache-control"]);
       const expectCtPrefix = item.contentType.split(";")[0].trim().toLowerCase();
       if (
         head.status === 200 &&
         remoteEtag === item.md5Hex.toLowerCase() &&
         remoteCt.startsWith(expectCtPrefix) &&
-        remoteCc.includes("2592000")
+        remoteCc === normalizeCacheControl(item.cacheControl)
       ) {
         return "skipped";
       }
@@ -374,7 +420,7 @@ async function syncOneFile(cfg, item) {
         rawPathname,
         headers: {
           "Content-Type": item.contentType,
-          "Cache-Control": CACHE_CONTROL,
+          "Cache-Control": item.cacheControl,
         },
         body: buf,
       });
@@ -399,12 +445,14 @@ async function main() {
     `[cos] 目标 Bucket: ${cfg.bucket} (${cfg.region}) | 基址: ${cfg.publicBase} | 本地文件: ${files.length} 个 (${(totalBytes / 1048576).toFixed(2)} MB) ${APPLY ? "[APPLY]" : "[DRY-RUN]"}`,
   );
 
+  const groups = POLICY_RESOURCE_SUFFIXES.map((s) => `/${s}`);
+  for (const g of groups) {
+    const sub = files.filter((f) => f.group === g);
+    const sz = sub.reduce((a, b) => a + b.size, 0);
+    console.log(`  ${g.padEnd(28)} : ${String(sub.length).padStart(4)} 个文件 (${(sz / 1048576).toFixed(2)} MB)`);
+  }
+
   if (!APPLY) {
-    for (const p of STATIC_PREFIXES) {
-      const sub = files.filter((f) => f.relKey.startsWith(`${p}/`));
-      const sz = sub.reduce((a, b) => a + b.size, 0);
-      console.log(`  /${p}/* : ${sub.length} 个文件 (${(sz / 1048576).toFixed(2)} MB)`);
-    }
     console.log("[cos] dry-run 完成。添加 --apply 执行配置与上传。");
     return;
   }

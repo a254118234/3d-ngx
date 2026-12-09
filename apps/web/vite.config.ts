@@ -108,6 +108,27 @@ function ngxDevLiveInspectorPlugin(rootDir: string): Plugin {
   };
 }
 
+function ngxCosBridgeRewritePlugin(rootDir: string, cosBase: string): Plugin {
+  return {
+    name: "ngx-cos-bridge-rewrite",
+    apply: "build",
+    closeBundle() {
+      if (!cosBase) return;
+      const distHtml = path.resolve(rootDir, "dist", "twin-visual-v3.html");
+      if (!fs.existsSync(distHtml)) return;
+      const src = fs.readFileSync(distHtml, "utf8");
+      const replaced = src.replace(
+        /<script\s+src="\.\/twin-api-bridge-v3\.js(\?_v=[^"]*)?"><\/script>/,
+        (_m, qs = "") =>
+          `<script>window.__NGX_ASSET_BASE=window.__NGX_ASSET_BASE||${JSON.stringify(cosBase)};</script>\n  <script crossorigin="anonymous" src="${cosBase}/ngx/twin-api-bridge-v3.js${qs}"></script>`,
+      );
+      if (replaced !== src) {
+        fs.writeFileSync(distHtml, replaced, "utf8");
+      }
+    },
+  };
+}
+
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   const tbBase = env.VITE_TB_BASE_URL || "https://43.143.117.44";
@@ -125,10 +146,32 @@ export default defineConfig(({ mode, command }) => {
   };
 
   const basePath = env.VITE_BASE_PATH || (command === "build" ? "/ngx/" : "/");
+  const rawCosBase = (process.env.VITE_ASSET_BASE || env.VITE_ASSET_BASE || "")
+    .trim()
+    .replace(/\/+$/, "");
+  const cosAssetBase = command === "build" && /^https?:\/\//i.test(rawCosBase) ? rawCosBase : "";
 
   return {
     base: basePath,
-    plugins: [ngxDevLiveInspectorPlugin(import.meta.dirname), react(), tailwindcss()],
+    ...(cosAssetBase
+      ? {
+          experimental: {
+            renderBuiltUrl(filename: string) {
+              const clean = filename.replace(/^\/+/, "");
+              if (/\.worker-[^/]+\.js$/i.test(clean)) {
+                return { runtime: `new URL(${JSON.stringify(`${basePath}${clean}`)}, location.href).href` };
+              }
+              return `${cosAssetBase}/ngx/${clean}`;
+            },
+          },
+        }
+      : {}),
+    plugins: [
+      ngxDevLiveInspectorPlugin(import.meta.dirname),
+      ...(cosAssetBase ? [ngxCosBridgeRewritePlugin(import.meta.dirname, cosAssetBase)] : []),
+      react(),
+      tailwindcss(),
+    ],
     resolve: {
       alias: {
         "@": path.resolve(import.meta.dirname, "src"),

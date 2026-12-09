@@ -16,7 +16,7 @@
 (function () {
   const urlParams = new URLSearchParams(window.location.search);
   const APP_BASE = new URL(".", window.location.href).pathname.replace(/\/?$/, "/");
-  const COS_STATIC_PREFIX_RE = /^\/(?:models|sites|docs|template-packs)(?:\/|$)/;
+  const COS_STATIC_PREFIX_RE = /^\/(?:models|sites|docs|template-packs|seed|dictionaries)(?:\/|$)/;
 
   let parentWin = null;
   try {
@@ -2341,7 +2341,7 @@
     let rawUrl = typeof input === "string" ? input : input?.url || String(input);
     const method = String(init?.method || (typeof input === "object" && input?.method) || "GET").toUpperCase();
 
-    if (/^\/(models|docs|vendor|template-packs|seed|sites)\//.test(rawUrl)) {
+    if (/^\/(models|docs|vendor|template-packs|seed|sites|dictionaries)\//.test(rawUrl)) {
       return nativeFetch(assetUrl(rawUrl), init);
     }
 

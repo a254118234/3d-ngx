@@ -14,6 +14,7 @@
  */
 
 import { platformAuthedFetch } from "@/auth/platform-token-refresh";
+import { assetUrl } from "@/config/asset-base";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 
 /** 平台实体引用：所有 id 都是 {entityType, id}。 */
@@ -1495,8 +1496,7 @@ export async function fetchMetricsDictionaryEntries(): Promise<
 > {
   if (cachedMetricsDictionary) return cachedMetricsDictionary;
   try {
-    const base = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
-    const res = await fetch(`${base}/dictionaries/metrics.dictionary.json`, { cache: "force-cache" });
+    const res = await fetch(assetUrl("/dictionaries/metrics.dictionary.json"), { cache: "force-cache" });
     if (!res.ok) return [];
     const doc = (await res.json()) as {
       entries?: Array<{ code: string; name: string; unit: string; telemetryKey?: string; dataSource: string }>;

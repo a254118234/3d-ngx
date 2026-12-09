@@ -29,7 +29,7 @@ printf '日志实时落盘路径: %s\n' "$DEPLOY_LOG"
 # ── 1. 本地预构建产物门禁 ──────────────────────────────────────────
 step "1/5 本地预构建产物与 CAFEBEEF 密文门禁核验"
 [[ -f "$NGX_ROOT/apps/web/dist/index.html" ]] || die "缺少 $NGX_ROOT/apps/web/dist/index.html"
-grep -q '"/ngx/assets/' "$NGX_ROOT/apps/web/dist/index.html" || die "dist/index.html base 路径不是 /ngx/assets/"
+grep -Eq '"(https://[^"]+\.cos\.[^"]+\.myqcloud\.com)?/ngx/assets/' "$NGX_ROOT/apps/web/dist/index.html" || die "dist/index.html 资源路径既不是 /ngx/assets/ 也不是 COS /ngx/assets/"
 GLB_LOCAL_BYTES="$(wc -c < "$NGX_ROOT/apps/web/public/models/sx5h_basement_plant.glb" | tr -d ' ')"
 [[ "$GLB_LOCAL_BYTES" -le 5242880 ]] || die "本地 sx5h_basement_plant.glb 超过 5 MB (${GLB_LOCAL_BYTES} 字节)"
 ok "前端产物就绪（base=/ngx/，sx5h_basement_plant.glb=${GLB_LOCAL_BYTES} 字节）"

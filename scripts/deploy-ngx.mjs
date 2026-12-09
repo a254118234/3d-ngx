@@ -41,6 +41,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import https from "node:https";
 
 const SSH_KEY = process.env.GUARD_SSH_KEY || `${process.env.HOME}/.ssh/guard-ops`;
 const SSH_TARGET = process.env.GUARD_SSH_TARGET || "ubuntu@43.143.117.44";
@@ -146,26 +147,56 @@ function scp(local, remote, { retries = 8 } = {}) {
 
 /* ────────────────── 1. 本地产物 ────────────────── */
 
-function checkLocal() {
+function headHttpStatus(url) {
+  return new Promise((resolve, reject) => {
+    const req = https.request(url, { method: "HEAD", timeout: 10000 }, (res) => {
+      res.resume();
+      resolve(res.statusCode || 0);
+    });
+    req.on("timeout", () => req.destroy(new Error(`HEAD 请求超时: ${url}`)));
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+async function checkLocal() {
   const indexHtml = `${DIST}index.html`;
   if (!existsSync(indexHtml)) {
     throw new Error(`产物不存在：${indexHtml}\n先跑：cd 3d-visual/3d-ngx && pnpm build`);
   }
   const html = readFileSync(indexHtml, "utf8");
   /*
-   * base 必须是 /ngx/ —— 这是唯一能从构建侧毁掉整个部署的错误。
+   * base 必须是 /ngx/（或 COS 加速模式下的 https://<bucket>.cos.<region>.myqcloud.com/ngx/assets/）
+   * —— 这是唯一能从构建侧毁掉整个部署的错误。
    *
    * 忘了加 base 时，产物引用的是 `/assets/index-xxx.js`；部署后浏览器会去
    * 根路径找，那里是 Angular 的 assets，结果是 404 或加载到错的 JS，
    * 页面只表现成白屏，日志里什么都没有。
    */
-  if (!html.includes('"/ngx/assets/')) {
+  const cosEntryMatch =
+    html.match(/"(https:\/\/[^"'\s]+\.cos\.[^"'\s]+\.myqcloud\.com\/ngx\/assets\/index-[^"'\s]+\.js)"/i) ||
+    html.match(/"(https:\/\/[^"'\s]+\.cos\.[^"'\s]+\.myqcloud\.com\/ngx\/assets\/[^"'\s]+\.js)"/i);
+  const hasLocalAssets = html.includes('"/ngx/assets/');
+
+  if (!hasLocalAssets && !cosEntryMatch) {
     throw new Error(
-      "产物里的资源路径不是 /ngx/assets/ —— 构建时 base 没生效。\n" +
+      "产物里的资源路径既不是 /ngx/assets/ 也不是 COS /ngx/assets/ —— 构建时 base 没生效。\n" +
         `检查 apps/web/vite.config.ts 的 base。index.html 开头：\n${html.slice(0, 400)}`,
     );
   }
-  console.log("[deploy] ✓ 本地产物检查通过（base = /ngx/）");
+
+  if (cosEntryMatch) {
+    const entryUrl = cosEntryMatch[1];
+    const status = await headHttpStatus(entryUrl);
+    if (status !== 200) {
+      throw new Error(
+        `COS 首包校验失败（HEAD ${entryUrl} -> HTTP ${status}）—— 请先执行 pnpm sync:cos:apply 再发布！`,
+      );
+    }
+    console.log(`[deploy] ✓ 本地产物检查通过（COS 加速模式，HEAD ${entryUrl} -> 200）`);
+  } else {
+    console.log("[deploy] ✓ 本地产物检查通过（base = /ngx/）");
+  }
 }
 
 /* ────────────────── 2. 上传 dist ────────────────── */
@@ -561,7 +592,8 @@ for p in "/ngx/" "/ngx/assets/${js}" "/ngx/customers" "/ngx/studio/hmi" "/models
 done
 echo "--- 内容判据 ---"
 H=$(curl -sk --max-time 12 -H 'Host: 43.143.117.44' https://127.0.0.1/ngx/)
-echo "  含 /ngx/assets:  $(echo "$H" | grep -c '/ngx/assets')"
+echo "  含 /ngx/assets/: $(echo "$H" | grep -Ec '"(https://[^" ]+\.cos\.[^" ]+\.myqcloud\.com)?/ngx/assets/')"
+echo "  COS 资源引用数:  $(echo "$H" | grep -Ec '"https://[^" ]+\.cos\.[^" ]+\.myqcloud\.com/ngx/assets/')"
 echo "  含 app-root:     $(echo "$H" | grep -c 'app-root')  （应为 0，否则是 Angular 兜底）"
 `,
     { label: "验证" },
@@ -574,7 +606,7 @@ echo "  含 app-root:     $(echo "$H" | grep -c 'app-root')  （应为 0，否�
 try {
   console.log(`[deploy] 3d-ngx → ${SSH_TARGET}:${REMOTE_DIST}  ${DRY ? "(dry-run)" : CONFIG_ONLY ? "(APPLY · config-only)" : "(APPLY)"}\n`);
   if (!CONFIG_ONLY) {
-    checkLocal();
+    await checkLocal();
     uploadDist();
   } else {
     console.log("[deploy] ✓ --config-only：跳过重复上传 dist，仅同步压缩配置与 .gz 资产");

@@ -29,6 +29,7 @@ import {
   type TbHmiBindingDocument,
 } from "@idt/data-adapter";
 import { platformAuthedFetch } from "@/auth/platform-token-refresh";
+import { assetUrl } from "@/config/asset-base";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 
 /** 工程资产类型。与 guard-server 里其它自研资产用同一种命名风格。 */
@@ -257,8 +258,7 @@ export const SX5H_BASEMENT_2D_ID = "hmi-sx5h-basement-2d";
 
 async function fetchSeedJsonSafe(relPath: string): Promise<unknown | null> {
   try {
-    const base = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
-    const res = await fetch(`${base}${relPath}`, { cache: "no-store" });
+    const res = await fetch(assetUrl(relPath), { cache: "no-store" });
     if (!res.ok) return null;
     return (await res.json()) as unknown;
   } catch {
