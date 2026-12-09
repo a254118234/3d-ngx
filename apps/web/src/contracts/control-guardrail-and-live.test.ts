@@ -594,7 +594,9 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
     const expectedKeys = [
       "chilled_water_setpoint",
       "heating_water_setpoint",
+      "condenser_water_setpoint",
       "pump_freq_setpoint",
+      "dp_setpoint",
       "ac_temp_setpoint",
       "standby_eco_mode",
     ];
@@ -613,6 +615,8 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
     for (const meterOrSensorSig of [
       "1#总进线多功能智能电表 smart_meter",
       "冷站总管超声波热量表 thermal_meter",
+      "机房温湿度传感器",
+      "主机进线电表",
       "园区室外温湿度压力变送器 env_sensor",
       "边缘采集网关 iot_gateway",
     ]) {
@@ -733,6 +737,20 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
         above: [28.1, 27.0],
         exactMin: [18.0, 20.0],
         exactMax: [28.0, 26.0],
+      },
+      {
+        key: "condenser_water_setpoint", // [18.0, 34.0], step 2.0
+        below: [17.9, 19.5],
+        above: [34.1, 32.5],
+        exactMin: [18.0, 19.5],
+        exactMax: [34.0, 32.5],
+      },
+      {
+        key: "dp_setpoint", // [40.0, 220.0], step 25.0
+        below: [39.9, 55.0],
+        above: [220.1, 205.0],
+        exactMin: [40.0, 60.0],
+        exactMax: [220.0, 200.0],
       },
       {
         key: "standby_eco_mode", // [0.0, 1.0], step 1.0
@@ -1388,7 +1406,7 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
     });
     await flushMicrotasks(6);
 
-    expect(dryRunPrecheckCount).toBe(6);
+    expect(dryRunPrecheckCount).toBe(8);
     expect(host.textContent).toContain("演练预检通过");
     expect(directDeviceRpcCount).toBe(0);
     expect(liveTuneRpcDispatchCount).toBe(0);

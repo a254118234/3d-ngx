@@ -41,24 +41,38 @@ import {
 import {
   ALARM_SEVERITY_CN,
   DEFAULT_CONTROL_TUNING_SPECS,
+  SITE_CONTROL_MODE_META,
+  buildLocalSandboxPreviewFromPlant,
   deriveLocalHvacSequencePlant,
   evaluateClientTuningGuardrail,
   executeControlledSwitch,
   executeControlledTune,
-  executeTbDeviceRpc,
   fetchControlReceipt,
+  fetchControlTrajectories,
   fetchControlTuningSpecs,
+  fetchHvacSandboxPreview,
   fetchHvacSequenceOverview,
+  fetchPowerDemandWindow,
   fetchScopedPlatformAlarms,
   fetchScopedPlatformAssets,
   fetchScopedPlatformDevices,
+  fetchShadowLedger,
+  fetchSiteControlMode,
   matchSequenceUnitForEntity,
   parseSweetSpotBounds,
   recommendTuningSpecsForDevice,
   resolveLiveValueForTuningSpec,
+  triggerSiteEmergencyStop,
+  updateSiteControlMode,
   writeTbEntityAttributes,
   type ControlReceiptState,
+  type ControlTrajectoryRecord,
+  type DemandWindowApiResponse,
+  type HvacSandboxPreviewResponse,
   type HvacSequencePlantDetail,
+  type ShadowLedgerApiResponse,
+  type SiteControlAuthorityModeApi,
+  type SiteControlModeApiResponse,
   type TbPlatformAlarm,
   type TuningParameterSpec,
 } from "../api/platform";
@@ -105,6 +119,8 @@ export interface ActiveReceiptStatus {
   transitionWindowSec?: number;
 }
 
+type DiagnosticLayerKey = "none" | "cop_heatmap" | "low_delta_t" | "bypass_valve_leak";
+
 const RECEIPT_BADGE_CN: Record<
   ControlReceiptState,
   { label: string; cls: string }
@@ -150,7 +166,9 @@ const RECEIPT_BADGE_CN: Record<
 const RPC_METHOD_TO_TUNING_KEY: Record<string, string> = {
   setChilledWaterSetpoint: "chilled_water_setpoint",
   setHeatingWaterSetpoint: "heating_water_setpoint",
+  setCondenserWaterSetpoint: "condenser_water_setpoint",
   setPumpFrequency: "pump_freq_setpoint",
+  setDifferentialPressureSetpoint: "dp_setpoint",
   setAcTemperature: "ac_temp_setpoint",
   setStandbyEcoMode: "standby_eco_mode",
 };
@@ -235,10 +253,23 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
   const [tuneReason, setTuneReason] = useState<string>("2D工艺大屏原位节能微调");
   const [pendingTuneConfirm, setPendingTuneConfirm] = useState(false);
 
-  // 冷热源序列群控、GB 50189 机房能效与七步硬件联锁状态
+  // 冷热源序列群控、GB 50189 机房能效、四态控制权、需量滑窗、省电图层与影子账本状态
   const [remoteSequencePlant, setRemoteSequencePlant] = useState<HvacSequencePlantDetail | null>(null);
   const [interlockModalOpen, setInterlockModalOpen] = useState(false);
   const [drawerInterlockExpanded, setDrawerInterlockExpanded] = useState(false);
+  const [controlModeState, setControlModeState] = useState<SiteControlModeApiResponse>({
+    siteId: siteId || "local-plant",
+    mode: "ADVISORY",
+    estopActive: false,
+  });
+  const [pendingEstopConfirm, setPendingEstopConfirm] = useState(false);
+  const [demandWindow, setDemandWindow] = useState<DemandWindowApiResponse | null>(null);
+  const [diagnosticLayer, setDiagnosticLayer] = useState<DiagnosticLayerKey>("none");
+  const [emcDrawerOpen, setEmcDrawerOpen] = useState(false);
+  const [emcDrawerTab, setEmcDrawerTab] = useState<"shadow" | "sandbox" | "trajectory">("shadow");
+  const [shadowLedger, setShadowLedger] = useState<ShadowLedgerApiResponse | null>(null);
+  const [remoteSandbox, setRemoteSandbox] = useState<HvacSandboxPreviewResponse | null>(null);
+  const [trajectories, setTrajectories] = useState<ControlTrajectoryRecord[]>([]);
 
   const pollTimerRef = useRef<number | null>(null);
 
@@ -258,7 +289,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
     }, 3600);
   }, []);
 
-  // 加载后端五道护栏受控微调规格白名单
+  // 加载后端五道护栏 7 项受控微调规格白名单
   useEffect(() => {
     if (!auth.token) return;
     let cancelled = false;
@@ -272,6 +303,93 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
     };
   }, [auth]);
 
+  // 加载场站四态控制权、15min 需量滑窗与影子节电账本
+  useEffect(() => {
+    const effSiteId = siteId || hmiId || "";
+    if (!auth.token || !effSiteId) return;
+    let cancelled = false;
+    void Promise.all([
+      fetchSiteControlMode(auth, effSiteId),
+      fetchPowerDemandWindow(auth, effSiteId),
+      fetchShadowLedger(auth, effSiteId, 168),
+      fetchHvacSandboxPreview(auth, effSiteId),
+      fetchControlTrajectories(auth, effSiteId, 20),
+    ]).then(([modeRes, demandRes, ledgerRes, sandboxRes, trajRes]) => {
+      if (cancelled) return;
+      setControlModeState(modeRes);
+      setDemandWindow(demandRes);
+      setShadowLedger(ledgerRes);
+      setRemoteSandbox(sandboxRes);
+      setTrajectories(trajRes);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [auth, hmiId, siteId]);
+
+  const handleSwitchControlMode = useCallback(
+    async (nextMode: SiteControlAuthorityModeApi) => {
+      if (isReadonlyProfile) return;
+      if (controlModeState.estopActive) {
+        showToast("当前处于 E_STOP 硬急停锁死态，请先解除急停再切换模式", true);
+        return;
+      }
+      const effSite = siteId || effectiveSequencePlantRef.current?.siteId || hmiId || "local-plant";
+      try {
+        const updated = await updateSiteControlMode(auth, {
+          siteId: effSite,
+          mode: nextMode,
+        });
+        setControlModeState(updated);
+        showToast(`场站控制权已切换为「${SITE_CONTROL_MODE_META[nextMode].label}」`);
+      } catch (err) {
+        setControlModeState((prev) => ({ ...prev, mode: nextMode, updatedAtMs: Date.now() }));
+        showToast(
+          err instanceof Error && err.message.includes("HTTP 40")
+            ? err.message
+            : `已切换本地控制权视图至「${SITE_CONTROL_MODE_META[nextMode].label}」`,
+          err instanceof Error && err.message.includes("HTTP 40"),
+        );
+      }
+    },
+    [auth, controlModeState.estopActive, hmiId, isReadonlyProfile, showToast, siteId],
+  );
+
+  const handleToggleEmergencyStop = useCallback(
+    async (nextActive: boolean) => {
+      if (isReadonlyProfile) return;
+      setPendingEstopConfirm(false);
+      const effSite = siteId || effectiveSequencePlantRef.current?.siteId || hmiId || "local-plant";
+      try {
+        const updated = await triggerSiteEmergencyStop(auth, {
+          siteId: effSite,
+          active: nextActive,
+        });
+        setControlModeState(updated);
+        showToast(
+          nextActive
+            ? "已触发场站一键硬急停 (E_STOP)，全部自动与远程控制已硬锁死！"
+            : "已解除硬急停并退回「只监测」安全态",
+          nextActive,
+        );
+      } catch {
+        setControlModeState((prev) => ({
+          ...prev,
+          estopActive: nextActive,
+          mode: "MONITOR_ONLY",
+          updatedAtMs: Date.now(),
+        }));
+        showToast(
+          nextActive
+            ? "已激活本地 E_STOP 急停保护锁，远程指令下发已阻断"
+            : "已解除本地 E_STOP 急停保护锁，退回只监测态",
+          nextActive,
+        );
+      }
+    },
+    [auth, hmiId, isReadonlyProfile, showToast, siteId],
+  );
+
   /**
    * WP3.3 · 执行带工控联锁前置校验的受控启停，并轮询四态物理回执。
    */
@@ -282,6 +400,20 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
           !accountCanControl
             ? "当前账号为只读观察权限，禁止下发设备启停指令"
             : "当前处于只读汇报锁模式，禁止下发设备启停指令",
+          true,
+        );
+        return;
+      }
+      if (controlModeState.estopActive) {
+        showToast("场站处于 E_STOP 硬急停锁定态，已阻断远程启停下发", true);
+        return;
+      }
+      if (
+        (controlModeState.mode === "MONITOR_ONLY" || controlModeState.mode === "SHADOW") &&
+        targetState === "START"
+      ) {
+        showToast(
+          `当前控制权为「${SITE_CONTROL_MODE_META[controlModeState.mode].label}」，请切至「人工确认」后再下发开机指令`,
           true,
         );
         return;
@@ -326,7 +458,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
             .then((rec) => {
               if (rec.receiptState === "confirmed") {
                 clearReceiptPoll();
-                patchLiveValue(deviceId, "sys_run_state", targetState === "START" ? 2 : 1);
+                patchLiveValue(deviceId, "sys_run_state", targetState === "START" ? 3 : 1);
                 patchLiveValue(deviceId, "running", targetState === "START");
                 setReceiptStatus({
                   kind: "switch",
@@ -342,7 +474,8 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
               } else if (
                 rec.receiptState === "timeout_unchanged" ||
                 rec.receiptState === "unverifiable" ||
-                rec.receiptState === "rejected"
+                rec.receiptState === "rejected" ||
+                rec.receiptState === "rejected_fault"
               ) {
                 clearReceiptPoll();
                 const failMsg =
@@ -384,7 +517,16 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
         setBusy(false);
       }
     },
-    [auth, clearReceiptPoll, isReadonlyProfile, patchLiveValue, showToast],
+    [
+      accountCanControl,
+      auth,
+      clearReceiptPoll,
+      controlModeState.estopActive,
+      controlModeState.mode,
+      isReadonlyProfile,
+      patchLiveValue,
+      showToast,
+    ],
   );
 
   /**
@@ -406,6 +548,20 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
           !accountCanControl
             ? "当前账号为只读观察权限，禁止执行远程参数微调"
             : "当前处于只读汇报锁模式，禁止执行远程参数微调",
+          true,
+        );
+        return;
+      }
+      if (!opts.dryRun && controlModeState.estopActive) {
+        showToast("场站处于 E_STOP 硬急停锁定态，已阻断远程参数微调下发", true);
+        return;
+      }
+      if (
+        !opts.dryRun &&
+        (controlModeState.mode === "MONITOR_ONLY" || controlModeState.mode === "SHADOW")
+      ) {
+        showToast(
+          `当前控制权为「${SITE_CONTROL_MODE_META[controlModeState.mode].label}」，仅允许「演练预检」，实发请切至「人工确认」`,
           true,
         );
         return;
@@ -541,7 +697,8 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
               } else if (
                 rec.receiptState === "timeout_unchanged" ||
                 rec.receiptState === "unverifiable" ||
-                rec.receiptState === "rejected"
+                rec.receiptState === "rejected" ||
+                rec.receiptState === "rejected_fault"
               ) {
                 clearReceiptPoll();
                 const warnMsg =
@@ -589,7 +746,16 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
         setBusy(false);
       }
     },
-    [auth, clearReceiptPoll, isReadonlyProfile, patchLiveValue, showToast],
+    [
+      accountCanControl,
+      auth,
+      clearReceiptPoll,
+      controlModeState.estopActive,
+      controlModeState.mode,
+      isReadonlyProfile,
+      patchLiveValue,
+      showToast,
+    ],
   );
 
   useEffect(() => {
@@ -680,13 +846,17 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
             ? cur
             : firstSpec.key === "pump_freq_setpoint"
               ? 45
-              : firstSpec.key === "chilled_water_setpoint"
-                ? 8
-                : firstSpec.key === "heating_water_setpoint"
-                  ? 45
-                  : firstSpec.key === "ac_temp_setpoint"
-                    ? 24
-                    : 1;
+              : firstSpec.key === "dp_setpoint"
+                ? 110
+                : firstSpec.key === "condenser_water_setpoint"
+                  ? 26
+                  : firstSpec.key === "chilled_water_setpoint"
+                    ? 8
+                    : firstSpec.key === "heating_water_setpoint"
+                      ? 45
+                      : firstSpec.key === "ac_temp_setpoint"
+                        ? 24
+                        : 1;
         setTuneTargetStr(String(defaultTarget));
       } else {
         setSelectedTuneKey("");
@@ -783,58 +953,46 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
         const method = (act.rpcMethod || "setSystemPower").trim();
         const mode = act.paramMode || "fixed";
 
-        // 若该按钮绑定的是五道护栏受控微调白名单方法，统一收敛走 /api/energy/control/tune
+        // 全部 7 项连续微调方法统一收敛走 /api/energy/control/tune，禁止直穿 /api/plugins/rpc/oneway/
         const mappedTuneKey = RPC_METHOD_TO_TUNING_KEY[method];
         const mappedSpec = mappedTuneKey
           ? tuningSpecs.find((s) => s.key === mappedTuneKey)
           : undefined;
 
-        if (mode === "prompt_input") {
-          const curVal =
-            mappedSpec
-              ? String(
-                  resolveLiveValueForTuningSpec(liveValues[resolved.id], mappedSpec) ??
-                    act.defaultValue ??
-                    mappedSpec.safeMin,
-                )
-              : act.toggleKey && liveValues[resolved.id]?.[act.toggleKey] !== undefined
-                ? String(liveValues[resolved.id]?.[act.toggleKey])
-                : String(act.defaultValue ?? 7);
+        if (mode === "prompt_input" && mappedSpec) {
+          const curVal = String(
+            resolveLiveValueForTuningSpec(liveValues[resolved.id], mappedSpec) ??
+              act.defaultValue ??
+              mappedSpec.safeMin,
+          );
           setPromptModal({
             title:
               act.promptLabel ||
-              `${resolved.label || resolved.name} · ${mappedSpec?.label || "下发设定参数"}`,
-            ...(mappedSpec?.unit || act.promptUnit
-              ? { unit: mappedSpec?.unit || act.promptUnit }
+              `${resolved.label || resolved.name} · ${mappedSpec.label}`,
+            ...(mappedSpec.unit || act.promptUnit
+              ? { unit: mappedSpec.unit || act.promptUnit }
               : {}),
-            min: mappedSpec ? mappedSpec.safeMin : act.promptMin,
-            max: mappedSpec ? mappedSpec.safeMax : act.promptMax,
+            min: mappedSpec.safeMin,
+            max: mappedSpec.safeMax,
             step: act.promptStep ?? 0.5,
             ...(act.confirmText ? { confirmText: act.confirmText } : {}),
             value: curVal,
             onConfirm: async (valStr) => {
               const num = Number(valStr);
-              if (mappedSpec && Number.isFinite(num)) {
-                const curLive = resolveLiveValueForTuningSpec(
-                  liveValues[resolved.id],
-                  mappedSpec,
-                );
-                await runGuardedTune({
-                  deviceId: resolved.id,
-                  deviceLabel: resolved.label || resolved.name,
-                  spec: mappedSpec,
-                  targetValue: num,
-                  currentValue: curLive,
-                  dryRun: false,
-                  allowOfflinePlan: false,
-                  reason: `2D大屏快捷微调 ${mappedSpec.label}`,
-                });
-                return;
-              }
-              const val = Number.isFinite(num) && valStr.trim() !== "" ? num : valStr;
-              await executeTbDeviceRpc(auth, resolved.id, method, { value: val });
-              if (act.toggleKey) patchLiveValue(resolved.id, act.toggleKey, val);
-              showToast(`✓ 已向「${resolved.label || resolved.name}」下发 ${method} = ${val}${act.promptUnit || ""}`);
+              const curLive = resolveLiveValueForTuningSpec(
+                liveValues[resolved.id],
+                mappedSpec,
+              );
+              await runGuardedTune({
+                deviceId: resolved.id,
+                deviceLabel: resolved.label || resolved.name,
+                spec: mappedSpec,
+                targetValue: num,
+                currentValue: curLive,
+                dryRun: false,
+                allowOfflinePlan: false,
+                reason: `2D大屏快捷微调 ${mappedSpec.label}`,
+              });
             },
           });
           return;
@@ -863,12 +1021,13 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
             params = { value: act.rpcParamsJson };
           }
         }
-        if (mappedSpec && typeof params.targetValue === "number") {
+        const rawTargetNum = Number(params.targetValue ?? params.value ?? NaN);
+        if (mappedSpec && Number.isFinite(rawTargetNum)) {
           await runGuardedTune({
             deviceId: resolved.id,
             deviceLabel: resolved.label || resolved.name,
             spec: mappedSpec,
-            targetValue: params.targetValue,
+            targetValue: rawTargetNum,
             currentValue: resolveLiveValueForTuningSpec(liveValues[resolved.id], mappedSpec),
             dryRun: false,
             allowOfflinePlan: false,
@@ -876,8 +1035,12 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
           });
           return;
         }
-        await executeTbDeviceRpc(auth, resolved.id, method, params);
-        showToast(`✓ 已向「${resolved.label || resolved.name}」下发指令 ${method}`);
+
+        // O1 工控安全边界：非白名单裸 RPC 已由后端 EnergyRpcControlGuardConfig 全局封堵 (HTTP 403)
+        showToast(
+          `工控护栏已拦截未登记裸 RPC (${method})，请通过受控启停或 7 项白名单参数微调下发`,
+          true,
+        );
         return;
       }
 
@@ -916,6 +1079,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
       }
     },
     [
+      accountCanControl,
       auth,
       candidates,
       hmiId,
@@ -990,6 +1154,14 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
     }
     return localDerived ?? remoteSequencePlant;
   }, [candidates, hmiId, liveValues, remoteSequencePlant, screenMeta.title, siteId]);
+
+  const effectiveSequencePlantRef = useRef<HvacSequencePlantDetail | null>(null);
+  effectiveSequencePlantRef.current = effectiveSequencePlant;
+
+  const effectiveSandbox = useMemo(
+    () => remoteSandbox ?? buildLocalSandboxPreviewFromPlant(effectiveSequencePlant),
+    [effectiveSequencePlant, remoteSandbox],
+  );
 
   const drawerSequenceUnit = useMemo(() => {
     if (!drawer || drawer.entityType !== "DEVICE") return null;
@@ -1096,52 +1268,437 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
 
   return (
     <>
-      {/* 2D 运行态冷热源机房 GB 50189 能效、软表冷热负荷与序列群控总览铭牌 */}
+      {/* 2D 运行态冷热源机房 GB 50189 能效、四态控制权 + E_STOP、省电诊断图层与影子节电账本总览栏 */}
       {runtimeOnly && effectiveSequencePlant ? (
         <div
           data-testid="hmi-plant-sequence-hud"
-          className="pointer-events-auto fixed top-[54px] left-4 z-40 flex flex-wrap items-center gap-2.5 rounded-[12px] border border-[#1f324d] bg-[#081120]/92 px-3.5 py-2 text-[12px] text-[#e6f0fc] shadow-[0_8px_24px_rgba(2,6,23,0.55)] backdrop-blur"
+          className="pointer-events-auto fixed top-[54px] left-4 z-40 flex max-w-[calc(100vw-32px)] flex-col gap-1.5 rounded-[12px] border border-[#1f324d] bg-[#081120]/94 px-3.5 py-2 text-[12px] text-[#e6f0fc] shadow-[0_8px_24px_rgba(2,6,23,0.62)] backdrop-blur"
         >
-          <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-            <EnergyGlyph
-              name={effectiveSequencePlant.heatingMode ? "air-source-heat-pump" : "centrifugal-chiller"}
-              size={17}
-              className="shrink-0 text-[#38bdf8]"
-            />
-            <span>{effectiveSequencePlant.heatingMode ? "COPs" : "EERs"}</span>
-            <strong className="font-mono text-[13.5px] text-[#7dd3fc]">
-              {effectiveSequencePlant.plantEer > 0 ? effectiveSequencePlant.plantEer.toFixed(2) : "--"}
-            </strong>
-          </span>
-          <span
-            className={`rounded-[6px] border px-2 py-0.5 text-[11px] font-semibold ${eerBadgeClass(
-              effectiveSequencePlant.eerGradeLevel,
-            )}`}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+              <EnergyGlyph
+                name={effectiveSequencePlant.heatingMode ? "air-source-heat-pump" : "centrifugal-chiller"}
+                size={17}
+                className="shrink-0 text-[#38bdf8]"
+              />
+              <span>{effectiveSequencePlant.heatingMode ? "COPs" : "EERs"}</span>
+              <strong className="font-mono text-[13.5px] text-[#7dd3fc]">
+                {effectiveSequencePlant.plantEer > 0 ? effectiveSequencePlant.plantEer.toFixed(2) : "未装表"}
+              </strong>
+            </span>
+            <span
+              className={`rounded-[6px] border px-2 py-0.5 text-[11px] font-semibold ${eerBadgeClass(
+                effectiveSequencePlant.eerGradeLevel,
+              )}`}
+            >
+              GB 50189 · {effectiveSequencePlant.eerGradeLabel}
+            </span>
+            <span className="text-[#9fb5d1]">
+              负荷{" "}
+              <strong className="font-mono text-amber-300">
+                {effectiveSequencePlant.effectiveThermalLoadKw.toFixed(0)} kW
+              </strong>{" "}
+              · ΔT{" "}
+              <strong
+                className={`font-mono ${
+                  effectiveSequencePlant.lowDeltaTSyndrome ? "text-rose-300" : "text-slate-100"
+                }`}
+              >
+                {effectiveSequencePlant.waterDeltaTC.toFixed(1)}℃
+              </strong>
+            </span>
+            <span className="rounded-[6px] border border-[#283d59] bg-[#0e1a2c] px-2 py-0.5 text-[11.5px] text-[#cbd5e1]">
+              序列：{effectiveSequencePlant.currentRunningCount}→{effectiveSequencePlant.optimalRunningCount}台 ·{" "}
+              <strong className="text-[#7dd3fc]">{effectiveSequencePlant.decision.actionLabel}</strong>
+            </span>
+
+            {demandWindow ? (
+              <span
+                data-testid="hmi-demand-window-pill"
+                className={`rounded-[6px] border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                  demandWindow.overrunRisk
+                    ? "border-rose-400/55 bg-rose-500/20 text-rose-200"
+                    : "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
+                }`}
+                title={demandWindow.recommendedAction}
+              >
+                需量 {demandWindow.projected15mDemandKw.toFixed(0)}/{demandWindow.contractDemandKw.toFixed(0)} kW
+              </span>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => setInterlockModalOpen(true)}
+              className="inline-flex h-[28px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#38bdf8]/45 bg-[#0ea5e9]/16 px-2.5 text-[11.5px] font-semibold text-[#7dd3fc] transition-colors hover:bg-[#0ea5e9]/28 hover:text-white"
+            >
+              <EnergyGlyph name="butterfly-valve" size={16} className="shrink-0" />
+              七步联锁票
+            </button>
+
+            <button
+              type="button"
+              data-testid="hmi-open-emc-drawer-btn"
+              onClick={() => setEmcDrawerOpen(true)}
+              className="inline-flex h-[28px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-emerald-400/45 bg-emerald-500/16 px-2.5 text-[11.5px] font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/28 hover:text-white"
+            >
+              <EnergyGlyph name="dashboard-kpi" size={16} className="shrink-0" />
+              影子账本 & 24h沙箱
+            </button>
+          </div>
+
+          {/* 第二行：省电诊断叠加图层 + 四态控制权与 E_STOP（领导只读视图严格隐藏控制权切换与急停按钮） */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#182940] pt-1.5">
+            <div
+              data-testid="hmi-diagnostic-layer-toggle"
+              className="flex flex-wrap items-center gap-1"
+            >
+              <span className="mr-1 text-[11px] font-medium text-[#8ba4c7]">省电诊断图层：</span>
+              {(
+                [
+                  ["none", "标准工况"],
+                  ["cop_heatmap", "COP甜点热力"],
+                  ["low_delta_t", "ΔT小温差"],
+                  ["bypass_valve_leak", "停机未关阀旁通"],
+                ] as const
+              ).map(([layerKey, label]) => (
+                <button
+                  key={layerKey}
+                  type="button"
+                  onClick={() => setDiagnosticLayer(layerKey)}
+                  className={`h-[25px] cursor-pointer rounded-[6px] border px-2 text-[11px] font-semibold transition ${
+                    diagnosticLayer === layerKey
+                      ? "border-[#38bdf8] bg-[#0ea5e9]/26 text-white"
+                      : "border-[#21354f] bg-[#0d192b] text-[#9ab0cd] hover:text-white"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {!isReadonlyProfile ? (
+              <div
+                data-testid="hmi-control-mode-bar"
+                className="flex flex-wrap items-center gap-1"
+              >
+                {(["MONITOR_ONLY", "SHADOW", "ADVISORY", "AUTO"] as const).map((mKey) => (
+                  <button
+                    key={mKey}
+                    type="button"
+                    disabled={controlModeState.estopActive}
+                    onClick={() => void handleSwitchControlMode(mKey)}
+                    title={SITE_CONTROL_MODE_META[mKey].desc}
+                    className={`h-[25px] cursor-pointer rounded-[6px] border px-2 text-[11px] font-semibold transition disabled:opacity-45 ${
+                      controlModeState.mode === mKey && !controlModeState.estopActive
+                        ? mKey === "AUTO"
+                          ? "border-emerald-400 bg-emerald-500/28 text-white"
+                          : "border-sky-400 bg-sky-500/26 text-white"
+                        : "border-[#223752] bg-[#0d192b] text-[#9ab0cd] hover:text-white"
+                    }`}
+                  >
+                    {SITE_CONTROL_MODE_META[mKey].shortLabel}
+                  </button>
+                ))}
+
+                {controlModeState.estopActive ? (
+                  <button
+                    type="button"
+                    data-testid="hmi-estop-btn"
+                    onClick={() => void handleToggleEmergencyStop(false)}
+                    className="ml-1 inline-flex h-[26px] cursor-pointer items-center gap-1 rounded-[6px] border border-amber-300 bg-rose-600 px-2.5 text-[11px] font-bold text-white shadow"
+                  >
+                    <Power size={15} className="shrink-0" />
+                    解除急停 (E_STOP已锁)
+                  </button>
+                ) : pendingEstopConfirm ? (
+                  <span className="ml-1 inline-flex items-center gap-1 rounded-[6px] border border-rose-400 bg-rose-950/90 px-2 py-0.5 text-[11px] text-rose-100">
+                    确认硬急停？
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleEmergencyStop(true)}
+                      className="cursor-pointer rounded bg-rose-600 px-1.5 py-0.5 font-bold text-white"
+                    >
+                      立即锁死
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingEstopConfirm(false)}
+                      className="cursor-pointer px-1 text-slate-300"
+                    >
+                      取消
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="hmi-estop-btn"
+                    onClick={() => setPendingEstopConfirm(true)}
+                    className="ml-1 inline-flex h-[26px] cursor-pointer items-center gap-1 rounded-[6px] border border-rose-400/70 bg-rose-600/28 px-2.5 text-[11px] font-bold text-rose-200 transition hover:bg-rose-600 hover:text-white"
+                  >
+                    <Power size={15} className="shrink-0" />
+                    一键急停
+                  </button>
+                )}
+              </div>
+            ) : null}
+          </div>
+
+          {/* 省电诊断图层即时高亮结论条 */}
+          {diagnosticLayer !== "none" ? (
+            <div
+              data-testid="hmi-diagnostic-layer-summary"
+              className="flex flex-wrap items-center gap-2 rounded-[8px] border border-[#274264] bg-[#0c1a2e] px-2.5 py-1.5 text-[11.5px]"
+            >
+              {diagnosticLayer === "cop_heatmap" ? (
+                <>
+                  <strong className="text-sky-300">COP 甜点热力诊断：</strong>
+                  {effectiveSequencePlant.units.map((u) => {
+                    const b = parseSweetSpotBounds(u.sweetSpotRange);
+                    const sweet = u.currentlyRunning && u.currentPlrPct >= b.min && u.currentPlrPct <= b.max;
+                    return (
+                      <span
+                        key={u.deviceId}
+                        className={`rounded px-2 py-0.5 font-mono text-[11px] ${
+                          u.faulted
+                            ? "bg-rose-500/25 text-rose-200"
+                            : !u.currentlyRunning
+                              ? "bg-slate-800 text-slate-400"
+                              : sweet
+                                ? "bg-emerald-500/22 text-emerald-200"
+                                : "bg-amber-500/22 text-amber-200"
+                        }`}
+                      >
+                        {u.deviceName}: {u.currentlyRunning ? `${u.currentPlrPct.toFixed(0)}%` : "待命"} (COP{" "}
+                        {u.currentCop > 0 ? u.currentCop.toFixed(2) : u.copDisplay || "未装表"})
+                      </span>
+                    );
+                  })}
+                </>
+              ) : diagnosticLayer === "low_delta_t" ? (
+                <span className={effectiveSequencePlant.lowDeltaTSyndrome ? "text-rose-200" : "text-emerald-200"}>
+                  <strong>供回水温差诊断：</strong>
+                  供水 {effectiveSequencePlant.supplyWaterTempC.toFixed(1)}℃ / 回水{" "}
+                  {effectiveSequencePlant.returnWaterTempC.toFixed(1)}℃（ΔT ={" "}
+                  {effectiveSequencePlant.waterDeltaTC.toFixed(2)}℃）·{" "}
+                  {effectiveSequencePlant.hydraulicHealthNote}
+                </span>
+              ) : (
+                <span
+                  className={
+                    (effectiveSequencePlant.bypassValveLeakCount ?? 0) > 0
+                      ? "text-rose-200"
+                      : "text-emerald-200"
+                  }
+                >
+                  <strong>停机支路电动阀严密性诊断：</strong>
+                  {(effectiveSequencePlant.bypassValveLeakCount ?? 0) > 0
+                    ? `检出 ${effectiveSequencePlant.bypassValveLeakCount} 台停机主机支路蝶阀开度大于 5%（${(
+                        effectiveSequencePlant.bypassLeakUnitNames ?? []
+                      ).join("、")}），请立即关阀阻断冷冻水短路混水！`
+                    : "全部停机热备支路蝶阀均已关严（开度 ≤ 5%），无旁通串水损耗"}
+                </span>
+              )}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* 影子节电账本、24h RC+TOU 沙箱预演与控制轨迹回放抽屉 */}
+      {emcDrawerOpen && effectiveSequencePlant ? (
+        <div
+          className="fixed inset-0 z-[10042] flex justify-end bg-black/65 backdrop-blur-[2px]"
+          onClick={() => setEmcDrawerOpen(false)}
+        >
+          <aside
+            data-testid="hmi-shadow-and-sandbox-drawer"
+            data-allow-text-select="true"
+            className="flex h-full w-[min(94vw,640px)] flex-col overflow-hidden border-l border-[#233956] bg-[#0c1626] text-[#e6f0fc] shadow-2xl select-text"
+            onClick={(e) => e.stopPropagation()}
           >
-            GB 50189 · {effectiveSequencePlant.eerGradeLabel}
-          </span>
-          <span className="text-[#9fb5d1]">
-            软表负荷{" "}
-            <strong className="font-mono text-amber-300">
-              {effectiveSequencePlant.effectiveThermalLoadKw.toFixed(0)} kW
-            </strong>{" "}
-            · ΔT{" "}
-            <strong className="font-mono text-slate-100">
-              {effectiveSequencePlant.waterDeltaTC.toFixed(1)}℃
-            </strong>
-          </span>
-          <span className="rounded-[6px] border border-[#283d59] bg-[#0e1a2c] px-2 py-0.5 text-[11.5px] text-[#cbd5e1]">
-            序列：{effectiveSequencePlant.currentRunningCount}→{effectiveSequencePlant.optimalRunningCount}台 ·{" "}
-            <strong className="text-[#7dd3fc]">{effectiveSequencePlant.decision.actionLabel}</strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => setInterlockModalOpen(true)}
-            className="inline-flex h-[28px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#38bdf8]/45 bg-[#0ea5e9]/16 px-2.5 text-[11.5px] font-semibold text-[#7dd3fc] transition-colors hover:bg-[#0ea5e9]/28 hover:text-white"
-          >
-            <EnergyGlyph name="butterfly-valve" size={16} className="shrink-0" />
-            七步联锁票
-          </button>
+            <div className="flex h-[56px] shrink-0 items-center justify-between border-b border-[#1f324d] px-5">
+              <div className="flex items-center gap-2.5">
+                <EnergyGlyph name="dashboard-kpi" size={20} className="shrink-0 text-emerald-300" />
+                <div>
+                  <strong className="text-[15px] font-semibold text-white">
+                    EMC 省电诊断账本 · 24h 沙箱与控制轨迹
+                  </strong>
+                  <span className="ml-2 text-[11.5px] text-[#8ea8cb]">
+                    {effectiveSequencePlant.siteName}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEmcDrawerOpen(false)}
+                className="grid h-[34px] w-[34px] cursor-pointer place-items-center rounded-[8px] border border-[#283d59] bg-[#162336] text-[#98adca] hover:text-white"
+              >
+                <X size={18} className="shrink-0" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5 border-b border-[#1f324d] bg-[#0a1424] p-2.5">
+              {(
+                [
+                  ["shadow", "Shadow 影子节电账本"],
+                  ["sandbox", "24h 分时电价沙箱"],
+                  ["trajectory", "控制审计与回读轨迹"],
+                ] as const
+              ).map(([tKey, tLabel]) => (
+                <button
+                  key={tKey}
+                  type="button"
+                  onClick={() => setEmcDrawerTab(tKey)}
+                  className={`h-[34px] cursor-pointer rounded-[7px] text-[12.5px] font-semibold transition ${
+                    emcDrawerTab === tKey
+                      ? "bg-gradient-to-b from-[#0ea5e9] to-[#0284c7] text-white"
+                      : "text-[#98adca] hover:bg-[#132238] hover:text-white"
+                  }`}
+                >
+                  {tLabel}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex-1 space-y-3 overflow-y-auto p-5">
+              {emcDrawerTab === "shadow" ? (
+                <>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className={NGX_CARD_CLS}>
+                      <div className="text-[11.5px] text-[#8ea8cb]">7天累计影子节电量</div>
+                      <div className="mt-1 font-mono text-[18px] font-bold text-emerald-300">
+                        {shadowLedger
+                          ? `${shadowLedger.totalEstSavingKwh.toFixed(1)} kW·h`
+                          : effectiveSequencePlant.decision.instantPowerSavingKw > 0
+                            ? `${(effectiveSequencePlant.decision.instantPowerSavingKw * 14).toFixed(1)} kW·h/日`
+                            : "待实测累积"}
+                      </div>
+                    </div>
+                    <div className={NGX_CARD_CLS}>
+                      <div className="text-[11.5px] text-[#8ea8cb]">折合分时节电金额</div>
+                      <div className="mt-1 font-mono text-[18px] font-bold text-amber-300">
+                        {shadowLedger
+                          ? `¥${shadowLedger.totalEstSavingYuan.toFixed(0)}`
+                          : effectiveSequencePlant.instantCostSavingYuanPerHour
+                            ? `¥${effectiveSequencePlant.instantCostSavingYuanPerHour.toFixed(2)}/h`
+                            : "¥0"}
+                      </div>
+                    </div>
+                    <div className={NGX_CARD_CLS}>
+                      <div className="text-[11.5px] text-[#8ea8cb]">当前分时电价</div>
+                      <div className="mt-1 font-mono text-[18px] font-bold text-sky-300">
+                        ¥{(effectiveSequencePlant.tariffPriceCnyPerKwh ?? 0.72).toFixed(2)}/kW·h
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className={NGX_CARD_CLS}>
+                    <div className="mb-2 text-[13px] font-semibold text-white">
+                      当前 15 分钟影子陪跑处方（只算不控 · 零伪造口径）
+                    </div>
+                    <div className="text-[12.5px] leading-relaxed text-[#cbd9ec]">
+                      {effectiveSequencePlant.decision.reason}
+                    </div>
+                    <div className="mt-2 text-[11.5px] text-[#8ea8cb]">
+                      负荷口径：{effectiveSequencePlant.loadSourceLabel}（严禁按 0.92 固定比例虚构节电量）
+                    </div>
+                  </div>
+
+                  {shadowLedger && shadowLedger.items.length > 0 ? (
+                    <div className="space-y-2">
+                      {shadowLedger.items.slice(0, 8).map((item) => (
+                        <div
+                          key={item.id}
+                          className="rounded-[9px] border border-[#21354f] bg-[#0e1a2c] px-3.5 py-2.5 text-[12px]"
+                        >
+                          <div className="flex items-center justify-between">
+                            <strong className="text-sky-300">{item.actionSummary}</strong>
+                            <span className="font-mono text-emerald-300">
+                              省 {item.deltaSavingKw.toFixed(1)} kW · ¥{item.estSavingYuan15m.toFixed(2)}/15m
+                            </span>
+                          </div>
+                          <div className="mt-1 text-[11px] text-[#8ea8cb]">
+                            基线 {item.baselineKw.toFixed(1)} kW → 推荐 {item.recommendedKw.toFixed(1)} kW · 电价 ¥
+                            {item.tariffPriceCnyPerKwh.toFixed(2)} · 置信度 {item.dataConfidence}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </>
+              ) : emcDrawerTab === "sandbox" ? (
+                effectiveSandbox ? (
+                  <>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className={NGX_CARD_CLS}>
+                        <div className="text-[11.5px] text-[#8ea8cb]">24h 基线预估电费</div>
+                        <div className="mt-1 font-mono text-[17px] font-bold text-slate-200">
+                          ¥{effectiveSandbox.baselineTotalYuan.toFixed(0)}
+                        </div>
+                      </div>
+                      <div className={NGX_CARD_CLS}>
+                        <div className="text-[11.5px] text-[#8ea8cb]">24h 智控寻优电费</div>
+                        <div className="mt-1 font-mono text-[17px] font-bold text-sky-300">
+                          ¥{effectiveSandbox.optimizedTotalYuan.toFixed(0)}
+                        </div>
+                      </div>
+                      <div className={NGX_CARD_CLS}>
+                        <div className="text-[11.5px] text-[#8ea8cb]">24h 预计降电费</div>
+                        <div className="mt-1 font-mono text-[17px] font-bold text-emerald-300">
+                          ¥{effectiveSandbox.savingYuan.toFixed(0)} ({effectiveSandbox.savingPct.toFixed(1)}%)
+                        </div>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      {effectiveSandbox.points
+                        .filter((_, idx) => idx % 2 === 0)
+                        .map((pt) => (
+                          <div
+                            key={pt.hourIndex}
+                            className="flex items-center justify-between rounded-[8px] border border-[#1f3249] bg-[#0e1a2c] px-3 py-2 text-[12px]"
+                          >
+                            <span className="font-mono text-[#9fb5d1]">
+                              {pt.label} · 环温 {pt.outdoorTempC}℃ · 电价 ¥{pt.tariffPriceCny.toFixed(2)}
+                            </span>
+                            <span className="font-mono text-emerald-300">
+                              {pt.baselineElecKw.toFixed(0)}→{pt.optimizedElecKw.toFixed(0)} kW ({pt.recommendedUnits}台)
+                            </span>
+                          </div>
+                        ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="rounded-[10px] border border-[#21354f] bg-[#0e1a2c] p-4 text-[12.5px] text-[#9fb5d1]">
+                    当前机房缺少有效负荷基准，待采集上报后自动开放 24 小时 RC 热惰性与分时电价沙箱预演。
+                  </div>
+                )
+              ) : trajectories.length > 0 ? (
+                <div className="space-y-2">
+                  {trajectories.map((tr) => (
+                    <div
+                      key={tr.id}
+                      className="rounded-[9px] border border-[#21354f] bg-[#0e1a2c] px-3.5 py-2.5 text-[12px]"
+                    >
+                      <div className="flex items-center justify-between">
+                        <strong className="text-white">
+                          {tr.deviceLabel || tr.deviceId} · {tr.paramKey || tr.actionKind}
+                        </strong>
+                        <span className="rounded bg-[#13243b] px-2 py-0.5 font-mono text-[11px] text-sky-300">
+                          {tr.receiptState}
+                        </span>
+                      </div>
+                      <div className="mt-1 font-mono text-[11.5px] text-[#9fb5d1]">
+                        {tr.beforeValue ?? "--"} → {tr.targetValue ?? "--"} (回读: {tr.afterValue ?? "待确认"})
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-[10px] border border-[#21354f] bg-[#0e1a2c] p-4 text-[12.5px] text-[#9fb5d1]">
+                  当前场站暂无历史受控下发轨迹记录。执行受控启停或五道护栏参数微调后，系统将自动在此记录指令前态、目标值、回读结果与电费奖励差分。
+                </div>
+              )}
+            </div>
+          </aside>
         </div>
       ) : null}
 
@@ -1349,7 +1906,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                     : "border border-slate-600/40 bg-slate-800/80 text-slate-300"
                 }`}
               >
-                {drawerHasTelemetry ? "遥测在线" : "待接网关"}
+                {drawerHasTelemetry ? "遥测在线" : "未接入"}
               </span>
             </div>
             <div className="max-h-52 space-y-1.5 overflow-y-auto pr-0.5">
@@ -1372,8 +1929,8 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                         ? raw.toFixed(dk.decimals)
                         : String(raw)
                       : !drawerHasTelemetry
-                        ? "待接网关"
-                        : "--";
+                        ? "未接入"
+                        : "未装表";
                 return (
                   <div
                     key={`${dk.type}-${dk.name}`}
@@ -1389,7 +1946,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
               })}
               {drawer.binding.dataKeys.length === 0 && !drawerHasTelemetry ? (
                 <div className="rounded-[8px] border border-[#1f3249] bg-[#0e1a2c] px-3 py-2.5 text-[12px] text-[#7c95b6]">
-                  当前设备尚未上报实时遥测，待边缘网关接通后自动刷新。
+                  当前设备未接入实时遥测，严禁以 0 兜底展示。
                 </div>
               ) : null}
             </div>
@@ -1445,6 +2002,11 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
               drawerSequenceUnit.currentlyRunning &&
               livePlr >= bounds.min &&
               livePlr <= bounds.max;
+            const honestCopText = drawerSequenceUnit.currentlyRunning
+              ? drawerSequenceUnit.currentCop > 0
+                ? drawerSequenceUnit.currentCop.toFixed(2)
+                : drawerSequenceUnit.copDisplay || "未装表"
+              : `额定 ${drawerSequenceUnit.nominalCop.toFixed(2)}`;
             return (
               <div className={NGX_CARD_CLS} data-testid="hmi-unit-sequence-card">
                 <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -1460,16 +2022,20 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                     className={`rounded-[6px] px-2 py-0.5 text-[11px] font-semibold ${
                       drawerSequenceUnit.faulted
                         ? "border border-rose-400/40 bg-rose-500/18 text-rose-200"
-                        : drawerSequenceUnit.recommendedInOptimal
-                          ? "border border-emerald-400/35 bg-emerald-500/16 text-emerald-200"
-                          : "border border-[#38bdf8]/30 bg-[#0ea5e9]/12 text-[#7dd3fc]"
+                        : drawerSequenceUnit.bypassValveLeaking
+                          ? "border border-amber-400/45 bg-amber-500/18 text-amber-200"
+                          : drawerSequenceUnit.recommendedInOptimal
+                            ? "border border-emerald-400/35 bg-emerald-500/16 text-emerald-200"
+                            : "border border-[#38bdf8]/30 bg-[#0ea5e9]/12 text-[#7dd3fc]"
                     }`}
                   >
                     {drawerSequenceUnit.faulted
                       ? `故障隔离 (${drawerSequenceUnit.faultCode || "FAULT"})`
-                      : drawerSequenceUnit.recommendedInOptimal
-                        ? `#${drawerSequenceUnit.sequenceRank} 主力顺位`
-                        : `#${drawerSequenceUnit.sequenceRank} 热备顺位`}
+                      : drawerSequenceUnit.bypassValveLeaking
+                        ? `旁通未关阀 (${drawerSequenceUnit.bypassValveOpenPct}%)`
+                        : drawerSequenceUnit.recommendedInOptimal
+                          ? `#${drawerSequenceUnit.sequenceRank} 主力顺位`
+                          : `#${drawerSequenceUnit.sequenceRank} 热备顺位`}
                   </span>
                 </div>
 
@@ -1483,11 +2049,9 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                     </div>
                   </div>
                   <div className="rounded-[8px] border border-[#223752] bg-[#0b1525] px-2.5 py-2">
-                    <div className="text-[11px] text-[#86a0c2]">实时/名义 COP</div>
+                    <div className="text-[11px] text-[#86a0c2]">实测/额定 COP</div>
                     <div className="mt-0.5 font-mono text-[13.5px] font-semibold text-[#7dd3fc]">
-                      {drawerSequenceUnit.currentlyRunning
-                        ? drawerSequenceUnit.currentCop.toFixed(2)
-                        : drawerSequenceUnit.nominalCop.toFixed(2)}
+                      {honestCopText}
                     </div>
                   </div>
                   <div className="rounded-[8px] border border-[#223752] bg-[#0b1525] px-2.5 py-2">
@@ -1528,7 +2092,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                   </div>
                   <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[#132238]">
                     <div
-                      className="absolute top-0 bottom-0 bg-emerald-500/28 border-x border-emerald-400/60"
+                      className="absolute top-0 bottom-0 border-x border-emerald-400/60 bg-emerald-500/28"
                       style={{ left: `${bounds.min}%`, width: `${Math.max(5, bounds.max - bounds.min)}%` }}
                     />
                     {drawerSequenceUnit.currentlyRunning ? (
@@ -1542,20 +2106,21 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                   </div>
                 </div>
 
-                {/* 机房综合能效与 DP 序列寻优指令 */}
+                {/* 机房综合能效与电费最优 DP 序列寻优指令 */}
                 <div className="space-y-1.5 rounded-[8px] border border-[#1f3249] bg-[#0e1a2c] px-3 py-2.5 text-[12px]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#9fb5d1]">DP 群控指令</span>
+                    <span className="text-[#9fb5d1]">电费最优群控指令</span>
                     <strong className="text-right text-[#7dd3fc]">{drawerSequenceUnit.recommendedAction}</strong>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[#9fb5d1]">GB 50189 机房能效</span>
                     <span className="font-mono text-emerald-300">
-                      {effectiveSequencePlant.eerGradeLabel} ({effectiveSequencePlant.plantEer.toFixed(2)})
+                      {effectiveSequencePlant.eerGradeLabel}
+                      {effectiveSequencePlant.plantEer > 0 ? ` (${effectiveSequencePlant.plantEer.toFixed(2)})` : ""}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#9fb5d1]">软表负荷 / 气候补偿</span>
+                    <span className="text-[#9fb5d1]">负荷 / 气候补偿供水</span>
                     <span className="font-mono text-slate-200">
                       {effectiveSequencePlant.effectiveThermalLoadKw.toFixed(0)} kW · {effectiveSequencePlant.climateCompensatedSetpointC.toFixed(1)}℃
                     </span>
@@ -1590,7 +2155,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
             );
           })() : null}
 
-          {/* 3. 五道护栏 · 受控参数微调卡片（原位节能微调核心入口） */}
+          {/* 3. 五道护栏 · 7 项受控参数微调卡片（原位节能微调核心入口） */}
           {drawer.entityType === "DEVICE" &&
           !isReadonlyProfile &&
           drawerRecommendation.applicable.length > 0 &&
@@ -1606,7 +2171,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                 </span>
               </div>
 
-              {/* 参数下拉选择（统一复用暗色玻璃 NgxSelect，绝不降级原生 select） */}
+              {/* 参数下拉选择（统一复用暗色玻璃 38px NgxSelect，绝不降级原生 select） */}
               <div className="mb-3 flex flex-col gap-1.5">
                 <span className="text-[12px] font-medium text-[#9fb5d1]">选择调节参数</span>
                 <NgxSelect
@@ -1624,7 +2189,9 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                   <div className="mt-0.5 font-mono text-[13.5px] font-semibold text-white">
                     {activeTuneCurrentVal !== null
                       ? `${activeTuneCurrentVal}${activeTuneSpec.unit}`
-                      : "待回传"}
+                      : drawerHasTelemetry
+                        ? "未装表"
+                        : "未接入"}
                   </div>
                 </div>
                 <div className="rounded-[8px] border border-[#223752] bg-[#0b1525] px-2.5 py-2">
@@ -1688,7 +2255,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                     type="range"
                     min={activeTuneSpec.safeMin}
                     max={activeTuneSpec.safeMax}
-                    step={activeTuneSpec.unit === "Hz" ? 0.5 : 0.5}
+                    step={activeTuneSpec.unit === "kPa" ? 5 : 0.5}
                     value={
                       Number.isFinite(parsedTuneTarget)
                         ? Math.min(
@@ -1704,9 +2271,11 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                     className="mb-2.5 w-full accent-[#38bdf8]"
                   />
                   <div className="mb-3 grid grid-cols-4 gap-1.5">
-                    {(activeTuneSpec.unit === "Hz"
-                      ? [-2, -1, 1, 2]
-                      : [-1, -0.5, 0.5, 1]
+                    {(activeTuneSpec.unit === "kPa"
+                      ? [-10, -5, 5, 10]
+                      : activeTuneSpec.unit === "Hz"
+                        ? [-2, -1, 1, 2]
+                        : [-1, -0.5, 0.5, 1]
                     ).map((step) => (
                       <button
                         key={step}
@@ -1728,7 +2297,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                   <span>设定数值 ({activeTuneSpec.unit || "状态"})</span>
                   <input
                     type="number"
-                    step="0.5"
+                    step={activeTuneSpec.unit === "kPa" ? "5" : "0.5"}
                     aria-label="微调目标设定数值"
                     value={tuneTargetStr}
                     onChange={(e) => {
@@ -1860,7 +2429,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                   </button>
                   <button
                     type="button"
-                    disabled={busy || !activeGuardrailCheck.allowed}
+                    disabled={busy || !activeGuardrailCheck.allowed || controlModeState.estopActive}
                     onClick={() => setPendingTuneConfirm(true)}
                     className="inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-gradient-to-b from-[#0ea5e9] to-[#0284c7] text-[12.5px] font-semibold text-white shadow-[0_2px_10px_rgba(14,165,233,0.3)] hover:brightness-105 disabled:opacity-45"
                   >
@@ -1895,11 +2464,13 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
               receiptStatus.kind === "switch" ? (
                 <div
                   className={`mb-2.5 rounded-[8px] border px-3 py-2 text-[11.5px] leading-relaxed ${
-                    RECEIPT_BADGE_CN[receiptStatus.receiptState].cls
+                    (RECEIPT_BADGE_CN[receiptStatus.receiptState] ?? RECEIPT_BADGE_CN.rejected).cls
                   }`}
                 >
                   <div className="flex items-center justify-between font-semibold">
-                    <span>启停回执：{RECEIPT_BADGE_CN[receiptStatus.receiptState].label}</span>
+                    <span>
+                      启停回执：{(RECEIPT_BADGE_CN[receiptStatus.receiptState] ?? RECEIPT_BADGE_CN.rejected).label}
+                    </span>
                     {receiptStatus.elapsedSec !== undefined ? (
                       <span className="font-mono">{receiptStatus.elapsedSec}s</span>
                     ) : null}
@@ -1912,7 +2483,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                 <div className="rounded-[9px] border border-amber-400/50 bg-amber-950/45 p-2.5">
                   <div className="mb-2 text-[12px] text-amber-100">
                     确认受控{pendingSwitchConfirm === "START" ? "启动" : "停机"}「
-                    {drawer.entityLabel}」？系统将自动核验远程位与水路联锁。
+                    {drawer.entityLabel}」？系统将核验 120s 遥测新鲜度、远程位及水流联锁开关。
                   </div>
                   <div className="flex gap-2">
                     <button
@@ -1944,7 +2515,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || controlModeState.estopActive}
                     onClick={() => setPendingSwitchConfirm("START")}
                     className="inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-[#16a34a] text-[12.5px] font-semibold text-white hover:bg-[#15803d] disabled:opacity-50"
                   >
@@ -1952,7 +2523,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                   </button>
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || controlModeState.estopActive}
                     onClick={() => setPendingSwitchConfirm("STOP")}
                     className="inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-[#dc2626] text-[12.5px] font-semibold text-white hover:bg-[#b91c1c] disabled:opacity-50"
                   >
@@ -1960,17 +2531,16 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                   </button>
                   <button
                     type="button"
-                    disabled={busy || !drawerHasTelemetry}
+                    disabled={busy}
                     onClick={() => {
-                      void executeTbDeviceRpc(auth, drawer.entityId, "resetFault", { reset: 1 })
-                        .then(() => {
-                          showToast(`已下发故障复位请求至「${drawer.entityLabel}」，等待设备上报清除`);
-                        })
-                        .catch((e) => showToast(String(e.message || e), true));
+                      showToast(
+                        `故障硬件复位须在现场群控柜确认解除机械保护后执行（已封堵远程直穿 resetFault 裸 RPC）`,
+                        true,
+                      );
                     }}
                     className="inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-[#f59e0b]/70 bg-[#78350f]/50 text-[12.5px] font-semibold text-[#fde68a] disabled:opacity-45"
                   >
-                    <RotateCcw size={17} className="shrink-0" /> 复位
+                    <RotateCcw size={17} className="shrink-0" /> 现场复位
                   </button>
                 </div>
               )}

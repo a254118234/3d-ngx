@@ -233,6 +233,7 @@ export function useHmiLiveTelemetry(): HmiLiveValueMap {
     let cancelled = false;
     let wsOpen = false;
     let pollTimer: number | null = null;
+    let pollDueAtMs = 0;
 
     const pullSnapshot = async () => {
       try {
@@ -288,13 +289,19 @@ export function useHmiLiveTelemetry(): HmiLiveValueMap {
       }
     };
 
-    const scheduleHealPoll = () => {
+    const scheduleHealPoll = (overrideDelayMs?: number) => {
       if (cancelled) return;
-      if (pollTimer !== null) window.clearTimeout(pollTimer);
+      if (pollTimer !== null) {
+        window.clearTimeout(pollTimer);
+        pollTimer = null;
+      }
+      const delayMs = overrideDelayMs ?? (wsOpen ? WS_OPEN_HEAL_MS : WS_CLOSED_POLL_MS);
+      pollDueAtMs = Date.now() + delayMs;
       pollTimer = window.setTimeout(async () => {
+        pollTimer = null;
         await pullSnapshot();
         scheduleHealPoll();
-      }, wsOpen ? WS_OPEN_HEAL_MS : WS_CLOSED_POLL_MS);
+      }, delayMs);
     };
 
     void pullSnapshot();
@@ -311,8 +318,13 @@ export function useHmiLiveTelemetry(): HmiLiveValueMap {
         token: auth.token,
         onStatus: (status) => {
           if (cancelled) return;
-          wsOpen = status === "open";
+          const nextOpen = status === "open";
+          wsOpen = nextOpen;
           setWsStatus(status);
+          // O4 断线加速恢复：WS 掉线且当前低频 20s 定时器剩余 > 5s 时立即缩短重排为 5s，且始终保持单一定时器
+          if (!nextOpen && pollTimer !== null && pollDueAtMs - Date.now() > WS_CLOSED_POLL_MS) {
+            scheduleHealPoll(WS_CLOSED_POLL_MS);
+          }
         },
         onValue: ({ deviceId, key, value }) => {
           if (cancelled) return;

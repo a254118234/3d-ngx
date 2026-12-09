@@ -126,18 +126,39 @@ export function classifyRunStateFromTelemetry(
   if (!kv || Object.keys(kv).length === 0) {
     return "UNCONNECTED";
   }
+  const normalizedFromServer = String(
+    kv.runStateClass ?? kv.normalizedRunState ?? "",
+  )
+    .trim()
+    .toUpperCase();
+  if (
+    normalizedFromServer === "UNCONNECTED" ||
+    normalizedFromServer === "STOPPED" ||
+    normalizedFromServer === "RUNNING" ||
+    normalizedFromServer === "FAULT"
+  ) {
+    return normalizedFromServer as NormalizedRunState;
+  }
   const faultLevel = Number(kv.sys_fault_level ?? 0);
   if (Number.isFinite(faultLevel) && faultLevel >= 2) {
     return "FAULT";
   }
-  if (kv.alarm_active === true || kv.alarm_active === "true" || kv.runtime_status === "fault") {
+  if (
+    kv.alarm_active === true ||
+    kv.alarm_active === "true" ||
+    kv.alarm_lock === true ||
+    kv.alarm_lock === 1 ||
+    kv.alarm_lock === "1" ||
+    kv.runtime_status === "fault"
+  ) {
     return "FAULT";
   }
   if (kv.sys_run_state !== undefined && kv.sys_run_state !== null && kv.sys_run_state !== "") {
     const num = Number(kv.sys_run_state);
     if (Number.isFinite(num)) {
+      // 后端 classifyDeviceRunState & 开利 30RQ Modbus 口径统一：4/8=故障，2/3/5/6/7=运行/加载，0/1=停机
       if (num === 4 || num >= 8) return "FAULT";
-      if (num === 2 || num === 3) return "RUNNING";
+      if (num === 2 || num === 3 || num === 5 || num === 6 || num === 7) return "RUNNING";
       if (num === 1 || num === 0) return "STOPPED";
     }
     const upper = String(kv.sys_run_state).trim().toUpperCase();
@@ -150,15 +171,57 @@ export function classifyRunStateFromTelemetry(
     const rNum = Number(kv.running);
     if (Number.isFinite(rNum)) return rNum > 0 ? "RUNNING" : "STOPPED";
   }
-  if (
-    kv.active_power_kw !== undefined ||
-    kv.power_total !== undefined ||
-    kv.ambient_temp_c !== undefined ||
-    kv.ambient_temp !== undefined
-  ) {
+  const activeKw = Number(kv.active_power_kw ?? kv.power_total ?? NaN);
+  if (Number.isFinite(activeKw)) {
+    return activeKw > 0.2 ? "RUNNING" : "STOPPED";
+  }
+  if (kv.ambient_temp_c !== undefined || kv.ambient_temp !== undefined) {
     return "RUNNING";
   }
   return "STOPPED";
+}
+
+export interface HonestMetricEvaluation {
+  value: number | null;
+  state: MetricFreshnessState;
+  displayLabel: string;
+}
+
+/**
+ * O4 诚实读数评估器：严禁伪算假 COP，无遥测标「未接入」，缺分项表/热量表标「未装表」。
+ */
+export function evaluateMetricReading(
+  rawValue: unknown,
+  options: {
+    hasTelemetryChannel?: boolean;
+    hasPhysicalOrSoftMeter?: boolean;
+    tsMs?: number | null;
+    tier?: MetricFreshnessTier;
+    nowMs?: number;
+    decimals?: number;
+    unit?: string;
+  } = {},
+): HonestMetricEvaluation {
+  if (options.hasTelemetryChannel === false) {
+    return { value: null, state: "UNCONNECTED", displayLabel: "未接入" };
+  }
+  if (options.hasPhysicalOrSoftMeter === false) {
+    return { value: null, state: "UNMETERED", displayLabel: "未装表" };
+  }
+  const num = typeof rawValue === "number" ? rawValue : Number(rawValue);
+  if (rawValue === undefined || rawValue === null || rawValue === "" || !Number.isFinite(num)) {
+    return { value: null, state: "UNMETERED", displayLabel: "未装表" };
+  }
+  const state =
+    options.tsMs !== undefined
+      ? evaluateMetricFreshness(options.tsMs, options.tier ?? "realtime", options.nowMs)
+      : "FRESH";
+  const fixed = num.toFixed(options.decimals ?? 2);
+  return {
+    value: num,
+    state,
+    displayLabel: options.unit ? `${fixed} ${options.unit}` : fixed,
+  };
 }
 
 /**

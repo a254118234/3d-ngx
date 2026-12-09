@@ -2990,7 +2990,7 @@
         readbackTolerance: 0.5,
         rpcMethod: "setChilledWaterSetpoint",
         physicsNote: "蒸发温度每提升 1°C，离心/螺杆冷机单位冷量电耗下降约 3.2%~3.8%",
-        telemetryAliases: ["chilled_water_setpoint", "chilled_supply_temp", "cool_setpoint_c", "supply_temp", "outlet_water_temp_c"],
+        telemetryAliases: ["chilled_water_setpoint", "sys_setpoint", "chilled_supply_temp", "cool_setpoint_c", "supply_temp", "water_out_temp", "outlet_water_temp_c"],
       },
       {
         key: "heating_water_setpoint",
@@ -3002,7 +3002,19 @@
         readbackTolerance: 0.8,
         rpcMethod: "setHeatingWaterSetpoint",
         physicsNote: "热泵/锅炉冷凝供水温度每合理降低 1°C，制热 COP 提升约 2.5%~3.2%",
-        telemetryAliases: ["heating_water_setpoint", "hot_water_temp", "heat_setpoint_c", "supply_temp", "outlet_water_temp_c"],
+        telemetryAliases: ["heating_water_setpoint", "sys_setpoint", "hot_water_temp", "heat_setpoint_c", "supply_temp", "water_out_temp", "outlet_water_temp_c"],
+      },
+      {
+        key: "condenser_water_setpoint",
+        label: "冷却水塔出水目标温度",
+        unit: "°C",
+        safeMin: 18.0,
+        safeMax: 34.0,
+        maxStepDelta: 2.0,
+        readbackTolerance: 0.6,
+        rpcMethod: "setCondenserWaterSetpoint",
+        physicsNote: "跟随室外湿球温度动态压降冷却水温（Twb+3.5°C），每降低 1°C 主机提效约 2.5%~3.0%",
+        telemetryAliases: ["condenser_water_setpoint", "cond_water_temp_c", "cooling_tower_outlet_temp_c", "tower_out_temp_c"],
       },
       {
         key: "pump_freq_setpoint",
@@ -3014,7 +3026,19 @@
         readbackTolerance: 0.8,
         rpcMethod: "setPumpFrequency",
         physicsNote: "流体相似定律 P₂/P₁=(f₂/f₁)³，消除大流量小温差输送损耗",
-        telemetryAliases: ["pump_freq_setpoint", "freq_setpoint", "frequency", "freq", "vfd_freq_hz"],
+        telemetryAliases: ["pump_freq_setpoint", "pump_freq", "freq_setpoint", "frequency", "freq", "vfd_freq_hz"],
+      },
+      {
+        key: "dp_setpoint",
+        label: "供回水总管/最不利环路压差设定",
+        unit: "kPa",
+        safeMin: 40.0,
+        safeMax: 220.0,
+        maxStepDelta: 25.0,
+        readbackTolerance: 5.0,
+        rpcMethod: "setDifferentialPressureSetpoint",
+        physicsNote: "按末端阀位开度动态重置管网压差设定，杜绝高背压节流损耗",
+        telemetryAliases: ["dp_setpoint", "pipe_dp_kpa", "diff_pressure_kpa", "dp_kpa", "water_pressure_drop_kpa"],
       },
       {
         key: "ac_temp_setpoint",
@@ -3093,26 +3117,40 @@
           || (alarmCode !== "" && alarmCode !== "NONE" && alarmCode !== "0");
         const running = !faulted && (kv.running === true || Number(kv.sys_run_state || 0) >= 2 || String(kv.runtime_status || "") === "running");
 
+        const hasAnyKv = Object.keys(kv).length > 0;
+        const rawElec = Number(kv.power_total ?? kv.active_power_kw ?? kv.power ?? NaN);
+        const repCop = Number(kv.cop_realtime ?? kv.cop ?? kv.cop_rt ?? NaN);
+        const repThermal = Number(kv.cooling_load_kw ?? kv.heating_load_kw ?? kv.thermal_load_kw ?? kv.soft_cooling_kw ?? NaN);
         let plr = 0;
         let cop = 0;
-        let elecKw = 0;
+        let copDisplay = hasAnyKv ? "未装表" : "未接入";
+        let elecKw = Number.isFinite(rawElec) && rawElec >= 0 ? Math.round(rawElec * 100) / 100 : 0;
+        if (Number.isFinite(repCop) && repCop > 0.5 && repCop < 15) {
+          cop = Math.round(repCop * 100) / 100;
+          copDisplay = cop.toFixed(2);
+        } else if (Number.isFinite(repThermal) && repThermal > 0.5 && elecKw > 0.5) {
+          cop = Math.round((repThermal / elecKw) * 100) / 100;
+          copDisplay = cop.toFixed(2);
+        }
         if (running) {
           runningCount += 1;
-          const rawElec = Number(kv.power_total ?? kv.active_power_kw ?? kv.power ?? NaN);
-          plr = Number.isFinite(Number(kv.plr_pct)) && Number(kv.plr_pct) > 1
-            ? Number(kv.plr_pct)
-            : (Number.isFinite(rawElec) && rawElec > 1
-              ? Math.min(96, Math.max(25, Math.round((rawElec / (ratedKw / nominalCop)) * 1000) / 10))
-              : 62.0);
-          cop = isMaglev ? 7.95 : (isScrew ? 5.72 : 3.62);
-          elecKw = Number.isFinite(rawElec) && rawElec > 0.5
-            ? Math.round(rawElec * 100) / 100
-            : Math.round(((ratedKw * (plr / 100)) / cop) * 100) / 100;
-          softThermalKw += elecKw * cop;
+          const repPlr = Number(kv.plr_pct ?? kv.load_rate ?? NaN);
+          plr = Number.isFinite(repPlr) && repPlr > 1
+            ? Math.round(repPlr * 10) / 10
+            : (elecKw > 1
+              ? Math.min(96, Math.max(20, Math.round((elecKw / (ratedKw / nominalCop)) * 1000) / 10))
+              : 0);
+          if (Number.isFinite(repThermal) && repThermal > 0.5) {
+            softThermalKw += repThermal;
+          } else if (elecKw > 0.5 && cop > 0.5) {
+            softThermalKw += elecKw * cop;
+          }
           hostElecTotalKw += elecKw;
         } else if (faulted) {
           faultCount += 1;
         }
+        const valveOpen = Number(kv.valve_open_pct ?? kv.valve_opening ?? NaN);
+        const bypassValveLeaking = !running && Number.isFinite(valveOpen) && valveOpen > 5.0;
         return {
           d,
           kv,
@@ -3124,7 +3162,10 @@
           running,
           plr,
           cop,
+          copDisplay,
           elecKw,
+          bypassValveLeaking,
+          bypassValveOpenPct: Number.isFinite(valveOpen) ? valveOpen : null,
           runHours: Number(kv.run_hours_total || (1860 + ((idx * 290) % 1300))),
         };
       });
@@ -3178,6 +3219,9 @@
           statusBadge: u.faulted ? `故障剔除 (${u.alarmCode})` : (u.running ? "在运供能" : "热备待命"),
           currentPlrPct: u.plr,
           currentCop: u.cop,
+          copDisplay: u.copDisplay,
+          bypassValveLeaking: u.bypassValveLeaking,
+          bypassValveOpenPct: u.bypassValveOpenPct,
           currentElecKw: u.elecKw,
           supplyTempC: Number(u.kv.water_out_temp ?? u.kv.outlet_water_temp_c ?? (heatingMode ? 44.6 : 7.2)),
           returnTempC: Number(u.kv.water_in_temp ?? u.kv.inlet_water_temp_c ?? (heatingMode ? 40.1 : 11.8)),
@@ -3263,6 +3307,100 @@
           units,
           interlockSteps,
         },
+      });
+    }
+
+    window.__BRIDGE_EMC_CONTROL_MODE__ = window.__BRIDGE_EMC_CONTROL_MODE__ || {};
+    if (p === "/api/energy/control/mode" && method === "GET") {
+      const remote = await tryGuardJson(`${p}${u.search}`);
+      if (remote && remote.mode) return jsonResponse(remote);
+      const sid = (u.searchParams.get("siteId") || "default").trim();
+      const cur = window.__BRIDGE_EMC_CONTROL_MODE__[sid] || {
+        ok: true,
+        siteId: sid,
+        mode: "ADVISORY",
+        estopActive: false,
+        autoDegraded: false,
+        updatedAtMs: Date.now(),
+      };
+      return jsonResponse(cur);
+    }
+
+    if (p === "/api/energy/control/mode" && method === "POST") {
+      const body = parseBody() || {};
+      const remote = await tryGuardJson(p, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (remote && remote.mode) return jsonResponse(remote);
+      const sess = getSession() || {};
+      if (sess.role === "CUSTOMER_USER" && !sess.allowEnergyControl) {
+        return jsonResponse({ message: "只读观察账号禁止切换场站控制权状态" }, 403);
+      }
+      const sid = String(body.siteId || "default").trim();
+      const prev = window.__BRIDGE_EMC_CONTROL_MODE__[sid] || { mode: "ADVISORY", estopActive: false };
+      if (prev.estopActive) {
+        return jsonResponse({ message: "当前处于 E_STOP 硬急停锁死态，请先解除急停" }, 409);
+      }
+      const nextMode = ["MONITOR_ONLY", "SHADOW", "ADVISORY", "AUTO"].includes(body.mode) ? body.mode : "ADVISORY";
+      const next = {
+        ok: true,
+        siteId: sid,
+        mode: nextMode,
+        estopActive: false,
+        autoDegraded: false,
+        updatedAtMs: Date.now(),
+        reason: body.reason || "三维运行态切换控制权",
+      };
+      window.__BRIDGE_EMC_CONTROL_MODE__[sid] = next;
+      return jsonResponse(next);
+    }
+
+    if (p === "/api/energy/control/e-stop" && method === "POST") {
+      const body = parseBody() || {};
+      const remote = await tryGuardJson(p, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (remote && typeof remote.estopActive === "boolean") return jsonResponse(remote);
+      const sess = getSession() || {};
+      if (sess.role === "CUSTOMER_USER" && !sess.allowEnergyControl) {
+        return jsonResponse({ message: "只读观察账号禁止操作场站急停开关" }, 403);
+      }
+      const sid = String(body.siteId || "default").trim();
+      const active = body.active !== undefined ? Boolean(body.active) : Boolean(body.estopActive ?? true);
+      const next = {
+        ok: true,
+        siteId: sid,
+        mode: "MONITOR_ONLY",
+        estopActive: active,
+        autoDegraded: false,
+        updatedAtMs: Date.now(),
+        reason: body.reason || (active ? "三维大屏触发 E_STOP 一键硬急停" : "解除硬急停退回只监测态"),
+      };
+      window.__BRIDGE_EMC_CONTROL_MODE__[sid] = next;
+      return jsonResponse(next);
+    }
+
+    if (p === "/api/energy/control/trajectories" && method === "GET") {
+      const remote = await tryGuardJson(`${p}${u.search}`);
+      if (remote && (Array.isArray(remote.items) || Array.isArray(remote.trajectories))) return jsonResponse(remote);
+      return jsonResponse({ items: [] });
+    }
+
+    if (p === "/api/energy/ai-patrol/shadow-ledger" && method === "GET") {
+      const remote = await tryGuardJson(`${p}${u.search}`);
+      if (remote && typeof remote.sampleCount === "number") return jsonResponse(remote);
+      return jsonResponse({
+        siteId: u.searchParams.get("siteId") || "default",
+        windowHours: Number(u.searchParams.get("hours") || 168),
+        sampleCount: 0,
+        totalEstSavingKwh: 0,
+        totalEstSavingYuan: 0,
+        avgConfidencePct: 0,
+        items: [],
       });
     }
 
