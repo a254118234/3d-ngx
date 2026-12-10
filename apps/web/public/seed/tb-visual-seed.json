@@ -1813,7 +1813,11 @@
         "ratedCoolingKw": 7045,
         "glycolConcentrationPct": 25,
         "minWaterVolumeLPerKw": 4,
-        "voltageUnbalanceLimitPct": 2
+        "voltageUnbalanceLimitPct": 2,
+        "buildingAreaM2": 118500,
+        "benchmarkEuiKwhM2": 85,
+        "guideEuiKwhM2": 70,
+        "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）"
       }
     },
     {
@@ -1944,6 +1948,106 @@
       "type": "energy_group_node",
       "label": "1号开闭所总进线计量分项",
       "attributes": {}
+    },
+    {
+      "id": "f272f010-ef35-11f1-ab10-4ba0b32640cd",
+      "tenant_id": "tenant-001",
+      "customer_id": "customer-002",
+      "asset_profile_id": "ap-park",
+      "parent_id": "asset-park-002",
+      "name": "山西省第五人民医院·10号住院楼",
+      "type": "场站",
+      "label": "10号住院楼",
+      "attributes": {
+        "siteId": "asset-park-002",
+        "buildingCode": "B10",
+        "floorsSpec": "9F·B1",
+        "buildingAreaM2": 46800,
+        "benchmarkEuiKwhM2": 85,
+        "guideEuiKwhM2": 70,
+        "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）",
+        "meteringStatus": "PENDING_SUBMETER"
+      }
+    },
+    {
+      "id": "f272f006-ef35-11f1-ab10-4ba0b32640cd",
+      "tenant_id": "tenant-001",
+      "customer_id": "customer-002",
+      "asset_profile_id": "ap-park",
+      "parent_id": "asset-park-002",
+      "name": "山西省第五人民医院·6号手术楼",
+      "type": "场站",
+      "label": "6号手术楼",
+      "attributes": {
+        "siteId": "asset-park-002",
+        "buildingCode": "B6",
+        "floorsSpec": "6F",
+        "buildingAreaM2": 18600,
+        "benchmarkEuiKwhM2": 85,
+        "guideEuiKwhM2": 70,
+        "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）",
+        "meteringStatus": "PENDING_SUBMETER"
+      }
+    },
+    {
+      "id": "f272f009-ef35-11f1-ab10-4ba0b32640cd",
+      "tenant_id": "tenant-001",
+      "customer_id": "customer-002",
+      "asset_profile_id": "ap-park",
+      "parent_id": "asset-park-002",
+      "name": "山西省第五人民医院·9号门诊楼",
+      "type": "场站",
+      "label": "9号门诊楼",
+      "attributes": {
+        "siteId": "asset-park-002",
+        "buildingCode": "B9",
+        "floorsSpec": "5F",
+        "buildingAreaM2": 21400,
+        "benchmarkEuiKwhM2": 85,
+        "guideEuiKwhM2": 70,
+        "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）",
+        "meteringStatus": "PENDING_SUBMETER"
+      }
+    },
+    {
+      "id": "f272f011-ef35-11f1-ab10-4ba0b32640cd",
+      "tenant_id": "tenant-001",
+      "customer_id": "customer-002",
+      "asset_profile_id": "ap-park",
+      "parent_id": "asset-park-002",
+      "name": "山西省第五人民医院·11号医技楼",
+      "type": "场站",
+      "label": "11号医技楼",
+      "attributes": {
+        "siteId": "asset-park-002",
+        "buildingCode": "B11",
+        "floorsSpec": "5F",
+        "buildingAreaM2": 16500,
+        "benchmarkEuiKwhM2": 85,
+        "guideEuiKwhM2": 70,
+        "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）",
+        "meteringStatus": "PENDING_SUBMETER"
+      }
+    },
+    {
+      "id": "f272f008-ef35-11f1-ab10-4ba0b32640cd",
+      "tenant_id": "tenant-001",
+      "customer_id": "customer-002",
+      "asset_profile_id": "ap-park",
+      "parent_id": "asset-park-002",
+      "name": "山西省第五人民医院·8号放射楼",
+      "type": "场站",
+      "label": "8号放射楼",
+      "attributes": {
+        "siteId": "asset-park-002",
+        "buildingCode": "B8",
+        "floorsSpec": "3F",
+        "buildingAreaM2": 6200,
+        "benchmarkEuiKwhM2": 85,
+        "guideEuiKwhM2": 70,
+        "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）",
+        "meteringStatus": "PENDING_SUBMETER"
+      }
     }
   ],
   "assetAttrs": {
@@ -6585,7 +6689,11 @@
       "ratedCoolingKw": 7045,
       "glycolConcentrationPct": 25,
       "minWaterVolumeLPerKw": 4,
-      "voltageUnbalanceLimitPct": 2
+      "voltageUnbalanceLimitPct": 2,
+      "buildingAreaM2": 118500,
+      "benchmarkEuiKwhM2": 85,
+      "guideEuiKwhM2": 70,
+      "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）"
     },
     "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd": {
       "sceneJumps": {
@@ -7156,6 +7264,51 @@
           }
         ]
       }
+    },
+    "f272f010-ef35-11f1-ab10-4ba0b32640cd": {
+      "buildingCode": "B10",
+      "floorsSpec": "9F·B1",
+      "buildingAreaM2": 46800,
+      "benchmarkEuiKwhM2": 85,
+      "guideEuiKwhM2": 70,
+      "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）",
+      "meteringStatus": "PENDING_SUBMETER"
+    },
+    "f272f006-ef35-11f1-ab10-4ba0b32640cd": {
+      "buildingCode": "B6",
+      "floorsSpec": "6F",
+      "buildingAreaM2": 18600,
+      "benchmarkEuiKwhM2": 85,
+      "guideEuiKwhM2": 70,
+      "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）",
+      "meteringStatus": "PENDING_SUBMETER"
+    },
+    "f272f009-ef35-11f1-ab10-4ba0b32640cd": {
+      "buildingCode": "B9",
+      "floorsSpec": "5F",
+      "buildingAreaM2": 21400,
+      "benchmarkEuiKwhM2": 85,
+      "guideEuiKwhM2": 70,
+      "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）",
+      "meteringStatus": "PENDING_SUBMETER"
+    },
+    "f272f011-ef35-11f1-ab10-4ba0b32640cd": {
+      "buildingCode": "B11",
+      "floorsSpec": "5F",
+      "buildingAreaM2": 16500,
+      "benchmarkEuiKwhM2": 85,
+      "guideEuiKwhM2": 70,
+      "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）",
+      "meteringStatus": "PENDING_SUBMETER"
+    },
+    "f272f008-ef35-11f1-ab10-4ba0b32640cd": {
+      "buildingCode": "B8",
+      "floorsSpec": "3F",
+      "buildingAreaM2": 6200,
+      "benchmarkEuiKwhM2": 85,
+      "guideEuiKwhM2": 70,
+      "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）",
+      "meteringStatus": "PENDING_SUBMETER"
     }
   },
   "relations": [
@@ -17483,6 +17636,12 @@
           "hasModel": true,
           "glbObjectKey": "scene-template/tenant-001/tpl-sx5h-campus/shanxi_5th_hospital.glb",
           "glbFileName": "shanxi_5th_hospital.glb"
+        },
+        "siteAttrs": {
+          "buildingAreaM2": 118500,
+          "benchmarkEuiKwhM2": 85,
+          "guideEuiKwhM2": 70,
+          "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）"
         }
       }
     },
@@ -21361,7 +21520,11 @@
             "action": "scene_jump",
             "entryFloor": "B1",
             "targetDashboardId": "7b24b900-ef37-11f1-ab10-4ba0b32640cd",
-            "hex": "#4ade80"
+            "hex": "#4ade80",
+            "assetId": "f272f010-ef35-11f1-ab10-4ba0b32640cd",
+            "buildingAreaM2": 46800,
+            "benchmarkEuiKwhM2": 85,
+            "guideEuiKwhM2": 70
           },
           {
             "nodeName": "11号医技楼",
@@ -21374,7 +21537,11 @@
             "bldgCat": "门诊医技",
             "label": "11号医技楼",
             "action": "campus_bldg",
-            "hex": "#38bdf8"
+            "hex": "#38bdf8",
+            "assetId": "f272f011-ef35-11f1-ab10-4ba0b32640cd",
+            "buildingAreaM2": 16500,
+            "benchmarkEuiKwhM2": 85,
+            "guideEuiKwhM2": 70
           },
           {
             "nodeName": "9号门诊楼",
@@ -21387,7 +21554,11 @@
             "bldgCat": "门诊医技",
             "label": "9号门诊楼",
             "action": "campus_bldg",
-            "hex": "#38bdf8"
+            "hex": "#38bdf8",
+            "assetId": "f272f009-ef35-11f1-ab10-4ba0b32640cd",
+            "buildingAreaM2": 21400,
+            "benchmarkEuiKwhM2": 85,
+            "guideEuiKwhM2": 70
           },
           {
             "nodeName": "6号手术楼",
@@ -21400,7 +21571,11 @@
             "bldgCat": "医疗主楼",
             "label": "6号手术楼",
             "action": "campus_bldg",
-            "hex": "#38bdf8"
+            "hex": "#38bdf8",
+            "assetId": "f272f006-ef35-11f1-ab10-4ba0b32640cd",
+            "buildingAreaM2": 18600,
+            "benchmarkEuiKwhM2": 85,
+            "guideEuiKwhM2": 70
           },
           {
             "nodeName": "3号住院楼",
@@ -21426,7 +21601,11 @@
             "bldgCat": "门诊医技",
             "label": "8号放射楼",
             "action": "campus_bldg",
-            "hex": "#38bdf8"
+            "hex": "#38bdf8",
+            "assetId": "f272f008-ef35-11f1-ab10-4ba0b32640cd",
+            "buildingAreaM2": 6200,
+            "benchmarkEuiKwhM2": 85,
+            "guideEuiKwhM2": 70
           },
           {
             "nodeName": "1号康复楼",
@@ -21834,6 +22013,12 @@
               }
             ]
           }
+        },
+        "siteAttrs": {
+          "buildingAreaM2": 118500,
+          "benchmarkEuiKwhM2": 85,
+          "guideEuiKwhM2": 70,
+          "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）"
         }
       }
     },

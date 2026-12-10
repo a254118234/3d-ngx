@@ -3201,37 +3201,94 @@
       const scopeType = u.searchParams.get("scopeType") || "site";
       const scopeId = u.searchParams.get("scopeId") || "f25be590-ef35-11f1-ab10-4ba0b32640cd";
       const includeDescendants = u.searchParams.get("includeDescendants") !== "false";
+      const sxBldgAreas = {
+        "f25be590-ef35-11f1-ab10-4ba0b32640cd": ["山西省第五人民医院园区", 118500],
+        "asset-park-002": ["山西省第五人民医院园区", 118500],
+        "f272f000-ef35-11f1-ab10-4ba0b32640cd": ["10号楼地下冷热源机房", 3200],
+        "asset-chiller-002": ["10号楼地下冷热源机房", 3200],
+        "f272f010-ef35-11f1-ab10-4ba0b32640cd": ["10号住院楼", 46800],
+        "f272f006-ef35-11f1-ab10-4ba0b32640cd": ["6号手术楼", 18600],
+        "f272f009-ef35-11f1-ab10-4ba0b32640cd": ["9号门诊楼", 21400],
+        "f272f011-ef35-11f1-ab10-4ba0b32640cd": ["11号医技楼", 16500],
+        "f272f008-ef35-11f1-ab10-4ba0b32640cd": ["8号放射楼", 6200],
+      };
       const isSxCampus = scopeId === "f25be590-ef35-11f1-ab10-4ba0b32640cd" || scopeId === "asset-park-002";
-      const isSxPlant = scopeId === "f272f000-ef35-11f1-ab10-4ba0b32640cd" || scopeId === "asset-chiller-002";
-      const scoped = await resolveScopedDevicesForScope(seed, {
-        siteId: isSxPlant ? "f272f000-ef35-11f1-ab10-4ba0b32640cd" : scopeId,
-        rootAssetId: scopeId,
-      });
-      const expectedTotal = isSxCampus ? (includeDescendants ? 36 : 2) : isSxPlant ? 34 : scoped.length;
+      const isSxPlant =
+        scopeId === "f272f000-ef35-11f1-ab10-4ba0b32640cd" ||
+        scopeId === "asset-chiller-002" ||
+        (scopeId === "f272f010-ef35-11f1-ab10-4ba0b32640cd" && includeDescendants);
+      const isSxSingleUnmeteredBldg = Boolean(sxBldgAreas[scopeId]) && !isSxCampus && !isSxPlant;
+      const scoped = isSxSingleUnmeteredBldg
+        ? []
+        : await resolveScopedDevicesForScope(seed, {
+            siteId: isSxPlant ? "f272f000-ef35-11f1-ab10-4ba0b32640cd" : scopeId,
+            rootAssetId: scopeId,
+          });
+      const expectedTotal = isSxCampus ? (includeDescendants ? 36 : 2) : isSxPlant ? 34 : isSxSingleUnmeteredBldg ? 0 : scoped.length;
       const total = scoped.length > 0 ? Math.max(scoped.length, isSxCampus && includeDescendants ? 36 : scoped.length) : expectedTotal;
       const now = Date.now();
+      const metaHit = sxBldgAreas[scopeId];
       return jsonResponse({
         scope: {
           type: scopeType,
           id: scopeId,
-          label: isSxCampus ? "山西省第五人民医院园区" : isSxPlant ? "10号楼地下冷热源机房" : scopeId,
+          label: metaHit ? metaHit[0] : scopeId,
           includeDescendants,
         },
         asOfTs: now,
         counts: {
           total,
-          reporting: isSxCampus || isSxPlant ? 0 : scoped.length,
-          unconnected: isSxCampus || isSxPlant ? total : 0,
-          running: isSxCampus || isSxPlant ? 0 : scoped.length,
+          reporting: isSxCampus || isSxPlant || isSxSingleUnmeteredBldg ? 0 : scoped.length,
+          unconnected: isSxCampus || isSxPlant || isSxSingleUnmeteredBldg ? total : 0,
+          running: isSxCampus || isSxPlant || isSxSingleUnmeteredBldg ? 0 : scoped.length,
           stopped: 0,
           fault: 0,
           stale: 0,
         },
         instant: {
           inletActivePowerKw: { value: null, ts: null, freshness: "UNREPORTED" },
+          coolingPowerKw: { value: null, ts: null, freshness: "UNREPORTED" },
+          heatingPowerKw: { value: null, ts: null, freshness: "UNREPORTED" },
           outdoorTempC: { value: null, ts: null, freshness: "UNREPORTED" },
+          outdoorRhPct: { value: null, ts: null, freshness: "UNREPORTED" },
+          wetBulbTempC: { value: null, ts: null, freshness: "UNREPORTED" },
+          systemScop: { value: null, ts: null, freshness: "UNREPORTED" },
         },
+        benchmark: metaHit
+          ? {
+              buildingAreaM2: metaHit[1],
+              benchmarkEuiKwhM2: 85.0,
+              guideEuiKwhM2: 70.0,
+              standardBasis: "GB/T 51161-2016（寒冷地区三级综合医院）",
+              source: "industry_default",
+            }
+          : {
+              buildingAreaM2: 42000,
+              benchmarkEuiKwhM2: 65.0,
+              guideEuiKwhM2: 52.0,
+              standardBasis: "GB/T 51161-2016（寒冷地区办公建筑）",
+              source: "industry_default",
+            },
         alarms: { activeTotal: 0, critical: 0, major: 0, byGroup: [] },
+      });
+    }
+
+    // 日/月/年等时长同期用电监测合并接口 /api/energy/period-comparison（优先透传真实后端，离线严守 D1 零假数据）
+    if (p === "/api/energy/period-comparison" && method === "GET") {
+      await ensureLivePlatformTopologySynced(seed);
+      const remote = await tryGuardJson(`${p}${u.search}`);
+      if (remote && remote.day && remote.month && remote.year) return jsonResponse(remote);
+      const siteId = u.searchParams.get("siteId") || "f25be590-ef35-11f1-ab10-4ba0b32640cd";
+      const includeDescendants = u.searchParams.get("includeDescendants") !== "false";
+      return jsonResponse({
+        ok: true,
+        offlineFallback: true,
+        siteId,
+        includeDescendants,
+        asOfTs: Date.now(),
+        day: { currentKwh: null, previousKwh: null, deltaPct: null, metersCounted: 0, prevMetersCounted: 0 },
+        month: { currentKwh: null, previousKwh: null, deltaPct: null, metersCounted: 0, prevMetersCounted: 0 },
+        year: { currentKwh: null, previousKwh: null, deltaPct: null, metersCounted: 0, prevMetersCounted: 0 },
       });
     }
 
