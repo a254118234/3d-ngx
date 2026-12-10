@@ -156,7 +156,26 @@
       "props": {
         "includeDescendants": true,
         "footnote": "1号开闭所总表实测 · 无分项表区域不作估算"
-      }
+      },
+      "targetEntityAliasId": "$stateEntity",
+      "dataKeys": [
+        {
+          "name": "saving_rate_pct",
+          "type": "timeseries",
+          "label": "节能率",
+          "units": "%",
+          "decimals": 1,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "saving_verified_kwh",
+          "type": "timeseries",
+          "label": "累计节电量",
+          "units": "kWh",
+          "decimals": 1,
+          "entityAliasId": "$stateEntity"
+        }
+      ]
     },
     {
       "id": "w-campus-zone-breakdown",
@@ -206,7 +225,58 @@
             "focusNode": "10号住院楼"
           }
         ]
-      }
+      },
+      "targetEntityAliasId": "$stateEntity",
+      "dataKeys": [
+        {
+          "name": "sys_active_power_kw",
+          "type": "timeseries",
+          "label": "系统总瞬时功率",
+          "units": "kW",
+          "decimals": 1,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "sys_cooling_kw",
+          "type": "timeseries",
+          "label": "瞬时总冷量",
+          "units": "kW",
+          "decimals": 1,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "sys_heating_kw",
+          "type": "timeseries",
+          "label": "瞬时总热量",
+          "units": "kW",
+          "decimals": 1,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "env_temp_c",
+          "type": "timeseries",
+          "label": "温度",
+          "units": "℃",
+          "decimals": 1,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "env_rh_pct",
+          "type": "timeseries",
+          "label": "相对湿度",
+          "units": "%",
+          "decimals": 1,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "env_wet_bulb_c",
+          "type": "timeseries",
+          "label": "湿球温度",
+          "units": "℃",
+          "decimals": 1,
+          "entityAliasId": "$stateEntity"
+        }
+      ]
     },
     {
       "id": "w-campus-energy-trend",
@@ -227,7 +297,26 @@
       "props": {
         "windowDays": 7,
         "granularity": "day"
-      }
+      },
+      "targetEntityAliasId": "$stateEntity",
+      "dataKeys": [
+        {
+          "name": "elec_today_kwh",
+          "type": "timeseries",
+          "label": "今日采集小计",
+          "units": "kWh",
+          "decimals": 2,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "elec_trend_7d_json",
+          "type": "timeseries",
+          "label": "近7日能耗序列",
+          "units": "kWh",
+          "decimals": 2,
+          "entityAliasId": "$stateEntity"
+        }
+      ]
     },
     {
       "id": "w-campus-assurance-posture",
@@ -249,7 +338,18 @@
       "props": {
         "totalDevicesExpected": 36,
         "buildingProtectedCount": 20
-      }
+      },
+      "targetEntityAliasId": "$stateEntity",
+      "dataKeys": [
+        {
+          "name": "sys_scop",
+          "type": "timeseries",
+          "label": "当前系统综合能效",
+          "units": "",
+          "decimals": 2,
+          "entityAliasId": "$stateEntity"
+        }
+      ]
     },
     {
       "id": "w-campus-safety-brief",
@@ -273,7 +373,82 @@
       "props": {
         "maxItems": 4,
         "readonly": true
-      }
+      },
+      "targetEntityAliasId": "$stateEntity",
+      "dataKeys": [
+        {
+          "name": "elec_today_kwh",
+          "type": "timeseries",
+          "label": "今日采集小计",
+          "units": "kWh",
+          "decimals": 2,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "elec_yesterday_same_kwh",
+          "type": "timeseries",
+          "label": "昨日同期",
+          "units": "kWh",
+          "decimals": 2,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "elec_day_delta_pct",
+          "type": "timeseries",
+          "label": "日同比",
+          "units": "%",
+          "decimals": 2,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "elec_month_kwh",
+          "type": "timeseries",
+          "label": "本月采集小计",
+          "units": "kWh",
+          "decimals": 2,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "elec_last_month_same_kwh",
+          "type": "timeseries",
+          "label": "上月同期",
+          "units": "kWh",
+          "decimals": 2,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "elec_month_delta_pct",
+          "type": "timeseries",
+          "label": "月同比",
+          "units": "%",
+          "decimals": 2,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "elec_year_kwh",
+          "type": "timeseries",
+          "label": "本年采集小计",
+          "units": "kWh",
+          "decimals": 2,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "elec_last_year_same_kwh",
+          "type": "timeseries",
+          "label": "去年同期",
+          "units": "kWh",
+          "decimals": 2,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "elec_year_delta_pct",
+          "type": "timeseries",
+          "label": "年同比",
+          "units": "%",
+          "decimals": 2,
+          "entityAliasId": "$stateEntity"
+        }
+      ]
     },
     {
       "id": "w-campus-key-patrol",
@@ -321,7 +496,34 @@
             "targetDashboardId": ""
           }
         ]
-      }
+      },
+      "targetEntityAliasId": "$stateEntity",
+      "dataKeys": [
+        {
+          "name": "actual_eui_kwh_m2",
+          "type": "timeseries",
+          "label": "实测单位面积电耗",
+          "units": "kWh/m²",
+          "decimals": 1,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "benchmarkEuiKwhM2",
+          "type": "attribute",
+          "label": "基准线",
+          "units": "kWh/m²",
+          "decimals": 1,
+          "entityAliasId": "$stateEntity"
+        },
+        {
+          "name": "buildingAreaM2",
+          "type": "attribute",
+          "label": "建筑面积",
+          "units": "m²",
+          "decimals": 0,
+          "entityAliasId": "$stateEntity"
+        }
+      ]
     }
   ],
   "objectBindings": [],
@@ -339,5 +541,37 @@
     "benchmarkEuiKwhM2": 85,
     "guideEuiKwhM2": 70,
     "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）"
+  },
+  "entityAliases": {
+    "$stateEntity": {
+      "id": "$stateEntity",
+      "alias": "当前状态资产 ($stateEntity)",
+      "filter": {
+        "type": "stateEntity",
+        "resolveMultiple": false
+      }
+    },
+    "campus_child_buildings": {
+      "id": "campus_child_buildings",
+      "alias": "院区下属楼栋 (Contains)",
+      "filter": {
+        "type": "relationsQuery",
+        "rootStateEntity": false,
+        "rootEntity": {
+          "entityType": "ASSET",
+          "id": "f25be590-ef35-11f1-ab10-4ba0b32640cd"
+        },
+        "direction": "FROM",
+        "maxLevel": 1,
+        "filters": [
+          {
+            "relationType": "Contains",
+            "entityTypes": [
+              "ASSET"
+            ]
+          }
+        ]
+      }
+    }
   }
 }

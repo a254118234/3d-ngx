@@ -2810,6 +2810,71 @@
       return jsonResponse({ ok: true });
     }
 
+    // 3a. Native ThingsBoard /api/relations/info/from/ASSET/<id> (passthrough-first + seed Contains child building discovery)
+    const assetRelFromMatch = /^\/api\/relations\/info\/from\/ASSET\/([^/]+)$/.exec(p);
+    if (assetRelFromMatch && method === "GET") {
+      const fromId = decodeURIComponent(assetRelFromMatch[1]);
+      if (UUID_STRICT_RE.test(fromId)) {
+        const remoteRels = await tryGuardJson(`${p}${u.search || ""}`);
+        if (Array.isArray(remoteRels) && remoteRels.some((r) => r?.to?.entityType === "ASSET")) {
+          return jsonResponse(remoteRels);
+        }
+      }
+      const isSxRoot = fromId === "f25be590-ef35-11f1-ab10-4ba0b32640cd" || fromId === "asset-park-002";
+      const childAssets = (seed.assets || []).filter(
+        (a) => a && (a.parent_id === fromId || (isSxRoot && a.parent_id === "asset-park-002")),
+      );
+      return jsonResponse(
+        childAssets.map((a) => ({
+          from: { entityType: "ASSET", id: fromId },
+          to: { entityType: "ASSET", id: a.id },
+          toName: a.label || a.name || a.id,
+          type: "Contains",
+          typeGroup: "COMMON",
+          additionalInfo: a.attributes || {},
+        })),
+      );
+    }
+
+    // 3a-2. Native ThingsBoard /api/plugins/telemetry/ASSET/<id>/values/... (passthrough-first + zero-fake-data seed fallback)
+    const assetTeleMatch = /^\/api\/plugins\/telemetry\/ASSET\/([^/]+)\/(.+)$/.exec(p);
+    if (assetTeleMatch && method === "GET") {
+      const rawAssetId = decodeURIComponent(assetTeleMatch[1]);
+      const subRoute = assetTeleMatch[2];
+      if (UUID_STRICT_RE.test(rawAssetId)) {
+        const proxied = await tryGuardJson(`${p}${u.search || ""}`, init);
+        if (proxied !== null && !(Array.isArray(proxied) && proxied.length === 0 && seed.assetAttrs?.[rawAssetId])) {
+          return jsonResponse(proxied);
+        }
+      }
+      const aliasKey = rawAssetId === "f25be590-ef35-11f1-ab10-4ba0b32640cd" ? "asset-park-002" : rawAssetId;
+      if (subRoute.startsWith("values/attributes")) {
+        const mergedAttrs = {
+          ...((seed.assets || []).find((a) => a && (a.id === rawAssetId || a.id === aliasKey))?.attributes || {}),
+          ...(seed.assetAttrs?.[aliasKey] || {}),
+          ...(seed.assetAttrs?.[rawAssetId] || {}),
+        };
+        const keysParam = u.searchParams.get("keys");
+        const allowSet = keysParam ? new Set(keysParam.split(",").map((k) => k.trim()).filter(Boolean)) : null;
+        const nowTs = Date.now();
+        const rows = Object.entries(mergedAttrs)
+          .filter(([k, v]) => v !== undefined && (!allowSet || allowSet.has(k)))
+          .map(([key, value]) => ({ lastUpdateTs: nowTs, key, value }));
+        return jsonResponse(rows);
+      }
+      if (subRoute.startsWith("values/timeseries")) {
+        const seedTs = seed.tsLatest?.[rawAssetId] || seed.tsLatest?.[aliasKey] || {};
+        const out = {};
+        const nowTs = Date.now();
+        for (const [k, v] of Object.entries(seedTs)) {
+          if (v !== null && v !== undefined) {
+            out[k] = [{ ts: nowTs, value: String(v) }];
+          }
+        }
+        return jsonResponse(out);
+      }
+    }
+
     // 3b. Guard against non-UUID synthetic device IDs hitting Guard-server /api/plugins/telemetry/DEVICE/<id>/... (400 Invalid UUID)
     const devTeleMatch = /^\/api\/plugins\/telemetry\/DEVICE\/([^/]+)\/(.+)$/.exec(p);
     if (devTeleMatch) {

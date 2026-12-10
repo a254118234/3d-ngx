@@ -13546,7 +13546,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261210v46"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261210v47"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -20247,16 +20247,234 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       { id: "8号放射楼", label: "8号放射楼", viewPresetId: null, nodeName: "8号放射楼", subAssetId: "f272f008-ef35-11f1-ab10-4ba0b32640cd", fallbackAssetId: null, areaM2: 6200, benchmarkEuiKwhM2: 85.0, guideEuiKwhM2: 70.0 },
     ];
 
+    // ThingsBoard 同构 · 父/子场站 Asset 物化标准遥测 DataKey 清单（与后端 AssetRollupMaterializer 一一对应）
+    const ASSET_MATERIALIZED_STD_KEYS = [
+      "sys_active_power_kw",
+      "power_total",
+      "sys_cooling_kw",
+      "sys_heating_kw",
+      "sys_scop",
+      "env_temp_c",
+      "env_rh_pct",
+      "env_wet_bulb_c",
+      "elec_today_kwh",
+      "energy_day",
+      "elec_yesterday_same_kwh",
+      "elec_day_delta_pct",
+      "elec_month_kwh",
+      "elec_last_month_same_kwh",
+      "elec_month_delta_pct",
+      "elec_year_kwh",
+      "elec_last_year_same_kwh",
+      "elec_year_delta_pct",
+      "elec_trend_7d_json",
+      "saving_rate_pct",
+      "saving_verified_kwh",
+      "actual_eui_kwh_m2",
+    ];
+
+    const ASSET_SERVER_STD_ATTR_KEYS = [
+      "buildingAreaM2",
+      "benchmarkEuiKwhM2",
+      "guideEuiKwhM2",
+      "euiStandardBasis",
+      "showInBuildingBar",
+      "buildingSortOrder",
+      "buildingCode",
+      "nodeName",
+      "viewPresetId",
+    ];
+
     function resolveActiveSiteScopeId() {
       const sc = state.runtimeCtx?.scope || getActiveConfig()?.scope || {};
-      return sc.guardSiteId || sc.siteId || (state.dashboardId === "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd" ? "f25be590-ef35-11f1-ab10-4ba0b32640cd" : "");
+      const raw = sc.guardSiteId || sc.siteId || (state.dashboardId === "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd" ? "f25be590-ef35-11f1-ab10-4ba0b32640cd" : "");
+      return raw === "asset-park-002" ? "f25be590-ef35-11f1-ab10-4ba0b32640cd" : raw;
+    }
+
+    function getActiveBuildingTabs() {
+      const rootId = resolveActiveSiteScopeId();
+      const dynamicTabs = state._containsBuildingTabsByRoot?.[rootId];
+      if (Array.isArray(dynamicTabs) && dynamicTabs.length > 1) {
+        return dynamicTabs;
+      }
+      return SX5H_BOTTOM_BUILDING_TABS;
+    }
+
+    // ThingsBoard 同构 · 按 Contains 关系（relationsQuery）从根场站动态发现下属楼栋子资产，零硬编码适配任意医院/园区
+    async function ensureContainsChildBuildingsLoaded(force = false) {
+      const rootSiteId = resolveActiveSiteScopeId();
+      if (!rootSiteId) return;
+      state._containsBuildingTabsByRoot = state._containsBuildingTabsByRoot || {};
+      state._containsDiscoveryAt = state._containsDiscoveryAt || {};
+      const now = Date.now();
+      if (!force && state._containsDiscoveryAt[rootSiteId] && now - state._containsDiscoveryAt[rootSiteId] < 60000) {
+        return;
+      }
+      state._containsDiscoveryAt[rootSiteId] = now;
+      try {
+        const rels = await api(`/api/relations/info/from/ASSET/${encodeURIComponent(rootSiteId)}?relationTypeGroup=COMMON`).catch(() => null);
+        if (!Array.isArray(rels) || rels.length === 0) return;
+        const childAssetRels = rels.filter(
+          (r) => r && r.type === "Contains" && r.to?.entityType === "ASSET" && r.to?.id,
+        );
+        if (!childAssetRels.length) return;
+
+        const attrList = await Promise.all(
+          childAssetRels.map(async (r) => {
+            const aid = r.to.id;
+            const rows = await api(
+              `/api/plugins/telemetry/ASSET/${encodeURIComponent(aid)}/values/attributes/SERVER_SCOPE?keys=${encodeURIComponent(ASSET_SERVER_STD_ATTR_KEYS.join(","))}`,
+            ).catch(() => []);
+            const kv = { ...(r.additionalInfo && typeof r.additionalInfo === "object" ? r.additionalInfo : {}) };
+            if (Array.isArray(rows)) {
+              for (const row of rows) {
+                if (row && typeof row.key === "string") kv[row.key] = row.value;
+              }
+            }
+            state.assetServerAttrs = state.assetServerAttrs || {};
+            state.assetServerAttrs[aid] = { ...(state.assetServerAttrs[aid] || {}), ...kv };
+            return { rel: r, aid, kv };
+          }),
+        );
+
+        const cfgBindings = getActiveConfig()?.objectBindings || [];
+        const discovered = [];
+        for (const { rel, aid, kv } of attrList) {
+          const rawName = String(rel.toName || kv.nodeName || "").replace(/^山西省第五人民医院[·\-\s]*/, "").trim();
+          if (!rawName) continue;
+          if (kv.showInBuildingBar === false || kv.showInBuildingBar === "false") continue;
+          // 排除内部用能分项/区域库容器与 B1 地下机房节点（B1 归属在 10号住院楼下）
+          if (/用能区域|用能分项|空间位置|energy_group|地下冷热源机房|板换|空调区/.test(rawName)) continue;
+          const isSwitchableBldg =
+            kv.showInBuildingBar === true ||
+            kv.showInBuildingBar === "true" ||
+            Boolean(kv.buildingCode) ||
+            /号.*楼|门诊|住院|手术|医技|放射|大楼|[0-9]+号楼/.test(rawName);
+          if (!isSwitchableBldg) continue;
+
+          const bindHit = cfgBindings.find((b) => b?.assetId === aid || b?.nodeName === rawName || b?.shortName === rawName);
+          const seedFallback = SX5H_BOTTOM_BUILDING_TABS.find((t) => t.subAssetId === aid || t.label === rawName);
+          discovered.push({
+            id: rawName,
+            label: rawName,
+            viewPresetId: kv.viewPresetId || seedFallback?.viewPresetId || null,
+            nodeName: kv.nodeName || bindHit?.nodeName || seedFallback?.nodeName || rawName,
+            subAssetId: aid,
+            fallbackAssetId: seedFallback?.fallbackAssetId || (rawName === "10号住院楼" ? "f272f000-ef35-11f1-ab10-4ba0b32640cd" : null),
+            sortOrder: Number(kv.buildingSortOrder ?? seedFallback?.sortOrder ?? 99),
+            areaM2: Number(kv.buildingAreaM2 ?? bindHit?.buildingAreaM2 ?? seedFallback?.areaM2 ?? 0) || null,
+            benchmarkEuiKwhM2: Number(kv.benchmarkEuiKwhM2 ?? bindHit?.benchmarkEuiKwhM2 ?? 85.0) || 85.0,
+            guideEuiKwhM2: Number(kv.guideEuiKwhM2 ?? bindHit?.guideEuiKwhM2 ?? 70.0) || 70.0,
+          });
+        }
+
+        if (discovered.length > 0) {
+          discovered.sort((a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label, "zh-Hans-CN"));
+          const rootTab = SX5H_BOTTOM_BUILDING_TABS[0];
+          state._containsBuildingTabsByRoot[rootSiteId] = [rootTab, ...discovered];
+          renderViewPresetsBar();
+        }
+      } catch (_) {}
+    }
+
+    function syncDashboardStateEntity(qScope) {
+      const targetId = qScope.scopeId || resolveActiveSiteScopeId();
+      const prevId = state.stateEntity?.id || null;
+      state.stateEntity = {
+        entityType: "ASSET",
+        id: targetId,
+        label: qScope.label,
+        scopeKey: qScope.scopeKey,
+        isRoot: qScope.scopeKey === "__all__",
+        areaM2: qScope.areaM2,
+        benchmarkEuiKwhM2: qScope.benchmarkEuiKwhM2,
+        guideEuiKwhM2: qScope.guideEuiKwhM2,
+      };
+      if (targetId && prevId && prevId !== targetId && state.ws) {
+        // 切换 $stateEntity 时立即重绑 WebSocket ENTITY_DATA 订阅到目标楼栋/院区 Asset
+        void connectDataBus();
+      }
+    }
+
+    // 优先按部件配置的 tb-scada/1.0 dataKeys 从 $stateEntity (state.telemetry[assetId]) 读取物化标准遥测
+    function readStateEntityDataKey(w, defaultKey, activeAssetId) {
+      if (!activeAssetId) return null;
+      let targetEntityId = activeAssetId;
+      let keyName = defaultKey;
+      if (w && Array.isArray(w.dataKeys)) {
+        const hitSlot = w.dataKeys.find((dk) => dk && dk.name === defaultKey);
+        if (hitSlot) {
+          keyName = hitSlot.name;
+          if (hitSlot.entityAliasId && hitSlot.entityAliasId !== "$stateEntity") {
+            const customId = typeof resolve3dAliasDeviceId === "function" ? resolve3dAliasDeviceId(hitSlot.entityAliasId) : null;
+            if (customId) targetEntityId = customId;
+          }
+        }
+      }
+      const bucket = state.telemetry?.[targetEntityId];
+      if (!bucket || bucket[keyName] === undefined || bucket[keyName] === null) return null;
+      return bucket[keyName];
+    }
+
+    function readStateEntityNumKey(w, defaultKey, activeAssetId) {
+      const raw = readStateEntityDataKey(w, defaultKey, activeAssetId);
+      if (raw === null || raw === undefined || raw === "") return null;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function readStateEntityServerAttr(keyName, activeAssetId) {
+      if (!activeAssetId) return null;
+      const kv = state.assetServerAttrs?.[activeAssetId];
+      if (!kv || kv[keyName] === undefined || kv[keyName] === null) return null;
+      return kv[keyName];
+    }
+
+    async function hydrateStateEntityAssetSnapshot(assetId) {
+      if (!assetId) return;
+      state._assetSnapAt = state._assetSnapAt || {};
+      const now = Date.now();
+      if (state._assetSnapAt[assetId] && now - state._assetSnapAt[assetId] < 4500) return;
+      state._assetSnapAt[assetId] = now;
+      try {
+        const [tsObj, attrRows] = await Promise.all([
+          api(`/api/plugins/telemetry/ASSET/${encodeURIComponent(assetId)}/values/timeseries?keys=${encodeURIComponent(ASSET_MATERIALIZED_STD_KEYS.join(","))}`).catch(() => null),
+          api(`/api/plugins/telemetry/ASSET/${encodeURIComponent(assetId)}/values/attributes/SERVER_SCOPE?keys=${encodeURIComponent(ASSET_SERVER_STD_ATTR_KEYS.join(","))}`).catch(() => null),
+        ]);
+        let changed = false;
+        if (tsObj && typeof tsObj === "object") {
+          state.telemetry[assetId] = state.telemetry[assetId] || {};
+          for (const [k, arr] of Object.entries(tsObj)) {
+            const rawVal = Array.isArray(arr) ? arr[0]?.value : undefined;
+            if (rawVal === undefined || rawVal === null) continue;
+            const s = String(rawVal).trim();
+            const parsed = k.endsWith("_json") ? s : (s !== "" && Number.isFinite(Number(s)) ? Number(s) : rawVal);
+            if (state.telemetry[assetId][k] !== parsed) {
+              state.telemetry[assetId][k] = parsed;
+              changed = true;
+            }
+          }
+        }
+        if (Array.isArray(attrRows) && attrRows.length > 0) {
+          state.assetServerAttrs = state.assetServerAttrs || {};
+          state.assetServerAttrs[assetId] = state.assetServerAttrs[assetId] || {};
+          for (const r of attrRows) {
+            if (r && typeof r.key === "string" && state.assetServerAttrs[assetId][r.key] !== r.value) {
+              state.assetServerAttrs[assetId][r.key] = r.value;
+              changed = true;
+            }
+          }
+        }
+        if (changed) renderGlassColumns();
+      } catch (_) {}
     }
 
     function resolveEffectiveHospitalQueryScope() {
       const rootSiteId = resolveActiveSiteScopeId();
+      const tabs = getActiveBuildingTabs();
       const selKey = state.sx5hSelectedBldgKey || "__all__";
       if (!selKey || selKey === "__all__") {
-        return {
+        const q = {
           scopeKey: "__all__",
           label: "全院总览",
           scopeType: "site",
@@ -20268,43 +20486,46 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           benchmarkEuiKwhM2: 85.0,
           guideEuiKwhM2: 70.0,
         };
+        syncDashboardStateEntity(q);
+        return q;
       }
-      const tabSpec = SX5H_BOTTOM_BUILDING_TABS.find((t) => t.id === selKey);
+      const tabSpec = tabs.find((t) => t.id === selKey) || SX5H_BOTTOM_BUILDING_TABS.find((t) => t.id === selKey);
       const cfgBindings = getActiveConfig()?.objectBindings || [];
       const bindHit = cfgBindings.find((b) => b?.nodeName === selKey || b?.shortName === selKey);
-      const boundAssetId = bindHit?.assetId || tabSpec?.subAssetId || null;
+      const boundAssetId = tabSpec?.subAssetId || bindHit?.assetId || null;
       const missingMap = state._sx5hMissingSubAssets || {};
       const effectiveAssetId =
         boundAssetId && missingMap[boundAssetId] ? (tabSpec?.fallbackAssetId || null) : boundAssetId;
-      const areaM2 = Number(bindHit?.buildingAreaM2 ?? tabSpec?.areaM2 ?? 0) || null;
-      const benchmarkEuiKwhM2 = Number(bindHit?.benchmarkEuiKwhM2 ?? tabSpec?.benchmarkEuiKwhM2 ?? 85.0) || 85.0;
-      const guideEuiKwhM2 = Number(bindHit?.guideEuiKwhM2 ?? tabSpec?.guideEuiKwhM2 ?? 70.0) || 70.0;
-      if (effectiveAssetId) {
-        return {
-          scopeKey: selKey,
-          label: selKey,
-          scopeType: "site",
-          scopeId: effectiveAssetId,
-          fallbackScopeId: tabSpec?.fallbackAssetId || null,
-          includeDescendants: true,
-          unmeteredSingleBldg: false,
-          areaM2,
-          benchmarkEuiKwhM2,
-          guideEuiKwhM2,
-        };
-      }
-      return {
-        scopeKey: selKey,
-        label: selKey,
-        scopeType: "site",
-        scopeId: rootSiteId,
-        fallbackScopeId: null,
-        includeDescendants: false,
-        unmeteredSingleBldg: true,
-        areaM2,
-        benchmarkEuiKwhM2,
-        guideEuiKwhM2,
-      };
+      const areaM2 = Number(tabSpec?.areaM2 ?? bindHit?.buildingAreaM2 ?? 0) || null;
+      const benchmarkEuiKwhM2 = Number(tabSpec?.benchmarkEuiKwhM2 ?? bindHit?.benchmarkEuiKwhM2 ?? 85.0) || 85.0;
+      const guideEuiKwhM2 = Number(tabSpec?.guideEuiKwhM2 ?? bindHit?.guideEuiKwhM2 ?? 70.0) || 70.0;
+      const q = effectiveAssetId
+        ? {
+            scopeKey: selKey,
+            label: selKey,
+            scopeType: "site",
+            scopeId: effectiveAssetId,
+            fallbackScopeId: tabSpec?.fallbackAssetId || null,
+            includeDescendants: true,
+            unmeteredSingleBldg: false,
+            areaM2,
+            benchmarkEuiKwhM2,
+            guideEuiKwhM2,
+          }
+        : {
+            scopeKey: selKey,
+            label: selKey,
+            scopeType: "site",
+            scopeId: rootSiteId,
+            fallbackScopeId: null,
+            includeDescendants: false,
+            unmeteredSingleBldg: true,
+            areaM2,
+            benchmarkEuiKwhM2,
+            guideEuiKwhM2,
+          };
+      syncDashboardStateEntity(q);
+      return q;
     }
 
     function computeWetBulbStull3d(tempC, rhPct, pressureKpa = 101.325) {
@@ -20493,12 +20714,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const siteAttrs = state.runtimeCtx?.siteAttrs || {};
       const tDict = state.runtimeCtx?.telemetryDict || {};
 
-      // === 山西省第五人民医院 · 1:1 医院可视化大屏三维环绕 6 大统计维度 ===
+      // === ThingsBoard 同构 · 绑定 $stateEntity (院区/楼栋 Asset 标准 DataKey) 的三维环绕 6 大统计部件 ===
       if (w.type && w.type.startsWith("hospital-")) {
         const qScope = resolveEffectiveHospitalQueryScope();
-        ensureExecutiveStatsLoaded(false);
+        void ensureContainsChildBuildingsLoaded(false);
         const rootSiteId = resolveActiveSiteScopeId();
         const scopeId = qScope.scopeId || rootSiteId;
+        const stateAssetId = !qScope.unmeteredSingleBldg ? scopeId : null;
+        if (stateAssetId) void hydrateStateEntityAssetSnapshot(stateAssetId);
+        ensureExecutiveStatsLoaded(false);
         const cacheKey = `${qScope.scopeType}:${scopeId}:${qScope.includeDescendants ? 1 : 0}`;
         const slot = (!qScope.unmeteredSingleBldg && state._execStatsCache && state._execStatsCache[cacheKey]) || {};
         const sum = slot.summary || null;
@@ -20507,17 +20731,22 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const patrol = slot.aiPatrol || null;
         const shadow = slot.shadowLedger || null;
 
-        // Outdoor dry-bulb temp, relative humidity & Stull wet-bulb temp (live weather / roof sensor)
+        // 优先订阅 $stateEntity Asset 物化标准 DataKey（WebSocket ENTITY_DATA 3s 准实时推送），无物化点时平滑回退
         const envDev = typeof roleFirst === "function" ? roleFirst("env_sensor") : {};
         const feedWx = state.liveWeatherFeed?.weather || {};
         const geoWx = state.runtimeCtx?.geoWeather?.weather || {};
+        const matTemp = readStateEntityNumKey(w, "env_temp_c", stateAssetId) ?? readStateEntityNumKey(w, "env_temp_c", rootSiteId);
+        const matRh = readStateEntityNumKey(w, "env_rh_pct", stateAssetId) ?? readStateEntityNumKey(w, "env_rh_pct", rootSiteId);
+        const matWb = readStateEntityNumKey(w, "env_wet_bulb_c", stateAssetId) ?? readStateEntityNumKey(w, "env_wet_bulb_c", rootSiteId);
         const outTempRaw =
+          matTemp ??
           sum?.instant?.outdoorTempC?.value ??
           (state.telemetryReady ? (envDev?.ambient_temp_c ?? envDev?.ambient_temp) : null) ??
           feedWx.tempC ??
           geoWx.tempC ??
           null;
         const outRhRaw =
+          matRh ??
           sum?.instant?.outdoorRhPct?.value ??
           (state.telemetryReady ? (envDev?.ambient_rh_pct ?? envDev?.humidity) : null) ??
           feedWx.humidity ??
@@ -20527,46 +20756,53 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           null;
         const outTemp = outTempRaw !== null && Number.isFinite(Number(outTempRaw)) ? Number(outTempRaw) : null;
         const outRh = outRhRaw !== null && Number.isFinite(Number(outRhRaw)) ? Number(outRhRaw) : null;
-        const rawWetBulb = sum?.instant?.wetBulbTempC?.value ?? feedWx.wetBulbC ?? geoWx.wetBulbC ?? null;
+        const rawWetBulb = matWb ?? sum?.instant?.wetBulbTempC?.value ?? feedWx.wetBulbC ?? geoWx.wetBulbC ?? null;
         const outWetBulb =
           rawWetBulb !== null && Number.isFinite(Number(rawWetBulb))
             ? Number(rawWetBulb)
             : computeWetBulbStull3d(outTemp, outRh);
 
-        const inletKw = !qScope.unmeteredSingleBldg && sum?.instant?.inletActivePowerKw?.value != null
-          ? Number(sum.instant.inletActivePowerKw.value)
+        const matPowerKw = readStateEntityNumKey(w, "sys_active_power_kw", stateAssetId);
+        const matCoolingKw = readStateEntityNumKey(w, "sys_cooling_kw", stateAssetId);
+        const matHeatingKw = readStateEntityNumKey(w, "sys_heating_kw", stateAssetId);
+        const matScop = readStateEntityNumKey(w, "sys_scop", stateAssetId);
+
+        const inletKw = !qScope.unmeteredSingleBldg
+          ? (matPowerKw ?? (sum?.instant?.inletActivePowerKw?.value != null ? Number(sum.instant.inletActivePowerKw.value) : null))
           : null;
-        const coolingKw = !qScope.unmeteredSingleBldg && sum?.instant?.coolingPowerKw?.value != null
-          ? Number(sum.instant.coolingPowerKw.value)
+        const coolingKw = !qScope.unmeteredSingleBldg
+          ? (matCoolingKw ?? (sum?.instant?.coolingPowerKw?.value != null ? Number(sum.instant.coolingPowerKw.value) : null))
           : null;
-        const heatingKw = !qScope.unmeteredSingleBldg && sum?.instant?.heatingPowerKw?.value != null
-          ? Number(sum.instant.heatingPowerKw.value)
+        const heatingKw = !qScope.unmeteredSingleBldg
+          ? (matHeatingKw ?? (sum?.instant?.heatingPowerKw?.value != null ? Number(sum.instant.heatingPowerKw.value) : null))
           : null;
-        const realScop = !qScope.unmeteredSingleBldg && sum?.instant?.systemScop?.value != null
-          ? Number(sum.instant.systemScop.value)
+        const realScop = !qScope.unmeteredSingleBldg
+          ? (matScop ?? (sum?.instant?.systemScop?.value != null ? Number(sum.instant.systemScop.value) : null))
           : null;
         const asOfStr = sum?.asOfTs ? new Date(sum.asOfTs).toTimeString().slice(0, 8) : "--:--:--";
 
-        // 1. 左一：节能率 & 累计节电量 (hospital-energy-overview-card)
+        // 1. 左一：节能率 & 累计节电量 (优先读 $stateEntity: saving_rate_pct / saving_verified_kwh)
         if (w.type === "hospital-energy-overview-card") {
-          let savedKwh = null;
-          let savingPct = null;
-          if (!qScope.unmeteredSingleBldg) {
+          let savedKwh = readStateEntityNumKey(w, "saving_verified_kwh", stateAssetId);
+          let savingPct = readStateEntityNumKey(w, "saving_rate_pct", stateAssetId);
+          if (!qScope.unmeteredSingleBldg && (savedKwh === null || savingPct === null)) {
             const verKwh = Number(patrol?.stages?.scientificSaving?.verifiedKwhTotal ?? 0);
             const verRecs = Array.isArray(patrol?.verifiedRecords) ? patrol.verifiedRecords : [];
             const shadowKwh = Number(shadow?.estSavingKwh ?? shadow?.totalEstSavingKwh ?? shadow?.savingKwh ?? 0);
             if (verKwh > 0) {
-              savedKwh = verKwh;
+              if (savedKwh === null) savedKwh = verKwh;
               const baseSum = verRecs.reduce((acc, r) => acc + Number(r?.baselineKwh ?? 0), 0);
-              if (baseSum > 0) {
-                savingPct = Math.min(99.9, (verKwh / baseSum) * 100);
-              } else if (periods?.yrCur && periods.yrCur > 0) {
-                savingPct = Math.min(99.9, (verKwh / (periods.yrCur + verKwh)) * 100);
+              if (savingPct === null) {
+                if (baseSum > 0) {
+                  savingPct = Math.min(99.9, (verKwh / baseSum) * 100);
+                } else if (periods?.yrCur && periods.yrCur > 0) {
+                  savingPct = Math.min(99.9, (verKwh / (periods.yrCur + verKwh)) * 100);
+                }
               }
             } else if (shadowKwh > 0) {
-              savedKwh = shadowKwh;
+              if (savedKwh === null) savedKwh = shadowKwh;
               const sPct = Number(shadow?.savingRatePct ?? shadow?.savingPct ?? 0);
-              if (sPct > 0) savingPct = Math.min(99.9, sPct);
+              if (savingPct === null && sPct > 0) savingPct = Math.min(99.9, sPct);
             }
           }
           const ringR = 46;
@@ -20652,17 +20888,45 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             </div>`;
         }
 
-        // 3. 左三：近7日能耗统计 (单位：kWh(含采集小计) + 纵轴刻度 + 7日发光渐变立柱)
+        // 3. 左三：近7日能耗统计 (优先读 $stateEntity: elec_trend_7d_json & elec_today_kwh)
         if (w.type === "hospital-energy-trend-card") {
-          const rawSeries = !qScope.unmeteredSingleBldg && Array.isArray(comp?.series) ? comp.series : [];
           const bucketMap = new Map();
-          for (const item of rawSeries) {
-            const bKey = String(item?.bucket || "").slice(0, 10);
-            if (!bKey) continue;
-            const kwhVal = item?.byKind?.elec != null ? Number(item.byKind.elec) : null;
-            if (kwhVal !== null && Number.isFinite(kwhVal)) bucketMap.set(bKey, kwhVal);
+          let hasMatTrend = false;
+          const matTrendStr = readStateEntityDataKey(w, "elec_trend_7d_json", stateAssetId);
+          if (typeof matTrendStr === "string" && matTrendStr.startsWith("[")) {
+            try {
+              const parsed = JSON.parse(matTrendStr);
+              if (Array.isArray(parsed)) {
+                for (const row of parsed) {
+                  const bKey = String(row?.bucket || "").slice(0, 10);
+                  const kwhVal = row?.kwh != null ? Number(row.kwh) : null;
+                  if (bKey && kwhVal !== null && Number.isFinite(kwhVal)) {
+                    bucketMap.set(bKey, kwhVal);
+                    hasMatTrend = true;
+                  }
+                }
+              }
+            } catch (_) {}
           }
-          const metersCounted = !qScope.unmeteredSingleBldg ? Number(comp?.coverage?.metersCounted ?? comp?.kpi?.deviceCount ?? 0) : 0;
+          const matTodayKwh = readStateEntityNumKey(w, "elec_today_kwh", stateAssetId);
+          if (matTodayKwh !== null) {
+            const nowD = new Date();
+            const todayIso = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, "0")}-${String(nowD.getDate()).padStart(2, "0")}`;
+            bucketMap.set(todayIso, matTodayKwh);
+            hasMatTrend = true;
+          }
+          if (!hasMatTrend) {
+            const rawSeries = !qScope.unmeteredSingleBldg && Array.isArray(comp?.series) ? comp.series : [];
+            for (const item of rawSeries) {
+              const bKey = String(item?.bucket || "").slice(0, 10);
+              if (!bKey) continue;
+              const kwhVal = item?.byKind?.elec != null ? Number(item.byKind.elec) : null;
+              if (kwhVal !== null && Number.isFinite(kwhVal)) bucketMap.set(bKey, kwhVal);
+            }
+          }
+          const metersCounted = hasMatTrend
+            ? 1
+            : (!qScope.unmeteredSingleBldg ? Number(comp?.coverage?.metersCounted ?? comp?.kpi?.deviceCount ?? 0) : 0);
           const days7 = [];
           const baseDate = new Date();
           for (let offset = 6; offset >= 0; offset--) {
@@ -20788,12 +21052,18 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             </div>`;
         }
 
-        // 5. 右二：用电监测 (日 / 月 / 年 本期采集小计 vs 昨日/上月/去年同期 + 涨跌幅)
+        // 5. 右二：用电监测 (优先订阅 $stateEntity: elec_today/month/year_kwh & 同期 DataKeys)
         if (w.type === "hospital-safety-brief-card") {
+          const dayCurVal = readStateEntityNumKey(w, "elec_today_kwh", stateAssetId) ?? periods?.dayCur ?? null;
+          const dayPrevVal = readStateEntityNumKey(w, "elec_yesterday_same_kwh", stateAssetId) ?? periods?.dayPrev ?? null;
+          const monCurVal = readStateEntityNumKey(w, "elec_month_kwh", stateAssetId) ?? periods?.monCur ?? null;
+          const monPrevVal = readStateEntityNumKey(w, "elec_last_month_same_kwh", stateAssetId) ?? periods?.monPrev ?? null;
+          const yrCurVal = readStateEntityNumKey(w, "elec_year_kwh", stateAssetId) ?? periods?.yrCur ?? null;
+          const yrPrevVal = readStateEntityNumKey(w, "elec_last_year_same_kwh", stateAssetId) ?? periods?.yrPrev ?? null;
           const rows = [
-            { badge: "日", curLbl: "今日采集小计", prevLbl: "昨日同期", cur: periods?.dayCur ?? null, prev: periods?.dayPrev ?? null },
-            { badge: "月", curLbl: "本月采集小计", prevLbl: "上月同期", cur: periods?.monCur ?? null, prev: periods?.monPrev ?? null },
-            { badge: "年", curLbl: "本年采集小计", prevLbl: "去年同期", cur: periods?.yrCur ?? null, prev: periods?.yrPrev ?? null },
+            { badge: "日", curLbl: "今日采集小计", prevLbl: "昨日同期", cur: dayCurVal, prev: dayPrevVal },
+            { badge: "月", curLbl: "本月采集小计", prevLbl: "上月同期", cur: monCurVal, prev: monPrevVal },
+            { badge: "年", curLbl: "本年采集小计", prevLbl: "去年同期", cur: yrCurVal, prev: yrPrevVal },
           ];
           const fmtKwh = (v) => (v !== null && Number.isFinite(Number(v)) ? `${formatNum(v, 2)}kWh` : "— kWh");
           const fmtDelta = (cur, prev) => {
@@ -20826,11 +21096,16 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             </div>`;
         }
 
-        // 6. 右三：医院能耗对标 (基准线 kWh/m² + GB/T 51161 综合医院建筑能耗定额标尺)
+        // 6. 右三：医院能耗对标 (优先读取 $stateEntity: actual_eui_kwh_m2 遥测与 SERVER_SCOPE buildingAreaM2 / benchmarkEuiKwhM2)
         if (w.type === "hospital-patrol-nav-card") {
           const bm = sum?.benchmark || {};
           const cfgSiteAttrs = getActiveConfig()?.siteAttrs || {};
+          const attrArea = readStateEntityServerAttr("buildingAreaM2", stateAssetId);
+          const attrBench = readStateEntityServerAttr("benchmarkEuiKwhM2", stateAssetId);
+          const attrGuide = readStateEntityServerAttr("guideEuiKwhM2", stateAssetId);
+          const attrBasis = readStateEntityServerAttr("euiStandardBasis", stateAssetId);
           const areaM2Raw =
+            attrArea ??
             (qScope.scopeKey !== "__all__" ? (bm.buildingAreaM2 ?? qScope.areaM2) : null) ??
             bm.buildingAreaM2 ??
             siteAttrs.buildingAreaM2 ??
@@ -20838,12 +21113,14 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             qScope.areaM2 ??
             null;
           const benchRaw =
+            attrBench ??
             bm.benchmarkEuiKwhM2 ??
             siteAttrs.benchmarkEuiKwhM2 ??
             cfgSiteAttrs.benchmarkEuiKwhM2 ??
             qScope.benchmarkEuiKwhM2 ??
             null;
           const guideRaw =
+            attrGuide ??
             bm.guideEuiKwhM2 ??
             siteAttrs.guideEuiKwhM2 ??
             cfgSiteAttrs.guideEuiKwhM2 ??
@@ -20852,11 +21129,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const areaM2 = areaM2Raw !== null && Number(areaM2Raw) > 0 ? Number(areaM2Raw) : null;
           const benchVal = benchRaw !== null && Number(benchRaw) > 0 ? Number(benchRaw) : null;
           const guideVal = guideRaw !== null && Number(guideRaw) > 0 ? Number(guideRaw) : null;
-          const basisStr = bm.standardBasis || cfgSiteAttrs.euiStandardBasis || "GB/T 51161-2016（寒冷地区三级综合医院）";
-          const actualEui =
-            !qScope.unmeteredSingleBldg && areaM2 !== null && periods?.yrCur !== null && periods?.yrCur !== undefined
-              ? periods.yrCur / areaM2
-              : null;
+          const basisStr = attrBasis || bm.standardBasis || cfgSiteAttrs.euiStandardBasis || "GB/T 51161-2016（寒冷地区三级综合医院）";
+          const matActualEui = readStateEntityNumKey(w, "actual_eui_kwh_m2", stateAssetId);
+          const matYrKwh = readStateEntityNumKey(w, "elec_year_kwh", stateAssetId) ?? periods?.yrCur ?? null;
+          const actualEui = !qScope.unmeteredSingleBldg
+            ? (matActualEui ?? (areaM2 !== null && matYrKwh !== null ? matYrKwh / areaM2 : null))
+            : null;
           const benchTxt = benchVal !== null ? `${formatNum(benchVal, 1)}kWh/m²` : "— kWh/m²";
           const markerPct =
             actualEui !== null && benchVal !== null
@@ -23376,17 +23654,20 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const presets = getCurrentScene()?.viewPresets || [];
 
       if (isHospHud && getCurrentScene()?.campusEnv) {
+        void ensureContainsChildBuildingsLoaded(false);
+        const activeTabs = getActiveBuildingTabs();
         const curSel = state.sx5hSelectedBldgKey || "__all__";
         bar.classList.add("visible", "sx5h-bldg-bar");
         bar.setAttribute("data-testid", "sx5h-building-switcher");
-        bar.innerHTML = SX5H_BOTTOM_BUILDING_TABS.map(
+        bar.innerHTML = activeTabs.map(
           (tb) =>
-            `<button type="button" class="sx5h-bldg-pill ${curSel === tb.id ? "active" : ""}" data-sx5h-bldg-tab="${escapeHtml(tb.id)}">${escapeHtml(tb.label)}</button>`,
+            `<button type="button" class="sx5h-bldg-pill ${curSel === tb.id ? "active" : ""}" data-sx5h-bldg-tab="${escapeHtml(tb.id)}" data-state-entity-id="${escapeHtml(tb.subAssetId || resolveActiveSiteScopeId())}">${escapeHtml(tb.label)}</button>`,
         ).join("");
         bar.querySelectorAll("[data-sx5h-bldg-tab]").forEach((btn) => {
           btn.onclick = () => {
             const tabId = btn.dataset.sx5hBldgTab || "__all__";
-            const spec = SX5H_BOTTOM_BUILDING_TABS.find((t) => t.id === tabId) || SX5H_BOTTOM_BUILDING_TABS[0];
+            const tabsNow = getActiveBuildingTabs();
+            const spec = tabsNow.find((t) => t.id === tabId) || tabsNow[0];
             state.sx5hSelectedBldgKey = spec.id;
             if (spec.id === "__all__") {
               state._selectedNodeKey = null;
@@ -25871,6 +26152,30 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         for (const dk of (ob.dataKeys || [])) {
           const slotDevId = (dk?.entityAliasId ? resolve3dAliasDeviceId(dk.entityAliasId) : null) || obDevId;
           registerWsKey(slotDevId, dk?.name);
+        }
+      }
+      // ThingsBoard 同构：将当前激活的 $stateEntity（根院区或所选子楼栋 Asset）纳入 /api/ws ENTITY_DATA 实时订阅
+      const activeStateAssetId = state.stateEntity?.id || resolveActiveSiteScopeId();
+      if (activeStateAssetId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeStateAssetId)) {
+        const existingAssetBind = byEntity.get(activeStateAssetId);
+        if (!existingAssetBind) {
+          byEntity.set(activeStateAssetId, {
+            entityType: "ASSET",
+            entityId: activeStateAssetId,
+            keys: new Set(ASSET_MATERIALIZED_STD_KEYS),
+          });
+        } else {
+          ASSET_MATERIALIZED_STD_KEYS.forEach((k) => existingAssetBind.keys.add(k));
+        }
+      }
+      const rootCampusAssetId = resolveActiveSiteScopeId();
+      if (rootCampusAssetId && rootCampusAssetId !== activeStateAssetId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rootCampusAssetId)) {
+        if (!byEntity.has(rootCampusAssetId)) {
+          byEntity.set(rootCampusAssetId, {
+            entityType: "ASSET",
+            entityId: rootCampusAssetId,
+            keys: new Set(["env_temp_c", "env_rh_pct", "env_wet_bulb_c"]),
+          });
         }
       }
       const allBindings = Array.from(byEntity.values()).map((b) => ({ ...b, keys: Array.from(b.keys) }));

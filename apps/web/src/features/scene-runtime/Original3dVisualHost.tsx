@@ -226,7 +226,7 @@ export function Original3dVisualHost({
     }
   }, []);
 
-  const engineRev = "20261210v46";
+  const engineRev = "20261210v47";
   const effectiveMenu = cockpitMenu ?? internalCockpitMenu;
 
   const sendSceneCommand = useCallback((cmd: string, extra?: Record<string, unknown>) => {
