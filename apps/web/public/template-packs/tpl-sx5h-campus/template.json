@@ -160,6 +160,7 @@
       "targetEntityAliasId": "$stateEntity",
       "dataKeys": [
         {
+          "slotKey": "saving_rate_pct",
           "name": "saving_rate_pct",
           "type": "timeseries",
           "label": "节能率",
@@ -168,6 +169,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "saving_verified_kwh",
           "name": "saving_verified_kwh",
           "type": "timeseries",
           "label": "累计节电量",
@@ -229,6 +231,7 @@
       "targetEntityAliasId": "$stateEntity",
       "dataKeys": [
         {
+          "slotKey": "sys_active_power_kw",
           "name": "sys_active_power_kw",
           "type": "timeseries",
           "label": "系统总瞬时功率",
@@ -237,6 +240,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "sys_cooling_kw",
           "name": "sys_cooling_kw",
           "type": "timeseries",
           "label": "瞬时总冷量",
@@ -245,6 +249,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "sys_heating_kw",
           "name": "sys_heating_kw",
           "type": "timeseries",
           "label": "瞬时总热量",
@@ -253,6 +258,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "env_temp_c",
           "name": "env_temp_c",
           "type": "timeseries",
           "label": "温度",
@@ -261,6 +267,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "env_rh_pct",
           "name": "env_rh_pct",
           "type": "timeseries",
           "label": "相对湿度",
@@ -269,6 +276,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "env_wet_bulb_c",
           "name": "env_wet_bulb_c",
           "type": "timeseries",
           "label": "湿球温度",
@@ -301,6 +309,7 @@
       "targetEntityAliasId": "$stateEntity",
       "dataKeys": [
         {
+          "slotKey": "elec_today_kwh",
           "name": "elec_today_kwh",
           "type": "timeseries",
           "label": "今日采集小计",
@@ -309,6 +318,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "elec_trend_7d_json",
           "name": "elec_trend_7d_json",
           "type": "timeseries",
           "label": "近7日能耗序列",
@@ -342,6 +352,7 @@
       "targetEntityAliasId": "$stateEntity",
       "dataKeys": [
         {
+          "slotKey": "sys_scop",
           "name": "sys_scop",
           "type": "timeseries",
           "label": "当前系统综合能效",
@@ -377,6 +388,7 @@
       "targetEntityAliasId": "$stateEntity",
       "dataKeys": [
         {
+          "slotKey": "elec_today_kwh",
           "name": "elec_today_kwh",
           "type": "timeseries",
           "label": "今日采集小计",
@@ -385,6 +397,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "elec_yesterday_same_kwh",
           "name": "elec_yesterday_same_kwh",
           "type": "timeseries",
           "label": "昨日同期",
@@ -393,6 +406,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "elec_day_delta_pct",
           "name": "elec_day_delta_pct",
           "type": "timeseries",
           "label": "日同比",
@@ -401,6 +415,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "elec_month_kwh",
           "name": "elec_month_kwh",
           "type": "timeseries",
           "label": "本月采集小计",
@@ -409,6 +424,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "elec_last_month_same_kwh",
           "name": "elec_last_month_same_kwh",
           "type": "timeseries",
           "label": "上月同期",
@@ -417,6 +433,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "elec_month_delta_pct",
           "name": "elec_month_delta_pct",
           "type": "timeseries",
           "label": "月同比",
@@ -425,6 +442,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "elec_year_kwh",
           "name": "elec_year_kwh",
           "type": "timeseries",
           "label": "本年采集小计",
@@ -433,6 +451,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "elec_last_year_same_kwh",
           "name": "elec_last_year_same_kwh",
           "type": "timeseries",
           "label": "去年同期",
@@ -441,6 +460,7 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "elec_year_delta_pct",
           "name": "elec_year_delta_pct",
           "type": "timeseries",
           "label": "年同比",
@@ -500,14 +520,16 @@
       "targetEntityAliasId": "$stateEntity",
       "dataKeys": [
         {
+          "slotKey": "actual_eui_kwh_m2",
           "name": "actual_eui_kwh_m2",
           "type": "timeseries",
-          "label": "实测单位面积电耗",
+          "label": "实测",
           "units": "kWh/m²",
           "decimals": 1,
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "benchmarkEuiKwhM2",
           "name": "benchmarkEuiKwhM2",
           "type": "attribute",
           "label": "基准线",
@@ -516,9 +538,10 @@
           "entityAliasId": "$stateEntity"
         },
         {
+          "slotKey": "buildingAreaM2",
           "name": "buildingAreaM2",
           "type": "attribute",
-          "label": "建筑面积",
+          "label": "面积",
           "units": "m²",
           "decimals": 0,
           "entityAliasId": "$stateEntity"

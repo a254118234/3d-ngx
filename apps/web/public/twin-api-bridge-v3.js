@@ -1633,12 +1633,12 @@
           return m ? hpIds[Number(m[1]) - 1] || null : null;
         };
 
-        // Load cloud-persisted 3D objectBindings & entityAliases if not yet hydrated
+        // Load cloud-persisted 3D objectBindings, entityAliases & ngxWidgets if not yet hydrated
         liveCache.remote3dBindingsCache = liveCache.remote3dBindingsCache || {};
         let remote3d = liveCache.remote3dBindingsCache[dashId];
         if (!remote3d || Date.now() - remote3d.ts > 10000) {
           const attrRows = await tryGuardJson(
-            `/api/plugins/telemetry/ASSET/${encodeURIComponent(dashId)}/values/attributes/SERVER_SCOPE?keys=ngxObjectBindings,ngxEntityAliases`,
+            `/api/plugins/telemetry/ASSET/${encodeURIComponent(dashId)}/values/attributes/SERVER_SCOPE?keys=ngxObjectBindings,ngxEntityAliases,ngxWidgets`,
           );
           if (Array.isArray(attrRows)) {
             const parseAttr = (k) => {
@@ -1653,6 +1653,7 @@
               ts: Date.now(),
               bindings: parseAttr("ngxObjectBindings"),
               aliases: parseAttr("ngxEntityAliases"),
+              widgets: parseAttr("ngxWidgets"),
             };
             liveCache.remote3dBindingsCache[dashId] = remote3d;
           }
@@ -1660,8 +1661,11 @@
         if (Array.isArray(remote3d?.bindings) && remote3d.bindings.length > 0) {
           cfg.objectBindings = remote3d.bindings;
         }
+        if (Array.isArray(remote3d?.widgets) && remote3d.widgets.length > 0) {
+          cfg.widgets = remote3d.widgets;
+        }
         if (remote3d?.aliases && typeof remote3d.aliases === "object" && Object.keys(remote3d.aliases).length > 0) {
-          cfg.entityAliases = remote3d.aliases;
+          cfg.entityAliases = { ...(cfg.entityAliases || {}), ...remote3d.aliases };
         }
 
         // Ensure clean singleEntity aliases for the 9 Carrier units
@@ -5530,25 +5534,31 @@
             : "tianjiao";
 
       if (method === "GET") {
-        // Hydrate cloud-persisted ngxObjectBindings & ngxEntityAliases or remote scene-bindings
+        // Hydrate cloud-persisted ngxObjectBindings, ngxEntityAliases & ngxWidgets or remote scene-bindings
         if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(did)) {
           const attrRows = await tryGuardJson(
-            `/api/plugins/telemetry/ASSET/${encodeURIComponent(did)}/values/attributes/SERVER_SCOPE?keys=ngxObjectBindings,ngxEntityAliases`,
+            `/api/plugins/telemetry/ASSET/${encodeURIComponent(did)}/values/attributes/SERVER_SCOPE?keys=ngxObjectBindings,ngxEntityAliases,ngxWidgets`,
           );
           let hasCloudObjBindings = false;
           if (Array.isArray(attrRows)) {
             const obHit = attrRows.find((r) => r && r.key === "ngxObjectBindings");
             const alHit = attrRows.find((r) => r && r.key === "ngxEntityAliases");
+            const wgHit = attrRows.find((r) => r && r.key === "ngxWidgets");
             let parsedOb = obHit?.value;
             if (typeof parsedOb === "string") { try { parsedOb = JSON.parse(parsedOb); } catch (_) { parsedOb = null; } }
             let parsedAl = alHit?.value;
             if (typeof parsedAl === "string") { try { parsedAl = JSON.parse(parsedAl); } catch (_) { parsedAl = null; } }
+            let parsedWg = wgHit?.value;
+            if (typeof parsedWg === "string") { try { parsedWg = JSON.parse(parsedWg); } catch (_) { parsedWg = null; } }
             if (Array.isArray(parsedOb) && parsedOb.length > 0) {
               cfg.objectBindings = parsedOb;
               hasCloudObjBindings = true;
             }
+            if (Array.isArray(parsedWg) && parsedWg.length > 0) {
+              cfg.widgets = parsedWg;
+            }
             if (parsedAl && typeof parsedAl === "object" && Object.keys(parsedAl).length > 0) {
-              cfg.entityAliases = parsedAl;
+              cfg.entityAliases = { ...(cfg.entityAliases || {}), ...parsedAl };
             }
           }
           if (!hasCloudObjBindings) {
@@ -5601,6 +5611,7 @@
           modelUrl: assetUrl(sc0.modelUrl || "/models/tianjiao.glb"),
           entityAliases: cfg.entityAliases || {},
           bindings: cfg.objectBindings || [],
+          widgets: cfg.widgets || [],
           availableTargets: peers,
           availableDevices: ctx?.scopedDevices || ctx?.guardPlatformDevices || [],
           availableAssets: ctx?.scopedAssets || [],
@@ -5618,9 +5629,16 @@
       }
       if (method === "PUT") {
         const body = parseBody() || {};
-        cfg.objectBindings = Array.isArray(body.bindings) ? body.bindings : [];
+        if (Array.isArray(body.bindings)) {
+          cfg.objectBindings = body.bindings;
+        } else if (!Array.isArray(cfg.objectBindings)) {
+          cfg.objectBindings = [];
+        }
+        if (Array.isArray(body.widgets) && body.widgets.length > 0) {
+          cfg.widgets = body.widgets;
+        }
         if (body.entityAliases && typeof body.entityAliases === "object") {
-          cfg.entityAliases = body.entityAliases;
+          cfg.entityAliases = { ...(cfg.entityAliases || {}), ...body.entityAliases };
         }
         row.revision = Number(row.revision || 1) + 1;
         persistDashRow(seed, did);
@@ -5629,10 +5647,11 @@
             ts: Date.now(),
             bindings: cfg.objectBindings,
             aliases: cfg.entityAliases || {},
+            widgets: cfg.widgets || [],
           };
         }
 
-        // Sync full 3D objectBindings + entityAliases + scene-bindings directly to guard-server!
+        // Sync full 3D objectBindings + entityAliases + ngxWidgets + scene-bindings directly to guard-server!
         if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(did)) {
           await tryGuardJson(
             `/api/plugins/telemetry/ASSET/${encodeURIComponent(did)}/attributes/SERVER_SCOPE`,
@@ -5642,6 +5661,7 @@
               body: JSON.stringify({
                 ngxObjectBindings: cfg.objectBindings,
                 ngxEntityAliases: cfg.entityAliases || {},
+                ngxWidgets: cfg.widgets || [],
               }),
             },
           );

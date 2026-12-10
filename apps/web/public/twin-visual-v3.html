@@ -1452,6 +1452,32 @@
       display: none;
     }
     #studioRightCol.open { display: flex !important; }
+    .sx5h-hud-card.studio-editing {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.36), 0 10px 28px rgba(2, 12, 32, 0.72) !important;
+    }
+    .sx5h-hud-bind-btn {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 4px;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      background: rgba(14, 165, 233, 0.2);
+      color: #bae6fd;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .sx5h-hud-bind-btn:hover {
+      background: rgba(14, 165, 233, 0.38);
+      color: #ffffff;
+    }
+    body:has(#studioRightCol.open) .sx5h-hud-bind-btn {
+      display: inline-flex;
+    }
     /* Right-Side Slide-Out Reusable Widget Library Drawer (TB-aligned right drawer) */
     #btnWidgetLibTab {
       position: fixed;
@@ -13015,6 +13041,12 @@
                         <option value="千帕">kPa</option>
                         <option value="巴">bar</option>
                         <option value="方/时">m³/h</option>
+                        <option value="kWh/m²">kWh/m²</option>
+                        <option value="m²">m²</option>
+                        <option value="t/h">t/h</option>
+                        <option value="Nm³/h">Nm³/h</option>
+                        <option value="GJ">GJ</option>
+                        <option value="元">元</option>
                         <option value="伏">V</option>
                         <option value="安">A</option>
                         <option value="台">台</option>
@@ -13546,7 +13578,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261210v47"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261210v48"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -20396,28 +20428,189 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
     }
 
-    // 优先按部件配置的 tb-scada/1.0 dataKeys 从 $stateEntity (state.telemetry[assetId]) 读取物化标准遥测
-    function readStateEntityDataKey(w, defaultKey, activeAssetId) {
-      if (!activeAssetId) return null;
-      let targetEntityId = activeAssetId;
-      let keyName = defaultKey;
-      if (w && Array.isArray(w.dataKeys)) {
-        const hitSlot = w.dataKeys.find((dk) => dk && dk.name === defaultKey);
-        if (hitSlot) {
-          keyName = hitSlot.name;
-          if (hitSlot.entityAliasId && hitSlot.entityAliasId !== "$stateEntity") {
-            const customId = typeof resolve3dAliasDeviceId === "function" ? resolve3dAliasDeviceId(hitSlot.entityAliasId) : null;
-            if (customId) targetEntityId = customId;
-          }
-        }
-      }
-      const bucket = state.telemetry?.[targetEntityId];
-      if (!bucket || bucket[keyName] === undefined || bucket[keyName] === null) return null;
-      return bucket[keyName];
+    const ASSET_STD_KEY_CATALOG = [
+      { key: "saving_rate_pct", title: "综合节能率", shortLabel: "节能率", unit: "%", decimals: 1, attrKind: "timeseries" },
+      { key: "saving_verified_kwh", title: "累计核验节电量", shortLabel: "累计节电量", unit: "kWh", decimals: 1, attrKind: "timeseries" },
+      { key: "sys_active_power_kw", title: "系统总瞬时有功功率", shortLabel: "系统总瞬时功率", unit: "kW", decimals: 1, attrKind: "timeseries" },
+      { key: "power_total", title: "总有功功率", shortLabel: "总功率", unit: "kW", decimals: 1, attrKind: "timeseries" },
+      { key: "sys_cooling_kw", title: "瞬时总供冷量", shortLabel: "瞬时总冷量", unit: "kW", decimals: 1, attrKind: "timeseries" },
+      { key: "sys_heating_kw", title: "瞬时总供热量", shortLabel: "瞬时总热量", unit: "kW", decimals: 1, attrKind: "timeseries" },
+      { key: "sys_scop", title: "系统综合能效比 (SCOP)", shortLabel: "当前系统综合能效", unit: "", decimals: 2, attrKind: "timeseries" },
+      { key: "env_temp_c", title: "环境干球温度", shortLabel: "温度", unit: "℃", decimals: 1, attrKind: "timeseries" },
+      { key: "env_rh_pct", title: "环境相对湿度", shortLabel: "相对湿度", unit: "%", decimals: 1, attrKind: "timeseries" },
+      { key: "env_wet_bulb_c", title: "环境湿球温度", shortLabel: "湿球温度", unit: "℃", decimals: 1, attrKind: "timeseries" },
+      { key: "elec_today_kwh", title: "今日采集电量小计", shortLabel: "今日采集小计", unit: "kWh", decimals: 2, attrKind: "timeseries" },
+      { key: "energy_day", title: "日累计电量", shortLabel: "日累计电量", unit: "kWh", decimals: 2, attrKind: "timeseries" },
+      { key: "elec_yesterday_same_kwh", title: "昨日同期电量", shortLabel: "昨日同期", unit: "kWh", decimals: 2, attrKind: "timeseries" },
+      { key: "elec_day_delta_pct", title: "日同比增减率", shortLabel: "日同比", unit: "%", decimals: 2, attrKind: "timeseries" },
+      { key: "elec_month_kwh", title: "本月采集电量小计", shortLabel: "本月采集小计", unit: "kWh", decimals: 2, attrKind: "timeseries" },
+      { key: "elec_last_month_same_kwh", title: "上月同期电量", shortLabel: "上月同期", unit: "kWh", decimals: 2, attrKind: "timeseries" },
+      { key: "elec_month_delta_pct", title: "月同比增减率", shortLabel: "月同比", unit: "%", decimals: 2, attrKind: "timeseries" },
+      { key: "elec_year_kwh", title: "本年采集电量小计", shortLabel: "本年采集小计", unit: "kWh", decimals: 2, attrKind: "timeseries" },
+      { key: "elec_last_year_same_kwh", title: "去年同期电量", shortLabel: "去年同期", unit: "kWh", decimals: 2, attrKind: "timeseries" },
+      { key: "elec_year_delta_pct", title: "年同比增减率", shortLabel: "年同比", unit: "%", decimals: 2, attrKind: "timeseries" },
+      { key: "elec_trend_7d_json", title: "近7日分日能耗序列 (JSON)", shortLabel: "近7日能耗序列", unit: "kWh", decimals: 2, attrKind: "timeseries" },
+      { key: "actual_eui_kwh_m2", title: "实测单位面积能耗", shortLabel: "实测", unit: "kWh/m²", decimals: 1, attrKind: "timeseries" },
+      { key: "benchmarkEuiKwhM2", title: "能耗定额约束基准线 (属性)", shortLabel: "基准线", unit: "kWh/m²", decimals: 1, attrKind: "attribute" },
+      { key: "guideEuiKwhM2", title: "能耗定额引导值 (属性)", shortLabel: "引导值", unit: "kWh/m²", decimals: 1, attrKind: "attribute" },
+      { key: "buildingAreaM2", title: "核定建筑面积 (属性)", shortLabel: "面积", unit: "m²", decimals: 0, attrKind: "attribute" },
+    ];
+
+    const SURROUNDING_WIDGET_SLOT_SCHEMAS = {
+      "hospital-energy-overview-card": {
+        defaultTitle: "节能率",
+        slots: [
+          { slotKey: "saving_rate_pct", roleTitle: "环表主比例", name: "saving_rate_pct", type: "timeseries", label: "节能率", units: "%", decimals: 1, entityAliasId: "$stateEntity" },
+          { slotKey: "saving_verified_kwh", roleTitle: "底部累计横幅", name: "saving_verified_kwh", type: "timeseries", label: "累计节电量", units: "kWh", decimals: 1, entityAliasId: "$stateEntity" },
+        ],
+      },
+      "hospital-zone-breakdown-card": {
+        defaultTitle: "运行参数",
+        slots: [
+          { slotKey: "sys_active_power_kw", roleTitle: "六宫格 #1", name: "sys_active_power_kw", type: "timeseries", label: "系统总瞬时功率", units: "kW", decimals: 1, entityAliasId: "$stateEntity" },
+          { slotKey: "sys_cooling_kw", roleTitle: "六宫格 #2", name: "sys_cooling_kw", type: "timeseries", label: "瞬时总冷量", units: "kW", decimals: 1, entityAliasId: "$stateEntity" },
+          { slotKey: "sys_heating_kw", roleTitle: "六宫格 #3", name: "sys_heating_kw", type: "timeseries", label: "瞬时总热量", units: "kW", decimals: 1, entityAliasId: "$stateEntity" },
+          { slotKey: "env_temp_c", roleTitle: "六宫格 #4", name: "env_temp_c", type: "timeseries", label: "温度", units: "℃", decimals: 1, entityAliasId: "$stateEntity" },
+          { slotKey: "env_rh_pct", roleTitle: "六宫格 #5", name: "env_rh_pct", type: "timeseries", label: "相对湿度", units: "%", decimals: 1, entityAliasId: "$stateEntity" },
+          { slotKey: "env_wet_bulb_c", roleTitle: "六宫格 #6", name: "env_wet_bulb_c", type: "timeseries", label: "湿球温度", units: "℃", decimals: 1, entityAliasId: "$stateEntity" },
+        ],
+      },
+      "hospital-energy-trend-card": {
+        defaultTitle: "近7日能耗统计",
+        slots: [
+          { slotKey: "elec_today_kwh", roleTitle: "今日实时柱高", name: "elec_today_kwh", type: "timeseries", label: "今日采集小计", units: "kWh", decimals: 2, entityAliasId: "$stateEntity" },
+          { slotKey: "elec_trend_7d_json", roleTitle: "7日序列JSON", name: "elec_trend_7d_json", type: "timeseries", label: "近7日能耗序列", units: "kWh", decimals: 2, entityAliasId: "$stateEntity" },
+        ],
+      },
+      "hospital-assurance-posture-card": {
+        defaultTitle: "能效SCOP",
+        slots: [
+          { slotKey: "sys_scop", roleTitle: "能效表盘主值", name: "sys_scop", type: "timeseries", label: "当前系统综合能效", units: "", decimals: 2, entityAliasId: "$stateEntity" },
+        ],
+      },
+      "hospital-safety-brief-card": {
+        defaultTitle: "用电监测",
+        slots: [
+          { slotKey: "elec_today_kwh", roleTitle: "日 · 当期值", name: "elec_today_kwh", type: "timeseries", label: "今日采集小计", units: "kWh", decimals: 2, entityAliasId: "$stateEntity" },
+          { slotKey: "elec_yesterday_same_kwh", roleTitle: "日 · 同期值", name: "elec_yesterday_same_kwh", type: "timeseries", label: "昨日同期", units: "kWh", decimals: 2, entityAliasId: "$stateEntity" },
+          { slotKey: "elec_day_delta_pct", roleTitle: "日 · 同比率", name: "elec_day_delta_pct", type: "timeseries", label: "日同比", units: "%", decimals: 2, entityAliasId: "$stateEntity" },
+          { slotKey: "elec_month_kwh", roleTitle: "月 · 当期值", name: "elec_month_kwh", type: "timeseries", label: "本月采集小计", units: "kWh", decimals: 2, entityAliasId: "$stateEntity" },
+          { slotKey: "elec_last_month_same_kwh", roleTitle: "月 · 同期值", name: "elec_last_month_same_kwh", type: "timeseries", label: "上月同期", units: "kWh", decimals: 2, entityAliasId: "$stateEntity" },
+          { slotKey: "elec_month_delta_pct", roleTitle: "月 · 同比率", name: "elec_month_delta_pct", type: "timeseries", label: "月同比", units: "%", decimals: 2, entityAliasId: "$stateEntity" },
+          { slotKey: "elec_year_kwh", roleTitle: "年 · 当期值", name: "elec_year_kwh", type: "timeseries", label: "本年采集小计", units: "kWh", decimals: 2, entityAliasId: "$stateEntity" },
+          { slotKey: "elec_last_year_same_kwh", roleTitle: "年 · 同期值", name: "elec_last_year_same_kwh", type: "timeseries", label: "去年同期", units: "kWh", decimals: 2, entityAliasId: "$stateEntity" },
+          { slotKey: "elec_year_delta_pct", roleTitle: "年 · 同比率", name: "elec_year_delta_pct", type: "timeseries", label: "年同比", units: "%", decimals: 2, entityAliasId: "$stateEntity" },
+        ],
+      },
+      "hospital-patrol-nav-card": {
+        defaultTitle: "医院能耗对标",
+        slots: [
+          { slotKey: "actual_eui_kwh_m2", roleTitle: "实测单耗", name: "actual_eui_kwh_m2", type: "timeseries", label: "实测", units: "kWh/m²", decimals: 1, entityAliasId: "$stateEntity" },
+          { slotKey: "benchmarkEuiKwhM2", roleTitle: "定额基准线", name: "benchmarkEuiKwhM2", type: "attribute", label: "基准线", units: "kWh/m²", decimals: 1, entityAliasId: "$stateEntity" },
+          { slotKey: "buildingAreaM2", roleTitle: "核定面积", name: "buildingAreaM2", type: "attribute", label: "面积", units: "m²", decimals: 0, entityAliasId: "$stateEntity" },
+        ],
+      },
+    };
+
+    function formatHudUnitSymbol(u) {
+      const s = String(u ?? "").trim();
+      const map = { "千瓦": "kW", "千瓦时": "kWh", "赫兹": "Hz", "兆帕": "MPa", "千帕": "kPa", "巴": "bar", "方/时": "m³/h", "伏": "V", "安": "A" };
+      return map[s] ?? s;
     }
 
-    function readStateEntityNumKey(w, defaultKey, activeAssetId) {
-      const raw = readStateEntityDataKey(w, defaultKey, activeAssetId);
+    function normalizeSurroundingWidgetSlots(w) {
+      const schema = w && SURROUNDING_WIDGET_SLOT_SCHEMAS[w.type];
+      if (!schema) return Array.isArray(w?.dataKeys) ? w.dataKeys : [];
+      const existing = Array.isArray(w.dataKeys) ? w.dataKeys : [];
+      return schema.slots.map((def, idx) => {
+        const bySlotKey = existing.find((dk) => dk && dk.slotKey === def.slotKey);
+        const byPos = !bySlotKey && existing.length === schema.slots.length ? existing[idx] : null;
+        const byLegacyName = !bySlotKey && !byPos ? existing.find((dk) => dk && dk.name === def.slotKey) : null;
+        const hit = bySlotKey || byPos || byLegacyName || {};
+        return {
+          slotKey: def.slotKey,
+          roleTitle: def.roleTitle,
+          name: hit.name || def.name,
+          type: hit.type || def.type || "timeseries",
+          label: hit.label !== undefined && hit.label !== "" ? hit.label : def.label,
+          units: hit.units !== undefined ? hit.units : def.units,
+          decimals: hit.decimals !== undefined && hit.decimals !== null ? Number(hit.decimals) : def.decimals,
+          entityAliasId: hit.entityAliasId || w.targetEntityAliasId || def.entityAliasId || "$stateEntity",
+        };
+      });
+    }
+
+    function resolveWidgetBoundSlot(w, defaultKey, slotIdx = -1) {
+      const schema = w && SURROUNDING_WIDGET_SLOT_SCHEMAS[w.type];
+      const defSlot = schema?.slots?.find((s) => s.slotKey === defaultKey) || (slotIdx >= 0 ? schema?.slots?.[slotIdx] : null) || null;
+      const dks = Array.isArray(w?.dataKeys) ? w.dataKeys : [];
+      let hit = dks.find((dk) => dk && dk.slotKey === defaultKey);
+      if (!hit && slotIdx >= 0 && schema && dks.length === schema.slots.length) {
+        hit = dks[slotIdx];
+      }
+      if (!hit) {
+        hit = dks.find((dk) => dk && dk.name === defaultKey);
+      }
+      if (!hit && slotIdx >= 0 && dks[slotIdx]) {
+        hit = dks[slotIdx];
+      }
+      const merged = {
+        slotKey: defaultKey,
+        name: hit?.name || defSlot?.name || defaultKey,
+        type: hit?.type || defSlot?.type || "timeseries",
+        label: hit?.label !== undefined && hit?.label !== "" ? hit.label : (defSlot?.label || defaultKey),
+        units: formatHudUnitSymbol(hit?.units !== undefined ? hit.units : (defSlot?.units ?? "")),
+        decimals: hit?.decimals !== undefined && hit?.decimals !== null ? Number(hit.decimals) : (defSlot?.decimals ?? 1),
+        entityAliasId: hit?.entityAliasId || w?.targetEntityAliasId || "$stateEntity",
+      };
+      merged.isCustomRebound = Boolean(
+        (merged.entityAliasId && merged.entityAliasId !== "$stateEntity") ||
+        (merged.name && merged.name !== defaultKey)
+      );
+      return merged;
+    }
+
+    // 优先按部件配置的 tb-scada/1.0 dataKeys (支持 slotKey 槽位改绑到任意 Asset / Device / 别名测点或属性) 读取实时值
+    function readStateEntityDataKey(w, defaultKey, activeAssetId, slotIdx = -1) {
+      const slot = resolveWidgetBoundSlot(w, defaultKey, slotIdx);
+      let targetEntityId = activeAssetId || null;
+      let targetEntityType = "ASSET";
+      if (slot.entityAliasId && slot.entityAliasId !== "$stateEntity") {
+        const ent = typeof resolve3dAliasEntity === "function"
+          ? resolve3dAliasEntity(slot.entityAliasId)
+          : (typeof resolve3dAliasDeviceId === "function" ? { id: resolve3dAliasDeviceId(slot.entityAliasId), entityType: "DEVICE" } : null);
+        if (ent && ent.id) {
+          targetEntityId = ent.id;
+          targetEntityType = ent.entityType || "DEVICE";
+        } else {
+          return null;
+        }
+      }
+      if (!targetEntityId) return null;
+      const keyName = slot.name || defaultKey;
+      if (slot.type === "attribute") {
+        const aVal = state.assetServerAttrs?.[targetEntityId]?.[keyName];
+        if (aVal !== undefined && aVal !== null) return aVal;
+        const devAttr = state.runtimeCtx?.devices?.[targetEntityId]?.attributes?.[keyName] ?? state.runtimeCtx?.assets?.[targetEntityId]?.attributes?.[keyName];
+        if (devAttr !== undefined && devAttr !== null) return devAttr;
+      }
+      const bucket = state.telemetry?.[targetEntityId];
+      if (bucket && bucket[keyName] !== undefined && bucket[keyName] !== null) {
+        const cell = bucket[keyName];
+        return (cell && typeof cell === "object" && "value" in cell) ? cell.value : cell;
+      }
+      const fallbackAttr = state.assetServerAttrs?.[targetEntityId]?.[keyName];
+      if (fallbackAttr !== undefined && fallbackAttr !== null) return fallbackAttr;
+      if (typeof window !== "undefined" && targetEntityType === "DEVICE" && typeof ensure3dEntityLiveSnapshot === "function") {
+        void ensure3dEntityLiveSnapshot("DEVICE", targetEntityId);
+      } else if (typeof window !== "undefined" && targetEntityType === "ASSET" && targetEntityId !== activeAssetId && typeof hydrateStateEntityAssetSnapshot === "function") {
+        void hydrateStateEntityAssetSnapshot(targetEntityId);
+      }
+      return null;
+    }
+
+    function readStateEntityNumKey(w, defaultKey, activeAssetId, slotIdx = -1) {
+      const raw = readStateEntityDataKey(w, defaultKey, activeAssetId, slotIdx);
       if (raw === null || raw === undefined || raw === "") return null;
       const n = Number(raw);
       return Number.isFinite(n) ? n : null;
@@ -20698,13 +20891,14 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         .catch(() => { slot.loading = false; });
     }
 
-    function renderHospitalCardHeader(title, scopeInfo, tipText) {
+    function renderHospitalCardHeader(title, scopeInfo, tipText, widgetId = "") {
       const showScopePill = scopeInfo && scopeInfo.scopeKey !== "__all__";
       return `
         <div class="sx5h-hud-head card-title" style="margin-bottom:9px;">
           <span class="sx5h-hud-title">${escapeHtml(title)}</span>
           <span class="sx5h-hud-meta">
             ${showScopePill ? `<span class="sx5h-hud-scope-tag" title="${escapeHtml(scopeInfo.label)}">${escapeHtml(scopeInfo.label)}</span>` : ""}
+            ${widgetId ? `<button type="button" class="sx5h-hud-bind-btn" data-edit-3d-widget="${escapeHtml(widgetId)}" title="在右侧检查器改绑此统计卡片的数据槽位">配槽位</button>` : ""}
             ${tipText ? `<button type="button" class="sx5h-hud-tip-btn" data-caliber-tip="${escapeHtml(tipText)}">口径</button>` : ""}
           </span>
         </div>`;
@@ -20731,68 +20925,31 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const patrol = slot.aiPatrol || null;
         const shadow = slot.shadowLedger || null;
 
-        // 优先订阅 $stateEntity Asset 物化标准 DataKey（WebSocket ENTITY_DATA 3s 准实时推送），无物化点时平滑回退
+        // 优先订阅绑定槽位（默认 $stateEntity Asset 标准 DataKey，也支持零代码改绑任意 Asset/Device 测点）
+        const isEditingThisCard = Boolean(
+          document.getElementById("studioRightCol")?.classList.contains("open") &&
+          state._selectedNodeKey === `widget:${w.id}`
+        );
+        const editCls = isEditingThisCard ? " studio-editing" : "";
         const envDev = typeof roleFirst === "function" ? roleFirst("env_sensor") : {};
         const feedWx = state.liveWeatherFeed?.weather || {};
         const geoWx = state.runtimeCtx?.geoWeather?.weather || {};
-        const matTemp = readStateEntityNumKey(w, "env_temp_c", stateAssetId) ?? readStateEntityNumKey(w, "env_temp_c", rootSiteId);
-        const matRh = readStateEntityNumKey(w, "env_rh_pct", stateAssetId) ?? readStateEntityNumKey(w, "env_rh_pct", rootSiteId);
-        const matWb = readStateEntityNumKey(w, "env_wet_bulb_c", stateAssetId) ?? readStateEntityNumKey(w, "env_wet_bulb_c", rootSiteId);
-        const outTempRaw =
-          matTemp ??
-          sum?.instant?.outdoorTempC?.value ??
-          (state.telemetryReady ? (envDev?.ambient_temp_c ?? envDev?.ambient_temp) : null) ??
-          feedWx.tempC ??
-          geoWx.tempC ??
-          null;
-        const outRhRaw =
-          matRh ??
-          sum?.instant?.outdoorRhPct?.value ??
-          (state.telemetryReady ? (envDev?.ambient_rh_pct ?? envDev?.humidity) : null) ??
-          feedWx.humidity ??
-          feedWx.humidityPct ??
-          geoWx.humidity ??
-          geoWx.humidityPct ??
-          null;
-        const outTemp = outTempRaw !== null && Number.isFinite(Number(outTempRaw)) ? Number(outTempRaw) : null;
-        const outRh = outRhRaw !== null && Number.isFinite(Number(outRhRaw)) ? Number(outRhRaw) : null;
-        const rawWetBulb = matWb ?? sum?.instant?.wetBulbTempC?.value ?? feedWx.wetBulbC ?? geoWx.wetBulbC ?? null;
-        const outWetBulb =
-          rawWetBulb !== null && Number.isFinite(Number(rawWetBulb))
-            ? Number(rawWetBulb)
-            : computeWetBulbStull3d(outTemp, outRh);
-
-        const matPowerKw = readStateEntityNumKey(w, "sys_active_power_kw", stateAssetId);
-        const matCoolingKw = readStateEntityNumKey(w, "sys_cooling_kw", stateAssetId);
-        const matHeatingKw = readStateEntityNumKey(w, "sys_heating_kw", stateAssetId);
-        const matScop = readStateEntityNumKey(w, "sys_scop", stateAssetId);
-
-        const inletKw = !qScope.unmeteredSingleBldg
-          ? (matPowerKw ?? (sum?.instant?.inletActivePowerKw?.value != null ? Number(sum.instant.inletActivePowerKw.value) : null))
-          : null;
-        const coolingKw = !qScope.unmeteredSingleBldg
-          ? (matCoolingKw ?? (sum?.instant?.coolingPowerKw?.value != null ? Number(sum.instant.coolingPowerKw.value) : null))
-          : null;
-        const heatingKw = !qScope.unmeteredSingleBldg
-          ? (matHeatingKw ?? (sum?.instant?.heatingPowerKw?.value != null ? Number(sum.instant.heatingPowerKw.value) : null))
-          : null;
-        const realScop = !qScope.unmeteredSingleBldg
-          ? (matScop ?? (sum?.instant?.systemScop?.value != null ? Number(sum.instant.systemScop.value) : null))
-          : null;
         const asOfStr = sum?.asOfTs ? new Date(sum.asOfTs).toTimeString().slice(0, 8) : "--:--:--";
 
-        // 1. 左一：节能率 & 累计节电量 (优先读 $stateEntity: saving_rate_pct / saving_verified_kwh)
+        // 1. 左一：节能率 & 累计节电量 (支持双槽位改绑任意 Asset / Device 测点)
         if (w.type === "hospital-energy-overview-card") {
-          let savedKwh = readStateEntityNumKey(w, "saving_verified_kwh", stateAssetId);
-          let savingPct = readStateEntityNumKey(w, "saving_rate_pct", stateAssetId);
-          if (!qScope.unmeteredSingleBldg && (savedKwh === null || savingPct === null)) {
+          const slRate = resolveWidgetBoundSlot(w, "saving_rate_pct", 0);
+          const slCum = resolveWidgetBoundSlot(w, "saving_verified_kwh", 1);
+          let savingPct = readStateEntityNumKey(w, "saving_rate_pct", stateAssetId, 0);
+          let savedKwh = readStateEntityNumKey(w, "saving_verified_kwh", stateAssetId, 1);
+          if (!qScope.unmeteredSingleBldg && (!slRate.isCustomRebound || !slCum.isCustomRebound) && (savedKwh === null || savingPct === null)) {
             const verKwh = Number(patrol?.stages?.scientificSaving?.verifiedKwhTotal ?? 0);
             const verRecs = Array.isArray(patrol?.verifiedRecords) ? patrol.verifiedRecords : [];
             const shadowKwh = Number(shadow?.estSavingKwh ?? shadow?.totalEstSavingKwh ?? shadow?.savingKwh ?? 0);
             if (verKwh > 0) {
-              if (savedKwh === null) savedKwh = verKwh;
+              if (savedKwh === null && !slCum.isCustomRebound) savedKwh = verKwh;
               const baseSum = verRecs.reduce((acc, r) => acc + Number(r?.baselineKwh ?? 0), 0);
-              if (savingPct === null) {
+              if (savingPct === null && !slRate.isCustomRebound) {
                 if (baseSum > 0) {
                   savingPct = Math.min(99.9, (verKwh / baseSum) * 100);
                 } else if (periods?.yrCur && periods.yrCur > 0) {
@@ -20800,20 +20957,24 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                 }
               }
             } else if (shadowKwh > 0) {
-              if (savedKwh === null) savedKwh = shadowKwh;
+              if (savedKwh === null && !slCum.isCustomRebound) savedKwh = shadowKwh;
               const sPct = Number(shadow?.savingRatePct ?? shadow?.savingPct ?? 0);
-              if (savingPct === null && sPct > 0) savingPct = Math.min(99.9, sPct);
+              if (savingPct === null && !slRate.isCustomRebound && sPct > 0) savingPct = Math.min(99.9, sPct);
             }
           }
           const ringR = 46;
           const ringCirc = 2 * Math.PI * ringR;
           const pctClamped = savingPct !== null ? Math.max(0, Math.min(100, savingPct)) : 0;
           const dashFilled = ((pctClamped / 100) * ringCirc).toFixed(1);
-          const pctLabel = savingPct !== null ? `${formatNum(savingPct, 1)}%` : "—%";
-          const savedLabel = savedKwh !== null ? `${formatNum(savedKwh, 1)}kWh` : "— kWh";
+          const rateUnit = slRate.units || "%";
+          const cumUnit = slCum.units || "";
+          const pctLabel = savingPct !== null ? `${formatNum(savingPct, slRate.decimals)}${rateUnit}` : `—${rateUnit}`;
+          const savedLabel = savedKwh !== null
+            ? `${formatNum(savedKwh, slCum.decimals)}${cumUnit}`
+            : `—${cumUnit ? " " + cumUnit : ""}`;
           return `
-            <div class="card sx5h-hud-card" data-widget-id="${escapeHtml(w.id)}" data-sx5h-card="saving-rate">
-              ${renderHospitalCardHeader("节能率", qScope, `数据来源：M&V 科学节能核验账本（/api/energy/ai-patrol/overview）与影子节电账本，无核验基期时不伪造假比例，对账时刻 ${asOfStr}`)}
+            <div class="card sx5h-hud-card${editCls}" data-widget-id="${escapeHtml(w.id)}" data-sx5h-card="saving-rate">
+              ${renderHospitalCardHeader(w.title || "节能率", qScope, `数据来源：M&V 科学节能核验账本（/api/energy/ai-patrol/overview）与影子节电账本，支持在编辑态改绑任意资产或设备测点，对账时刻 ${asOfStr}`, w.id)}
               <div style="display:flex;justify-content:center;align-items:center;padding:2px 0 8px;">
                 <svg width="132" height="122" viewBox="0 0 132 122" aria-label="节能率环形仪表">
                   <defs>
@@ -20829,70 +20990,103 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                     stroke-dasharray="${dashFilled} ${ringCirc.toFixed(1)}" transform="rotate(-90 66 61)"/>
                   <circle cx="66" cy="61" r="36" fill="none" stroke="rgba(125,211,252,0.28)" stroke-width="1"/>
                   <text x="66" y="57" text-anchor="middle" fill="#f0f9ff" font-size="20" font-weight="800" style="font-variant-numeric:tabular-nums;">${escapeHtml(pctLabel)}</text>
-                  <text x="66" y="75" text-anchor="middle" fill="#93c5fd" font-size="11" font-weight="600">节能率</text>
+                  <text x="66" y="75" text-anchor="middle" fill="#93c5fd" font-size="11" font-weight="600">${escapeHtml(slRate.label || "节能率")}</text>
                 </svg>
               </div>
               <div class="sx5h-hud-banner">
-                <span class="sx5h-hud-banner-lbl">累计节电量</span>
+                <span class="sx5h-hud-banner-lbl">${escapeHtml(slCum.label || "累计节电量")}</span>
                 <span class="sx5h-hud-banner-val">${escapeHtml(savedLabel)}</span>
               </div>
             </div>`;
         }
 
-        // 2. 左二：运行参数 (2×3 六宫格：系统总瞬时功率、瞬时总冷量、瞬时总热量、温度、相对湿度、湿球温度)
+        // 2. 左二：运行参数 (2×3 六宫格，每个格子均支持改绑任意 Asset 或 Device 测点、标签、单位与小数位)
         if (w.type === "hospital-zone-breakdown-card") {
-          const pValTxt = inletKw !== null ? formatNum(inletKw, inletKw >= 100 ? 0 : 1) : "—";
-          const coolValTxt = coolingKw !== null ? formatNum(coolingKw, 1) : "—";
-          const heatValTxt = heatingKw !== null ? formatNum(heatingKw, 1) : "—";
-          const tValTxt = outTemp !== null ? `${formatNum(outTemp, 1)}℃` : "— ℃";
-          const rhValTxt = outRh !== null ? `${formatNum(outRh, 1)}%` : "— %";
-          const wbValTxt = outWetBulb !== null ? `${formatNum(outWetBulb, 1)}℃` : "— ℃";
+          const sl0 = resolveWidgetBoundSlot(w, "sys_active_power_kw", 0);
+          const sl1 = resolveWidgetBoundSlot(w, "sys_cooling_kw", 1);
+          const sl2 = resolveWidgetBoundSlot(w, "sys_heating_kw", 2);
+          const sl3 = resolveWidgetBoundSlot(w, "env_temp_c", 3);
+          const sl4 = resolveWidgetBoundSlot(w, "env_rh_pct", 4);
+          const sl5 = resolveWidgetBoundSlot(w, "env_wet_bulb_c", 5);
+
+          const raw0 = readStateEntityNumKey(w, "sys_active_power_kw", stateAssetId, 0);
+          const raw1 = readStateEntityNumKey(w, "sys_cooling_kw", stateAssetId, 1);
+          const raw2 = readStateEntityNumKey(w, "sys_heating_kw", stateAssetId, 2);
+          const raw3 = readStateEntityNumKey(w, "env_temp_c", stateAssetId, 3) ?? (!sl3.isCustomRebound ? readStateEntityNumKey(w, "env_temp_c", rootSiteId, 3) : null);
+          const raw4 = readStateEntityNumKey(w, "env_rh_pct", stateAssetId, 4) ?? (!sl4.isCustomRebound ? readStateEntityNumKey(w, "env_rh_pct", rootSiteId, 4) : null);
+          const raw5 = readStateEntityNumKey(w, "env_wet_bulb_c", stateAssetId, 5) ?? (!sl5.isCustomRebound ? readStateEntityNumKey(w, "env_wet_bulb_c", rootSiteId, 5) : null);
+
+          const val0 = sl0.isCustomRebound
+            ? raw0
+            : (!qScope.unmeteredSingleBldg ? (raw0 ?? (sum?.instant?.inletActivePowerKw?.value != null ? Number(sum.instant.inletActivePowerKw.value) : null)) : null);
+          const val1 = sl1.isCustomRebound
+            ? raw1
+            : (!qScope.unmeteredSingleBldg ? (raw1 ?? (sum?.instant?.coolingPowerKw?.value != null ? Number(sum.instant.coolingPowerKw.value) : null)) : null);
+          const val2 = sl2.isCustomRebound
+            ? raw2
+            : (!qScope.unmeteredSingleBldg ? (raw2 ?? (sum?.instant?.heatingPowerKw?.value != null ? Number(sum.instant.heatingPowerKw.value) : null)) : null);
+
+          const fbTemp = sum?.instant?.outdoorTempC?.value ?? (state.telemetryReady ? (envDev?.ambient_temp_c ?? envDev?.ambient_temp) : null) ?? feedWx.tempC ?? geoWx.tempC ?? null;
+          const fbRh = sum?.instant?.outdoorRhPct?.value ?? (state.telemetryReady ? (envDev?.ambient_rh_pct ?? envDev?.humidity) : null) ?? feedWx.humidity ?? feedWx.humidityPct ?? geoWx.humidity ?? geoWx.humidityPct ?? null;
+          const val3 = sl3.isCustomRebound ? raw3 : (raw3 ?? (fbTemp !== null && Number.isFinite(Number(fbTemp)) ? Number(fbTemp) : null));
+          const val4 = sl4.isCustomRebound ? raw4 : (raw4 ?? (fbRh !== null && Number.isFinite(Number(fbRh)) ? Number(fbRh) : null));
+          const fbWb = sum?.instant?.wetBulbTempC?.value ?? feedWx.wetBulbC ?? geoWx.wetBulbC ?? null;
+          const val5 = sl5.isCustomRebound
+            ? raw5
+            : (raw5 ?? (fbWb !== null && Number.isFinite(Number(fbWb)) ? Number(fbWb) : computeWetBulbStull3d(val3, val4)));
+
+          const fmtTopCell = (v, sl) => (v !== null ? formatNum(v, v >= 100 && sl.decimals === 1 && !sl.isCustomRebound ? 0 : sl.decimals) : "—");
+          const fmtInlineCell = (v, sl) => (v !== null ? `${formatNum(v, sl.decimals)}${sl.units}` : `—${sl.units ? " " + sl.units : ""}`);
           return `
-            <div class="card sx5h-hud-card" data-widget-id="${escapeHtml(w.id)}" data-sx5h-card="operating-params">
-              ${renderHospitalCardHeader("运行参数", qScope, "总瞬时功率取自开闭所/机房实测有功功率；冷热量需接入总管超声波能量表（未装表如实显示 —）；温湿度取自和风/场站实况并按 Stull 方程实时解算湿球温度")}
+            <div class="card sx5h-hud-card${editCls}" data-widget-id="${escapeHtml(w.id)}" data-sx5h-card="operating-params">
+              ${renderHospitalCardHeader(w.title || "运行参数", qScope, "总瞬时功率取自开闭所/机房实测有功功率；冷热量需接入总管超声波能量表（未装表如实显示 —）；支持在编辑态把任意格子改绑到其它资产或设备测点", w.id)}
               <div class="sx5h-param-grid">
                 <div class="sx5h-param-cell">
                   <div class="sx5h-param-orb">${egIcon("energy-meter", 18)}</div>
-                  <div class="sx5h-param-lbl">系统总瞬时功率</div>
-                  <div class="sx5h-param-val" style="color:${inletKw !== null ? "#38bdf8" : "#94a3b8"};">${escapeHtml(pValTxt)}</div>
-                  <div class="sx5h-param-unit">kW</div>
+                  <div class="sx5h-param-lbl">${escapeHtml(sl0.label)}</div>
+                  <div class="sx5h-param-val" style="color:${val0 !== null ? "#38bdf8" : "#94a3b8"};">${escapeHtml(fmtTopCell(val0, sl0))}</div>
+                  <div class="sx5h-param-unit">${escapeHtml(sl0.units)}</div>
                 </div>
                 <div class="sx5h-param-cell">
                   <div class="sx5h-param-orb">${egIcon("weather-snow", 18)}</div>
-                  <div class="sx5h-param-lbl">瞬时总冷量</div>
-                  <div class="sx5h-param-val" style="color:${coolingKw !== null ? "#38bdf8" : "#94a3b8"};">${escapeHtml(coolValTxt)}</div>
-                  <div class="sx5h-param-unit">kW</div>
+                  <div class="sx5h-param-lbl">${escapeHtml(sl1.label)}</div>
+                  <div class="sx5h-param-val" style="color:${val1 !== null ? "#38bdf8" : "#94a3b8"};">${escapeHtml(fmtTopCell(val1, sl1))}</div>
+                  <div class="sx5h-param-unit">${escapeHtml(sl1.units)}</div>
                 </div>
                 <div class="sx5h-param-cell">
                   <div class="sx5h-param-orb">${egIcon("boiler", 18)}</div>
-                  <div class="sx5h-param-lbl">瞬时总热量</div>
-                  <div class="sx5h-param-val" style="color:${heatingKw !== null ? "#fb923c" : "#94a3b8"};">${escapeHtml(heatValTxt)}</div>
-                  <div class="sx5h-param-unit">kW</div>
+                  <div class="sx5h-param-lbl">${escapeHtml(sl2.label)}</div>
+                  <div class="sx5h-param-val" style="color:${val2 !== null ? "#fb923c" : "#94a3b8"};">${escapeHtml(fmtTopCell(val2, sl2))}</div>
+                  <div class="sx5h-param-unit">${escapeHtml(sl2.units)}</div>
                 </div>
                 <div class="sx5h-param-cell">
                   <div class="sx5h-param-orb">${egIcon("thermometer", 18)}</div>
-                  <div class="sx5h-param-lbl">温度</div>
-                  <div class="sx5h-param-val">${escapeHtml(tValTxt)}</div>
+                  <div class="sx5h-param-lbl">${escapeHtml(sl3.label)}</div>
+                  <div class="sx5h-param-val">${escapeHtml(fmtInlineCell(val3, sl3))}</div>
                 </div>
                 <div class="sx5h-param-cell">
                   <div class="sx5h-param-orb">${egIcon("humidity-sensor", 18)}</div>
-                  <div class="sx5h-param-lbl">相对湿度</div>
-                  <div class="sx5h-param-val">${escapeHtml(rhValTxt)}</div>
+                  <div class="sx5h-param-lbl">${escapeHtml(sl4.label)}</div>
+                  <div class="sx5h-param-val">${escapeHtml(fmtInlineCell(val4, sl4))}</div>
                 </div>
                 <div class="sx5h-param-cell">
                   <div class="sx5h-param-orb">${egIcon("humidifier", 18)}</div>
-                  <div class="sx5h-param-lbl">湿球温度</div>
-                  <div class="sx5h-param-val">${escapeHtml(wbValTxt)}</div>
+                  <div class="sx5h-param-lbl">${escapeHtml(sl5.label)}</div>
+                  <div class="sx5h-param-val">${escapeHtml(fmtInlineCell(val5, sl5))}</div>
                 </div>
               </div>
             </div>`;
         }
 
-        // 3. 左三：近7日能耗统计 (优先读 $stateEntity: elec_trend_7d_json & elec_today_kwh)
+        // 3. 左三：近7日能耗统计 (优先读绑定槽位: elec_today_kwh & elec_trend_7d_json)
         if (w.type === "hospital-energy-trend-card") {
+          const slToday = resolveWidgetBoundSlot(w, "elec_today_kwh", 0);
+          const slTrend = resolveWidgetBoundSlot(w, "elec_trend_7d_json", 1);
+          const trendUnit = slToday.units || slTrend.units || "kWh";
+          const trendDec = slToday.decimals ?? 2;
           const bucketMap = new Map();
           let hasMatTrend = false;
-          const matTrendStr = readStateEntityDataKey(w, "elec_trend_7d_json", stateAssetId);
+          const matTrendStr = readStateEntityDataKey(w, "elec_trend_7d_json", stateAssetId, 1);
           if (typeof matTrendStr === "string" && matTrendStr.startsWith("[")) {
             try {
               const parsed = JSON.parse(matTrendStr);
@@ -20908,14 +21102,14 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               }
             } catch (_) {}
           }
-          const matTodayKwh = readStateEntityNumKey(w, "elec_today_kwh", stateAssetId);
+          const matTodayKwh = readStateEntityNumKey(w, "elec_today_kwh", stateAssetId, 0);
           if (matTodayKwh !== null) {
             const nowD = new Date();
             const todayIso = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, "0")}-${String(nowD.getDate()).padStart(2, "0")}`;
             bucketMap.set(todayIso, matTodayKwh);
             hasMatTrend = true;
           }
-          if (!hasMatTrend) {
+          if (!hasMatTrend && !slToday.isCustomRebound && !slTrend.isCustomRebound) {
             const rawSeries = !qScope.unmeteredSingleBldg && Array.isArray(comp?.series) ? comp.series : [];
             for (const item of rawSeries) {
               const bKey = String(item?.bucket || "").slice(0, 10);
@@ -20970,7 +21164,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                 <rect x="${bx.toFixed(1)}" y="${plotTop}" width="${bw}" height="${plotH}" rx="2" fill="rgba(20,70,150,0.16)"/>
                 ${bh > 0 ? `
                   <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="1.5" fill="url(#sx5hBarGrad)">
-                    <title>${d.mmdd}：${formatNum(val, 2)} kWh</title>
+                    <title>${d.mmdd}：${formatNum(val, trendDec)} ${escapeHtml(trendUnit)}</title>
                   </rect>
                   <rect x="${(bx - 0.5).toFixed(1)}" y="${Math.max(plotTop, by - 1.5).toFixed(1)}" width="${bw + 1}" height="2.4" rx="1" fill="#a5f3fc"/>
                 ` : ""}
@@ -20979,9 +21173,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           }).join("");
 
           return `
-            <div class="card sx5h-hud-card" data-widget-id="${escapeHtml(w.id)}" data-sx5h-card="trend-7d">
-              ${renderHospitalCardHeader("近7日能耗统计", qScope, "数据来源：/api/energy/comprehensive 按日聚合（含今日截至当前时刻采集小计）")}
-              <div style="font-size:10.5px;color:#93c5fd;margin-bottom:4px;">单位：kWh (含采集小计)</div>
+            <div class="card sx5h-hud-card${editCls}" data-widget-id="${escapeHtml(w.id)}" data-sx5h-card="trend-7d">
+              ${renderHospitalCardHeader(w.title || "近7日能耗统计", qScope, "数据来源：绑定资产/设备近7日分日能耗序列与今日实时采集小计", w.id)}
+              <div style="font-size:10.5px;color:#93c5fd;margin-bottom:4px;">单位：${escapeHtml(trendUnit)} (含${escapeHtml(slToday.label || "采集小计")})</div>
               <div style="position:relative;">
                 <svg width="100%" height="136" viewBox="0 0 314 136" aria-label="近7日能耗统计柱状图">
                   <defs>
@@ -21001,8 +21195,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             </div>`;
         }
 
-        // 4. 右一：能效SCOP (精密刻度圆盘 1.2~6.8 + 当前系统综合能效)
+        // 4. 右一：能效SCOP (精密刻度圆盘 1.2~6.8 + 可改绑任意单机 COP / 泵效 / 产线单耗测点)
         if (w.type === "hospital-assurance-posture-card") {
+          const slScop = resolveWidgetBoundSlot(w, "sys_scop", 0);
+          const matScop = readStateEntityNumKey(w, "sys_scop", stateAssetId, 0);
+          const realScop = slScop.isCustomRebound
+            ? matScop
+            : (!qScope.unmeteredSingleBldg
+                ? (matScop ?? (sum?.instant?.systemScop?.value != null ? Number(sum.instant.systemScop.value) : null))
+                : null);
           const scopScale = [1.2, 2.0, 2.8, 3.6, 4.4, 5.2, 6.0, 6.8];
           const outerTicks = Array.from({ length: 36 }, (_, i) => {
             const deg = -210 + (i / 35) * 240;
@@ -21028,9 +21229,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             const nx = 72 + 24 * Math.cos(rad), ny = 62 + 24 * Math.sin(rad);
             return `<line x1="72" y1="62" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#67e8f9" stroke-width="2.2" stroke-linecap="round"/>`;
           })();
+          const scopValStr = realScop !== null
+            ? `${formatNum(realScop, slScop.decimals)}${slScop.units ? " " + slScop.units : ""}`
+            : `—${slScop.units ? " " + slScop.units : ""}`;
           return `
-            <div class="card sx5h-hud-card" data-widget-id="${escapeHtml(w.id)}" data-sx5h-card="scop-gauge">
-              ${renderHospitalCardHeader("能效SCOP", qScope, "系统综合能效 SCOP = 实测供冷(热)量 ÷ 冷热源系统总输入电功率；未接入总管能量表时严格执行零伪造 COP 口径置 —")}
+            <div class="card sx5h-hud-card${editCls}" data-widget-id="${escapeHtml(w.id)}" data-sx5h-card="scop-gauge">
+              ${renderHospitalCardHeader(w.title || "能效SCOP", qScope, "系统综合能效 SCOP = 实测供冷(热)量 ÷ 冷热源系统总输入电功率；未接入总管能量表时严格置 —，也可在编辑态改绑至具体主机 COP 测点", w.id)}
               <div style="display:flex;justify-content:center;align-items:center;padding:1px 0 7px;">
                 <svg width="144" height="122" viewBox="0 0 144 122" aria-label="能效SCOP仪表盘">
                   <circle cx="72" cy="62" r="57" fill="radial-gradient(circle, rgba(14,72,164,0.35), transparent)" stroke="rgba(56,189,248,0.18)" stroke-width="1"/>
@@ -21043,82 +21247,118 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                 </svg>
               </div>
               <div class="sx5h-hud-banner">
-                <span class="sx5h-hud-banner-lbl">当前系统综合能效</span>
+                <span class="sx5h-hud-banner-lbl">${escapeHtml(slScop.label || "当前系统综合能效")}</span>
                 <span class="sx5h-hud-banner-val" style="display:inline-flex;align-items:center;gap:8px;">
-                  <span>${realScop !== null ? formatNum(realScop, 2) : "—"}</span>
+                  <span>${escapeHtml(scopValStr)}</span>
                   <span style="display:inline-grid;place-items:center;width:20px;height:20px;border-radius:3px;border:1px solid rgba(96,198,255,0.45);background:rgba(14,68,156,0.45);color:#93dcff;">${egIcon("efficiency", 13)}</span>
                 </span>
               </div>
             </div>`;
         }
 
-        // 5. 右二：用电监测 (优先订阅 $stateEntity: elec_today/month/year_kwh & 同期 DataKeys)
+        // 5. 右二：用电监测 (9 槽位：日/月/年 × [当期, 同期, 同比]，全槽位支持跨资产/设备改绑)
         if (w.type === "hospital-safety-brief-card") {
-          const dayCurVal = readStateEntityNumKey(w, "elec_today_kwh", stateAssetId) ?? periods?.dayCur ?? null;
-          const dayPrevVal = readStateEntityNumKey(w, "elec_yesterday_same_kwh", stateAssetId) ?? periods?.dayPrev ?? null;
-          const monCurVal = readStateEntityNumKey(w, "elec_month_kwh", stateAssetId) ?? periods?.monCur ?? null;
-          const monPrevVal = readStateEntityNumKey(w, "elec_last_month_same_kwh", stateAssetId) ?? periods?.monPrev ?? null;
-          const yrCurVal = readStateEntityNumKey(w, "elec_year_kwh", stateAssetId) ?? periods?.yrCur ?? null;
-          const yrPrevVal = readStateEntityNumKey(w, "elec_last_year_same_kwh", stateAssetId) ?? periods?.yrPrev ?? null;
+          const slD0 = resolveWidgetBoundSlot(w, "elec_today_kwh", 0);
+          const slD1 = resolveWidgetBoundSlot(w, "elec_yesterday_same_kwh", 1);
+          const slD2 = resolveWidgetBoundSlot(w, "elec_day_delta_pct", 2);
+          const slM0 = resolveWidgetBoundSlot(w, "elec_month_kwh", 3);
+          const slM1 = resolveWidgetBoundSlot(w, "elec_last_month_same_kwh", 4);
+          const slM2 = resolveWidgetBoundSlot(w, "elec_month_delta_pct", 5);
+          const slY0 = resolveWidgetBoundSlot(w, "elec_year_kwh", 6);
+          const slY1 = resolveWidgetBoundSlot(w, "elec_last_year_same_kwh", 7);
+          const slY2 = resolveWidgetBoundSlot(w, "elec_year_delta_pct", 8);
+
+          const dayCurVal = readStateEntityNumKey(w, "elec_today_kwh", stateAssetId, 0) ?? (!slD0.isCustomRebound ? (periods?.dayCur ?? null) : null);
+          const dayPrevVal = readStateEntityNumKey(w, "elec_yesterday_same_kwh", stateAssetId, 1) ?? (!slD1.isCustomRebound ? (periods?.dayPrev ?? null) : null);
+          const dayDeltaOverride = readStateEntityNumKey(w, "elec_day_delta_pct", stateAssetId, 2);
+
+          const monCurVal = readStateEntityNumKey(w, "elec_month_kwh", stateAssetId, 3) ?? (!slM0.isCustomRebound ? (periods?.monCur ?? null) : null);
+          const monPrevVal = readStateEntityNumKey(w, "elec_last_month_same_kwh", stateAssetId, 4) ?? (!slM1.isCustomRebound ? (periods?.monPrev ?? null) : null);
+          const monDeltaOverride = readStateEntityNumKey(w, "elec_month_delta_pct", stateAssetId, 5);
+
+          const yrCurVal = readStateEntityNumKey(w, "elec_year_kwh", stateAssetId, 6) ?? (!slY0.isCustomRebound ? (periods?.yrCur ?? null) : null);
+          const yrPrevVal = readStateEntityNumKey(w, "elec_last_year_same_kwh", stateAssetId, 7) ?? (!slY1.isCustomRebound ? (periods?.yrPrev ?? null) : null);
+          const yrDeltaOverride = readStateEntityNumKey(w, "elec_year_delta_pct", stateAssetId, 8);
+
           const rows = [
-            { badge: "日", curLbl: "今日采集小计", prevLbl: "昨日同期", cur: dayCurVal, prev: dayPrevVal },
-            { badge: "月", curLbl: "本月采集小计", prevLbl: "上月同期", cur: monCurVal, prev: monPrevVal },
-            { badge: "年", curLbl: "本年采集小计", prevLbl: "去年同期", cur: yrCurVal, prev: yrPrevVal },
+            { badge: "日", slCur: slD0, slPrev: slD1, slDelta: slD2, cur: dayCurVal, prev: dayPrevVal, deltaVal: dayDeltaOverride },
+            { badge: "月", slCur: slM0, slPrev: slM1, slDelta: slM2, cur: monCurVal, prev: monPrevVal, deltaVal: monDeltaOverride },
+            { badge: "年", slCur: slY0, slPrev: slY1, slDelta: slY2, cur: yrCurVal, prev: yrPrevVal, deltaVal: yrDeltaOverride },
           ];
-          const fmtKwh = (v) => (v !== null && Number.isFinite(Number(v)) ? `${formatNum(v, 2)}kWh` : "— kWh");
-          const fmtDelta = (cur, prev) => {
-            if (cur === null || prev === null || !Number.isFinite(cur) || !Number.isFinite(prev) || prev <= 0) {
-              return `<span class="sx5h-elec-delta" style="color:#6488b4;">—</span>`;
+          const fmtSlotVal = (v, sl) => {
+            const u = sl.units || "kWh";
+            return v !== null && Number.isFinite(Number(v)) ? `${formatNum(v, sl.decimals)}${u}` : `— ${u}`;
+          };
+          const fmtDelta = (cur, prev, overridePct, slDelta) => {
+            let pct = null;
+            if (overridePct !== null && Number.isFinite(overridePct)) {
+              pct = overridePct;
+            } else if (!slDelta.isCustomRebound && cur !== null && prev !== null && Number.isFinite(cur) && Number.isFinite(prev) && prev > 0.001) {
+              pct = ((cur - prev) / prev) * 100;
             }
-            const pct = ((cur - prev) / prev) * 100;
-            const down = pct <= 0;
-            const color = down ? "#34d399" : "#fbbf24";
-            return `<span class="sx5h-elec-delta" style="color:${color};">${Math.abs(pct).toFixed(2)}% ${down ? "▼" : "▲"}</span>`;
+            if (pct === null) return { txt: "—", color: "#64748b", arrow: "" };
+            const isDown = pct <= 0;
+            const u = slDelta.units || "%";
+            return {
+              txt: `${Math.abs(pct).toFixed(slDelta.decimals ?? 2)}${u}`,
+              color: isDown ? "#34d399" : "#fb923c",
+              arrow: isDown ? "▾" : "▴",
+            };
           };
           return `
-            <div class="card sx5h-hud-card" data-widget-id="${escapeHtml(w.id)}" data-sx5h-card="elec-monitor">
-              ${renderHospitalCardHeader("用电监测", qScope, "日/月/年均采用严格等长同期的实表差分口径（如今日 00:00~当前时刻 对比 昨日 00:00~昨日同一时刻），历史基期缺失时如实置 —")}
-              <div class="sx5h-elec-list">
-                ${rows.map((r) => `
-                  <div class="sx5h-elec-row">
-                    <div class="sx5h-elec-orb">${r.badge}</div>
-                    <div style="min-width:0;">
-                      <div class="sx5h-elec-col-lbl">· ${r.curLbl}</div>
-                      <div class="sx5h-elec-col-val">${escapeHtml(fmtKwh(r.cur))}</div>
-                    </div>
-                    <div style="min-width:0;">
-                      <div class="sx5h-elec-col-lbl">${r.prevLbl}</div>
-                      <div class="sx5h-elec-col-val" style="color:#cbe5ff;">${escapeHtml(fmtKwh(r.prev))}</div>
-                    </div>
-                    ${fmtDelta(r.cur, r.prev)}
-                  </div>`).join("")}
+            <div class="card sx5h-hud-card${editCls}" data-widget-id="${escapeHtml(w.id)}" data-sx5h-card="elec-monitor">
+              ${renderHospitalCardHeader(w.title || "用电监测", qScope, "日/月/年当期与等时长同期比对（如今日 00:00~当前时刻 对比 昨日 00:00~昨日同一时刻），支持改绑至水/气/蒸汽或产线分表测点", w.id)}
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                ${rows.map((r) => {
+                  const d = fmtDelta(r.cur, r.prev, r.deltaVal, r.slDelta);
+                  return `
+                    <div class="sx5h-mon-row">
+                      <div class="sx5h-mon-orb">${r.badge}</div>
+                      <div class="sx5h-mon-col">
+                        <span class="sx5h-mon-lbl">${escapeHtml(r.slCur.label)}</span>
+                        <span class="sx5h-mon-val">${escapeHtml(fmtSlotVal(r.cur, r.slCur))}</span>
+                      </div>
+                      <div class="sx5h-mon-col">
+                        <span class="sx5h-mon-lbl">${escapeHtml(r.slPrev.label)}</span>
+                        <span class="sx5h-mon-val sx5h-mon-prev">${escapeHtml(fmtSlotVal(r.prev, r.slPrev))}</span>
+                      </div>
+                      <div class="sx5h-mon-delta" style="color:${d.color};">${escapeHtml(d.txt)}${d.arrow ? ` <span>${d.arrow}</span>` : ""}</div>
+                    </div>`;
+                }).join("")}
               </div>
             </div>`;
         }
 
-        // 6. 右三：医院能耗对标 (优先读取 $stateEntity: actual_eui_kwh_m2 遥测与 SERVER_SCOPE buildingAreaM2 / benchmarkEuiKwhM2)
+        // 6. 右三：能耗对标 (3 槽位：实测单耗遥测 + 基准线属性/遥测 + 核定面积/产能属性，支持跨行业单耗对标复用)
         if (w.type === "hospital-patrol-nav-card") {
+          const slActual = resolveWidgetBoundSlot(w, "actual_eui_kwh_m2", 0);
+          const slBench = resolveWidgetBoundSlot(w, "benchmarkEuiKwhM2", 1);
+          const slArea = resolveWidgetBoundSlot(w, "buildingAreaM2", 2);
+
           const bm = sum?.benchmark || {};
           const cfgSiteAttrs = getActiveConfig()?.siteAttrs || {};
-          const attrArea = readStateEntityServerAttr("buildingAreaM2", stateAssetId);
-          const attrBench = readStateEntityServerAttr("benchmarkEuiKwhM2", stateAssetId);
+          const boundBenchVal = readStateEntityNumKey(w, "benchmarkEuiKwhM2", stateAssetId, 1);
+          const boundAreaVal = readStateEntityNumKey(w, "buildingAreaM2", stateAssetId, 2);
           const attrGuide = readStateEntityServerAttr("guideEuiKwhM2", stateAssetId);
           const attrBasis = readStateEntityServerAttr("euiStandardBasis", stateAssetId);
-          const areaM2Raw =
-            attrArea ??
-            (qScope.scopeKey !== "__all__" ? (bm.buildingAreaM2 ?? qScope.areaM2) : null) ??
-            bm.buildingAreaM2 ??
-            siteAttrs.buildingAreaM2 ??
-            cfgSiteAttrs.buildingAreaM2 ??
-            qScope.areaM2 ??
-            null;
-          const benchRaw =
-            attrBench ??
-            bm.benchmarkEuiKwhM2 ??
-            siteAttrs.benchmarkEuiKwhM2 ??
-            cfgSiteAttrs.benchmarkEuiKwhM2 ??
-            qScope.benchmarkEuiKwhM2 ??
-            null;
+
+          const areaM2Raw = slArea.isCustomRebound
+            ? boundAreaVal
+            : (boundAreaVal ??
+                (qScope.scopeKey !== "__all__" ? (bm.buildingAreaM2 ?? qScope.areaM2) : null) ??
+                bm.buildingAreaM2 ??
+                siteAttrs.buildingAreaM2 ??
+                cfgSiteAttrs.buildingAreaM2 ??
+                qScope.areaM2 ??
+                null);
+          const benchRaw = slBench.isCustomRebound
+            ? boundBenchVal
+            : (boundBenchVal ??
+                bm.benchmarkEuiKwhM2 ??
+                siteAttrs.benchmarkEuiKwhM2 ??
+                cfgSiteAttrs.benchmarkEuiKwhM2 ??
+                qScope.benchmarkEuiKwhM2 ??
+                null);
           const guideRaw =
             attrGuide ??
             bm.guideEuiKwhM2 ??
@@ -21128,29 +21368,34 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             null;
           const areaM2 = areaM2Raw !== null && Number(areaM2Raw) > 0 ? Number(areaM2Raw) : null;
           const benchVal = benchRaw !== null && Number(benchRaw) > 0 ? Number(benchRaw) : null;
-          const guideVal = guideRaw !== null && Number(guideRaw) > 0 ? Number(guideRaw) : null;
+          const guideVal = guideRaw !== null && Number(guideRaw) > 0 ? Number(guideRaw) : (benchVal !== null ? Number((benchVal * 0.82).toFixed(0)) : null);
           const basisStr = attrBasis || bm.standardBasis || cfgSiteAttrs.euiStandardBasis || "GB/T 51161-2016（寒冷地区三级综合医院）";
-          const matActualEui = readStateEntityNumKey(w, "actual_eui_kwh_m2", stateAssetId);
-          const matYrKwh = readStateEntityNumKey(w, "elec_year_kwh", stateAssetId) ?? periods?.yrCur ?? null;
-          const actualEui = !qScope.unmeteredSingleBldg
-            ? (matActualEui ?? (areaM2 !== null && matYrKwh !== null ? matYrKwh / areaM2 : null))
-            : null;
-          const benchTxt = benchVal !== null ? `${formatNum(benchVal, 1)}kWh/m²` : "— kWh/m²";
+          const matActualEui = readStateEntityNumKey(w, "actual_eui_kwh_m2", stateAssetId, 0);
+          const matYrKwh = !slActual.isCustomRebound ? (readStateEntityNumKey(w, "elec_year_kwh", stateAssetId) ?? periods?.yrCur ?? null) : null;
+          const actualEui = slActual.isCustomRebound
+            ? matActualEui
+            : (!qScope.unmeteredSingleBldg
+                ? (matActualEui ?? (areaM2 !== null && matYrKwh !== null ? matYrKwh / areaM2 : null))
+                : null);
+          const benchUnit = slBench.units || "kWh/m²";
+          const actualUnit = slActual.units || benchUnit;
+          const areaUnit = slArea.units || "m²";
+          const benchTxt = benchVal !== null ? `${formatNum(benchVal, slBench.decimals)}${benchUnit}` : `— ${benchUnit}`;
           const markerPct =
             actualEui !== null && benchVal !== null
               ? Math.max(4, Math.min(96, (actualEui / (benchVal * 1.5)) * 100))
               : null;
           return `
-            <div class="card sx5h-hud-card" data-widget-id="${escapeHtml(w.id)}" data-sx5h-card="hospital-benchmark">
-              ${renderHospitalCardHeader("医院能耗对标", qScope, `对标标准：${basisStr}（约束基准线 ${benchVal ?? 85} kWh/m² · 引导值 ${guideVal ?? 70} kWh/m²）；实测总表未上报前严禁估算实测值`)}
+            <div class="card sx5h-hud-card${editCls}" data-widget-id="${escapeHtml(w.id)}" data-sx5h-card="hospital-benchmark">
+              ${renderHospitalCardHeader(w.title || "医院能耗对标", qScope, `对标标准：${basisStr}（约束基准线 ${benchVal ?? 85} ${benchUnit} · 引导值 ${guideVal ?? 70} ${benchUnit}）；支持跨行业改绑车间面积或单位产值单耗指标`, w.id)}
               <div class="sx5h-hud-banner">
-                <span class="sx5h-hud-banner-lbl">基准线</span>
+                <span class="sx5h-hud-banner-lbl">${escapeHtml(slBench.label || "基准线")}</span>
                 <span class="sx5h-hud-banner-val">${escapeHtml(benchTxt)}</span>
               </div>
               <div style="margin-top:9px;padding:8px 10px;border-radius:5px;background:rgba(8,32,80,0.48);border:1px solid rgba(68,162,248,0.24);">
                 <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#9cc8f5;margin-bottom:6px;">
-                  <span>实测：<strong style="color:#e0f4ff;">${actualEui !== null ? formatNum(actualEui, 1) + " kWh/m²" : "— kWh/m²"}</strong></span>
-                  <span>面积：${areaM2 !== null ? formatNum(areaM2, 0) + " m²" : "待录入"}</span>
+                  <span>${escapeHtml(slActual.label || "实测")}：<strong style="color:#e0f4ff;">${actualEui !== null ? formatNum(actualEui, slActual.decimals) + " " + escapeHtml(actualUnit) : "— " + escapeHtml(actualUnit)}</strong></span>
+                  <span>${escapeHtml(slArea.label || "面积")}：${areaM2 !== null ? formatNum(areaM2, slArea.decimals) + " " + escapeHtml(areaUnit) : "待录入"}</span>
                 </div>
                 <div style="position:relative;height:7px;border-radius:999px;background:linear-gradient(90deg, #10b981 0%, #38bdf8 55%, #f59e0b 82%, #ef4444 100%);opacity:${markerPct !== null ? "0.92" : "0.42"};">
                   ${markerPct !== null ? `<span style="position:absolute;left:${markerPct.toFixed(1)}%;top:-3px;width:4px;height:13px;border-radius:2px;background:#ffffff;box-shadow:0 0 8px #38bdf8;transform:translateX(-50%);"></span>` : ""}
@@ -26037,7 +26282,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
       const topAliasBtn = document.getElementById("btnTopHeaderAliasModal");
       const topCfgBtn = document.getElementById("btnToggleDesignConfig");
-      const showStudioBtns = state.role === "TENANT_ADMIN" && !sceneReadonly && !state.isShareView;
+      const hasBindableSurroundingWidgets = Array.isArray(cfg?.widgets) && cfg.widgets.some((w) => w && SURROUNDING_WIDGET_SLOT_SCHEMAS[w.type]);
+      const showStudioBtns = state.role === "TENANT_ADMIN" && !state.isShareView && (!sceneReadonly || Boolean(window.__NGX_WANT_STUDIO_OPEN) || hasBindableSurroundingWidgets);
       if (topAliasBtn) topAliasBtn.style.display = showStudioBtns ? "inline-flex" : "none";
       if (topCfgBtn) topCfgBtn.style.display = showStudioBtns ? "inline-flex" : "none";
 
@@ -26152,6 +26398,22 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         for (const dk of (ob.dataKeys || [])) {
           const slotDevId = (dk?.entityAliasId ? resolve3dAliasDeviceId(dk.entityAliasId) : null) || obDevId;
           registerWsKey(slotDevId, dk?.name);
+        }
+      }
+      // 将环绕统计部件 (cfg.widgets) 改绑到的任意自定义 Asset 或 Device 测点纳入 /api/ws ENTITY_DATA 实时订阅
+      for (const w of (cfg.widgets || [])) {
+        if (!w || !Array.isArray(w.dataKeys)) continue;
+        for (const dk of w.dataKeys) {
+          if (!dk || !dk.name || dk.type === "attribute") continue;
+          const aid = dk.entityAliasId || w.targetEntityAliasId;
+          if (!aid || aid === "$stateEntity") continue;
+          const ent = resolve3dAliasEntity(aid);
+          if (!ent || !ent.id) continue;
+          const eType = ent.entityType === "ASSET" ? "ASSET" : "DEVICE";
+          if (!byEntity.has(ent.id)) {
+            byEntity.set(ent.id, { entityType: eType, entityId: ent.id, keys: new Set(eType === "DEVICE" ? stdKeys : [dk.name]) });
+          }
+          byEntity.get(ent.id).keys.add(dk.name);
         }
       }
       // ThingsBoard 同构：将当前激活的 $stateEntity（根院区或所选子楼栋 Asset）纳入 /api/ws ENTITY_DATA 实时订阅
@@ -27574,6 +27836,16 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       if (!aliasId) return null;
       const aliases = getActiveConfig()?.entityAliases || {};
       const al = aliases[aliasId];
+      if (aliasId === "$stateEntity" || al?.filter?.type === "stateEntity") {
+        const activeId = state.stateEntity?.id || resolveActiveSiteScopeId();
+        if (!activeId) return null;
+        return {
+          id: activeId,
+          entityType: "ASSET",
+          isStateEntity: true,
+          name: state.stateEntity?.label ? `当前状态资产 (${state.stateEntity.label})` : "当前状态资产 ($stateEntity)",
+        };
+      }
       if (!al || !al.filter) return null;
       const allDevs = getScoped3dCandidateDevices();
       const allAssets = getScoped3dCandidateAssets();
@@ -30310,7 +30582,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     document.getElementById("btnCloseStudio").onclick = () => {
       state.meshPickBindMode = false;
       state._previewHitVolume = null;
+      window.__NGX_WANT_STUDIO_OPEN = false;
       document.getElementById("studioRightCol").classList.remove("open");
+      renderGlassColumns();
     };
     document.getElementById("btnToggleChatSkills")?.addEventListener("click", () => {
       const p = document.getElementById("chatSkillsDrawerPanel");
@@ -31173,6 +31447,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         col.classList.remove("open");
         state.meshPickBindMode = false;
         state._previewHitVolume = null;
+        renderGlassColumns();
       }
     });
     document.getElementById("btnConsoleFullscreen")?.addEventListener("click", () => {
@@ -31462,14 +31737,74 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     let _3dTargetPickMode = "entity";
     let _3dEntitySubKind = "device";
 
-    function getScoped3dChildSubAssets() {
+    function isEditingSurroundingWidgetTarget() {
+      return String(document.getElementById("objBindNodeSelect")?.value || "").startsWith("widget:");
+    }
+
+    function getEditingSurroundingWidget() {
+      const raw = String(document.getElementById("objBindNodeSelect")?.value || "");
+      if (!raw.startsWith("widget:")) return null;
+      const wid = raw.slice(7);
+      return (getActiveConfig()?.widgets || []).find((w) => w && w.id === wid) || null;
+    }
+
+    function ensureDefaultStateEntityAlias() {
+      const cfg = getActiveConfig();
+      if (!cfg) return;
+      cfg.entityAliases = cfg.entityAliases || {};
+      if (!cfg.entityAliases["$stateEntity"]) {
+        cfg.entityAliases["$stateEntity"] = {
+          id: "$stateEntity",
+          alias: "当前状态资产 ($stateEntity)",
+          filter: {
+            type: "stateEntity",
+            resolveMultiple: false,
+            stateEntityParamName: null,
+            defaultStateEntity: { entityType: "ASSET", id: resolveActiveSiteScopeId() || "" },
+          },
+        };
+      }
+    }
+
+    function getScoped3dAllSelectableAssets() {
+      const byId = new Map();
+      const rootId = resolveActiveSiteScopeId();
       const scope = state.runtimeCtx?.scopeSummary || state.config?.scope || {};
-      const exclude = new Set([scope.siteId, scope.groupId, scope.rootId].filter(Boolean));
-      return getScoped3dCandidateAssets().filter((a) => a && a.id && !exclude.has(a.id));
+      if (rootId) {
+        byId.set(rootId, {
+          id: rootId,
+          displayName: scope.siteName || "全院/总场站根资产",
+          badge: "总场站",
+        });
+      }
+      for (const tab of (typeof getActiveBuildingTabs === "function" ? getActiveBuildingTabs() : [])) {
+        if (tab && tab.subAssetId && !byId.has(tab.subAssetId)) {
+          byId.set(tab.subAssetId, {
+            id: tab.subAssetId,
+            displayName: tab.label || tab.id,
+            badge: "子楼栋",
+          });
+        }
+      }
+      for (const as of getScoped3dCandidateAssets()) {
+        if (as && as.id && !byId.has(as.id)) {
+          byId.set(as.id, {
+            ...as,
+            displayName: as.displayName || as.label || as.name || as.id,
+            badge: as.id === rootId ? "总场站" : "资产",
+          });
+        }
+      }
+      return Array.from(byId.values());
+    }
+
+    function getScoped3dChildSubAssets() {
+      return getScoped3dAllSelectableAssets();
     }
 
     function isAutoDirect3dAlias(aid, aliasObj) {
       if (!aid) return true;
+      if (aid === "$stateEntity" || aliasObj?.filter?.type === "stateEntity") return false;
       if (aid.startsWith("direct_asset_") || aid.startsWith("alias_asset_")) return true;
       if (!aliasObj || aliasObj.filter?.type !== "singleEntity") return false;
       const singleId = aliasObj.filter?.singleEntity?.id;
@@ -31478,6 +31813,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
     function infer3dTargetPickModeFromRaw(rawVal) {
       if (!rawVal) return "entity";
+      if (rawVal === "alias:$stateEntity") return "alias";
       if (rawVal.startsWith("alias:")) {
         const aid = rawVal.slice(6);
         const aObj = getActiveConfig()?.entityAliases?.[aid];
@@ -31531,26 +31867,31 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
 
     function build3dTargetOptionsHtml(mode = _3dTargetPickMode) {
+      ensureDefaultStateEntityAlias();
       const aliases = Object.values(getActiveConfig()?.entityAliases || {}).filter(
-        (a) => !String(a.id || "").startsWith("direct_asset_")
+        (a) => a && !String(a.id || "").startsWith("direct_asset_") && a.filter?.type !== "relationsQuery"
       );
+      // Sort $stateEntity first under aliases
+      aliases.sort((a, b) => (a.id === "$stateEntity" ? -1 : b.id === "$stateEntity" ? 1 : 0));
       const devs = getScoped3dCandidateDevices();
       const opts = [];
       if (mode === "alias") {
         opts.push(`<option value="" data-badge="别名">${aliases.length ? "请选择别名..." : "暂无别名"}</option>`);
         aliases.forEach((a) => {
+          const isState = a.id === "$stateEntity" || a.filter?.type === "stateEntity";
           const ent = resolve3dAliasEntity(a.id);
-          const badge = ent?.name ? String(ent.name).slice(0, 6) : "别名";
-          opts.push(`<option value="alias:${escapeHtml(a.id)}" data-badge="${escapeHtml(badge)}">${escapeHtml(a.alias)}</option>`);
+          const badge = isState ? "动态楼栋" : (a.filter?.singleEntity?.entityType === "ASSET" ? "资产" : (ent?.name ? String(ent.name).slice(0, 6) : "别名"));
+          const label = isState ? `${a.alias || "当前状态资产 ($stateEntity)"} · 随底部切换` : a.alias;
+          opts.push(`<option value="alias:${escapeHtml(a.id)}" data-badge="${escapeHtml(badge)}">${escapeHtml(label)}</option>`);
         });
         return opts.join("");
       }
       const childAssets = getScoped3dChildSubAssets();
       if (childAssets.length > 0 && _3dEntitySubKind === "group") {
-        opts.push(`<option value="" data-badge="分区域">请选择分区域...</option>`);
+        opts.push(`<option value="" data-badge="资产">请选择场站/楼栋/分区域资产...</option>`);
         childAssets.forEach((as) => {
           const nm = as.displayName || as.label || as.name || as.id;
-          opts.push(`<option value="asset:${escapeHtml(as.id)}" data-badge="分区域">${escapeHtml(nm)}</option>`);
+          opts.push(`<option value="asset:${escapeHtml(as.id)}" data-badge="${escapeHtml(as.badge || "资产")}">${escapeHtml(nm)}</option>`);
         });
       } else {
         opts.push(`<option value="" data-badge="设备">${devs.length ? "请选择关联设备..." : "当前范围暂无设备"}</option>`);
@@ -31598,7 +31939,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             a?.filter?.singleEntity?.id === id,
         );
         if (existingAsset?.id) return existingAsset.id;
-        const hit = getScoped3dCandidateAssets().find((a) => a.id === id);
+        const hit = getScoped3dAllSelectableAssets().find((a) => a.id === id) || getScoped3dCandidateAssets().find((a) => a.id === id);
         const aid = `alias_asset_${id.slice(0, 8)}`;
         nextAliases[aid] = {
           id: aid,
@@ -31655,6 +31996,61 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const entityId = window.__TB_TIANJIAO_CHILLER_MAP?.[rawEntityId] || rawEntityId;
       if (!entityId) return [];
       const cacheKey = `${entityType}:${entityId}`;
+      if (entityType === "ASSET") {
+        if (_uuid3dRe.test(entityId)) {
+          await hydrateStateEntityAssetSnapshot(entityId);
+        }
+        if (_discovered3dVarsCache.has(cacheKey)) return _discovered3dVarsCache.get(cacheKey);
+        const foundAssetVars = [];
+        const seenAssetKeys = new Set();
+        const pushAssetVar = (k, meta = {}) => {
+          if (!k || seenAssetKeys.has(k)) return;
+          seenAssetKeys.add(k);
+          const std = ASSET_STD_KEY_CATALOG.find((x) => x.key === k);
+          const title = meta.title || std?.title || k;
+          const rawUnit = meta.unit !== undefined ? meta.unit : (std?.unit ?? "");
+          foundAssetVars.push({
+            key: k,
+            title,
+            shortLabel: std?.shortLabel || title,
+            unit: isEditingSurroundingWidgetTarget() ? rawUnit : normalize3dUnitCn(rawUnit),
+            rawUnit,
+            decimals: std?.decimals ?? 1,
+            attrKind: meta.attrKind || std?.attrKind || "timeseries",
+            reported: Boolean(meta.reported),
+          });
+        };
+        if (_uuid3dRe.test(entityId)) {
+          try {
+            const tsKeys = await api(`/api/plugins/telemetry/ASSET/${encodeURIComponent(entityId)}/keys/timeseries`);
+            if (Array.isArray(tsKeys)) tsKeys.forEach((k) => pushAssetVar(k, { reported: true, attrKind: "timeseries" }));
+          } catch {}
+          try {
+            const attrRows = await api(`/api/plugins/telemetry/ASSET/${encodeURIComponent(entityId)}/values/attributes/SERVER_SCOPE`);
+            if (Array.isArray(attrRows)) {
+              state.assetServerAttrs = state.assetServerAttrs || {};
+              state.assetServerAttrs[entityId] = state.assetServerAttrs[entityId] || {};
+              attrRows.forEach((r) => {
+                if (!r || typeof r.key !== "string") return;
+                if (r.key.startsWith("ngx")) return;
+                state.assetServerAttrs[entityId][r.key] = r.value;
+                if (typeof r.value === "number" || (typeof r.value === "string" && r.value !== "" && Number.isFinite(Number(r.value)))) {
+                  pushAssetVar(r.key, { reported: true, attrKind: "attribute" });
+                }
+              });
+            }
+          } catch {}
+        }
+        const localAssetTs = state.telemetry?.[entityId] || {};
+        Object.keys(localAssetTs).forEach((k) => pushAssetVar(k, { reported: true, attrKind: "timeseries" }));
+        const localAssetAttrs = state.assetServerAttrs?.[entityId] || {};
+        Object.keys(localAssetAttrs).forEach((k) => {
+          if (!k.startsWith("ngx")) pushAssetVar(k, { reported: true, attrKind: "attribute" });
+        });
+        ASSET_STD_KEY_CATALOG.forEach((std) => pushAssetVar(std.key, { reported: localAssetTs[std.key] !== undefined || localAssetAttrs[std.key] !== undefined, attrKind: std.attrKind }));
+        _discovered3dVarsCache.set(cacheKey, foundAssetVars);
+        return foundAssetVars;
+      }
       if (!_uuid3dRe.test(entityId)) {
         const localTs = state.telemetry?.[entityId] || {};
         return Object.keys(localTs).map((k) => {
@@ -31776,14 +32172,27 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
       const idx = _active3dSlot;
       const dk = _draft3dDataKeys[idx];
+      const isWidgetMode = isEditingSurroundingWidgetTarget();
       const titleEl = document.getElementById("objSlotEditorTitle");
-      if (titleEl) titleEl.textContent = `数据 · #${idx + 1}`;
+      if (titleEl) {
+        titleEl.textContent = isWidgetMode && dk.roleTitle
+          ? `槽位 #${idx + 1} · ${dk.roleTitle}`
+          : `数据 · #${idx + 1}`;
+      }
+      const delBtn = document.getElementById("btnDeleteActive3dSlot");
+      if (delBtn) {
+        delBtn.textContent = isWidgetMode ? "重置此槽" : "删除";
+        delBtn.title = isWidgetMode ? "将该槽位恢复为默认 $stateEntity 标准测点" : "删除此数据槽位";
+      }
 
+      const slotEntFallback = resolve3dSlotEntity(dk);
+      if (_3dTargetPickMode === "entity" && slotEntFallback?.entityType === "ASSET" && getScoped3dChildSubAssets().length > 0) {
+        _3dEntitySubKind = "group";
+      }
       sync3dTargetModeTabsUi();
       const slotTargetSel = document.getElementById("objSlotTargetSelect");
       if (slotTargetSel) {
         slotTargetSel.innerHTML = build3dTargetOptionsHtml(_3dTargetPickMode);
-        const slotEntFallback = resolve3dSlotEntity(dk);
         const rawDesired = dk.entityAliasId
           ? `alias:${dk.entityAliasId}`
           : slotEntFallback?.id
@@ -31798,36 +32207,48 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
 
       const slotEnt = resolve3dSlotEntity(dk);
+      const isAssetSlot = slotEnt?.entityType === "ASSET";
       const discovered = slotEnt ? await discover3dBackendVarsForEntity(slotEnt.entityType || "DEVICE", slotEnt.id) : [];
       const teleBucket = (slotEnt?.id && state.telemetry?.[slotEnt.id]) || {};
+      const attrBucket = (slotEnt?.id && state.assetServerAttrs?.[slotEnt.id]) || {};
 
       const varMap = new Map();
       discovered.forEach((v) => varMap.set(v.key, v));
-      QUICK_3D_CAPABILITY_METRICS.forEach((m) => {
-        if (!varMap.has(m.key)) {
-          varMap.set(m.key, { key: m.key, title: m.title, shortLabel: m.shortLabel, unit: m.unit, decimals: m.decimals ?? 1, reported: false, sampleRun: m.sampleRun });
-        }
-      });
-      STD_3D_TELEMETRY_OPTS.forEach((s) => {
-        if (!varMap.has(s.key)) {
-          varMap.set(s.key, { key: s.key, title: s.label, shortLabel: s.shortLabel || s.label, unit: normalize3dUnitCn(s.unit), decimals: 1, reported: false, sampleRun: 12.5 });
-        }
-      });
+      if (!isAssetSlot) {
+        QUICK_3D_CAPABILITY_METRICS.forEach((m) => {
+          if (!varMap.has(m.key)) {
+            varMap.set(m.key, { key: m.key, title: m.title, shortLabel: m.shortLabel, unit: m.unit, decimals: m.decimals ?? 1, reported: false, sampleRun: m.sampleRun });
+          }
+        });
+        STD_3D_TELEMETRY_OPTS.forEach((s) => {
+          if (!varMap.has(s.key)) {
+            varMap.set(s.key, { key: s.key, title: s.label, shortLabel: s.shortLabel || s.label, unit: normalize3dUnitCn(s.unit), decimals: 1, reported: false, sampleRun: 12.5 });
+          }
+        });
+      } else {
+        ASSET_STD_KEY_CATALOG.forEach((aStd) => {
+          if (!varMap.has(aStd.key)) {
+            varMap.set(aStd.key, { key: aStd.key, title: aStd.title, shortLabel: aStd.shortLabel, unit: isWidgetMode ? aStd.unit : normalize3dUnitCn(aStd.unit), rawUnit: aStd.unit, decimals: aStd.decimals ?? 1, attrKind: aStd.attrKind, reported: false });
+          }
+        });
+      }
       if (dk.name && !varMap.has(dk.name)) {
-        varMap.set(dk.name, { key: dk.name, title: dk.label || dk.name, shortLabel: dk.label || "数值", unit: normalize3dUnitCn(dk.units), decimals: dk.decimals ?? 1, reported: false, sampleRun: 10.0 });
+        varMap.set(dk.name, { key: dk.name, title: dk.label || dk.name, shortLabel: dk.label || "数值", unit: normalize3dUnitCn(dk.units), decimals: dk.decimals ?? 1, attrKind: dk.type || "timeseries", reported: false, sampleRun: 10.0 });
       }
 
       const keySel = document.getElementById("objSlotBackendKeySel");
       const keyHint = document.getElementById("objSlotBackendKeyHint");
       if (keyHint) {
-        keyHint.textContent = discovered.length ? `已同步 ${discovered.length} 个上报 Key` : `Key: ${dk.name}`;
+        keyHint.textContent = discovered.length ? `可选 ${varMap.size} 项测点/属性` : `Key: ${dk.name}`;
       }
       if (keySel) {
         keySel.innerHTML = Array.from(varMap.values()).map((v) => {
-          const liveRaw = teleBucket[v.key]?.value ?? teleBucket[v.key];
-          const badge = liveRaw !== undefined
-            ? `原值 ${liveRaw}${v.unit || ""}`
-            : (v.reported ? `已上报·遥测` : `遥测${v.unit ? "·" + v.unit : ""}`);
+          const liveRaw = teleBucket[v.key]?.value ?? teleBucket[v.key] ?? attrBucket[v.key];
+          const kindTag = v.attrKind === "attribute" ? "属性" : "遥测";
+          const dispU = formatHudUnitSymbol(v.rawUnit ?? v.unit ?? "");
+          const badge = liveRaw !== undefined && String(liveRaw).length <= 14
+            ? `实值 ${liveRaw}${dispU}`
+            : (v.reported ? `已上报·${kindTag}` : `${kindTag}${dispU ? "·" + dispU : ""}`);
           return `<option value="${escapeHtml(v.key)}" data-badge="${escapeHtml(badge)}">${escapeHtml(`${v.title} · ${v.key}`)}</option>`;
         }).join("");
         keySel.value = dk.name;
@@ -31879,11 +32300,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const slotEnt = resolve3dSlotEntity(curSlot);
       const cachedVars = slotEnt?.id ? (_discovered3dVarsCache.get(`${slotEnt.entityType || "DEVICE"}:${window.__TB_TIANJIAO_CHILLER_MAP?.[slotEnt.id] || slotEnt.id}`) || []) : [];
       const hit = cachedVars.find((x) => x.key === newKey)
+        || ASSET_STD_KEY_CATALOG.find((x) => x.key === newKey)
         || QUICK_3D_CAPABILITY_METRICS.find((x) => x.key === newKey)
         || STD_3D_TELEMETRY_OPTS.find((x) => x.key === newKey);
+      const isWMode = isEditingSurroundingWidgetTarget();
       curSlot.name = newKey;
+      curSlot.type = hit?.attrKind === "attribute" ? "attribute" : "timeseries";
       curSlot.label = hit?.shortLabel || hit?.title || hit?.label || curSlot.label || "数值";
-      curSlot.units = normalize3dUnitCn(hit?.unit || "");
+      const rawUnit = hit?.rawUnit !== undefined ? hit.rawUnit : (hit?.unit || "");
+      curSlot.units = isWMode ? formatHudUnitSymbol(rawUnit) : normalize3dUnitCn(rawUnit);
       curSlot.decimals = hit?.decimals ?? 1;
       void renderSingle3dSlotEditor();
       applyLive3dDraftPreviewToScene();
@@ -31914,6 +32339,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
     document.getElementById("btnDeleteActive3dSlot")?.addEventListener("click", async () => {
       if (typeof _active3dSlot !== "number") return;
+      const editingWidget = getEditingSurroundingWidget();
+      if (editingWidget) {
+        const schema = SURROUNDING_WIDGET_SLOT_SCHEMAS[editingWidget.type];
+        const defSlot = schema?.slots?.[_active3dSlot];
+        if (defSlot) {
+          _draft3dDataKeys[_active3dSlot] = { ...defSlot };
+          _3dTargetPickMode = "alias";
+          void renderSingle3dSlotEditor();
+          applyLive3dDraftPreviewToScene();
+          showToast(`已将槽位 #${_active3dSlot + 1} 恢复为默认 $stateEntity · ${defSlot.name}`);
+        }
+        return;
+      }
       const curSlot = _draft3dDataKeys[_active3dSlot];
       if (!(await ngx3dConfirm("删除测点", `确认移除测点「${curSlot?.label || curSlot?.name || `#${_active3dSlot + 1}`}」？`, "删除", true))) return;
       _draft3dDataKeys.splice(_active3dSlot, 1);
@@ -32026,49 +32464,105 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const stateWord = isAlarm ? "故障告警" : (isRun ? "运行中" : "已停机");
       const pulseStyle = (isAlarm && alarmBeacon) ? "animation:ngxAlarmPulse 1.3s infinite;" : "";
 
-      const slotsHtml = _draft3dDataKeys.map((dk, idx) => {
-        const slotEnt = resolve3dSlotEntity(dk);
-        const liveVal = slotEnt?.id ? (state.telemetry?.[slotEnt.id]?.[dk.name]?.value ?? state.telemetry?.[slotEnt.id]?.[dk.name]) : undefined;
-        const hit = QUICK_3D_CAPABILITY_METRICS.find((m) => m.key === dk.name);
-        const baseNum = (liveVal !== undefined && Number.isFinite(Number(liveVal)))
-          ? Number(liveVal)
-          : (isAlarm ? (hit?.sampleAlarm ?? 15.6) : (isRun ? (hit?.sampleRun ?? 7.24) : (hit?.sampleStop ?? 0)));
-        const dec = Number(dk.decimals ?? 1);
-        const formatted = Number.isFinite(baseNum) ? baseNum.toFixed(dec) : String(liveVal ?? "--");
-        const u = dk.units ? ` ${dk.units}` : "";
-        const isSel = _active3dSlot === idx;
-        const aliasTxt = slotEnt?.aliasName || "点击绑定别名";
-        return `<button type="button" data-pick-3d-slot="${idx}" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 11px;border-radius:9px;cursor:pointer;background:${isSel ? "rgba(14,165,233,0.22)" : "rgba(12,24,43,0.95)"};border:${isSel ? "1.5px solid #38bdf8" : "1px solid #284163"};box-shadow:${isSel ? "0 0 0 2px rgba(56,189,248,0.25)" : "none"};text-align:left;transition:all .14s;">
-          <span style="font-size:13.5px;color:#f1f7fe;">${escapeHtml(dk.label || `槽位${idx + 1}`)} <strong style="font-family:monospace;font-size:15px;color:${isAlarm ? "#fca5a5" : "#7dd3fc"};">${escapeHtml(formatted + u)}</strong></span>
-          <span style="font-size:11px;color:${slotEnt ? "#67e8f9" : "#fcd34d"};">${escapeHtml(slotEnt ? `已绑：${aliasTxt}` : aliasTxt)}</span>
-        </button>`;
-      }).join("");
+      const editingWidget = getEditingSurroundingWidget();
+      if (editingWidget) {
+        const wSlotsHtml = _draft3dDataKeys.map((dk, idx) => {
+          const slotEnt = resolve3dSlotEntity(dk);
+          const rawVal = slotEnt?.id
+            ? (dk.type === "attribute"
+                ? (state.assetServerAttrs?.[slotEnt.id]?.[dk.name] ?? state.telemetry?.[slotEnt.id]?.[dk.name]?.value ?? state.telemetry?.[slotEnt.id]?.[dk.name])
+                : (state.telemetry?.[slotEnt.id]?.[dk.name]?.value ?? state.telemetry?.[slotEnt.id]?.[dk.name] ?? state.assetServerAttrs?.[slotEnt.id]?.[dk.name]))
+            : undefined;
+          const dec = Number(dk.decimals ?? 1);
+          const dispVal = rawVal !== undefined && rawVal !== null && String(rawVal).startsWith("[")
+            ? "7日序列"
+            : (rawVal !== undefined && rawVal !== null && Number.isFinite(Number(rawVal))
+                ? Number(rawVal).toFixed(dec)
+                : "—");
+          const u = formatHudUnitSymbol(dk.units || "");
+          const isSel = _active3dSlot === idx;
+          const targetTxt = dk.entityAliasId === "$stateEntity"
+            ? "$stateEntity (随楼栋切换)"
+            : (slotEnt?.aliasName || "未绑目标");
+          return `<button type="button" data-pick-3d-slot="${idx}" style="display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:8px 10px;border-radius:9px;cursor:pointer;background:${isSel ? "rgba(14,165,233,0.22)" : "rgba(12,24,43,0.95)"};border:${isSel ? "1.5px solid #38bdf8" : "1px solid #284163"};box-shadow:${isSel ? "0 0 0 2px rgba(56,189,248,0.25)" : "none"};text-align:left;transition:all .14s;flex:1 1 calc(50% - 6px);min-width:136px;">
+            <span style="font-size:10.5px;color:#7dd3fc;font-weight:600;">#${idx + 1} ${escapeHtml(dk.roleTitle || `槽位${idx + 1}`)}</span>
+            <span style="font-size:13px;color:#f1f7fe;font-weight:600;">${escapeHtml(dk.label || dk.name)} <strong style="font-family:monospace;font-size:14px;color:#67e8f9;">${escapeHtml(dispVal + (u ? " " + u : ""))}</strong></span>
+            <span style="font-size:10.5px;color:#93c5fd;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;">${escapeHtml(`${targetTxt} · ${dk.name}`)}</span>
+          </button>`;
+        }).join("");
 
-      const isStateSel = _active3dSlot === "state";
-      const stateBtnHtml = `<button type="button" data-pick-3d-slot="state" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;cursor:pointer;border:${isStateSel ? "1.5px solid #38bdf8" : "1px solid rgba(148,163,184,0.28)"};background:${isStateSel ? "rgba(14,165,233,0.22)" : (isAlarm ? "rgba(239,68,68,0.2)" : (isRun ? "rgba(16,185,129,0.18)" : "rgba(100,116,139,0.22)"))};color:${isAlarm ? "#fca5a5" : (isRun ? "#6ee7b7" : "#cbd5e1")};font-size:12px;font-weight:700;">
-        <span style="width:8px;height:8px;border-radius:50%;background:${dotColor};box-shadow:0 0 8px ${dotColor};"></span>
-        ${stateWord} · 点此配状态
-      </button>`;
-
-      stage.innerHTML = `
-        <div style="padding:12px 14px;border-radius:10px;background:linear-gradient(180deg,rgba(15,27,46,0.96),rgba(9,17,30,0.96));border:1.5px solid ${isAlarm ? "#ef4444" : hex};${pulseStyle}">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-            <strong style="font-size:15px;color:#ffffff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(label)}</strong>
-            ${stateBtnHtml}
+        stage.innerHTML = `
+          <div style="padding:12px 14px;border-radius:10px;background:linear-gradient(180deg,rgba(15,27,46,0.96),rgba(9,17,30,0.96));border:1.5px solid #38bdf8;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+              <strong style="font-size:14.5px;color:#ffffff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(label)}</strong>
+              <button type="button" id="btnResetAllWidgetSlots" style="height:26px;padding:0 9px;border-radius:6px;border:1px solid rgba(56,189,248,0.45);background:rgba(14,165,233,0.14);color:#bae6fd;font-size:11.5px;font-weight:600;cursor:pointer;">恢复默认槽位</button>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:stretch;">
+              ${wSlotsHtml}
+            </div>
           </div>
-          ${tagMode === "hidden"
-            ? `<div style="font-size:12.5px;color:#64748b;">已隐藏标牌</div>`
-            : `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;">
-                ${slotsHtml}
-                <button type="button" id="btnPreviewAdd3dSlot" style="min-height:46px;padding:0 12px;border-radius:9px;border:1px dashed rgba(56,189,248,0.5);background:rgba(14,165,233,0.1);color:#bae6fd;font-size:13px;font-weight:600;cursor:pointer;">+ 加数据</button>
-              </div>`
-          }
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#9fb5d1;">
-          <span>点选数据块切换绑定</span>
-          <span style="flex-shrink:0;color:#7dd3fc;">单击：${escapeHtml(actLabels[actVal] || "打开控台")}</span>
-        </div>
-      `;
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:#9fb5d1;">
+            <span>点选上方任意槽位，即可改绑资产/设备测点</span>
+            <span style="flex-shrink:0;color:#67e8f9;">共 ${_draft3dDataKeys.length} 个槽位</span>
+          </div>
+        `;
+        stage.querySelector("#btnResetAllWidgetSlots")?.addEventListener("click", () => {
+          const schema = SURROUNDING_WIDGET_SLOT_SCHEMAS[editingWidget.type];
+          if (!schema) return;
+          _draft3dDataKeys = schema.slots.map((s) => ({ ...s }));
+          _active3dSlot = 0;
+          const lblInp = document.getElementById("objBindLabel");
+          if (lblInp) lblInp.value = schema.defaultTitle;
+          _3dTargetPickMode = "alias";
+          void renderSingle3dSlotEditor();
+          applyLive3dDraftPreviewToScene();
+          showToast(`已恢复「${schema.defaultTitle}」全部默认 $stateEntity 槽位`);
+        });
+      } else {
+        const slotsHtml = _draft3dDataKeys.map((dk, idx) => {
+          const slotEnt = resolve3dSlotEntity(dk);
+          const liveVal = slotEnt?.id ? (state.telemetry?.[slotEnt.id]?.[dk.name]?.value ?? state.telemetry?.[slotEnt.id]?.[dk.name]) : undefined;
+          const hit = QUICK_3D_CAPABILITY_METRICS.find((m) => m.key === dk.name);
+          const baseNum = (liveVal !== undefined && Number.isFinite(Number(liveVal)))
+            ? Number(liveVal)
+            : (isAlarm ? (hit?.sampleAlarm ?? 15.6) : (isRun ? (hit?.sampleRun ?? 7.24) : (hit?.sampleStop ?? 0)));
+          const dec = Number(dk.decimals ?? 1);
+          const formatted = Number.isFinite(baseNum) ? baseNum.toFixed(dec) : String(liveVal ?? "--");
+          const u = dk.units ? ` ${dk.units}` : "";
+          const isSel = _active3dSlot === idx;
+          const aliasTxt = slotEnt?.aliasName || "点击绑定别名";
+          return `<button type="button" data-pick-3d-slot="${idx}" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 11px;border-radius:9px;cursor:pointer;background:${isSel ? "rgba(14,165,233,0.22)" : "rgba(12,24,43,0.95)"};border:${isSel ? "1.5px solid #38bdf8" : "1px solid #284163"};box-shadow:${isSel ? "0 0 0 2px rgba(56,189,248,0.25)" : "none"};text-align:left;transition:all .14s;">
+            <span style="font-size:13.5px;color:#f1f7fe;">${escapeHtml(dk.label || `槽位${idx + 1}`)} <strong style="font-family:monospace;font-size:15px;color:${isAlarm ? "#fca5a5" : "#7dd3fc"};">${escapeHtml(formatted + u)}</strong></span>
+            <span style="font-size:11px;color:${slotEnt ? "#67e8f9" : "#fcd34d"};">${escapeHtml(slotEnt ? `已绑：${aliasTxt}` : aliasTxt)}</span>
+          </button>`;
+        }).join("");
+
+        const isStateSel = _active3dSlot === "state";
+        const stateBtnHtml = `<button type="button" data-pick-3d-slot="state" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;cursor:pointer;border:${isStateSel ? "1.5px solid #38bdf8" : "1px solid rgba(148,163,184,0.28)"};background:${isStateSel ? "rgba(14,165,233,0.22)" : (isAlarm ? "rgba(239,68,68,0.2)" : (isRun ? "rgba(16,185,129,0.18)" : "rgba(100,116,139,0.22)"))};color:${isAlarm ? "#fca5a5" : (isRun ? "#6ee7b7" : "#cbd5e1")};font-size:12px;font-weight:700;">
+          <span style="width:8px;height:8px;border-radius:50%;background:${dotColor};box-shadow:0 0 8px ${dotColor};"></span>
+          ${stateWord} · 点此配状态
+        </button>`;
+
+        stage.innerHTML = `
+          <div style="padding:12px 14px;border-radius:10px;background:linear-gradient(180deg,rgba(15,27,46,0.96),rgba(9,17,30,0.96));border:1.5px solid ${isAlarm ? "#ef4444" : hex};${pulseStyle}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+              <strong style="font-size:15px;color:#ffffff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(label)}</strong>
+              ${stateBtnHtml}
+            </div>
+            ${tagMode === "hidden"
+              ? `<div style="font-size:12.5px;color:#64748b;">已隐藏标牌</div>`
+              : `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;">
+                  ${slotsHtml}
+                  <button type="button" id="btnPreviewAdd3dSlot" style="min-height:46px;padding:0 12px;border-radius:9px;border:1px dashed rgba(56,189,248,0.5);background:rgba(14,165,233,0.1);color:#bae6fd;font-size:13px;font-weight:600;cursor:pointer;">+ 加数据</button>
+                </div>`
+            }
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#9fb5d1;">
+            <span>点选数据块切换绑定</span>
+            <span style="flex-shrink:0;color:#7dd3fc;">单击：${escapeHtml(actLabels[actVal] || "打开控台")}</span>
+          </div>
+        `;
+      }
 
       stage.querySelectorAll("[data-pick-3d-slot]").forEach((btn) => {
         btn.onclick = () => {
@@ -32099,6 +32593,23 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
 
     function applyLive3dDraftPreviewToScene() {
+      const editingWidget = getEditingSurroundingWidget();
+      if (editingWidget) {
+        const lbl = (document.getElementById("objBindLabel")?.value || "").trim();
+        if (lbl) editingWidget.title = lbl;
+        editingWidget.dataKeys = _draft3dDataKeys.map((dk) => ({
+          slotKey: dk.slotKey,
+          name: dk.name,
+          type: dk.type || "timeseries",
+          label: dk.label,
+          units: formatHudUnitSymbol(dk.units || ""),
+          decimals: Number(dk.decimals ?? 1),
+          entityAliasId: dk.entityAliasId || "$stateEntity",
+        }));
+        renderObjBindWysiwygPreview();
+        renderGlassColumns();
+        return;
+      }
       renderObjBindWysiwygPreview();
       try {
         const nodeName = document.getElementById("objBindNodeSelect")?.value;
@@ -32277,7 +32788,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
 
     async function hydrate3dTopHeaderAliasesQuietly() {
-      if (!state.dashboardId || state.role !== "TENANT_ADMIN" || isReadonlyLeaderView()) {
+      const isStudioEditing = Boolean(window.__NGX_WANT_STUDIO_OPEN || document.getElementById("studioRightCol")?.classList.contains("open"));
+      if (!state.dashboardId || state.role !== "TENANT_ADMIN" || (isReadonlyLeaderView() && !isStudioEditing)) {
         refresh3dAliasSelectUi();
         return;
       }
@@ -32285,8 +32797,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const remote = await api(`/api/energy/topologies/${encodeURIComponent(state.dashboardId)}/object-bindings`);
         if (state.config) {
           if (Array.isArray(remote.bindings)) state.config.objectBindings = remote.bindings;
+          if (Array.isArray(remote.widgets) && remote.widgets.length > 0) {
+            state.config.widgets = remote.widgets;
+          }
           if (remote.entityAliases && typeof remote.entityAliases === "object") {
-            state.config.entityAliases = remote.entityAliases;
+            state.config.entityAliases = { ...(state.config.entityAliases || {}), ...remote.entityAliases };
           }
         }
         if (Array.isArray(remote.availableDevices) && remote.availableDevices.length && state.runtimeCtx) {
@@ -32708,6 +33223,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
     function syncBinderFormFromBuilding(bldg) {
       if (!bldg) return;
+      const wasWidget = String(state._selectedNodeKey || "").startsWith("widget:");
+      state._selectedNodeKey = bldg.nodeName;
+      syncInspectorChromeForTarget(false);
+      if (wasWidget) renderGlassColumns();
       const nodeSel = document.getElementById("objBindNodeSelect");
       if (nodeSel) {
         if (!Array.from(nodeSel.options).some((o) => o.value === bldg.nodeName)) {
@@ -32851,23 +33370,63 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       });
     }
 
-    async function persistObjectBindings(nextBindings, toastMsg) {
+    function syncInspectorChromeForTarget(isWidgetMode) {
+      const headTitle = document.querySelector("#studioRightCol .ngx-3d-insp-title");
+      const headBadge = document.querySelector("#studioRightCol .ngx-3d-insp-badge");
+      const simBar = document.getElementById("objBindSimSwitchBar");
+      const actTabBtn = document.querySelector('#studioRightCol .obj-bind-tab-btn[data-obtab="action"]');
+      if (headTitle) headTitle.textContent = isWidgetMode ? "统计部件配置" : "构件配置";
+      if (headBadge) headBadge.textContent = isWidgetMode ? "环绕部件" : "构件";
+      if (simBar) simBar.style.display = isWidgetMode ? "none" : "inline-flex";
+      if (actTabBtn) actTabBtn.style.opacity = isWidgetMode ? "0.45" : "1";
+    }
+
+    function syncBinderFormFromWidget(w) {
+      if (!w) return;
+      ensureDefaultStateEntityAlias();
+      state._selectedNodeKey = `widget:${w.id}`;
+      syncInspectorChromeForTarget(true);
+      const nodeSel = document.getElementById("objBindNodeSelect");
+      if (nodeSel && Array.from(nodeSel.options).some((o) => o.value === `widget:${w.id}`)) {
+        nodeSel.value = `widget:${w.id}`;
+      }
+      const lblInp = document.getElementById("objBindLabel");
+      if (lblInp) lblInp.value = w.title || SURROUNDING_WIDGET_SLOT_SCHEMAS[w.type]?.defaultTitle || w.id;
+      _draft3dDataKeys = normalizeSurroundingWidgetSlots(w).map((dk) => ({ ...dk }));
+      _active3dSlot = 0;
+      const firstAid = _draft3dDataKeys[0]?.entityAliasId || "$stateEntity";
+      _3dTargetPickMode = infer3dTargetPickModeFromRaw(`alias:${firstAid}`);
+      setObjBindActiveTab("data");
+      refreshUnified3dTargetSelect();
+      void renderSingle3dSlotEditor();
+      renderObjBindWysiwygPreview();
+      renderGlassColumns();
+    }
+
+    async function persistObjectBindings(nextBindings, toastMsg, nextWidgets = undefined) {
       if (!state.dashboardId) return;
       try {
+        ensureDefaultStateEntityAlias();
+        const payload = {
+          entityAliases: getActiveConfig()?.entityAliases || {},
+          bindings: nextBindings,
+        };
+        if (Array.isArray(nextWidgets)) {
+          payload.widgets = nextWidgets;
+        }
         const res = await api(`/api/energy/topologies/${encodeURIComponent(state.dashboardId)}/object-bindings`, {
           method: "PUT",
-          body: JSON.stringify({
-            entityAliases: getActiveConfig()?.entityAliases || {},
-            bindings: nextBindings,
-          }),
+          body: JSON.stringify(payload),
         });
         if (state.config) {
-          state.config.objectBindings = res.bindings || [];
-          if (res.entityAliases) state.config.entityAliases = res.entityAliases;
+          state.config.objectBindings = res.bindings || nextBindings || [];
+          if (res.entityAliases) state.config.entityAliases = { ...(state.config.entityAliases || {}), ...res.entityAliases };
+          if (Array.isArray(nextWidgets)) state.config.widgets = nextWidgets;
         }
         renderSavedObjBindingsList();
         refresh3dAliasSelectUi();
         void connectDataBus();
+        renderGlassColumns();
         onTelemetryTick();
         showToast(toastMsg || "3D 元素绑定已保存并实时生效");
       } catch (err) {
@@ -32881,15 +33440,20 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const devSel = document.getElementById("objBindDeviceSelect");
       const assetSel = document.getElementById("objBindAssetSelect");
       if (!nodeSel || !state.dashboardId) return;
+      ensureDefaultStateEntityAlias();
+      void ensureContainsChildBuildingsLoaded(false);
       const liveBldgs = glbRenderer.getActiveBuildings() || [];
-      let nodeItems = liveBldgs.map((b) => ({ nodeName: b.nodeName, label: b.name || b.nodeName }));
+      let nodeItems = liveBldgs.map((b) => ({ nodeName: b.nodeName, label: b.name || b.nodeName, badge: "构件" }));
       let peerTargets = (state.dashboards || []).filter((d) => d.kind === "instance" && d.id !== state.dashboardId).map((d) => ({ id: d.id, title: d.title, screenKind: d.screenKind || "3d" }));
       try {
         const remote = await api(`/api/energy/topologies/${encodeURIComponent(state.dashboardId)}/object-bindings`);
         if (state.config) {
           if (Array.isArray(remote.bindings)) state.config.objectBindings = remote.bindings;
+          if (Array.isArray(remote.widgets) && remote.widgets.length > 0) {
+            state.config.widgets = remote.widgets;
+          }
           if (remote.entityAliases && typeof remote.entityAliases === "object") {
-            state.config.entityAliases = remote.entityAliases;
+            state.config.entityAliases = { ...(state.config.entityAliases || {}), ...remote.entityAliases };
           }
         }
         if (Array.isArray(remote.availableDevices) && remote.availableDevices.length && state.runtimeCtx) {
@@ -32952,17 +33516,34 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           }
         }
       } catch {}
+      const surroundingWidgets = (getActiveConfig()?.widgets || []).filter(
+        (w) => w && w.id && SURROUNDING_WIDGET_SLOT_SCHEMAS[w.type]
+      );
+      const widgetOptionItems = surroundingWidgets.map((w) => ({
+        nodeName: `widget:${w.id}`,
+        label: `【环绕统计】${w.title || SURROUNDING_WIDGET_SLOT_SCHEMAS[w.type]?.defaultTitle || w.id}`,
+        badge: w.slot === "right" ? "右栏部件" : "左栏部件",
+      }));
+      const combinedTargetItems = [...widgetOptionItems, ...nodeItems];
       refresh3dAliasSelectUi();
-      nodeSel.innerHTML = nodeItems.map((n) => `<option value="${escapeHtml(n.nodeName)}" data-badge="构件">${escapeHtml(n.label || n.nodeName)}</option>`).join("");
+      nodeSel.innerHTML = combinedTargetItems.map((n) => `<option value="${escapeHtml(n.nodeName)}" data-badge="${escapeHtml(n.badge || "构件")}">${escapeHtml(n.label || n.nodeName)}</option>`).join("");
       if (tgtSel) {
         tgtSel.innerHTML = peerTargets.length
           ? peerTargets.map((t) => `<option value="${escapeHtml(t.id)}" data-skind="${escapeHtml(t.screenKind || "3d")}">${escapeHtml(t.title)}</option>`).join("")
           : `<option value="">-- 暂无可跳转同客户大屏 --</option>`;
       }
-      if (nodeItems.length) {
-        const curKey = state._selectedNodeKey && nodeItems.some((n) => n.nodeName === state._selectedNodeKey) ? state._selectedNodeKey : nodeItems[0].nodeName;
-        const found = liveBldgs.find((b) => b.nodeName === curKey);
-        if (found) syncBinderFormFromBuilding(resolveEffectiveBuildingMeta(found));
+      if (combinedTargetItems.length) {
+        const curKey = state._selectedNodeKey && combinedTargetItems.some((n) => n.nodeName === state._selectedNodeKey)
+          ? state._selectedNodeKey
+          : combinedTargetItems[0].nodeName;
+        if (curKey.startsWith("widget:")) {
+          const hitW = surroundingWidgets.find((w) => `widget:${w.id}` === curKey);
+          if (hitW) syncBinderFormFromWidget(hitW);
+        } else {
+          syncInspectorChromeForTarget(false);
+          const found = liveBldgs.find((b) => b.nodeName === curKey);
+          if (found) syncBinderFormFromBuilding(resolveEffectiveBuildingMeta(found));
+        }
       } else {
         renderDraft3dDataKeys();
       }
@@ -33129,15 +33710,77 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     document.getElementById("objBindSourceMode")?.addEventListener("change", syncObjBindSourceUi);
     document.getElementById("objBindAction")?.addEventListener("change", syncObjBindActionUi);
     document.getElementById("objBindNodeSelect")?.addEventListener("change", (ev) => {
-      const live = (glbRenderer.getActiveBuildings() || []).find((b) => b.nodeName === ev.target.value);
+      const val = String(ev.target.value || "");
+      if (val.startsWith("widget:")) {
+        const hitW = (getActiveConfig()?.widgets || []).find((w) => w && `widget:${w.id}` === val);
+        if (hitW) syncBinderFormFromWidget(hitW);
+        return;
+      }
+      syncInspectorChromeForTarget(false);
+      state._selectedNodeKey = val;
+      renderGlassColumns();
+      const live = (glbRenderer.getActiveBuildings() || []).find((b) => b.nodeName === val);
       if (live) {
         try { focus3dBuildingNode(live, 2.5); } catch {}
         syncBinderFormFromBuilding(resolveEffectiveBuildingMeta(live));
       }
     });
+
+    // 编辑态下点击左/右玻璃栏任意环绕统计卡片（或其「配槽位」按钮），立即在右侧检查器定位并展开其槽位改绑表单
+    ["leftGlassCol", "rightGlassCol"].forEach((colId) => {
+      document.getElementById(colId)?.addEventListener("click", (ev) => {
+        if (state.role !== "TENANT_ADMIN") return;
+        const studioCol = document.getElementById("studioRightCol");
+        const bindBtn = ev.target.closest("[data-edit-3d-widget]");
+        if (bindBtn) {
+          ev.stopPropagation();
+          const wid = bindBtn.getAttribute("data-edit-3d-widget");
+          if (studioCol && !studioCol.classList.contains("open")) studioCol.classList.add("open");
+          const hitW = (getActiveConfig()?.widgets || []).find((w) => w && w.id === wid);
+          if (hitW) syncBinderFormFromWidget(hitW);
+          return;
+        }
+        if (!studioCol || !studioCol.classList.contains("open")) return;
+        if (ev.target.closest("[data-caliber-tip]")) return;
+        const hudCard = ev.target.closest(".sx5h-hud-card[data-widget-id]");
+        if (hudCard) {
+          const wid = hudCard.getAttribute("data-widget-id");
+          const hitW = (getActiveConfig()?.widgets || []).find((w) => w && w.id === wid);
+          if (hitW) syncBinderFormFromWidget(hitW);
+        }
+      });
+    });
+
     document.getElementById("btnSaveObjBinding")?.addEventListener("click", async () => {
       const nodeName = document.getElementById("objBindNodeSelect")?.value;
-      if (!nodeName) { showToast("请先选择三维构件节点", true); return; }
+      if (!nodeName) { showToast("请先选择统计部件或三维构件节点", true); return; }
+      if (String(nodeName).startsWith("widget:")) {
+        const editingWidget = getEditingSurroundingWidget();
+        if (!editingWidget) { showToast("未找到选中的环绕统计部件", true); return; }
+        const nextTitle = (document.getElementById("objBindLabel")?.value || "").trim()
+          || editingWidget.title
+          || SURROUNDING_WIDGET_SLOT_SCHEMAS[editingWidget.type]?.defaultTitle
+          || "统计部件";
+        editingWidget.title = nextTitle;
+        editingWidget.dataKeys = _draft3dDataKeys.map((dk) => ({
+          slotKey: dk.slotKey,
+          name: dk.name,
+          type: dk.type || "timeseries",
+          label: dk.label,
+          units: formatHudUnitSymbol(dk.units || ""),
+          decimals: Number(dk.decimals ?? 1),
+          entityAliasId: dk.entityAliasId || "$stateEntity",
+        }));
+        const nodeSel = document.getElementById("objBindNodeSelect");
+        const opt = nodeSel && Array.from(nodeSel.options).find((o) => o.value === nodeName);
+        if (opt) opt.textContent = `【环绕统计】${nextTitle}`;
+        await persistObjectBindings(
+          getActiveConfig()?.objectBindings || [],
+          `✓ 已保存环绕统计部件「${nextTitle}」的 ${editingWidget.dataKeys.length} 个数据槽位绑定`,
+          getActiveConfig()?.widgets || [],
+        );
+        return;
+      }
       const label = (document.getElementById("objBindLabel")?.value || "").trim() || nodeName;
       const hex = document.getElementById("objBindHex")?.value || "#38bdf8";
       const tagMode = document.getElementById("objBindTagMode")?.value || "auto";
