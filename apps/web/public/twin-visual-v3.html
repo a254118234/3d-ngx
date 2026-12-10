@@ -13254,7 +13254,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261210v43"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261210v44"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -28992,7 +28992,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
       const qwHostEl = document.getElementById("setQwBaseUrl");
       if (qwHostEl) {
-        qwHostEl.value = kv.qweather_api_host || kv.qweather_base_url || "https://devapi.qweather.com";
+        qwHostEl.value = kv.qweather_api_host || kv.qweather_base_url || "https://nk4nmwmf8g.yun.qweatherapi.com";
       }
       const qwKeyEl = document.getElementById("setQwApiKey");
       if (qwKeyEl) {
@@ -32777,7 +32777,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       try {
         const tid = state.tenantId || "tenant-001";
         const wxProv = (document.getElementById("setWeatherProvider")?.value || "qweather").trim();
-        const qwHost = (document.getElementById("setQwBaseUrl")?.value || "https://devapi.qweather.com").trim();
+        const qwHost = (document.getElementById("setQwBaseUrl")?.value || "https://nk4nmwmf8g.yun.qweatherapi.com").trim();
         const qwKey = (document.getElementById("setQwApiKey")?.value || "").trim();
         const qwEnabled = Boolean(document.getElementById("setQwEnabledChk")?.checked);
         await api(`/api/plugins/telemetry/TENANT/${encodeURIComponent(tid)}/attributes/SERVER_SCOPE`, {
@@ -32844,7 +32844,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const btn = document.getElementById("btnTestWeatherConn");
       const box = document.getElementById("weatherConnTestResult");
       const wxProv = (document.getElementById("setWeatherProvider")?.value || "qweather").trim();
-      const qwHost = (document.getElementById("setQwBaseUrl")?.value || "https://devapi.qweather.com").trim();
+      const qwHost = (document.getElementById("setQwBaseUrl")?.value || "https://nk4nmwmf8g.yun.qweatherapi.com").trim();
       const qwKey = (document.getElementById("setQwApiKey")?.value || "").trim();
       if (btn) { btn.disabled = true; btn.textContent = "测试中..."; }
       if (box) {
