@@ -1,0 +1,2794 @@
+{
+  "app": "industrial-config-editor",
+  "version": 1,
+  "savedAt": "2026-12-09T10:29:45.284Z",
+  "uiState": {
+    "leftTab": "pipe",
+    "activeRailTool": "pipe",
+    "libraryCollapsed": false
+  },
+  "devices": [
+    {
+      "id": "canvas-background",
+      "name": "底层画布",
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "rotation": 0,
+      "locked": true,
+      "ui": {
+        "kind": "background",
+        "src": "/sites/ui-assets/backgrounds/cooling-water-workshop-bg.png",
+        "fill": "#081225",
+        "strokeWidth": 0,
+        "radius": 0,
+        "opacity": 1
+      },
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221920%22%20height%3D%221080%22%20viewBox%3D%220%200%201920%201080%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Cimage%20href%3D%22%2Fsites%2Fui-assets%2Fbackgrounds%2Fcooling-water-workshop-bg.png%22%20width%3D%221920%22%20height%3D%221080%22%20preserveAspectRatio%3D%22none%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"
+    },
+    {
+      "id": "device-1796811243260-1-0",
+      "name": "1# 五联风机横流冷却塔",
+      "src": "/sites/equipment/five-fan-cooling-tower.png",
+      "x": 118.01762953497735,
+      "y": 201.21056048863724,
+      "w": 347.9137460569985,
+      "h": 228.15206017506927,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1796811252238-2-0",
+      "name": "单罐蓝色砂滤循环泵组",
+      "src": "/sites/equipment/blue-sand-filter-pump-skid.png",
+      "x": 146.79552404960378,
+      "y": 527.1178588867188,
+      "w": 102.33253588516746,
+      "h": 145,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1796811309705-3-0",
+      "name": "1# 智能PLC加药计量装置",
+      "src": "/sites/equipment/plc-chemical-dosing-skid.png",
+      "x": 130.30382686972774,
+      "y": 714.5084601765702,
+      "w": 144.4878967976539,
+      "h": 184.4863755452971,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1796811365536-4-0",
+      "name": "1# 立式红电机管道离心泵",
+      "src": "/sites/equipment/red-vertical-inline-pump.png",
+      "x": 396.8178305221959,
+      "y": 479.80158134563806,
+      "w": 134.26253231498316,
+      "h": 114.2823353555989,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-copy-1796811376336-02jdv",
+      "name": "2# 立式红电机管道离心泵",
+      "src": "/sites/equipment/red-vertical-inline-pump.png",
+      "x": 400.9451803757115,
+      "y": 600.8715886698568,
+      "w": 134.26253231498316,
+      "h": 114.2823353555989,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-copy-1796811379585-loqlr",
+      "name": "3# 立式红电机管道离心泵",
+      "src": "/sites/equipment/red-vertical-inline-pump.png",
+      "x": 398.193593461649,
+      "y": 724.9989690409506,
+      "w": 134.26253231498316,
+      "h": 114.2823353555989,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-copy-1796811382536-u396p",
+      "name": "4# 立式红电机管道离心泵",
+      "src": "/sites/equipment/red-vertical-inline-pump.png",
+      "x": 393.1490072800084,
+      "y": 862.119940720638,
+      "w": 134.26253231498316,
+      "h": 114.2823353555989,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1796811501117-8-0",
+      "name": "1# 工业壳管式冷水机组",
+      "src": "/sites/equipment/shell-tube-chiller-unit.png",
+      "x": 691.1007212758196,
+      "y": 437.1688723708826,
+      "w": 253.46738069054814,
+      "h": 129.2291497894848,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-copy-1796811535844-bfhyp",
+      "name": "2# 工业壳管式冷水机组",
+      "src": "/sites/equipment/shell-tube-chiller-unit.png",
+      "x": 693.6994761586321,
+      "y": 589.5765261794763,
+      "w": 253.46738069054814,
+      "h": 129.2291497894848,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-copy-1796811538875-0b76a",
+      "name": "3# 工业壳管式冷水机组",
+      "src": "/sites/equipment/shell-tube-chiller-unit.png",
+      "x": 696.2982310414446,
+      "y": 732.8121829177576,
+      "w": 253.46738069054814,
+      "h": 129.2291497894848,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-copy-1796811541611-pbu2f",
+      "name": "4# 工业壳管式冷水机组",
+      "src": "/sites/equipment/shell-tube-chiller-unit.png",
+      "x": 701.1899546742571,
+      "y": 863.8185305740076,
+      "w": 253.46738069054814,
+      "h": 129.2291497894848,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1796811550745-12-0",
+      "name": "1# 卧式不锈钢三通分集水器",
+      "src": "/sites/equipment/stainless-manifold-header.png",
+      "x": 535.2523839709232,
+      "y": 290.85025822375667,
+      "w": 187.58446545659098,
+      "h": 108.4905235915491,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1796811559465-13-0",
+      "name": "1# 立式不锈钢护栏缓冲水罐",
+      "src": "/sites/equipment/stainless-vertical-buffer-tank.png",
+      "x": 844.1588923323941,
+      "y": 172.83906434043516,
+      "w": 123.14718115552438,
+      "h": 187.06070188553593,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-copy-1796811579290-to720",
+      "name": "2# 立式不锈钢护栏缓冲水罐",
+      "src": "/sites/equipment/stainless-vertical-buffer-tank.png",
+      "x": 1006.5028254378628,
+      "y": 170.8518206880914,
+      "w": 123.14718115552438,
+      "h": 187.06070188553593,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-copy-1796811592306-wovs1",
+      "name": "2# 卧式不锈钢三通分集水器",
+      "src": "/sites/equipment/stainless-manifold-header.png",
+      "x": 1250.9723546740483,
+      "y": 269.75476872180354,
+      "w": 187.58446545659098,
+      "h": 108.4905235915491,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "feee2e65-336e-4aa9-b77f-eb665d2e7819",
+      "name": "5# 立式红电机管道离心泵",
+      "src": "/sites/equipment/red-vertical-inline-pump.png",
+      "x": 1051.543935258524,
+      "y": 453.3557195292318,
+      "w": 134.26253231498316,
+      "h": 114.2823353555989,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      "locked": false
+    },
+    {
+      "id": "44dcecc0-a887-44b6-b248-7467930fb94f",
+      "name": "6# 立式红电机管道离心泵",
+      "src": "/sites/equipment/red-vertical-inline-pump.png",
+      "x": 1051.543935258524,
+      "y": 574.4257268534506,
+      "w": 134.26253231498316,
+      "h": 114.2823353555989,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      "locked": false
+    },
+    {
+      "id": "63bcb951-38ae-4774-8c08-16d25ff0f721",
+      "name": "7# 立式红电机管道离心泵",
+      "src": "/sites/equipment/red-vertical-inline-pump.png",
+      "x": 1051.543935258524,
+      "y": 698.5531072245443,
+      "w": 134.26253231498316,
+      "h": 114.2823353555989,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      "locked": false
+    },
+    {
+      "id": "0a6e1133-55a6-4d7a-94d0-ac2aafbafe92",
+      "name": "8# 立式红电机管道离心泵",
+      "src": "/sites/equipment/red-vertical-inline-pump.png",
+      "x": 1051.543935258524,
+      "y": 835.6740789042318,
+      "w": 134.26253231498316,
+      "h": 114.2823353555989,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      "locked": false
+    },
+    {
+      "id": "device-1796811608032-20-0",
+      "name": "1# 蓝色板式换热器",
+      "src": "/sites/equipment/blue-plate-heat-exchanger.png",
+      "x": 1320.092379476597,
+      "y": 698.8912304917499,
+      "w": 71.66216487493101,
+      "h": 104.12830561806281,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-copy-1796811612868-yj7z4",
+      "name": "2# 蓝色板式换热器",
+      "src": "/sites/equipment/blue-plate-heat-exchanger.png",
+      "x": 1321.926852132847,
+      "y": 827.6045483628436,
+      "w": 71.66216487493101,
+      "h": 104.12830561806281,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1796811631318-22-0",
+      "name": "立式银灰变频电控柜",
+      "src": "/sites/equipment/vertical-vfd-control-cabinet.png",
+      "x": 1161.8306178042762,
+      "y": 203.80572509765625,
+      "w": 61.05263157894736,
+      "h": 145,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-copy-1796811650923-ey5bi",
+      "name": "2# 五联风机横流冷却塔",
+      "src": "/sites/equipment/five-fan-cooling-tower.png",
+      "x": 1475.775594622868,
+      "y": 185.46532123082474,
+      "w": 347.9137460569985,
+      "h": 228.15206017506927,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1796811672667-24-0",
+      "name": "2# 智能PLC加药计量装置",
+      "src": "/sites/equipment/plc-chemical-dosing-skid.png",
+      "x": 1536.8493353871925,
+      "y": 430.0477294921875,
+      "w": 113.56255969436485,
+      "h": 145,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "8f52854c-fe2b-456a-b7dc-9dce5badf69b",
+      "name": "9# 立式红电机管道离心泵",
+      "src": "/sites/equipment/red-vertical-inline-pump.png",
+      "x": 1527.2176529427006,
+      "y": 609.5390807680959,
+      "w": 92.59574071321505,
+      "h": 78.81616196439646,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      "locked": false
+    },
+    {
+      "id": "9667fb6e-63c0-411e-a2f1-78074909434d",
+      "name": "10# 立式红电机管道离心泵",
+      "src": "/sites/equipment/red-vertical-inline-pump.png",
+      "x": 1527.2176529427006,
+      "y": 693.0364408509532,
+      "w": 92.59574071321505,
+      "h": 78.81616196439646,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      "locked": false
+    },
+    {
+      "id": "d2a3a12d-925f-4de9-a225-714870eb7b8f",
+      "name": "11# 立式红电机管道离心泵",
+      "src": "/sites/equipment/red-vertical-inline-pump.png",
+      "x": 1527.2176529427006,
+      "y": 778.6423543554594,
+      "w": 92.59574071321505,
+      "h": 78.81616196439646,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      "locked": false
+    },
+    {
+      "id": "0c250d98-6990-4def-9a9b-29e741d29a03",
+      "name": "12# 立式红电机管道离心泵",
+      "src": "/sites/equipment/red-vertical-inline-pump.png",
+      "x": 1527.2176529427006,
+      "y": 873.2094515275089,
+      "w": 92.59574071321505,
+      "h": 78.81616196439646,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      "locked": false
+    },
+    {
+      "id": "device-1796811701354-29-0",
+      "name": "蓝色双罐并联砂滤泵组",
+      "src": "/sites/equipment/dual-tank-sand-filter-skid.png",
+      "x": 1672.6876169016145,
+      "y": 438.8194138719097,
+      "w": 211.82203182177082,
+      "h": 141.21468788118054,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1796812062296-30-0",
+      "name": "1# 红手轮法兰截止阀",
+      "src": "/sites/equipment/red-handwheel-globe-valve.png",
+      "x": 989.2479856113632,
+      "y": 513.2982721415262,
+      "w": 37.80981491008614,
+      "h": 41.17408559976013,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-copy-1796812070278-rez4r",
+      "name": "2# 红手轮法兰截止阀",
+      "src": "/sites/equipment/red-handwheel-globe-valve.png",
+      "x": 991.8467404941757,
+      "y": 632.0753717509012,
+      "w": 37.80981491008614,
+      "h": 41.17408559976013,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      "status": "green"
+    },
+    {
+      "id": "device-copy-1796812073767-2v0x9",
+      "name": "3# 红手轮法兰截止阀",
+      "src": "/sites/equipment/red-handwheel-globe-valve.png",
+      "x": 989.0951535801132,
+      "y": 755.4384698954325,
+      "w": 37.80981491008614,
+      "h": 41.17408559976013,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      "status": "yellow"
+    },
+    {
+      "id": "device-copy-1796812078174-yp9mz",
+      "name": "4# 红手轮法兰截止阀",
+      "src": "/sites/equipment/red-handwheel-globe-valve.png",
+      "x": 992.458129654332,
+      "y": 894.8524713602762,
+      "w": 37.80981491008614,
+      "h": 41.17408559976013,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1796812120113-34-0",
+      "name": "1# 投入式液位温度传感器",
+      "src": "/sites/equipment/immersion-temp-level-sensor.png",
+      "x": 1408.9490203857422,
+      "y": 486.2740346463236,
+      "w": 30,
+      "h": 44.77682084407151,
+      "rotation": -90,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1796812145823-35-0",
+      "name": "2# 投入式液位温度传感器",
+      "src": "/sites/equipment/immersion-temp-level-sensor.png",
+      "x": 1506.0191192626953,
+      "y": 455.73213826494305,
+      "w": 30,
+      "h": 58.47206380214521,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1796812155339-36-0",
+      "name": "法兰管道电磁流量计",
+      "src": "/sites/equipment/flanged-flow-transmitter.png",
+      "x": 1401.3057861328125,
+      "y": 822.3248291015625,
+      "w": 30,
+      "h": 30,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    }
+  ],
+  "pipes": [
+    {
+      "id": "pipe-1796811274768",
+      "points": [
+        {
+          "x": 176,
+          "y": 404
+        },
+        {
+          "x": 176,
+          "y": 542
+        }
+      ],
+      "kind": "liquid",
+      "style": "fresnelArrow",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": true,
+      "startAnchor": {
+        "deviceId": "device-1796811243260-1-0",
+        "u": 0.1666573141249884,
+        "v": 0.888834575308043
+      },
+      "endAnchor": {
+        "deviceId": "device-1796811252238-2-0",
+        "u": 0.28538798240246915,
+        "v": 0.1026354559536638
+      }
+    },
+    {
+      "id": "pipe-1796811351041",
+      "points": [
+        {
+          "x": 127,
+          "y": 324
+        },
+        {
+          "x": 79,
+          "y": 324
+        },
+        {
+          "x": 79,
+          "y": 824
+        },
+        {
+          "x": 148.7643280029297,
+          "y": 820.1783447265625
+        }
+      ],
+      "kind": "liquid",
+      "style": "frostedArrow",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811422072",
+      "points": [
+        {
+          "x": 314,
+          "y": 403
+        },
+        {
+          "x": 314,
+          "y": 952
+        },
+        {
+          "x": 398,
+          "y": 952
+        }
+      ],
+      "kind": "chemical",
+      "style": "frostedArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811467355",
+      "points": [
+        {
+          "x": 316,
+          "y": 566
+        },
+        {
+          "x": 407,
+          "y": 566
+        }
+      ],
+      "kind": "chemical",
+      "style": "frostedArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811471203",
+      "points": [
+        {
+          "x": 316,
+          "y": 688
+        },
+        {
+          "x": 406,
+          "y": 688
+        }
+      ],
+      "kind": "chemical",
+      "style": "frostedArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811474602",
+      "points": [
+        {
+          "x": 315,
+          "y": 814
+        },
+        {
+          "x": 407,
+          "y": 814
+        }
+      ],
+      "kind": "chemical",
+      "style": "frostedArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811730315",
+      "points": [
+        {
+          "x": 527,
+          "y": 951
+        },
+        {
+          "x": 587,
+          "y": 951
+        },
+        {
+          "x": 587,
+          "y": 458
+        },
+        {
+          "x": 505,
+          "y": 458
+        },
+        {
+          "x": 505,
+          "y": 243
+        },
+        {
+          "x": 579,
+          "y": 243
+        },
+        {
+          "x": 579,
+          "y": 297
+        }
+      ],
+      "kind": "chemical",
+      "style": "fresnelArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811737819",
+      "points": [
+        {
+          "x": 527,
+          "y": 566
+        },
+        {
+          "x": 587,
+          "y": 566
+        }
+      ],
+      "kind": "chemical",
+      "style": "fresnelArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811741628",
+      "points": [
+        {
+          "x": 530,
+          "y": 691
+        },
+        {
+          "x": 585,
+          "y": 691
+        }
+      ],
+      "kind": "chemical",
+      "style": "fresnelArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811745283",
+      "points": [
+        {
+          "x": 523,
+          "y": 814
+        },
+        {
+          "x": 584,
+          "y": 814
+        }
+      ],
+      "kind": "chemical",
+      "style": "fresnelArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811757219",
+      "points": [
+        {
+          "x": 584,
+          "y": 476
+        },
+        {
+          "x": 748,
+          "y": 476
+        },
+        {
+          "x": 748,
+          "y": 510
+        }
+      ],
+      "kind": "chemical",
+      "style": "fresnelArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811764062",
+      "points": [
+        {
+          "x": 590,
+          "y": 596
+        },
+        {
+          "x": 750,
+          "y": 596
+        },
+        {
+          "x": 750,
+          "y": 655
+        }
+      ],
+      "kind": "chemical",
+      "style": "fresnelArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811768699",
+      "points": [
+        {
+          "x": 592,
+          "y": 743
+        },
+        {
+          "x": 757,
+          "y": 743
+        },
+        {
+          "x": 757,
+          "y": 811
+        }
+      ],
+      "kind": "chemical",
+      "style": "fresnelArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811773014",
+      "points": [
+        {
+          "x": 594,
+          "y": 890
+        },
+        {
+          "x": 754,
+          "y": 890
+        },
+        {
+          "x": 754,
+          "y": 934
+        }
+      ],
+      "kind": "chemical",
+      "style": "fresnelArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811785707",
+      "points": [
+        {
+          "x": 946,
+          "y": 951
+        },
+        {
+          "x": 984,
+          "y": 951
+        },
+        {
+          "x": 984,
+          "y": 425
+        },
+        {
+          "x": 906,
+          "y": 425
+        },
+        {
+          "x": 906,
+          "y": 345
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811788851",
+      "points": [
+        {
+          "x": 934,
+          "y": 522
+        },
+        {
+          "x": 978,
+          "y": 522
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811791605",
+      "points": [
+        {
+          "x": 947,
+          "y": 669
+        },
+        {
+          "x": 981,
+          "y": 669
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811794878",
+      "points": [
+        {
+          "x": 949,
+          "y": 820
+        },
+        {
+          "x": 988,
+          "y": 820
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811798749",
+      "points": [
+        {
+          "x": 988,
+          "y": 542
+        },
+        {
+          "x": 1063,
+          "y": 542
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811802627",
+      "points": [
+        {
+          "x": 986,
+          "y": 660
+        },
+        {
+          "x": 1064,
+          "y": 660
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811810453",
+      "points": [
+        {
+          "x": 988,
+          "y": 787
+        },
+        {
+          "x": 1060,
+          "y": 787
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811814756",
+      "points": [
+        {
+          "x": 991,
+          "y": 925
+        },
+        {
+          "x": 1071,
+          "y": 925
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811825580",
+      "points": [
+        {
+          "x": 1181,
+          "y": 542
+        },
+        {
+          "x": 1251,
+          "y": 542
+        },
+        {
+          "x": 1251,
+          "y": 425
+        },
+        {
+          "x": 1082,
+          "y": 425
+        },
+        {
+          "x": 1082,
+          "y": 328
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811846889",
+      "points": [
+        {
+          "x": 1176,
+          "y": 928
+        },
+        {
+          "x": 1250,
+          "y": 928
+        },
+        {
+          "x": 1250,
+          "y": 529
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811851039",
+      "points": [
+        {
+          "x": 1180,
+          "y": 789
+        },
+        {
+          "x": 1246,
+          "y": 789
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811854412",
+      "points": [
+        {
+          "x": 1182,
+          "y": 663
+        },
+        {
+          "x": 1244,
+          "y": 663
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811873733",
+      "points": [
+        {
+          "x": 1254,
+          "y": 551
+        },
+        {
+          "x": 1292,
+          "y": 551
+        },
+        {
+          "x": 1292,
+          "y": 714
+        },
+        {
+          "x": 1322,
+          "y": 714
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811889885",
+      "points": [
+        {
+          "x": 1292,
+          "y": 697
+        },
+        {
+          "x": 1292,
+          "y": 850
+        },
+        {
+          "x": 1341,
+          "y": 850
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811920261",
+      "points": [
+        {
+          "x": 1030,
+          "y": 547
+        },
+        {
+          "x": 1030,
+          "y": 978
+        },
+        {
+          "x": 1902,
+          "y": 978
+        },
+        {
+          "x": 1902,
+          "y": 173
+        },
+        {
+          "x": 1446,
+          "y": 173
+        },
+        {
+          "x": 1446,
+          "y": 851
+        },
+        {
+          "x": 1392,
+          "y": 851
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811942672",
+      "points": [
+        {
+          "x": 1347,
+          "y": 273
+        },
+        {
+          "x": 1347,
+          "y": 215
+        },
+        {
+          "x": 1249,
+          "y": 215
+        },
+        {
+          "x": 1249,
+          "y": 376
+        },
+        {
+          "x": 781,
+          "y": 376
+        },
+        {
+          "x": 781,
+          "y": 269
+        },
+        {
+          "x": 673,
+          "y": 269
+        },
+        {
+          "x": 673,
+          "y": 300
+        }
+      ],
+      "kind": "liquid",
+      "style": "glassBlock",
+      "color": "#18c7e8",
+      "glow": "#64f0ff",
+      "innerColor": "#64f0ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 22,
+      "flowDensity": 24,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811961395",
+      "points": [
+        {
+          "x": 1497,
+          "y": 401
+        },
+        {
+          "x": 1497,
+          "y": 937
+        },
+        {
+          "x": 1529.28662109375,
+          "y": 937
+        }
+      ],
+      "kind": "chemical",
+      "style": "frostedArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811983813",
+      "points": [
+        {
+          "x": 1500,
+          "y": 839
+        },
+        {
+          "x": 1542,
+          "y": 839
+        }
+      ],
+      "kind": "chemical",
+      "style": "frostedArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811988301",
+      "points": [
+        {
+          "x": 1503,
+          "y": 756
+        },
+        {
+          "x": 1538,
+          "y": 756
+        }
+      ],
+      "kind": "chemical",
+      "style": "frostedArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811991406",
+      "points": [
+        {
+          "x": 1497,
+          "y": 672
+        },
+        {
+          "x": 1539,
+          "y": 672
+        }
+      ],
+      "kind": "chemical",
+      "style": "frostedArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796811995821",
+      "points": [
+        {
+          "x": 1499,
+          "y": 514
+        },
+        {
+          "x": 1559,
+          "y": 514
+        }
+      ],
+      "kind": "chemical",
+      "style": "frostedArrow",
+      "color": "#a86cff",
+      "glow": "#dbbcff",
+      "innerColor": "#dbbcff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.35,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.56,
+      "arrowSpacing": 32,
+      "flowLength": 10,
+      "flowDensity": 18,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796812009830",
+      "points": [
+        {
+          "x": 1756,
+          "y": 383
+        },
+        {
+          "x": 1756,
+          "y": 453
+        }
+      ],
+      "kind": "supply",
+      "style": "fresnelChevron",
+      "color": "#149cff",
+      "glow": "#80d9ff",
+      "innerColor": "#80d9ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.05,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 24,
+      "flowDensity": 22,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    },
+    {
+      "id": "pipe-1796812179894",
+      "points": [
+        {
+          "x": 1390,
+          "y": 714
+        },
+        {
+          "x": 1446,
+          "y": 714
+        }
+      ],
+      "kind": "supply",
+      "style": "fresnelChevron",
+      "color": "#149cff",
+      "glow": "#80d9ff",
+      "innerColor": "#80d9ff",
+      "innerOpacity": 1,
+      "width": 9,
+      "opacity": 1,
+      "speed": 1.05,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 1,
+      "arrowSpacing": 32,
+      "flowLength": 24,
+      "flowDensity": 22,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "autoSnap": false
+    }
+  ],
+  "effects": [
+    {
+      "id": "effect-1796812018359-eatrt",
+      "kind": "fan",
+      "x": 141.40127563476562,
+      "y": 234.2675323486328,
+      "w": 49.68153381347656,
+      "h": 46.62422180175781,
+      "speed": 1.2,
+      "color": "#50dcff",
+      "opacity": 0.82,
+      "density": 5,
+      "amplitude": 8,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-copy-1796812023109-vsmp5",
+      "kind": "fan",
+      "x": 202.85350036621094,
+      "y": 236.8662567138672,
+      "w": 49.68153381347656,
+      "h": 46.62422180175781,
+      "speed": 1.2,
+      "color": "#50dcff",
+      "opacity": 0.82,
+      "density": 5,
+      "amplitude": 8,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-copy-1796812027525-ut891",
+      "kind": "fan",
+      "x": 331.56689453125,
+      "y": 234.1146697998047,
+      "w": 49.68153381347656,
+      "h": 46.62422180175781,
+      "speed": 1.2,
+      "color": "#ff5050",
+      "opacity": 0.82,
+      "density": 5,
+      "amplitude": 8,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-copy-1796812041613-l5ru1",
+      "kind": "fan",
+      "x": 1562.9044189453125,
+      "y": 220.35670471191406,
+      "w": 49.68153381347656,
+      "h": 46.62422180175781,
+      "speed": 1.2,
+      "color": "#50dcff",
+      "opacity": 0.82,
+      "density": 5,
+      "amplitude": 8,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-copy-1796812042315-z7p22",
+      "kind": "fan",
+      "x": 1497.4777374267578,
+      "y": 219.13377380371094,
+      "w": 49.68153381347656,
+      "h": 46.62422180175781,
+      "speed": 1.2,
+      "color": "#50dcff",
+      "opacity": 0.82,
+      "density": 5,
+      "amplitude": 8,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    }
+  ],
+  "texts": [],
+  "layerOrder": [
+    {
+      "kind": "device",
+      "id": "canvas-background"
+    },
+    {
+      "kind": "device",
+      "id": "device-1796811243260-1-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1796811252238-2-0"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811274768"
+    },
+    {
+      "kind": "device",
+      "id": "device-1796811309705-3-0"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811351041"
+    },
+    {
+      "kind": "device",
+      "id": "device-1796811365536-4-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1796811376336-02jdv"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1796811379585-loqlr"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1796811382536-u396p"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811422072"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811467355"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811471203"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811474602"
+    },
+    {
+      "kind": "device",
+      "id": "device-1796811501117-8-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1796811535844-bfhyp"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1796811538875-0b76a"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1796811541611-pbu2f"
+    },
+    {
+      "kind": "device",
+      "id": "device-1796811550745-12-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1796811559465-13-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1796811579290-to720"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1796811592306-wovs1"
+    },
+    {
+      "kind": "device",
+      "id": "feee2e65-336e-4aa9-b77f-eb665d2e7819"
+    },
+    {
+      "kind": "device",
+      "id": "44dcecc0-a887-44b6-b248-7467930fb94f"
+    },
+    {
+      "kind": "device",
+      "id": "63bcb951-38ae-4774-8c08-16d25ff0f721"
+    },
+    {
+      "kind": "device",
+      "id": "0a6e1133-55a6-4d7a-94d0-ac2aafbafe92"
+    },
+    {
+      "kind": "device",
+      "id": "device-1796811608032-20-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1796811612868-yj7z4"
+    },
+    {
+      "kind": "device",
+      "id": "device-1796811631318-22-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1796811650923-ey5bi"
+    },
+    {
+      "kind": "device",
+      "id": "device-1796811672667-24-0"
+    },
+    {
+      "kind": "group",
+      "id": "group-1796811688341-bk6n",
+      "members": [
+        {
+          "kind": "device",
+          "id": "8f52854c-fe2b-456a-b7dc-9dce5badf69b"
+        },
+        {
+          "kind": "device",
+          "id": "9667fb6e-63c0-411e-a2f1-78074909434d"
+        },
+        {
+          "kind": "device",
+          "id": "d2a3a12d-925f-4de9-a225-714870eb7b8f"
+        },
+        {
+          "kind": "device",
+          "id": "0c250d98-6990-4def-9a9b-29e741d29a03"
+        }
+      ]
+    },
+    {
+      "kind": "device",
+      "id": "device-1796811701354-29-0"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811730315"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811737819"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811741628"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811745283"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811757219"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811764062"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811768699"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811773014"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811785707"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811788851"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811791605"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811794878"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811798749"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811802627"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811810453"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811814756"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811825580"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811846889"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811851039"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811854412"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811873733"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811889885"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811920261"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811942672"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811961395"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811983813"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811988301"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811991406"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796811995821"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796812009830"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1796812018359-eatrt"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-copy-1796812023109-vsmp5"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-copy-1796812027525-ut891"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-copy-1796812041613-l5ru1"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-copy-1796812042315-z7p22"
+    },
+    {
+      "kind": "device",
+      "id": "device-1796812062296-30-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1796812070278-rez4r"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1796812073767-2v0x9"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1796812078174-yp9mz"
+    },
+    {
+      "kind": "device",
+      "id": "device-1796812120113-34-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1796812145823-35-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1796812155339-36-0"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1796812179894"
+    }
+  ],
+  "backgroundSrc": null,
+  "canvasSize": {
+    "width": 1920,
+    "height": 1080
+  }
+}

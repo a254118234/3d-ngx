@@ -56,7 +56,7 @@
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, statSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, rmSync } from "node:fs";
 import { join, posix } from "node:path";
 
 /* ────────────────────────── 配置 ────────────────────────── */
@@ -140,8 +140,7 @@ function localManifest(dirs) {
 
 const SSH_OPTS = [
   "-F", "/dev/null",
-  "-i", SSH_KEY,
-  "-o", "IdentitiesOnly=yes",
+  ...(existsSync(SSH_KEY) ? ["-i", SSH_KEY, "-o", "IdentitiesOnly=yes"] : []),
   "-o", "UserKnownHostsFile=/tmp/guard_known_hosts",
   "-o", "ControlMaster=auto",
   "-o", "ControlPath=/tmp/guard-cm-%C",

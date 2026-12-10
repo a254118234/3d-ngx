@@ -28,6 +28,7 @@
 import {
   SGUE_FLOW_STATES,
   SGUE_PIPE_PRESET_TABLE,
+  SGUE_PIPE_STYLES,
   SGUE_PIPE_STYLE_IDS,
   type SgueFlowStateId,
   type SgueLineCap,
@@ -136,7 +137,12 @@ export function innerWidthOf(style: SguePipeStyleParams): number {
       return Math.max(2, w * 0.42);
     case "whiteArrow":
     case "blueArrow":
-      return Math.max(6, w * 0.56);
+    case "fresnelArrow":
+    case "frostedArrow":
+    case "fresnelChevron":
+      return Math.max(4, w * 0.56);
+    case "glassBlock":
+      return Math.max(3, w * 0.68);
     case "flat":
       return Math.max(1, w * 0.26);
     default:
@@ -196,7 +202,7 @@ export function styleIdAt(index: number): SguePipeStyleId {
 
 export function styleLabelById(id: SguePipeStyleId): SguePipeStyle {
   const index = SGUE_PIPE_STYLE_IDS.indexOf(id);
-  return (["经典发光", "玻璃胶囊流光", "金属管道", "写实金属（静态）", "浅色金属（静态）", "霓虹脉冲", "气泡光柱", "白管箭头", "蓝管白箭头", "箭头线段", "简洁实线"] as SguePipeStyle[])[index] ?? "经典发光";
+  return SGUE_PIPE_STYLES[index] ?? "经典发光";
 }
 
 /* ============================================================== geometry */
@@ -1253,6 +1259,86 @@ export function buildPipeVisual(pipe: SguePipeObject, d: string): SguePipeVisual
           segmentLayer(pipe, d, "segment")!,
         ].filter(Boolean) as SguePipeLayer[],
         overlay: overlayLayers(pipe, d, animates ? flowLayers(pipe, d, 14, 22) : null),
+        hasFlow: animates,
+      };
+
+    case "fresnelArrow":
+      return {
+        ...shell,
+        base: [
+          plain("fresnel-rim", glow, Math.max(w + 3, w * 1.34), { opacity: 0.42 }),
+          plain("fresnel-shell", shades.dark, Math.max(w + 1, w * 1.12), { opacity: 0.88 }),
+          plain("fresnel-core", color, Math.max(2, w * 0.78), { opacity: 0.68 }),
+          fillLayer(pipe, d, "fill", Math.max(2, w * 0.72))!,
+          segmentLayer(pipe, d, "segment", Math.max(1, w * 0.3))!,
+          plain("fresnel-spec", "#e6fcff", Math.max(1, w * 0.16), { opacity: 0.65 }),
+        ].filter(Boolean) as SguePipeLayer[],
+        overlay: overlayLayers(pipe, d, animates ? flowLayers(pipe, d, 16, 26) : null),
+        arrows: animates ? [arrowSpec(pipe, true)] : [],
+        hasFlow: animates,
+      };
+
+    case "frostedArrow":
+      return {
+        ...shell,
+        base: [
+          plain("frosted-outer", shades.mid, Math.max(w + 2, w * 1.24), { opacity: 0.52 }),
+          plain("frosted-matte", "#d8f3ff", Math.max(2, w * 0.92), { opacity: 0.28 }),
+          plain("frosted-core", color, Math.max(2, w * 0.7), { opacity: 0.62 }),
+          fillLayer(pipe, d, "fill", Math.max(2, w * 0.68))!,
+          segmentLayer(pipe, d, "segment", Math.max(1, w * 0.28))!,
+          plain("frosted-highlight", "#f4fcff", Math.max(1, w * 0.2), { opacity: 0.72 }),
+        ].filter(Boolean) as SguePipeLayer[],
+        overlay: overlayLayers(pipe, d, null),
+        arrows: animates ? [arrowSpec(pipe, true)] : [],
+        hasFlow: false,
+      };
+
+    case "glassBlock":
+      return {
+        ...shell,
+        base: [
+          plain("glassblock-rim", glow, Math.max(w + 2, w * 1.22), { opacity: 0.36 }),
+          plain("glassblock-shell", color, w, { opacity: 0.56 }),
+          fillLayer(pipe, d, "fill", Math.max(2, w * 0.74))!,
+          segmentLayer(pipe, d, "segment")!,
+          plain("glassblock-highlight", "#ecfeff", Math.max(1, w * 0.2), { opacity: 0.76 }),
+        ].filter(Boolean) as SguePipeLayer[],
+        overlay: overlayLayers(
+          pipe,
+          d,
+          animates
+            ? flowLayers(pipe, d, 22, 24, {
+                flowLength: pipe.flow.flowLength ?? 22,
+                flowDensity: pipe.flow.flowDensity ?? 24,
+              })
+            : null,
+        ),
+        hasFlow: animates,
+      };
+
+    case "fresnelChevron":
+      return {
+        ...shell,
+        base: [
+          plain("chevron-rim", glow, Math.max(w + 3, w * 1.36), { opacity: 0.46 }),
+          plain("chevron-body", shades.dark, Math.max(w + 1, w * 1.1), { opacity: 0.9 }),
+          plain("chevron-tint", color, Math.max(2, w * 0.72), { opacity: 0.72 }),
+          fillLayer(pipe, d, "fill", Math.max(2, w * 0.7))!,
+          segmentLayer(pipe, d, "segment", Math.max(1, w * 0.3))!,
+          plain("chevron-spec", "#e0faff", Math.max(1, w * 0.18), { opacity: 0.7 }),
+        ].filter(Boolean) as SguePipeLayer[],
+        overlay: overlayLayers(
+          pipe,
+          d,
+          animates
+            ? flowLayers(pipe, d, 12, 20, {
+                flowLength: pipe.flow.flowLength ?? 12,
+                flowDensity: pipe.flow.flowDensity ?? 20,
+              })
+            : null,
+        ),
+        arrows: animates ? [arrowSpec(pipe, true)] : [],
         hasFlow: animates,
       };
 

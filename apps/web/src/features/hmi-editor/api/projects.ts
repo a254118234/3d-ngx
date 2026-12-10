@@ -28,6 +28,7 @@ import {
   parseTbHmiBindingDocument,
   type TbHmiBindingDocument,
 } from "@idt/data-adapter";
+import { resolveSyncedSgueAssetByDataUrl } from "@idt/hmi-core/assets";
 import { platformAuthedFetch } from "@/auth/platform-token-refresh";
 import { assetUrl } from "@/config/asset-base";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
@@ -255,6 +256,7 @@ export async function listHmiProjects(auth: AuthHeadersConfig): Promise<HmiProje
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
 export const TIANJIAO_BASELINE_2D_ID = "hmi-tianjiao-heatpump-2d";
 export const SX5H_BASEMENT_2D_ID = "hmi-sx5h-basement-2d";
+export const COOLING_WATER_2D_ID = "hmi-cooling-water-2d";
 
 async function fetchSeedJsonSafe(relPath: string): Promise<unknown | null> {
   try {
@@ -276,6 +278,10 @@ export async function loadHmiProject(auth: AuthHeadersConfig, assetId: string): 
     }
     if (assetId === SX5H_BASEMENT_2D_ID) {
       const seedProj = await fetchSeedJsonSafe("/seed/sx5h-basement-2d.json");
+      if (seedProj) return seedProj;
+    }
+    if (assetId === COOLING_WATER_2D_ID) {
+      const seedProj = await fetchSeedJsonSafe("/seed/cooling-water-2d.json");
       if (seedProj) return seedProj;
     }
     return { version: "1.0.0", canvas: { width: 1920, height: 1080, presetId: "1920x1080" }, devices: [], pipes: [], effects: [], texts: [], groups: [], layerOrder: [] };
@@ -340,7 +346,19 @@ export async function loadHmiProjectMeta(
                 viewType: "space",
               },
             }
-          : null;
+          : assetId === COOLING_WATER_2D_ID
+            ? {
+                title: "12号楼车间冷却水工艺系统（二维组态）",
+                customerId: "fd8adcb0-ef34-11f1-ab10-4ba0b32640cd",
+                binding: {
+                  siteId: "ea4dfa00-ef35-11f1-ab10-4ba0b32640cd",
+                  siteName: "天骄科技园",
+                  groupId: "f0cedcf0-ef35-11f1-ab10-4ba0b32640cd",
+                  groupName: "12号楼车间冷却水工艺系统",
+                  viewType: "space",
+                },
+              }
+            : null;
 
     const store = readLocalHmiStore();
     const rec = store[assetId];
@@ -414,13 +432,26 @@ export async function loadHmiProjectBindingDocument(
 ): Promise<TbHmiBindingDocument> {
   if (!UUID_RE.test(assetId)) {
     const localDoc = readLocalHmiStore()[assetId]?.bindingDocument;
-    if (localDoc) return parseTbHmiBindingDocument(localDoc);
+    const isSeedScreen =
+      assetId === TIANJIAO_BASELINE_2D_ID ||
+      assetId === SX5H_BASEMENT_2D_ID ||
+      assetId === COOLING_WATER_2D_ID;
+    if (
+      localDoc &&
+      (!isSeedScreen || Object.keys(localDoc.symbolBindings ?? {}).length > 0)
+    ) {
+      return parseTbHmiBindingDocument(localDoc);
+    }
     if (assetId === TIANJIAO_BASELINE_2D_ID) {
       const seedDoc = await fetchSeedJsonSafe("/seed/tianjiao-heatpump-2d-bindings.json");
       if (seedDoc) return parseTbHmiBindingDocument(seedDoc);
     }
     if (assetId === SX5H_BASEMENT_2D_ID) {
       const seedDoc = await fetchSeedJsonSafe("/seed/sx5h-basement-2d-bindings.json");
+      if (seedDoc) return parseTbHmiBindingDocument(seedDoc);
+    }
+    if (assetId === COOLING_WATER_2D_ID) {
+      const seedDoc = await fetchSeedJsonSafe("/seed/cooling-water-2d-bindings.json");
       if (seedDoc) return parseTbHmiBindingDocument(seedDoc);
     }
     return EMPTY_TB_HMI_BINDING_DOC;
@@ -483,6 +514,94 @@ export interface SaveHmiProjectResult {
   syncError?: string;
 }
 
+async function downscaleBitmapDataUrlInBrowser(dataUrl: string, maxDim: number): Promise<string> {
+  if (typeof document === "undefined" || typeof Image === "undefined") return dataUrl;
+  if (!/^data:image\/(?:png|jpe?g|webp);base64,/i.test(dataUrl) || dataUrl.length < 32768) {
+    return dataUrl;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width || maxDim;
+        const h = img.naturalHeight || img.height || maxDim;
+        const ratio = Math.min(1, maxDim / Math.max(w, h, 1));
+        const tw = Math.max(1, Math.round(w * ratio));
+        const th = Math.max(1, Math.round(h * ratio));
+        const canvas = document.createElement("canvas");
+        canvas.width = tw;
+        canvas.height = th;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, tw, th);
+        const webp = canvas.toDataURL("image/webp", 0.84);
+        resolve(webp.length < dataUrl.length ? webp : dataUrl);
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+/**
+ * 当浏览器直接导入尚未离线跑 sync:2d-scene 的超大图纸（如 70MB+ 内嵌原图 JSON）并点击保存时：
+ * 1) 优先按指纹对齐到已入库的 /sites/... 静态素材；
+ * 2) 对尚未入库的全新内嵌位图按内容去重并转码为轻量 WebP，确保不触发平台 10MB 单属性限制。
+ */
+async function compactOversizedProjectPayload(rawProject: unknown): Promise<unknown> {
+  if (!rawProject || typeof rawProject !== "object") return rawProject;
+  const cloned = JSON.parse(JSON.stringify(rawProject)) as Record<string, unknown>;
+  const bitmapTasks = new Map<string, Promise<string>>();
+
+  const alignOrShrink = async (src: unknown, maxDim: number): Promise<unknown> => {
+    if (typeof src !== "string" || !src.startsWith("data:image/")) return src;
+    const synced = resolveSyncedSgueAssetByDataUrl(src);
+    if (synced) return synced.src;
+    const cacheKey = `${maxDim}:${src}`;
+    let pending = bitmapTasks.get(cacheKey);
+    if (!pending) {
+      pending = downscaleBitmapDataUrlInBrowser(src, maxDim);
+      bitmapTasks.set(cacheKey, pending);
+    }
+    return pending;
+  };
+
+  if (typeof cloned.backgroundSrc === "string") {
+    cloned.backgroundSrc = await alignOrShrink(cloned.backgroundSrc, 1920);
+  }
+  if (cloned.canvas && typeof cloned.canvas === "object") {
+    const c = cloned.canvas as Record<string, unknown>;
+    if (typeof c.background === "string") {
+      c.background = await alignOrShrink(c.background, 1920);
+    }
+  }
+  for (const listKey of ["devices", "objects"] as const) {
+    const arr = cloned[listKey];
+    if (!Array.isArray(arr)) continue;
+    for (const item of arr) {
+      if (!item || typeof item !== "object") continue;
+      const rec = item as Record<string, unknown>;
+      const isBg = rec.role === "canvas-background" || Number(rec.width ?? 0) >= 1200;
+      const maxDim = isBg ? 1920 : 640;
+      if (typeof rec.src === "string") {
+        rec.src = await alignOrShrink(rec.src, maxDim);
+      }
+      if (rec.ui && typeof rec.ui === "object") {
+        const uiRec = rec.ui as Record<string, unknown>;
+        if (typeof uiRec.src === "string") {
+          uiRec.src = await alignOrShrink(uiRec.src, maxDim);
+        }
+      }
+    }
+  }
+  return cloned;
+}
+
 /**
  * 保存工程。先写属性，再回填元信息（canvas / updatedTs）到 additionalInfo。
  */
@@ -490,10 +609,16 @@ export async function saveHmiProject(
   auth: AuthHeadersConfig,
   input: SaveHmiProjectInput,
 ): Promise<SaveHmiProjectResult> {
-  const payload = JSON.stringify(input.project ?? {});
-  const bytes = new TextEncoder().encode(payload).length;
+  let projectToSave: unknown = input.project ?? {};
+  let payload = JSON.stringify(projectToSave);
+  let bytes = new TextEncoder().encode(payload).length;
   if (bytes > MAX_PROJECT_BYTES) {
-    throw new Error(`工程太大（${(bytes / 1024 / 1024).toFixed(1)} MB），平台单属性上限 10 MB`);
+    projectToSave = await compactOversizedProjectPayload(projectToSave);
+    payload = JSON.stringify(projectToSave);
+    bytes = new TextEncoder().encode(payload).length;
+  }
+  if (bytes > MAX_PROJECT_BYTES) {
+    throw new Error(`工程太大（${(bytes / 1024 / 1024).toFixed(1)} MB），平台单属性上限 10 MB；请先执行 pnpm sync:2d-scene 落盘静态素材`);
   }
 
   let assetId = input.assetId ?? "";
@@ -509,7 +634,7 @@ export async function saveHmiProject(
       updatedTs: Date.now(),
       canvas: input.canvas,
       binding: input.binding ?? prev?.binding ?? null,
-      project: input.project,
+      project: projectToSave,
       bindingDocument: input.bindingDocument ?? prev?.bindingDocument ?? EMPTY_TB_HMI_BINDING_DOC,
     };
     writeLocalHmiStore(localMap);
@@ -556,7 +681,7 @@ export async function saveHmiProject(
     {
       method: "POST",
       body: JSON.stringify({
-        [PROJECT_ATTR]: input.project,
+        [PROJECT_ATTR]: projectToSave,
         ...(input.bindingDocument ? { [BINDINGS_ATTR]: input.bindingDocument } : {}),
       }),
     },

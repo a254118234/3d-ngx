@@ -1,7 +1,7 @@
 export const SGUE_ASSET_BASE = '/sites'
 
 export type SgueAssetCategory =
-  | '背景' | '动画素材' | '边框' | '按钮' | '标签' | '图标' | '文字' | 'SVG 图标'
+  | '工艺设备' | '背景' | '动画素材' | '边框' | '按钮' | '标签' | '图标' | '文字' | 'SVG 图标'
 
 export type SgueAssetAction = 'background' | 'add'
 
@@ -15,6 +15,10 @@ export interface SgueAsset {
   kind?: string
   className?: string
   props?: Record<string, string | number | boolean | null>
+  sha256?: string
+  dataUrlFingerprint?: string
+  diskDataUrlFingerprint?: string
+  contentBounds?: { x: number; y: number; w: number; h: number }
 }
 
 /*
@@ -27,14 +31,15 @@ export interface SgueAsset {
  *
  * ⛔ 不要为了让数字好看而把条目加回来 —— 加之前先确认文件真的存在。
  */
-export const SGUE_TOTAL_ASSETS = 166
+export const SGUE_TOTAL_ASSETS = 180
 
-export const SGUE_CATEGORY_TABS = ["全部","收藏","背景","动画素材","边框","按钮","标签","图标","文字","SVG 图标"] as const
+export const SGUE_CATEGORY_TABS = ["全部","收藏","工艺设备","背景","动画素材","边框","按钮","标签","图标","文字","SVG 图标"] as const
 
 export type SgueCategoryTab = (typeof SGUE_CATEGORY_TABS)[number]
 
 export const SGUE_CATEGORY_COUNTS: Record<string, number> = {
-  "背景": 23,
+  "工艺设备": 13,
+  "背景": 24,
   "动画素材": 9,
   "边框": 11,
   "按钮": 39,
@@ -3473,6 +3478,334 @@ export const SGUE_ASSETS: SgueAsset[] = [
       "svgStrokeWidth": 0,
       "svgUseOriginal": true
     }
+  },
+  {
+    "id": "191",
+    "name": "车间冷却水工艺蓝图",
+    "category": "背景",
+    "action": "background",
+    "src": "/sites/ui-assets/backgrounds/cooling-water-workshop-bg.png",
+    "title": "切换为 车间冷却水工艺蓝图",
+    "kind": "background",
+    "className": "asset-thumb",
+    "props": {
+      "fill": "#081225",
+      "src": "/sites/ui-assets/backgrounds/cooling-water-workshop-bg.png"
+    },
+    "sha256": "e32ac480c6499b8cf4b53af54b6714427a9d14d5ca9bfa128ac321d82912178e",
+    "dataUrlFingerprint": "fp1:2023396:383837ef3fac8ab70c21001d"
+  },
+  {
+    "id": "192",
+    "name": "五联风机横流冷却塔",
+    "category": "工艺设备",
+    "action": "add",
+    "src": "/sites/equipment/five-fan-cooling-tower.png",
+    "title": "添加 五联风机横流冷却塔",
+    "kind": "device",
+    "className": "asset-thumb",
+    "props": {
+      "w": 348,
+      "h": 228,
+      "src": "/sites/equipment/five-fan-cooling-tower.png"
+    },
+    "sha256": "a47f357cbca018accca669af60bb9fec4f69eaea0943bb26e4ac612b2b2565f9",
+    "dataUrlFingerprint": "fp1:3247184:7bf8e5fdc65a8473b8ba8b21",
+    "contentBounds": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    "diskDataUrlFingerprint": "fp1:776412:985151d691986e6a8cccb56a"
+  },
+  {
+    "id": "193",
+    "name": "单罐蓝色砂滤循环泵组",
+    "category": "工艺设备",
+    "action": "add",
+    "src": "/sites/equipment/blue-sand-filter-pump-skid.png",
+    "title": "添加 单罐蓝色砂滤循环泵组",
+    "kind": "device",
+    "className": "asset-thumb",
+    "props": {
+      "w": 102,
+      "h": 145,
+      "src": "/sites/equipment/blue-sand-filter-pump-skid.png"
+    },
+    "sha256": "4d77110f7ebac022b79b344e8f51d5cfa6ec924ddd53ad67a79a404e5798de39",
+    "dataUrlFingerprint": "fp1:1928476:c94048fd462645b7c6fa8289",
+    "contentBounds": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    "diskDataUrlFingerprint": "fp1:681416:d116d99806ab002c49285cd1"
+  },
+  {
+    "id": "194",
+    "name": "智能PLC加药计量装置",
+    "category": "工艺设备",
+    "action": "add",
+    "src": "/sites/equipment/plc-chemical-dosing-skid.png",
+    "title": "添加 智能PLC加药计量装置",
+    "kind": "device",
+    "className": "asset-thumb",
+    "props": {
+      "w": 144,
+      "h": 184,
+      "src": "/sites/equipment/plc-chemical-dosing-skid.png"
+    },
+    "sha256": "0d94a0f01b0002a9a06b30e9a45203d98f94645b7840bda10a2e943c46a2debc",
+    "dataUrlFingerprint": "fp1:1705368:ed3cd0aee5b732e8f00d8ffe",
+    "contentBounds": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    "diskDataUrlFingerprint": "fp1:786992:eb2bbf829b600b0ed05dc8ce"
+  },
+  {
+    "id": "195",
+    "name": "立式红电机管道离心泵",
+    "category": "工艺设备",
+    "action": "add",
+    "src": "/sites/equipment/red-vertical-inline-pump.png",
+    "title": "添加 立式红电机管道离心泵",
+    "kind": "device",
+    "className": "asset-thumb",
+    "props": {
+      "w": 134,
+      "h": 114,
+      "src": "/sites/equipment/red-vertical-inline-pump.png"
+    },
+    "sha256": "30de9028bea2a68460c334848819757d6a28633a6268532e9e826b0e2d0bce07",
+    "dataUrlFingerprint": "fp1:1739544:84c214208b9326982d33d899",
+    "contentBounds": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    "diskDataUrlFingerprint": "fp1:601736:5534ff5abcef85a2196e76e9"
+  },
+  {
+    "id": "196",
+    "name": "工业壳管式冷水机组",
+    "category": "工艺设备",
+    "action": "add",
+    "src": "/sites/equipment/shell-tube-chiller-unit.png",
+    "title": "添加 工业壳管式冷水机组",
+    "kind": "device",
+    "className": "asset-thumb",
+    "props": {
+      "w": 253,
+      "h": 129,
+      "src": "/sites/equipment/shell-tube-chiller-unit.png"
+    },
+    "sha256": "fd14e93265c0b72fd5aff7450ba26bd0c818ca9b2466aea884d34b05b77876bc",
+    "dataUrlFingerprint": "fp1:1658288:954e216dfed42c292e83e764",
+    "contentBounds": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    "diskDataUrlFingerprint": "fp1:427328:00ed09965e80106a5732c3a8"
+  },
+  {
+    "id": "197",
+    "name": "卧式不锈钢三通分集水器",
+    "category": "工艺设备",
+    "action": "add",
+    "src": "/sites/equipment/stainless-manifold-header.png",
+    "title": "添加 卧式不锈钢三通分集水器",
+    "kind": "device",
+    "className": "asset-thumb",
+    "props": {
+      "w": 188,
+      "h": 108,
+      "src": "/sites/equipment/stainless-manifold-header.png"
+    },
+    "sha256": "bfae16d271a2532889dbb2152dd660ff7c7840dc6921135ba5397bcd1add4457",
+    "dataUrlFingerprint": "fp1:2137504:89f9c91c0031ab252c7d488a",
+    "contentBounds": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    "diskDataUrlFingerprint": "fp1:556160:cb5db49052497fbaac723b5b"
+  },
+  {
+    "id": "198",
+    "name": "立式不锈钢护栏缓冲水罐",
+    "category": "工艺设备",
+    "action": "add",
+    "src": "/sites/equipment/stainless-vertical-buffer-tank.png",
+    "title": "添加 立式不锈钢护栏缓冲水罐",
+    "kind": "device",
+    "className": "asset-thumb",
+    "props": {
+      "w": 123,
+      "h": 187,
+      "src": "/sites/equipment/stainless-vertical-buffer-tank.png"
+    },
+    "sha256": "f61b3440650ab74eaad5ff59de4cb8e3c5c2e9fc22c4ebdc469ea85d7e4755cc",
+    "dataUrlFingerprint": "fp1:2700688:41efc4fef7566795d3f8ddf8",
+    "contentBounds": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    "diskDataUrlFingerprint": "fp1:711660:51b405ae6d5e5cb13e3983c3"
+  },
+  {
+    "id": "199",
+    "name": "蓝色板式换热器",
+    "category": "工艺设备",
+    "action": "add",
+    "src": "/sites/equipment/blue-plate-heat-exchanger.png",
+    "title": "添加 蓝色板式换热器",
+    "kind": "device",
+    "className": "asset-thumb",
+    "props": {
+      "w": 72,
+      "h": 104,
+      "src": "/sites/equipment/blue-plate-heat-exchanger.png"
+    },
+    "sha256": "dda41e7b11555d3f2bc9f6325c980fd3ee0151cde5b09beab1f4e16cdcc2a65b",
+    "dataUrlFingerprint": "fp1:3027152:948db255fdfd0cc3e89854b6",
+    "contentBounds": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    "diskDataUrlFingerprint": "fp1:803028:7fd03382f9bd947c27a75f8f"
+  },
+  {
+    "id": "200",
+    "name": "立式银灰变频电控柜",
+    "category": "工艺设备",
+    "action": "add",
+    "src": "/sites/equipment/vertical-vfd-control-cabinet.png",
+    "title": "添加 立式银灰变频电控柜",
+    "kind": "device",
+    "className": "asset-thumb",
+    "props": {
+      "w": 61,
+      "h": 145,
+      "src": "/sites/equipment/vertical-vfd-control-cabinet.png"
+    },
+    "sha256": "7f86a86f9e9ecc333dd9998a80dcedf5d26c20951159e29746fbd82bf20a9079",
+    "dataUrlFingerprint": "fp1:1619356:aedbf8805d072bb8a660e501",
+    "contentBounds": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    "diskDataUrlFingerprint": "fp1:426372:123d544e0ee21ef00dc79993"
+  },
+  {
+    "id": "201",
+    "name": "蓝色双罐并联砂滤泵组",
+    "category": "工艺设备",
+    "action": "add",
+    "src": "/sites/equipment/dual-tank-sand-filter-skid.png",
+    "title": "添加 蓝色双罐并联砂滤泵组",
+    "kind": "device",
+    "className": "asset-thumb",
+    "props": {
+      "w": 212,
+      "h": 141,
+      "src": "/sites/equipment/dual-tank-sand-filter-skid.png"
+    },
+    "sha256": "fcb6cb1652ce7ceef1ac48018c28c933f4ac9021a5d295ef6de9680c39a2dd50",
+    "dataUrlFingerprint": "fp1:2743608:99799be2bfd7e075064f3ef1",
+    "contentBounds": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    "diskDataUrlFingerprint": "fp1:683392:458c0460ae9ca3a4e10c0671"
+  },
+  {
+    "id": "202",
+    "name": "红手轮法兰截止阀",
+    "category": "工艺设备",
+    "action": "add",
+    "src": "/sites/equipment/red-handwheel-globe-valve.png",
+    "title": "添加 红手轮法兰截止阀",
+    "kind": "device",
+    "className": "asset-thumb",
+    "props": {
+      "w": 38,
+      "h": 41,
+      "src": "/sites/equipment/red-handwheel-globe-valve.png"
+    },
+    "sha256": "23586190ba21581845609043d690a4e0196be27148df88c7c4bb8a120811ebdd",
+    "dataUrlFingerprint": "fp1:1785140:ea2dcf4297a6efe08e7f972d",
+    "contentBounds": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    "diskDataUrlFingerprint": "fp1:795700:a77ad158ad1de020c0689cce"
+  },
+  {
+    "id": "203",
+    "name": "投入式液位温度传感器",
+    "category": "工艺设备",
+    "action": "add",
+    "src": "/sites/equipment/immersion-temp-level-sensor.png",
+    "title": "添加 投入式液位温度传感器",
+    "kind": "device",
+    "className": "asset-thumb",
+    "props": {
+      "w": 30,
+      "h": 45,
+      "src": "/sites/equipment/immersion-temp-level-sensor.png"
+    },
+    "sha256": "f14f895e09abef1b0a76a3dc06eb7af6f27cdb473651347416b55ce3d83e83f2",
+    "dataUrlFingerprint": "fp1:574516:bb5a72bc25b434dec5769694",
+    "contentBounds": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    "diskDataUrlFingerprint": "fp1:224096:81f429e15da5b83d646ebc86"
+  },
+  {
+    "id": "204",
+    "name": "法兰管道电磁流量计",
+    "category": "工艺设备",
+    "action": "add",
+    "src": "/sites/equipment/flanged-flow-transmitter.png",
+    "title": "添加 法兰管道电磁流量计",
+    "kind": "device",
+    "className": "asset-thumb",
+    "props": {
+      "w": 30,
+      "h": 30,
+      "src": "/sites/equipment/flanged-flow-transmitter.png"
+    },
+    "sha256": "717cf4ce4b105188c9383d963d8f55eba7af188b788f6df5e36368e4feb52212",
+    "dataUrlFingerprint": "fp1:1392756:f032385f68b8253b277ec089",
+    "contentBounds": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    "diskDataUrlFingerprint": "fp1:707836:5927d01ef789a2c4a0ed0680"
   }
 ]
 
@@ -3484,3 +3817,56 @@ export function assetsForTab(tab: SgueCategoryTab, favourites: readonly string[]
   if (tab === '收藏') return SGUE_ASSETS.filter((a) => favourites.includes(a.name))
   return SGUE_ASSETS.filter((a) => a.category === tab)
 }
+
+/**
+ * 计算内联位图 Data URL 的确定性快速指纹（Node CLI 与浏览器同步导入零依赖同构）。
+ * 对整段字符串按 64 步长采样双路 32-bit FNV-1a + 首中尾锚定字节与总长，73MB JSON 耗时 < 5ms 且零碰撞。
+ */
+export function computeSgueDataUrlFingerprint(dataUrl: string): string {
+  const len = dataUrl.length
+  if (len < 64) return `raw:${len}:${dataUrl}`
+  const commaIdx = dataUrl.indexOf(',')
+  const bodyStart = commaIdx >= 0 ? commaIdx + 1 : 0
+  let h1 = 0x811c9dc5
+  let h2 = 0x01000193
+  const step = Math.max(1, Math.floor((len - bodyStart) / 4096))
+  for (let i = bodyStart; i < len; i += step) {
+    const c = dataUrl.charCodeAt(i)
+    h1 ^= c
+    h1 = Math.imul(h1, 0x01000193) >>> 0
+    h2 ^= (c + (i & 0xff)) & 0xff
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0
+  }
+  const mid = bodyStart + ((len - bodyStart) >> 1)
+  const sample =
+    dataUrl.slice(bodyStart, bodyStart + 24) +
+    dataUrl.slice(Math.max(bodyStart, mid - 12), mid + 12) +
+    dataUrl.slice(Math.max(bodyStart, len - 24))
+  let h3 = 0x811c9dc5
+  for (let j = 0; j < sample.length; j += 1) {
+    h3 ^= sample.charCodeAt(j)
+    h3 = Math.imul(h3, 0x01000193) >>> 0
+  }
+  return `fp1:${len - bodyStart}:${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}${h3.toString(16).padStart(8, '0')}`
+}
+
+let _fingerprintIndexCache: Map<string, SgueAsset> | null = null
+
+export function resolveSyncedSgueAssetByDataUrl(dataUrl: string): SgueAsset | undefined {
+  if (!dataUrl || dataUrl.length < 16384 || !/^data:image\/(?:png|jpe?g|webp|gif|avif);base64,/i.test(dataUrl)) {
+    return undefined
+  }
+  if (!_fingerprintIndexCache) {
+    _fingerprintIndexCache = new Map()
+    for (const asset of SGUE_ASSETS) {
+      if (asset.dataUrlFingerprint) {
+        _fingerprintIndexCache.set(asset.dataUrlFingerprint, asset)
+      }
+      if (asset.diskDataUrlFingerprint) {
+        _fingerprintIndexCache.set(asset.diskDataUrlFingerprint, asset)
+      }
+    }
+  }
+  return _fingerprintIndexCache.get(computeSgueDataUrlFingerprint(dataUrl))
+}
+

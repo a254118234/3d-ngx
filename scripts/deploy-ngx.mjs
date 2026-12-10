@@ -62,8 +62,7 @@ const DRY = !APPLY;
 
 const SSH_OPTS = [
   "-F", "/dev/null",
-  "-i", SSH_KEY,
-  "-o", "IdentitiesOnly=yes",
+  ...(existsSync(SSH_KEY) ? ["-i", SSH_KEY, "-o", "IdentitiesOnly=yes"] : []),
   "-o", "IPQoS=none",
   "-o", "UserKnownHostsFile=/tmp/guard_known_hosts",
   "-o", "ControlMaster=auto",

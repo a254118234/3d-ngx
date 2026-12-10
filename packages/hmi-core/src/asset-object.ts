@@ -25,7 +25,7 @@
 
 import type { SgueAsset } from "./assets";
 import { uiKindForAsset, type SgueObject, type SgueUiStyle } from "./model";
-import { isRenderableAssetUrl, resolveSgueRuntimeAssetUrl, uiDataUrl } from "./ui-render";
+import { isRenderableAssetUrl, normalizeSgueAssetUrl, resolveSgueRuntimeAssetUrl, uiDataUrl } from "./ui-render";
 
 /**
  * 上游创建对象时先铺的八个 ui 默认值（bundle @446131 的 `o`）：
@@ -272,6 +272,9 @@ async function fetchAsText(url: string): Promise<string> {
  * 分辨（F11/§3.1），不能让放置直接失败。
  */
 export async function inlineAssetBitmap(asset: SgueAsset): Promise<SgueAsset> {
+  if (asset.kind === "device") {
+    return asset;
+  }
   const markupUrl = assetSvgMarkupSrc(asset);
   if (markupUrl !== null) {
     const runtimeUrl = resolveSgueRuntimeAssetUrl(markupUrl);
@@ -319,6 +322,26 @@ export function assetObject(args: {
   width: number;
   height: number;
 }): SgueObject {
+  if (args.asset.kind === "device") {
+    const rawSrc = String(args.asset.props?.src ?? args.asset.src ?? "");
+    return {
+      id: args.id,
+      kind: "device",
+      role: "process",
+      name: args.asset.name,
+      src: normalizeSgueAssetUrl(rawSrc),
+      x: Math.round(args.x),
+      y: Math.round(args.y),
+      width: args.width,
+      height: args.height,
+      rotation: 0,
+      opacity: 1,
+      locked: false,
+      lockedOnWire: true,
+      hidden: false,
+      contentBounds: args.asset.contentBounds ?? { x: 0, y: 0, w: 1, h: 1 },
+    } as SgueObject;
+  }
   const ui = uiFromAsset(args.asset);
   return {
     id: args.id,
