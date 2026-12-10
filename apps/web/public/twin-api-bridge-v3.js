@@ -4105,6 +4105,24 @@
       });
     }
 
+    if (p === "/api/energy/ai-patrol/overview" && method === "GET") {
+      const remote = await tryGuardJson(`${p}${u.search}`);
+      if (remote && remote.stages) return jsonResponse(remote);
+      return jsonResponse({
+        ok: true,
+        stages: {
+          acquisition: { gatewayOnline: 0, gatewayTotal: 1, freshRatePct: 0 },
+          metering: { trustedMeters: 0, accuracyScorePct: 0 },
+          alarm: { unackAlarms: 0, criticalAlarms: 0 },
+          remoteControl: { tunableDevices: 0, remoteReadyDevices: 0, monitoredEquipments: 36 },
+          aiPatrol: { pendingTuneCount: 0, appliedTuneCount: 0, estSavingKwhMonth: 0, estSavingYuanMonth: 0 },
+          scientificSaving: { verifiedProjectCount: 0, verifiedCount: 0, verifiedKwhTotal: 0, verifiedYuanTotal: 0 },
+        },
+        prescriptions: [],
+        foundationIssues: [],
+        verifiedRecords: [],
+      });
+    }
     if (p === "/api/energy/ai-patrol/shadow-ledger" && method === "GET") {
       const remote = await tryGuardJson(`${p}${u.search}`);
       if (remote && typeof remote.sampleCount === "number") return jsonResponse(remote);

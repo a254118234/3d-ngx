@@ -17291,7 +17291,7 @@
           {
             "id": "w-campus-energy-kpi",
             "type": "hospital-energy-overview-card",
-            "title": "全院用能总览",
+            "title": "节能率",
             "slot": "left",
             "layout": {
               "x": 0,
@@ -17312,7 +17312,7 @@
           {
             "id": "w-campus-zone-breakdown",
             "type": "hospital-zone-breakdown-card",
-            "title": "功能区用能分布",
+            "title": "运行参数",
             "slot": "left",
             "layout": {
               "x": 0,
@@ -17362,7 +17362,7 @@
           {
             "id": "w-campus-energy-trend",
             "type": "hospital-energy-trend-card",
-            "title": "近7日用能趋势",
+            "title": "近7日能耗统计",
             "slot": "left",
             "layout": {
               "x": 0,
@@ -17383,7 +17383,7 @@
           {
             "id": "w-campus-assurance-posture",
             "type": "hospital-assurance-posture-card",
-            "title": "后勤保障态势",
+            "title": "能效SCOP",
             "slot": "right",
             "layout": {
               "x": 18,
@@ -17405,7 +17405,7 @@
           {
             "id": "w-campus-safety-brief",
             "type": "hospital-safety-brief-card",
-            "title": "全院安全简报",
+            "title": "用电监测",
             "slot": "right",
             "layout": {
               "x": 18,
@@ -17429,7 +17429,7 @@
           {
             "id": "w-campus-key-patrol",
             "type": "hospital-patrol-nav-card",
-            "title": "重点区域巡视",
+            "title": "医院能耗对标",
             "slot": "right",
             "layout": {
               "x": 18,
@@ -21162,7 +21162,7 @@
           {
             "id": "w-campus-energy-kpi",
             "type": "hospital-energy-overview-card",
-            "title": "全院用能总览",
+            "title": "节能率",
             "slot": "left",
             "layout": {
               "x": 0,
@@ -21183,7 +21183,7 @@
           {
             "id": "w-campus-zone-breakdown",
             "type": "hospital-zone-breakdown-card",
-            "title": "功能区用能分布",
+            "title": "运行参数",
             "slot": "left",
             "layout": {
               "x": 0,
@@ -21233,7 +21233,7 @@
           {
             "id": "w-campus-energy-trend",
             "type": "hospital-energy-trend-card",
-            "title": "近7日用能趋势",
+            "title": "近7日能耗统计",
             "slot": "left",
             "layout": {
               "x": 0,
@@ -21254,7 +21254,7 @@
           {
             "id": "w-campus-assurance-posture",
             "type": "hospital-assurance-posture-card",
-            "title": "后勤保障态势",
+            "title": "能效SCOP",
             "slot": "right",
             "layout": {
               "x": 18,
@@ -21276,7 +21276,7 @@
           {
             "id": "w-campus-safety-brief",
             "type": "hospital-safety-brief-card",
-            "title": "全院安全简报",
+            "title": "用电监测",
             "slot": "right",
             "layout": {
               "x": 18,
@@ -21300,7 +21300,7 @@
           {
             "id": "w-campus-key-patrol",
             "type": "hospital-patrol-nav-card",
-            "title": "重点区域巡视",
+            "title": "医院能耗对标",
             "slot": "right",
             "layout": {
               "x": 18,
@@ -21649,7 +21649,7 @@
               {
                 "id": "w-campus-energy-kpi",
                 "type": "hospital-energy-overview-card",
-                "title": "全院用能总览",
+                "title": "节能率",
                 "slot": "left",
                 "layout": {
                   "x": 0,
@@ -21670,7 +21670,7 @@
               {
                 "id": "w-campus-zone-breakdown",
                 "type": "hospital-zone-breakdown-card",
-                "title": "功能区用能分布",
+                "title": "运行参数",
                 "slot": "left",
                 "layout": {
                   "x": 0,
@@ -21720,7 +21720,7 @@
               {
                 "id": "w-campus-energy-trend",
                 "type": "hospital-energy-trend-card",
-                "title": "近7日用能趋势",
+                "title": "近7日能耗统计",
                 "slot": "left",
                 "layout": {
                   "x": 0,
@@ -21741,7 +21741,7 @@
               {
                 "id": "w-campus-assurance-posture",
                 "type": "hospital-assurance-posture-card",
-                "title": "后勤保障态势",
+                "title": "能效SCOP",
                 "slot": "right",
                 "layout": {
                   "x": 18,
@@ -21763,7 +21763,7 @@
               {
                 "id": "w-campus-safety-brief",
                 "type": "hospital-safety-brief-card",
-                "title": "全院安全简报",
+                "title": "用电监测",
                 "slot": "right",
                 "layout": {
                   "x": 18,
@@ -21787,7 +21787,7 @@
               {
                 "id": "w-campus-key-patrol",
                 "type": "hospital-patrol-nav-card",
-                "title": "重点区域巡视",
+                "title": "医院能耗对标",
                 "slot": "right",
                 "layout": {
                   "x": 18,
@@ -24924,7 +24924,7 @@
     {
       "id": "wlib-exec-06",
       "plugin_id": "l1:hospital-patrol-nav-card",
-      "title": "重点区域巡视卡",
+      "title": "医院能耗对标卡",
       "slot": "right",
       "track": "l1_declarative",
       "category": "医院领导经营看板",
@@ -24941,7 +24941,7 @@
     {
       "id": "wlib-exec-05",
       "plugin_id": "l1:hospital-safety-brief-card",
-      "title": "全院安全简报卡",
+      "title": "用电监测卡",
       "slot": "right",
       "track": "l1_declarative",
       "category": "医院领导经营看板",
@@ -24958,7 +24958,7 @@
     {
       "id": "wlib-exec-04",
       "plugin_id": "l1:hospital-assurance-posture-card",
-      "title": "后勤保障态势卡",
+      "title": "能效SCOP卡",
       "slot": "right",
       "track": "l1_declarative",
       "category": "医院领导经营看板",
@@ -24977,7 +24977,7 @@
     {
       "id": "wlib-exec-03",
       "plugin_id": "l1:hospital-energy-trend-card",
-      "title": "近7日用能趋势卡",
+      "title": "近7日能耗统计卡",
       "slot": "left",
       "track": "l1_declarative",
       "category": "医院领导经营看板",
@@ -24996,7 +24996,7 @@
     {
       "id": "wlib-exec-02",
       "plugin_id": "l1:hospital-zone-breakdown-card",
-      "title": "功能区用能分布卡",
+      "title": "运行参数卡",
       "slot": "left",
       "track": "l1_declarative",
       "category": "医院领导经营看板",
@@ -25013,7 +25013,7 @@
     {
       "id": "wlib-exec-01",
       "plugin_id": "l1:hospital-energy-overview-card",
-      "title": "全院用能总览卡",
+      "title": "节能率卡",
       "slot": "left",
       "track": "l1_declarative",
       "category": "医院领导经营看板",
