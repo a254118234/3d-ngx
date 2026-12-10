@@ -170,4 +170,39 @@ describe("2D scene material alignment & cooling-water-2d contract", () => {
     );
     expect(unbound).toEqual([]);
   });
+
+  it("integrates the 247 curated 2D asset pack items + hvac-light-2d scene (436 total assets) with zero repairs and zero unbound objects", async () => {
+    const { parseTbHmiBindingDocument } = await import("@idt/data-adapter");
+    const { isUnboundPendingObject } = await import(
+      "@/features/hmi-editor/components/lightweightBindingHelper"
+    );
+
+    expect(SGUE_TOTAL_ASSETS).toBeGreaterThanOrEqual(436);
+    expect(SGUE_CATEGORY_COUNTS["工艺设备"]).toBeGreaterThanOrEqual(248);
+    expect(SGUE_CATEGORY_COUNTS["背景"]).toBeGreaterThanOrEqual(36);
+    expect(SGUE_CATEGORY_COUNTS["动画素材"]).toBeGreaterThanOrEqual(12);
+
+    const hvacSeedPath = path.resolve(publicDir, "seed/hvac-light-2d.json");
+    const hvacBindingsPath = path.resolve(publicDir, "seed/hvac-light-2d-bindings.json");
+    expect(fs.existsSync(hvacSeedPath)).toBe(true);
+    expect(fs.existsSync(hvacBindingsPath)).toBe(true);
+    expect(fs.statSync(hvacSeedPath).size).toBeLessThan(60 * 1024);
+
+    const parsedHvac = parseProjectDetailed(JSON.parse(fs.readFileSync(hvacSeedPath, "utf8")));
+    expect(parsedHvac.repairs).toEqual([]);
+    const hvacDevices = parsedHvac.project.objects.filter(
+      (o): o is SgueDeviceObject => o.kind === "device",
+    );
+    const hvacAnims = parsedHvac.project.objects.filter((o) => o.kind === "animation");
+    expect(hvacDevices.length).toBe(18);
+    expect(hvacDevices.every((d) => d.src.startsWith("/sites/"))).toBe(true);
+    expect(hvacAnims.length).toBe(16);
+
+    const hvacDoc = parseTbHmiBindingDocument(JSON.parse(fs.readFileSync(hvacBindingsPath, "utf8")));
+    expect(Object.keys(hvacDoc.entityAliases).length).toBe(18);
+    const unboundHvac = parsedHvac.project.objects.filter((obj) =>
+      isUnboundPendingObject(obj, hvacDoc.symbolBindings),
+    );
+    expect(unboundHvac).toEqual([]);
+  });
 });

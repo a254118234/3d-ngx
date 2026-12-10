@@ -1316,7 +1316,11 @@ export function parseProjectDetailed(input: unknown): ParseProjectResult {
   // already in the file is replaced, not stacked — the live page replaces it too.
   // Without an imported backdrop the list is left exactly as it is: a project that
   // already carries such an object (saved by this app) keeps it.
-  const source = normalizeSgueAssetUrl(str(wire.backgroundSrc, ""));
+  const rawBgStr = str(wire.backgroundSrc, "");
+  const alignedBgStr =
+    (rawBgStr.startsWith("data:image/") && resolveSyncedSgueAssetByDataUrl(rawBgStr)?.src) ||
+    rawBgStr;
+  const source = normalizeSgueAssetUrl(alignedBgStr);
   const objects = source
     ? [
         backgroundObject(source, width, height),

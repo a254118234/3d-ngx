@@ -54,8 +54,11 @@ run("node scripts/deploy-ngx.mjs --apply");
 
 const verifyUrls = [
   `https://${HOST_IP}/ngx/studio/hmi/hmi-cooling-water-2d`,
+  `https://${HOST_IP}/ngx/studio/hmi/hmi-hvac-light-2d`,
   `https://${HOST_IP}/ngx/seed/cooling-water-2d.json`,
   `https://${HOST_IP}/ngx/seed/cooling-water-2d-bindings.json`,
+  `https://${HOST_IP}/ngx/seed/hvac-light-2d.json`,
+  `https://${HOST_IP}/ngx/seed/hvac-light-2d-bindings.json`,
   `https://${HOST_IP}/ngx/sites/equipment/five-fan-cooling-tower.png`,
   `https://${HOST_IP}/ngx/sites/ui-assets/backgrounds/cooling-water-workshop-bg.png`,
 ];

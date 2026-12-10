@@ -137,7 +137,8 @@ function sanitizeSlug(text, fallback) {
 }
 
 function isTempAiName(name) {
-  return /^(?:ChatGPT\s*图像|未命名|image[-_\s]*\d+|图层[-_\s]*\d+)/i.test(String(name || "").trim());
+  const t = String(name || "").trim();
+  return /^(?:ChatGPT\s*图像|未命名|设备|图层|素材|image[-_\s]*\d+|图层[-_\s]*\d+)$/i.test(t) || /^(?:ChatGPT\s*图像)/i.test(t);
 }
 
 function parseRegisteredModelEnums() {
@@ -210,6 +211,10 @@ function main() {
   const dryRun = args.includes("--dry-run");
   const outIdx = args.indexOf("--scene-out");
   const sceneOutPath = outIdx >= 0 && args[outIdx + 1] ? path.resolve(process.cwd(), args[outIdx + 1]) : null;
+  const prefixIdx = args.indexOf("--prefix");
+  const namePrefix = prefixIdx >= 0 && args[prefixIdx + 1] ? String(args[prefixIdx + 1]).trim() : "";
+  const subdirIdx = args.indexOf("--subdir");
+  const equipSubdir = subdirIdx >= 0 && args[subdirIdx + 1] ? String(args[subdirIdx + 1]).trim().replace(/^\/+|\/+$/g, "") : "";
 
   const rawStat = fs.statSync(inputPath);
   const wire = JSON.parse(fs.readFileSync(inputPath, "utf8"));
@@ -258,10 +263,12 @@ function main() {
     if (Number.isFinite(n) && n > maxNumericId) maxNumericId = n;
     if (item.sha256) bySha.set(item.sha256, item);
     if (item.dataUrlFingerprint) byFingerprint.set(item.dataUrlFingerprint, item);
+    if (item.diskDataUrlFingerprint) byFingerprint.set(item.diskDataUrlFingerprint, item);
   }
 
   const sceneBaseSlug = sanitizeSlug(path.basename(inputPath, path.extname(inputPath)), "scene");
   const discovered = new Map(); // sha256 -> metadata
+  let autoEquipSeq = 0;
 
   function registerBitmapCandidate(durl, ctx) {
     const info = parseDataUrl(durl);
@@ -271,17 +278,28 @@ function main() {
       existing.occurrences += 1;
       return existing;
     }
+    const existingCat = bySha.get(info.sha256) || byFingerprint.get(info.fingerprint) || null;
     const alias = aliasMap[info.shortSha] || aliasMap[info.sha256] || null;
-    const isBg = ctx.isBackground || alias?.category === "背景";
-    const category = isBg ? "背景" : (alias?.category || "工艺设备");
+    const isBg = ctx.isBackground || alias?.category === "背景" || existingCat?.category === "背景";
+    const category = isBg ? "背景" : (alias?.category || existingCat?.category || "工艺设备");
     const baseSlug = alias?.slug || `${sanitizeSlug(ctx.rawName, isBg ? `${sceneBaseSlug}-bg` : "equip")}-${info.shortSha.slice(0, 8)}`;
     const fileName = `${baseSlug}.${info.ext}`;
-    const relUrl = isBg
+    const equipFolder = equipSubdir ? `/sites/equipment/${equipSubdir}` : "/sites/equipment";
+    const relUrl = existingCat?.src || (isBg
       ? `/sites/ui-assets/backgrounds/${fileName}`
-      : `/sites/equipment/${fileName}`;
+      : `${equipFolder}/${fileName}`);
     const diskPath = path.join(PUBLIC_DIR, relUrl.replace(/^\/+/, ""));
-    const cleanName = alias?.name
-      || (!isTempAiName(ctx.rawName) && ctx.rawName ? String(ctx.rawName).trim() : `工艺设备_${info.shortSha.slice(0, 6)}`);
+    let fallbackLabel;
+    if (isBg) {
+      fallbackLabel = namePrefix ? `${namePrefix} · 工艺场景底图` : `场景底图_${info.shortSha.slice(0, 6)}`;
+    } else {
+      autoEquipSeq += 1;
+      const seqStr = String(autoEquipSeq).padStart(2, "0");
+      fallbackLabel = namePrefix ? `${namePrefix} · 暖通风柜设备 ${seqStr}` : `工艺设备_${info.shortSha.slice(0, 6)}`;
+    }
+    const cleanName = existingCat?.name
+      || alias?.name
+      || (!isTempAiName(ctx.rawName) && ctx.rawName ? String(ctx.rawName).trim() : fallbackLabel);
 
     const entry = {
       ...info,
@@ -290,6 +308,7 @@ function main() {
       relUrl,
       diskPath,
       cleanName,
+      alreadyOnDisk: Boolean(existingCat && fs.existsSync(diskPath)),
       boxW: Math.max(24, Math.round(Number(ctx.w) || info.pxW || 160)),
       boxH: Math.max(24, Math.round(Number(ctx.h) || info.pxH || 120)),
       contentBounds: ctx.contentBounds || { x: 0, y: 0, w: 1, h: 1 },
@@ -297,6 +316,15 @@ function main() {
     };
     discovered.set(info.sha256, entry);
     return entry;
+  }
+
+  if (typeof wire.backgroundSrc === "string" && wire.backgroundSrc.startsWith("data:image/")) {
+    registerBitmapCandidate(wire.backgroundSrc, {
+      isBackground: true,
+      rawName: "底层画布",
+      w: wire.canvasSize?.width || 1920,
+      h: wire.canvasSize?.height || 1080,
+    });
   }
 
   for (const d of wire.devices || []) {
@@ -326,15 +354,18 @@ function main() {
   for (const item of discovered.values()) {
     let diskFingerprint = item.fingerprint;
     if (!dryRun) {
-      fs.writeFileSync(item.diskPath, item.raw);
-      const maxDim = item.isBg ? 1920 : 768;
-      if ((item.pxW && item.pxW > maxDim) || (item.pxH && item.pxH > maxDim)) {
-        try {
-          execFileSync("/usr/bin/sips", ["-Z", String(maxDim), item.diskPath, "--out", item.diskPath], {
-            stdio: "ignore",
-          });
-        } catch {
-          /* 非 macOS 环境保留原图 */
+      fs.mkdirSync(path.dirname(item.diskPath), { recursive: true });
+      if (!item.alreadyOnDisk) {
+        fs.writeFileSync(item.diskPath, item.raw);
+        const maxDim = item.isBg ? 1920 : 768;
+        if ((item.pxW && item.pxW > maxDim) || (item.pxH && item.pxH > maxDim)) {
+          try {
+            execFileSync("/usr/bin/sips", ["-Z", String(maxDim), item.diskPath, "--out", item.diskPath], {
+              stdio: "ignore",
+            });
+          } catch {
+            /* 非 macOS 环境保留原图 */
+          }
         }
       }
       const diskBytes = fs.readFileSync(item.diskPath);
@@ -491,8 +522,18 @@ function main() {
         .filter(Boolean)
     : wire.layerOrder;
 
+  let alignedBackgroundSrc = wire.backgroundSrc;
+  if (typeof wire.backgroundSrc === "string" && wire.backgroundSrc.startsWith("data:image/")) {
+    const bgInfo = parseDataUrl(wire.backgroundSrc);
+    const bgDisc = bgInfo ? discovered.get(bgInfo.sha256) : null;
+    if (bgDisc) {
+      alignedBackgroundSrc = bgDisc.relUrl;
+    }
+  }
+
   const alignedWire = {
     ...wire,
+    backgroundSrc: alignedBackgroundSrc,
     devices: alignedDevices,
     layerOrder: cleanedLayerOrder,
   };
