@@ -4439,6 +4439,68 @@
           saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
         }
       }
+      const COOLING_2D_ID = "hmi-cooling-water-2d";
+      if (!deletedSet.has(COOLING_2D_ID)) {
+        const effCwCid = resolveEffectiveCustomerId("customer-001");
+        const resolvedCwSiteId =
+          resolveGuardSiteIdForScope(seed, "asset-park-001", effCwCid) || TIANJIAO_REAL_SITE_UUID;
+        const existingCw = hmiMap[COOLING_2D_ID];
+        const needsCwBindings =
+          !existingCw ||
+          !existingCw.bindingDocument ||
+          Object.keys(existingCw.bindingDocument.symbolBindings || {}).length === 0;
+        if (needsCwBindings) {
+          try {
+            const [cwProjRes, cwBindRes] = await Promise.all([
+              existingCw?.project ? Promise.resolve(null) : nativeFetch(assetUrl("/seed/cooling-water-2d.json")),
+              nativeFetch(assetUrl("/seed/cooling-water-2d-bindings.json")),
+            ]);
+            const cwProj = existingCw?.project || (cwProjRes?.ok ? await cwProjRes.json() : null);
+            if (cwProj) {
+              const cwBindDoc = cwBindRes.ok
+                ? await cwBindRes.json()
+                : { schemaVersion: "tb-scada/1.0", entityAliases: {}, symbolBindings: {} };
+              const liveCwDevs = liveCache.customerDevices[effCwCid] || [];
+              if (liveCwDevs.length > 0 && cwBindDoc?.entityAliases) {
+                Object.values(cwBindDoc.entityAliases).forEach((al) => {
+                  if (!al || !al.alias) return;
+                  const hit = liveCwDevs.find((dv) => {
+                    const lbl = `${dv.label || ""} ${dv.name || ""}`;
+                    return lbl.includes(al.alias) || al.alias.includes(dv.label || "__none__");
+                  });
+                  if (hit?.id) {
+                    al.filter = {
+                      type: "singleEntity",
+                      resolveMultiple: false,
+                      singleEntity: { entityType: "DEVICE", id: hit.id },
+                    };
+                  }
+                });
+              }
+              hmiMap[COOLING_2D_ID] = {
+                id: COOLING_2D_ID,
+                name: existingCw?.name || "12号楼车间冷却水工艺系统（二维组态）",
+                customerId: effCwCid,
+                updatedTs: existingCw?.updatedTs || Date.now(),
+                canvas: { width: 1920, height: 1080 },
+                binding: existingCw?.binding || {
+                  siteId: resolvedCwSiteId,
+                  siteName: "天骄科技园",
+                  groupId: TIANJIAO_REAL_GROUP_UUID,
+                  groupName: "12号楼车间冷却水工艺系统",
+                  viewType: "space",
+                },
+                project: cwProj,
+                bindingDocument: cwBindDoc,
+              };
+              saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
+            }
+          } catch (_) {}
+        } else if (existingCw.customerId !== effCwCid) {
+          existingCw.customerId = effCwCid;
+          saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
+        }
+      }
       const items2d = Object.values(hmiMap)
         .filter((rec) => rec && rec.id && !deletedSet.has(rec.id))
         .map((rec) => {

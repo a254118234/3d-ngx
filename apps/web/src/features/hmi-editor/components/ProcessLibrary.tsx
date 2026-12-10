@@ -239,6 +239,14 @@ const PIPE_PREVIEW: Record<SguePipeStyleId, string> = {
     "before:top-1/2 before:-translate-y-1/2 before:h-[5px] before:rounded-full before:border-0 before:bg-[#173f49] before:shadow-[0_0_5px_#2adeeb6b] after:top-1/2 after:-translate-y-1/2 after:h-1 after:rounded-full after:[background:repeating-linear-gradient(90deg,transparent_0_7px,#46f0ff_7px_14px,transparent_14px_21px)_0_0/42px_100%]",
   flat:
     "before:top-1/2 before:-translate-y-1/2 before:h-[7px] before:rounded-full before:border-2 before:border-[#172631] before:bg-[#20bfdc] before:shadow-none after:hidden",
+  fresnelArrow:
+    "before:top-1/2 before:-translate-y-1/2 before:h-2.5 before:rounded-full before:border before:border-[#64f0ffb8] before:bg-[#0c2f44cc] before:shadow-[0_0_7px_#38e8ff80,inset_0_0_4px_#a5f8ff66] after:top-[3px] after:bottom-[3px] after:h-auto after:[background:linear-gradient(135deg,transparent_0_34%,#64f0ff_34%_66%,transparent_66%)_0_0/18px_6px_repeat-x,linear-gradient(45deg,transparent_0_34%,#64f0ff_34%_66%,transparent_66%)_0_6px/18px_6px_repeat-x]",
+  frostedArrow:
+    "before:top-1/2 before:-translate-y-1/2 before:h-2.5 before:rounded-full before:border before:border-[#e0f8ff66] before:bg-[linear-gradient(180deg,#cfefff55,#18c7e866)] before:shadow-[inset_0_1px_3px_#ffffff80] after:top-[3px] after:bottom-[3px] after:h-auto after:[background:linear-gradient(135deg,transparent_0_35%,#e6fcff_35%_65%,transparent_65%)_0_0/18px_6px_repeat-x,linear-gradient(45deg,transparent_0_35%,#e6fcff_35%_65%,transparent_65%)_0_6px/18px_6px_repeat-x]",
+  glassBlock:
+    "before:top-1/2 before:-translate-y-1/2 before:h-2.5 before:rounded-full before:border before:border-[#7ef3ff73] before:bg-[#144a6380] before:shadow-[inset_0_1px_3px_#e6feff77] after:top-1/2 after:-translate-y-1/2 after:h-1.5 after:rounded-full after:bg-[repeating-linear-gradient(90deg,#64f0ff_0_11px,transparent_11px_21px)]",
+  fresnelChevron:
+    "before:top-1/2 before:-translate-y-1/2 before:h-2.5 before:rounded-full before:border before:border-[#80d9ffcc] before:bg-[#0b2b4bcc] before:shadow-[0_0_8px_#149cff88] after:top-[3px] after:bottom-[3px] after:h-auto after:[background:linear-gradient(135deg,transparent_0_36%,#80d9ff_36%_64%,transparent_64%)_0_0/12px_6px_repeat-x,linear-gradient(45deg,transparent_0_36%,#80d9ff_36%_64%,transparent_64%)_0_6px/12px_6px_repeat-x]",
 };
 
 /* --------------------------------------------------------------- animations */

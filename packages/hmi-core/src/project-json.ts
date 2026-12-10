@@ -67,6 +67,7 @@ import {
   type SguePoint,
   type SgueTextObject,
 } from "./model";
+import { resolveSyncedSgueAssetByDataUrl } from "./assets";
 import { normalizeSgueAssetUrl, uiDataUrl } from "./ui-render";
 // The anchor hit test lives with the rest of the pipe geometry. Importing it
 // here is what makes the import path able to normalise anchors the way the live
@@ -1170,11 +1171,28 @@ export function parseProjectDetailed(input: unknown): ParseProjectResult {
     if (d.contentBounds !== undefined && d.contentBounds !== null && bounds === undefined) {
       repairs.note("non-finite-number");
     }
+    const rawDevSrc = str(d.src, "");
+    const matchedDevAsset = !isUi ? resolveSyncedSgueAssetByDataUrl(rawDevSrc) : undefined;
+    let parsedUi = isUi && isRecord(d.ui) ? uiBlockOf(d.ui, repairs) : undefined;
+    let alignedSrc = matchedDevAsset ? matchedDevAsset.src : normalizeSgueAssetUrl(rawDevSrc);
+    if (parsedUi && typeof parsedUi.src === "string") {
+      const matchedUiAsset = resolveSyncedSgueAssetByDataUrl(parsedUi.src);
+      if (matchedUiAsset) {
+        parsedUi = { ...parsedUi, src: matchedUiAsset.src };
+        alignedSrc = uiDataUrl(parsedUi, width, height);
+      }
+    }
+    const rawDevName = str(d.name, d.id);
+    const alignedName =
+      matchedDevAsset && /^(?:ChatGPT\s*图像|未命名|image[-_\s]*\d+)/i.test(rawDevName.trim())
+        ? matchedDevAsset.name
+        : rawDevName;
+
     put({
       id: d.id,
       kind: isUi ? "ui" : "device",
       role: isUi ? "ui" : "process",
-      name: str(d.name, d.id),
+      name: alignedName,
       x: num(d.x, 0),
       y: num(d.y, 0),
       width,
@@ -1184,12 +1202,12 @@ export function parseProjectDetailed(input: unknown): ParseProjectResult {
       // Faithful on both counts: the value the file had, and whether it had one.
       locked: wireLock.value,
       hidden: false,
-      src: normalizeSgueAssetUrl(str(d.src, "")),
+      src: alignedSrc,
       ...(status !== undefined ? { status } : {}),
       ...(bounds !== undefined ? { contentBounds: bounds } : {}),
       // Kept verbatim: it is the only record of how the UI component redraws
       // itself, and a save must hand it back (T6 M2).
-      ...(isUi && isRecord(d.ui) ? { ui: uiBlockOf(d.ui, repairs) } : {}),
+      ...(parsedUi !== undefined ? { ui: parsedUi } : {}),
       ...(wireLock.present ? { lockedOnWire: true } : {}),
     } as DeviceWithUi);
   }
@@ -1256,7 +1274,15 @@ export function parseProjectDetailed(input: unknown): ParseProjectResult {
     }
     const listed = Array.isArray(entry.members) ? entry.members : [];
     const members = listed
-      .map((memberId) => knownById.get(memberId))
+      .map((memberEntry: unknown) => {
+        const memberId =
+          typeof memberEntry === "string"
+            ? memberEntry
+            : isRecord(memberEntry) && typeof memberEntry.id === "string"
+              ? memberEntry.id
+              : "";
+        return memberId ? knownById.get(memberId) : undefined;
+      })
       .filter((member): member is SgueObject => member !== undefined);
     droppedMembers += listed.length - members.length;
     if (members.length === 0) {

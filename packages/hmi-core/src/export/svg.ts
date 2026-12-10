@@ -142,7 +142,12 @@ function pipeStreakWidth(pipe: SguePipeObject): number {
       return Math.max(2, w * 0.42);
     case "whiteArrow":
     case "blueArrow":
-      return Math.max(6, w * 0.56);
+    case "fresnelArrow":
+    case "frostedArrow":
+    case "fresnelChevron":
+      return Math.max(4, w * 0.56);
+    case "glassBlock":
+      return Math.max(3, w * 0.68);
     case "flat":
       return Math.max(1, w * 0.26);
     default:

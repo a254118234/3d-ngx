@@ -50,6 +50,10 @@ export const SGUE_PIPE_STYLES = [
   "蓝管白箭头",
   "箭头线段",
   "简洁实线",
+  "菲涅尔流光箭头",
+  "磨砂玻璃箭头",
+  "玻璃流光块",
+  "菲涅尔双折箭头",
 ] as const;
 export type SguePipeStyle = (typeof SGUE_PIPE_STYLES)[number];
 
@@ -704,6 +708,10 @@ export const SGUE_PIPE_STYLE_IDS = [
   "blueArrow",
   "arrowline",
   "flat",
+  "fresnelArrow",
+  "frostedArrow",
+  "glassBlock",
+  "fresnelChevron",
 ] as const;
 export type SguePipeStyleId = (typeof SGUE_PIPE_STYLE_IDS)[number];
 

@@ -997,6 +997,7 @@ export async function listJumpableScreens(auth: AuthHeadersConfig): Promise<Jump
       { id: "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd", title: "山西省第五人民医院 · 全院区三维总览", screenKind: "3d" },
       { id: "7b24b900-ef37-11f1-ab10-4ba0b32640cd", title: "山西省第五人民医院 · 10号楼地下冷热源机房", screenKind: "3d" },
       { id: "hmi-sx5h-basement-2d", title: "山西省第五人民医院 · 10号楼地下冷热源机房（二维组态）", screenKind: "2d" },
+      { id: "hmi-cooling-water-2d", title: "12号楼车间冷却水工艺系统（二维组态）", screenKind: "2d" },
     ];
     for (const b of builtins) {
       if (!seen.has(b.id)) {
