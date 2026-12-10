@@ -28,6 +28,16 @@ const TemplatesPage = lazy(() =>
 const DefaultRuntimePage = lazy(() =>
   import("../pages/entry/DefaultRuntimePage").then((m) => ({ default: m.DefaultRuntimePage })),
 );
+const CockpitHmiRuntimePage = lazy(() =>
+  import("../pages/cockpit/CockpitRuntimeFrames").then((m) => ({
+    default: m.CockpitHmiRuntimePage,
+  })),
+);
+const CockpitRoutePage = lazy(() =>
+  import("../pages/cockpit/CockpitRuntimeFrames").then((m) => ({
+    default: m.CockpitRoutePage,
+  })),
+);
 const HmiBootTransitionOverlay = lazy(() =>
   import("../features/hmi-editor/components/HmiBootTransitionOverlay").then((m) => ({
     default: m.HmiBootTransitionOverlay,
@@ -151,6 +161,22 @@ export const appRouteObjects: RouteObject[] = [
         ),
       },
       {
+        path: "cockpit",
+        element: (
+          <RouteSuspense>
+            <CockpitRoutePage />
+          </RouteSuspense>
+        ),
+      },
+      {
+        path: "cockpit/:menuKey",
+        element: (
+          <RouteSuspense>
+            <CockpitRoutePage />
+          </RouteSuspense>
+        ),
+      },
+      {
         path: "digital-twin/runtime/:sceneId",
         element: (
           <RouteSuspense>
@@ -159,11 +185,11 @@ export const appRouteObjects: RouteObject[] = [
         ),
       },
       {
-        /* 2D 工艺组态纯净运行态大屏（支持租户管理员与客户运维员访问） */
+        /* 2D 工艺组态纯净运行态大屏（支持租户管理员与客户运维员访问，挂载统一九大菜单驾驶舱） */
         path: "digital-twin/hmi/:hmiId",
         element: (
           <HmiRouteSuspense>
-            <HmiEditorPage forceRuntime />
+            <CockpitHmiRuntimePage />
           </HmiRouteSuspense>
         ),
       },

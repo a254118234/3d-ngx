@@ -1561,6 +1561,33 @@
       box-shadow: 0 4px 20px rgba(2, 6, 23, 0.55) !important;
       gap: 8px !important;
     }
+    /* Single unified CockpitShell masthead mode: hide inner header#mainTopHeader so there is NEVER a double header */
+    html.ngx-cockpit-runtime header#mainTopHeader {
+      display: none !important;
+    }
+    html.ngx-cockpit-runtime #leftGlassCol,
+    html.ngx-cockpit-runtime #rightGlassCol {
+      top: 82px !important;
+    }
+    @media (max-width: 1460px) {
+      html.ngx-cockpit-runtime #leftGlassCol,
+      html.ngx-cockpit-runtime #rightGlassCol {
+        top: 68px !important;
+      }
+    }
+    html.ngx-cockpit-overlay #leftGlassCol,
+    html.ngx-cockpit-overlay #rightGlassCol,
+    html.ngx-cockpit-overlay #vpUtilTopRight,
+    html.ngx-cockpit-overlay .vp-top-center,
+    html.ngx-cockpit-overlay .vp-bottom,
+    html.ngx-cockpit-overlay #vpBottomControlsRow,
+    html.ngx-cockpit-overlay #labelLayer3d,
+    html.ngx-cockpit-overlay #btnGripLeft,
+    html.ngx-cockpit-overlay #btnGripRight,
+    html.ngx-cockpit-overlay #btnGripDock {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
     /* Hide AI Co-Creation UI everywhere per requirement */
     #btnToggleStudio,
     #sceneChatCtxBar,
@@ -13227,7 +13254,12 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261209v38"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261210v41"></script>
+  <script>
+    if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
+      document.documentElement.classList.add("ngx-cockpit-runtime");
+    }
+  </script>
   <script>
     // =========================================================================
     // 1. WebGL2 Binary glTF (.glb) Renderer with LRU Cache
@@ -23454,6 +23486,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const _wCnt = (state.config?.widgets || []).length + (state.codeOverrides || []).length;
           const _bCnt = glbRenderer.getActiveBuildings().length;
           const _isStudio = Boolean(window.__NGX_WANT_STUDIO_OPEN);
+          document.documentElement.classList.toggle("ngx-cockpit-runtime", !_isStudio);
           window.parent.postMessage({
             type: "3d-visual-ready",
             sceneId: state.dashboardId,
@@ -23467,6 +23500,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             sceneId: state.dashboardId,
             mode: _isStudio ? "studio" : "runtime",
           }, "*");
+          if (typeof window.__NGX_EMIT_COCKPIT_SCENE_META === "function") {
+            window.__NGX_EMIT_COCKPIT_SCENE_META();
+          }
         }
       } catch (err) {
         showToast(`加载大屏失败：${err.message}`, true);
@@ -27704,6 +27740,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               ? `/customers/${encodeURIComponent(tenantState.selectedCustomerId)}/scenes`
               : "/customers";
         if (window.parent && window.parent !== window) {
+          document.documentElement.classList.remove("ngx-cockpit-runtime", "ngx-cockpit-overlay");
           window.parent.postMessage({
             type: "3d-visual-route-changed",
             path: targetPath,
@@ -33140,6 +33177,39 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       };
     });
 
+    function emitCockpitSceneMeta() {
+      if (!window.parent || window.parent === window) return;
+      try {
+        const cfg = typeof getActiveConfig === "function" ? getActiveConfig() : state.config;
+        const curDash = (state.dashboards || []).find((d) => d.id === state.dashboardId);
+        const sib = typeof resolveCustomerSiblingScene === "function" ? resolveCustomerSiblingScene() : null;
+        const compBtn = document.getElementById("btnCompanion2d");
+        const backBtn = document.getElementById("btnBackNav");
+        const wxText = (document.getElementById("btnGeoWeather")?.textContent || "").replace(/\s*▾\s*$/, "").trim();
+        window.parent.postMessage({
+          type: "3d-visual-scene-meta",
+          sceneId: state.dashboardId || "",
+          title: String(curDash?.title || cfg?.meta?.name || ""),
+          siteId: String(state.runtimeCtx?.siteId || curDash?.site_id || cfg?.meta?.siteId || ""),
+          customerId: String(curDash?.customer_id || state.customerId || ""),
+          dashboards: (state.dashboards || []).map((d) => ({
+            id: String(d.id || ""),
+            title: String(d.title || d.name || d.id || ""),
+          })).filter((d) => d.id),
+          warpLabel: sib && sib.targetId && sib.targetId !== state.dashboardId
+            ? String(sib.btnLabel || "切换关联场景").replace(/^[🌀🏛]\s*/, "")
+            : "",
+          warpTargetTitle: sib?.targetTitle || "",
+          hasCompanion2d: Boolean(compBtn && compBtn.style.display !== "none"),
+          hasBackNav: Boolean(backBtn && backBtn.style.display !== "none"),
+          pureScene: Boolean(state.peekLeftCollapsed && state.peekRightCollapsed),
+          weatherText: wxText,
+          wsOnline: Boolean(state.ws && state.ws.readyState === 1),
+        }, "*");
+      } catch (_) {}
+    }
+    window.__NGX_EMIT_COCKPIT_SCENE_META = emitCockpitSceneMeta;
+
     window.addEventListener("message", (ev) => {
       const msg = ev?.data;
       if (!msg || typeof msg !== "object") return;
@@ -33154,6 +33224,33 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           if (activeDrawerDeviceId) {
             renderDeviceDrawerActions();
             renderDeviceGuardTuningCard3d();
+          }
+        }
+      } else if (msg.type === "3d-visual-cockpit-hud") {
+        document.documentElement.classList.toggle("ngx-cockpit-runtime", Boolean(msg.enabled));
+        document.documentElement.classList.toggle("ngx-cockpit-overlay", Boolean(msg.overlayOpen));
+        if (msg.enabled) emitCockpitSceneMeta();
+      } else if (msg.type === "3d-visual-scene-cmd") {
+        const cmd = String(msg.cmd || "");
+        if (cmd === "switch-dashboard" && msg.dashboardId) {
+          void loadDashboard(String(msg.dashboardId));
+        } else if (cmd === "portal-warp") {
+          document.getElementById("btnPortalWarp")?.click();
+        } else if (cmd === "open-2d") {
+          document.getElementById("btnCompanion2d")?.click();
+        } else if (cmd === "toggle-pure-scene") {
+          document.getElementById("btnTogglePureScene")?.click();
+          setTimeout(emitCockpitSceneMeta, 60);
+        } else if (cmd === "back-nav") {
+          document.getElementById("btnBackNav")?.click();
+        } else if (cmd === "open-manual") {
+          document.getElementById("btnOpenManual")?.click();
+        } else if (cmd === "toggle-theme") {
+          document.querySelector('[data-huact="theme"]')?.click();
+        } else if (cmd === "focus-device" && msg.deviceId) {
+          document.documentElement.classList.remove("ngx-cockpit-overlay");
+          if (typeof openDeviceDrawer === "function") {
+            openDeviceDrawer(String(msg.deviceId), String(msg.deviceName || msg.deviceId));
           }
         }
       }

@@ -11,7 +11,13 @@ import { useStudioBusStore } from "@/stores/useStudioBusStore";
 import "./hmi.css";
 import { StudioShell } from "./components/StudioShell";
 
-export function HmiEditorPage({ forceRuntime = false }: { forceRuntime?: boolean }) {
+export function HmiEditorPage({
+  forceRuntime = false,
+  hideRuntimeHud = false,
+}: {
+  forceRuntime?: boolean;
+  hideRuntimeHud?: boolean;
+}) {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const { role, customerId } = useAuthSession();
@@ -114,7 +120,7 @@ export function HmiEditorPage({ forceRuntime = false }: { forceRuntime?: boolean
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100vh", overflow: "hidden" }}>
-      <StudioShell runtimeOnly={isRuntimeMode} />
+      <StudioShell runtimeOnly={isRuntimeMode} hideRuntimeHud={hideRuntimeHud} />
     </div>
   );
 }
