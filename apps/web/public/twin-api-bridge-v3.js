@@ -155,6 +155,11 @@
   const persistedCustMaps = loadJsonLS("3dvisual.customerIdMap.v1", {});
   let liveCache = {
     loadedAt: 0,
+    ready: false,
+    tenantId: null,
+    userCustomerId: null,
+    remoteTenantAttrs: null,
+    remoteTenantAttrsAt: 0,
     customers: null,
     topologies: null,
     customerDevices: {},
@@ -383,6 +388,21 @@
     const topoRows = Array.isArray(topoRes?.data) ? topoRes.data : Array.isArray(topoRes?.items) ? topoRes.items : [];
     liveCache.topologies = topoRows.filter((t) => t && t.id !== TIANJIAO_OBSOLETE_CAMPUS_ID);
     liveCache.loadedAt = Date.now();
+    if (custRes || topoRes || hmiAssetRes) {
+      liveCache.ready = true;
+    }
+    const jwtClaimsForTid = decodeJwtBasic(currentSession()?.token) || {};
+    const candTenantUuid =
+      jwtClaimsForTid.tenantId ||
+      custRows[0]?.tenantId?.id ||
+      custRows[0]?.tenantId ||
+      topoRows[0]?.tenantId?.id ||
+      topoRows[0]?.tenantId ||
+      hmiAssetRes?.data?.[0]?.tenantId?.id ||
+      null;
+    if (typeof candTenantUuid === "string" && UUID_STRICT_RE.test(candTenantUuid) && !candTenantUuid.startsWith("13814000-")) {
+      liveCache.tenantId = candTenantUuid;
+    }
 
     const normCusts = [];
     const tjReal = custRows.find((c) => /天骄/.test(c.title || c.name || ""));
@@ -2235,31 +2255,261 @@
     return "clear";
   }
 
+  const DEFAULT_SX5H_QW_HOST = "https://nk4nmwmf8g.yun.qweatherapi.com";
+  const REMOTE_TENANT_ATTRS_TTL_MS = 60000;
+  const TENANT_SYNC_ATTR_KEYS =
+    "weather_provider,qweather_enabled,qweather_api_host,qweather_base_url,qweather_api_key,qweather_runtime_status,sceneTransitionConfig,enable_2d_canvas_design,llm_provider,provider,default_text_model,llm_base_url,llm_api_key,llm_model";
+  const CUSTOMER_WEATHER_ATTR_KEYS =
+    "weather_provider,qweather_enabled,qweather_api_host,qweather_base_url,qweather_api_key";
+  let _remoteTenantAttrsInflight = null;
+
+  function isValidRealUuid(val) {
+    const s = typeof val === "string" ? val.trim() : "";
+    return Boolean(s && UUID_STRICT_RE.test(s) && !s.toLowerCase().startsWith("13814000-"));
+  }
+
+  function normalizeRemoteAttrEntryValue(key, rawVal) {
+    if (rawVal === undefined || rawVal === null) return rawVal;
+    if (key === "qweather_enabled" || key === "enable_2d_canvas_design") {
+      if (typeof rawVal === "boolean") return rawVal;
+      const low = String(rawVal).trim().toLowerCase();
+      if (low === "true" || low === "1") return true;
+      if (low === "false" || low === "0") return false;
+    }
+    if ((key === "sceneTransitionConfig" || key === "qweather_runtime_status") && typeof rawVal === "string") {
+      try {
+        return JSON.parse(rawVal);
+      } catch (_) {
+        return rawVal;
+      }
+    }
+    return rawVal;
+  }
+
+  async function resolveRealSessionEntities() {
+    const sess = currentSession() || {};
+    const tok = sess.token || null;
+    const claims = tok ? (decodeJwtBasic(tok) || {}) : {};
+    const scope0 = Array.isArray(claims.scopes) ? claims.scopes[0] : claims.authority;
+    let authority = String(sess.authority || sess.role || scope0 || "").trim();
+    let tenantUuid = isValidRealUuid(liveCache.tenantId)
+      ? liveCache.tenantId
+      : isValidRealUuid(claims.tenantId)
+        ? claims.tenantId
+        : isValidRealUuid(sess.tenant_id)
+          ? sess.tenant_id
+          : null;
+    let customerUuid = isValidRealUuid(liveCache.userCustomerId)
+      ? liveCache.userCustomerId
+      : isValidRealUuid(sess.customer_id)
+        ? sess.customer_id
+        : isValidRealUuid(claims.customerId)
+          ? claims.customerId
+          : null;
+
+    const hasBearer = Boolean(currentBearerHeaders()["X-Authorization"]);
+    if (hasBearer && ((!tenantUuid && authority !== "CUSTOMER_USER") || (!customerUuid && authority === "CUSTOMER_USER"))) {
+      const userObj = await tryGuardJson("/api/auth/user");
+      if (userObj && typeof userObj === "object") {
+        if (!authority && userObj.authority) authority = String(userObj.authority);
+        const uTid = typeof userObj.tenantId === "string" ? userObj.tenantId : userObj.tenantId?.id;
+        const uCid = typeof userObj.customerId === "string" ? userObj.customerId : userObj.customerId?.id;
+        if (isValidRealUuid(uTid)) tenantUuid = uTid;
+        if (isValidRealUuid(uCid)) customerUuid = uCid;
+      }
+    }
+    if (isValidRealUuid(tenantUuid)) {
+      liveCache.tenantId = tenantUuid;
+      liveCache.ready = true;
+    }
+    if (isValidRealUuid(customerUuid)) {
+      liveCache.userCustomerId = customerUuid;
+      liveCache.ready = true;
+    }
+    return { authority, tenantUuid, customerUuid, hasBearer };
+  }
+
+  async function syncRemoteTenantAttrsFromServer(force = false) {
+    if (!force && liveCache.remoteTenantAttrs && Date.now() - liveCache.remoteTenantAttrsAt < REMOTE_TENANT_ATTRS_TTL_MS) {
+      return liveCache.remoteTenantAttrs;
+    }
+    if (!currentBearerHeaders()["X-Authorization"]) {
+      return liveCache.remoteTenantAttrs || {};
+    }
+    if (_remoteTenantAttrsInflight) {
+      return _remoteTenantAttrsInflight;
+    }
+    _remoteTenantAttrsInflight = (async () => {
+      const remoteKv = {};
+      try {
+        const { authority, tenantUuid, customerUuid } = await resolveRealSessionEntities();
+        let rows = null;
+        if (authority !== "CUSTOMER_USER" && isValidRealUuid(tenantUuid)) {
+          rows = await tryGuardJson(
+            `/api/plugins/telemetry/TENANT/${encodeURIComponent(tenantUuid)}/values/attributes/SERVER_SCOPE?keys=${TENANT_SYNC_ATTR_KEYS}`,
+          );
+        } else if (authority === "CUSTOMER_USER" && isValidRealUuid(customerUuid)) {
+          rows = await tryGuardJson(
+            `/api/plugins/telemetry/CUSTOMER/${encodeURIComponent(customerUuid)}/values/attributes/SERVER_SCOPE?keys=${CUSTOMER_WEATHER_ATTR_KEYS}`,
+          );
+        }
+        if (Array.isArray(rows)) {
+          for (const item of rows) {
+            if (!item || typeof item.key !== "string") continue;
+            const k = item.key.trim();
+            if (!k) continue;
+            const val = normalizeRemoteAttrEntryValue(k, item.value);
+            if ((k === "qweather_api_host" || k === "qweather_base_url" || k === "weather_provider") && String(val ?? "").trim() === "") {
+              continue;
+            }
+            remoteKv[k] = val;
+          }
+        }
+        // For CUSTOMER_USER, if customer SERVER_SCOPE hasn't mirrored apiHost/provider yet, inherit from backend /api/energy/env/weather
+        if (authority === "CUSTOMER_USER" && (!remoteKv.qweather_api_host || !remoteKv.weather_provider)) {
+          const backendWx = await tryGuardJson("/api/energy/env/weather");
+          const bCfg = backendWx?.weatherConfig;
+          if (bCfg && typeof bCfg === "object") {
+            if (!remoteKv.weather_provider && bCfg.provider) remoteKv.weather_provider = String(bCfg.provider);
+            if (!remoteKv.qweather_api_host && bCfg.apiHost && bCfg.apiHost !== "https://devapi.qweather.com") {
+              remoteKv.qweather_api_host = String(bCfg.apiHost);
+              remoteKv.qweather_base_url = String(bCfg.apiHost);
+            }
+          }
+        }
+        if (Object.keys(remoteKv).length > 0) {
+          const curLocal = loadJsonLS("3dvisual.tenantAttrs.v1", {});
+          let localDirty = false;
+          for (const [rk, rv] of Object.entries(remoteKv)) {
+            if (rv !== undefined && rv !== null && rv !== "" && curLocal[rk] !== rv) {
+              curLocal[rk] = rv;
+              localDirty = true;
+            }
+          }
+          if (localDirty) saveJsonLS("3dvisual.tenantAttrs.v1", curLocal);
+        }
+        liveCache.remoteTenantAttrs = remoteKv;
+        liveCache.remoteTenantAttrsAt = Date.now();
+      } catch (_) {}
+      return liveCache.remoteTenantAttrs || remoteKv;
+    })();
+    try {
+      return await _remoteTenantAttrsInflight;
+    } finally {
+      _remoteTenantAttrsInflight = null;
+    }
+  }
+
+  async function resolveMergedTenantAttrs(seed = null, overrideCfg = null, opts = {}) {
+    const effSeed = seed || seedData || (await ensureSeedLoaded());
+    const seedKv = (effSeed && effSeed.tenantAttrs && typeof effSeed.tenantAttrs === "object") ? effSeed.tenantAttrs : {};
+    const localKv = loadJsonLS("3dvisual.tenantAttrs.v1", {});
+    const remoteKv = await syncRemoteTenantAttrsFromServer(Boolean(opts?.forceRemote));
+
+    const seedDedicatedHost = String(
+      seedKv.qweather_api_host || seedKv.qweather_base_url || DEFAULT_SX5H_QW_HOST,
+    ).trim().replace(/\/+$/, "");
+
+    const merged = { ...seedKv };
+    for (const [lk, lv] of Object.entries(localKv)) {
+      if (lv === undefined || lv === null) continue;
+      if (lk === "qweather_api_host" || lk === "qweather_base_url") {
+        const cleanHost = String(lv).trim().replace(/\/+$/, "");
+        if (!cleanHost) continue;
+        if (cleanHost === "https://devapi.qweather.com" && !localKv._explicitQwHost && seedDedicatedHost !== "https://devapi.qweather.com") {
+          continue;
+        }
+        merged[lk] = cleanHost;
+        continue;
+      }
+      if (lk === "weather_provider" && String(lv).trim() === "") continue;
+      merged[lk] = lv;
+    }
+    for (const [rk, rv] of Object.entries(remoteKv)) {
+      if (rv === undefined || rv === null) continue;
+      if ((rk === "qweather_api_host" || rk === "qweather_base_url") && String(rv).trim() !== "") {
+        const cleanRemoteHost = String(rv).trim().replace(/\/+$/, "");
+        if (cleanRemoteHost === "https://devapi.qweather.com" && !localKv._explicitQwHost && seedDedicatedHost !== "https://devapi.qweather.com") {
+          continue;
+        }
+        merged[rk] = cleanRemoteHost;
+        continue;
+      }
+      if (rk === "weather_provider" && String(rv).trim() === "") continue;
+      merged[rk] = rv;
+    }
+
+    const finalHost = String(
+      merged.qweather_api_host || merged.qweather_base_url || seedDedicatedHost || DEFAULT_SX5H_QW_HOST,
+    ).trim().replace(/\/+$/, "");
+    merged.qweather_api_host = finalHost;
+    merged.qweather_base_url = finalHost;
+
+    if (overrideCfg && typeof overrideCfg === "object") {
+      if (overrideCfg.weather_provider && String(overrideCfg.weather_provider).trim()) {
+        merged.weather_provider = String(overrideCfg.weather_provider).trim();
+      }
+      if (overrideCfg.qweather_enabled !== undefined) {
+        merged.qweather_enabled = Boolean(overrideCfg.qweather_enabled);
+      }
+      if (overrideCfg.qweather_api_host && String(overrideCfg.qweather_api_host).trim()) {
+        const ovHost = String(overrideCfg.qweather_api_host).trim().replace(/\/+$/, "");
+        if (!(ovHost === "https://devapi.qweather.com" && !overrideCfg._explicitQwHost && finalHost !== "https://devapi.qweather.com")) {
+          merged.qweather_api_host = ovHost;
+          merged.qweather_base_url = ovHost;
+        }
+      }
+      if (typeof overrideCfg.qweather_api_key === "string") {
+        const ovKey = overrideCfg.qweather_api_key.trim();
+        if (ovKey && !ovKey.includes("*")) {
+          merged.qweather_api_key = ovKey;
+        }
+      }
+    }
+    return merged;
+  }
+
   async function fetchLiveTaiyuanWeather(lat = 37.81, lon = 112.56, siteAttrs = {}, overrideWxCfg = null) {
     const baseAttrs = { latitude: lat, longitude: lon, city: siteAttrs.city || "太原市", timezone: "Asia/Shanghai", ...siteAttrs };
-    const tenantKv = { ...loadJsonLS("3dvisual.tenantAttrs.v1", {}), ...(overrideWxCfg || {}) };
-    const provider = String(tenantKv.weather_provider || "qweather").trim().toLowerCase();
-    const qwHost = String(tenantKv.qweather_api_host || "https://devapi.qweather.com").trim().replace(/\/+$/, "");
+    const seed = seedData || (await ensureSeedLoaded());
+    const tenantKv = await resolveMergedTenantAttrs(seed, overrideWxCfg);
+    const provider = String(tenantKv.weather_provider || baseAttrs.weatherProvider || "qweather").trim().toLowerCase();
+    const qwEnabled = tenantKv.qweather_enabled !== false && String(tenantKv.qweather_enabled) !== "false";
+    const qwHost = String(
+      tenantKv.qweather_api_host || tenantKv.qweather_base_url || seed?.tenantAttrs?.qweather_api_host || DEFAULT_SX5H_QW_HOST,
+    ).trim().replace(/\/+$/, "");
     const qwKey = String(tenantKv.qweather_api_key || "").trim();
+    const hasQwKey = Boolean(qwKey && !qwKey.includes("*"));
+    const keySource = (liveCache.remoteTenantAttrs && String(liveCache.remoteTenantAttrs.qweather_api_key || "").trim())
+      ? "server_scope"
+      : (hasQwKey ? "local_cache" : "none");
     const attachWxCfg = (res) => ({
       ...res,
       weatherConfig: {
         provider,
+        enabled: qwEnabled,
         apiHost: qwHost,
-        qweatherConfigured: Boolean(qwKey && !qwKey.includes("*")),
+        qweatherConfigured: hasQwKey,
         siteDefaultQweather: provider === "qweather",
+        keySource,
       },
     });
 
-    if (provider === "qweather" && qwKey && !qwKey.includes("*")) {
+    if (provider === "qweather" && qwEnabled && hasQwKey) {
       try {
-        const loc = `${Number(lon).toFixed(4)},${Number(lat).toFixed(4)}`;
-        let r = await nativeFetch(`${qwHost}/v7/weather/now?location=${encodeURIComponent(loc)}`, { headers: { "X-QW-Api-Key": qwKey } });
+        const loc = String(baseAttrs.qweatherLocation || `${Number(lon).toFixed(2)},${Number(lat).toFixed(2)}`).trim();
+        let r = await nativeFetch(`${qwHost}/v7/weather/now?location=${encodeURIComponent(loc)}`, {
+          headers: { Accept: "application/json", "X-QW-Api-Key": qwKey },
+        });
         if (r.status === 401 || r.status === 403) {
           r = await nativeFetch(`${qwHost}/v7/weather/now?location=${encodeURIComponent(loc)}&key=${encodeURIComponent(qwKey)}`);
         }
         if (r.ok) {
-          const j = await r.json();
+          let j = await r.json();
+          if ((String(j?.code) === "401" || String(j?.code) === "403")) {
+            const rFallback = await nativeFetch(`${qwHost}/v7/weather/now?location=${encodeURIComponent(loc)}&key=${encodeURIComponent(qwKey)}`);
+            if (rFallback.ok) j = await rFallback.json();
+          }
           if (String(j.code) === "200" && j.now) {
             const n = j.now;
             const spdMs = Number(((Number(n.windSpeed ?? 8)) / 3.6).toFixed(1));
@@ -2419,6 +2669,12 @@
               customerId: usableCid,
             }, "*");
           }
+          const rawTid = typeof user?.tenantId === "string" ? user.tenantId : (user?.tenantId?.id || decodeJwtBasic(data.token)?.tenantId || null);
+          if (isValidRealUuid(rawTid)) liveCache.tenantId = rawTid;
+          if (isValidRealUuid(usableCid)) liveCache.userCustomerId = usableCid;
+          liveCache.ready = true;
+          liveCache.remoteTenantAttrs = null;
+          liveCache.remoteTenantAttrsAt = 0;
           liveCache.loadedAt = 0; // force fresh sync with real token
           const defScene = authority === "CUSTOMER_USER" && usableCid
             ? resolveCustomerDefaultDashboard(usableCid)
@@ -2465,26 +2721,68 @@
 
     // 2. Tenant SERVER_SCOPE attributes (both /attributes/SERVER_SCOPE and /SERVER_SCOPE!)
     if (/^\/api\/plugins\/telemetry\/TENANT\/([^/]+)\/values\/attributes\/SERVER_SCOPE$/.exec(p) && method === "GET") {
-      const merged = { ...(seed.tenantAttrs || {}), ...loadJsonLS("3dvisual.tenantAttrs.v1", {}) };
+      const merged = await resolveMergedTenantAttrs(seed);
       const keysParam = u.searchParams.get("keys");
       const filterSet = keysParam ? new Set(keysParam.split(",").map((s) => s.trim()).filter(Boolean)) : null;
       const arr = Object.entries(merged)
-        .filter(([k]) => !filterSet || filterSet.has(k))
+        .filter(([k]) => !k.startsWith("_") && (!filterSet || filterSet.has(k)))
         .map(([key, value]) => ({ key, value, lastUpdateTs: Date.now() }));
       return jsonResponse(arr);
     }
     const tenantAttrPostMatch = /^\/api\/plugins\/telemetry\/TENANT\/([^/]+)\/(?:attributes\/)?SERVER_SCOPE$/.exec(p);
     if (tenantAttrPostMatch && method === "POST") {
+      const reqTid = decodeURIComponent(tenantAttrPostMatch[1]);
       const cur = loadJsonLS("3dvisual.tenantAttrs.v1", {});
       const patch = parseBody() || {};
+      if (typeof patch.qweather_api_host === "string" && patch.qweather_api_host.trim()) {
+        patch.qweather_api_host = patch.qweather_api_host.trim().replace(/\/+$/, "");
+        patch.qweather_base_url = patch.qweather_api_host;
+        cur._explicitQwHost = true;
+      }
       Object.assign(cur, patch);
       saveJsonLS("3dvisual.tenantAttrs.v1", cur);
-      if (liveCache.ready && liveCache.tenantId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(liveCache.tenantId)) {
-        void tryGuardJson(`/api/plugins/telemetry/TENANT/${encodeURIComponent(liveCache.tenantId)}/attributes/SERVER_SCOPE`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(patch),
-        });
+      liveCache.remoteTenantAttrs = { ...(liveCache.remoteTenantAttrs || {}), ...patch };
+      liveCache.remoteTenantAttrsAt = Date.now();
+
+      if (currentBearerHeaders()["X-Authorization"]) {
+        const { authority, tenantUuid } = await resolveRealSessionEntities();
+        const targetTid = isValidRealUuid(reqTid) ? reqTid : tenantUuid;
+        if (authority !== "CUSTOMER_USER" && isValidRealUuid(targetTid)) {
+          await tryGuardJson(`/api/plugins/telemetry/TENANT/${encodeURIComponent(targetTid)}/attributes/SERVER_SCOPE`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(patch),
+          });
+          // Mirror weather keys onto real customer SERVER_SCOPE entities so CUSTOMER_USER screens sync seamlessly
+          const wxKeys = ["weather_provider", "qweather_enabled", "qweather_api_host", "qweather_base_url", "qweather_api_key"];
+          if (wxKeys.some((wk) => Object.prototype.hasOwnProperty.call(patch, wk))) {
+            const mergedAfterSave = await resolveMergedTenantAttrs(seed);
+            const customerWxMirror = {};
+            for (const wk of wxKeys) {
+              if (mergedAfterSave[wk] !== undefined) customerWxMirror[wk] = mergedAfterSave[wk];
+            }
+            if (!liveCache.customers) {
+              await ensureLivePlatformTopologySynced(seed);
+            }
+            const realCustomerIds = new Set();
+            for (const c of liveCache.customers || []) {
+              const cid = typeof c?.id === "string" ? c.id : c?.id?.id;
+              if (isValidRealUuid(cid)) realCustomerIds.add(cid);
+            }
+            for (const mappedCid of Object.values(liveCache.customerIdMap || {})) {
+              if (isValidRealUuid(mappedCid)) realCustomerIds.add(mappedCid);
+            }
+            await Promise.allSettled(
+              Array.from(realCustomerIds).map((cid) =>
+                tryGuardJson(`/api/plugins/telemetry/CUSTOMER/${encodeURIComponent(cid)}/attributes/SERVER_SCOPE`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(customerWxMirror),
+                }),
+              ),
+            );
+          }
+        }
       }
       try {
         window.dispatchEvent(new Event("3dvisual-tenant-attrs-changed"));
@@ -5396,19 +5694,26 @@
     if ((p === "/api/ai-studio/weather/test" || p === "/api/energy/weather/test") && method === "POST") {
       const body = parseBody();
       const t0 = performance.now();
+      const reqHost = String(body.apiHost || body.qweather_api_host || "").trim();
+      const reqKey = String(body.apiKey || body.qweather_api_key || "").trim();
       const overrideCfg = {
-        weather_provider: body.provider || body.weather_provider || "qweather",
-        qweather_api_host: body.apiHost || body.qweather_api_host || "https://devapi.qweather.com",
-        qweather_api_key: body.apiKey || body.qweather_api_key || "",
+        weather_provider: body.provider || body.weather_provider || undefined,
+        qweather_api_host: reqHost || undefined,
+        _explicitQwHost: Boolean(reqHost && reqHost !== "https://devapi.qweather.com"),
+        qweather_api_key: reqKey || undefined,
       };
-      const wx = await fetchLiveTaiyuanWeather(37.81, 112.56, {}, overrideCfg);
+      const tid = canonicalDashId(body.topologyId || SX5H_HOSPITAL_ID);
+      const row = seed.dashboards[tid];
+      const siteId = row?.configuration?.scope?.siteId || "asset-park-002";
+      const sAttrs = seed.assetAttrs?.[siteId] || {};
+      const wx = await fetchLiveTaiyuanWeather(sAttrs.latitude || 37.81, sAttrs.longitude || 112.56, sAttrs, overrideCfg);
       const tc = wx.weather?.tempC ?? 15.2;
       const ws = wx.weather?.windScale ?? 2;
       const latencyMs = Math.round(performance.now() - t0);
       return jsonResponse({
         ok: true,
-        provider: overrideCfg.weather_provider,
-        apiHost: overrideCfg.qweather_api_host,
+        provider: wx.weatherConfig?.provider || overrideCfg.weather_provider || "qweather",
+        apiHost: wx.weatherConfig?.apiHost || reqHost || DEFAULT_SX5H_QW_HOST,
         latencyMs,
         source: wx.source,
         reply: `太原市 实况：${wx.weather?.label || "晴"} · ${tc}℃ · ${ws}级风`,
