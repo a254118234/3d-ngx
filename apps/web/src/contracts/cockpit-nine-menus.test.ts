@@ -314,4 +314,108 @@ describe("可视化大屏单顶栏、底部场景实例胶囊坞与九大深度�
     expect(container.textContent).not.toContain("M&V核验");
     expect(container.textContent).not.toContain("驳回");
   });
+
+  it("左上角天气与环境粒子按钮可交互展开16种天气特效、6档光照时段、24h日照滑杆与4档红线光幕指令", async () => {
+    const onSceneCommand = vi.fn();
+    await mount(
+      createElement(CockpitBigScreenHud, {
+        sceneTitle: "山西省第五人民医院 · 全院区三维总览",
+        role: "tenant",
+        authority: "TENANT_ADMIN",
+        onSceneCommand,
+        sceneMeta: {
+          sceneId: "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd",
+          title: "山西省第五人民医院 · 全院区三维总览",
+          weatherText: "晴 · 16.5℃",
+          weatherState: {
+            geoSkyEnabled: true,
+            isPlantScene: false,
+            city: "太原",
+            latitude: 37.81,
+            longitude: 112.56,
+            sunrise: "06:15",
+            sunset: "18:40",
+            tempC: 16.5,
+            windScale: 3,
+            sourceKind: "online",
+            sourceLabel: "在线气象实况 · 3级风",
+            autoPeriod: "白天",
+            activePeriod: "白天",
+            manualGeoPeriod: null,
+            manualSolarMinutes: null,
+            sliderMinutes: 840,
+            elDeg: 46.2,
+            autoWord: "晴",
+            activeWeatherId: "clear",
+            activeWeatherLabel: "晴",
+            manualWeatherId: null,
+            boundaryGlowLevel: "strong",
+          },
+          wsOnline: true,
+        },
+      }),
+    );
+
+    const wxBtn = container.querySelector("[data-testid=\"cockpit-weather-btn\"]") as HTMLButtonElement;
+    expect(wxBtn).not.toBeNull();
+    expect(wxBtn.textContent).toContain("晴");
+    expect(wxBtn.textContent).toContain("16.5℃");
+
+    // 点击左上角胶囊展开完整天气与环境控制面板
+    await act(async () => {
+      wxBtn.click();
+    });
+    const popover = container.querySelector("[data-testid=\"cockpit-weather-popover\"]");
+    expect(popover).not.toBeNull();
+    expect(popover?.textContent).toContain("太原 (37.81°N, 112.56°E)");
+    expect(popover?.textContent).toContain("24h 连续日照轨迹滑杆");
+    expect(popover?.textContent).toContain("天气与环境粒子效果");
+    expect(popover?.textContent).toContain("院区红线光幕与周边压暗");
+
+    // 验证晴/阴/大雨/暴风骤雨/雷阵雨/小雪/暴雪/浓雾/狂风全部渲染且点击即下发 set-weather
+    for (const wid of [
+      "clear",
+      "overcast",
+      "light_rain",
+      "heavy_rain",
+      "storm_rain",
+      "thunderstorm",
+      "light_snow",
+      "blizzard",
+      "dense_fog",
+      "gale",
+    ]) {
+      expect(container.querySelector(`[data-testid="cockpit-wx-${wid}"]`)).not.toBeNull();
+    }
+
+    await act(async () => {
+      (container.querySelector("[data-testid=\"cockpit-wx-overcast\"]") as HTMLButtonElement).click();
+    });
+    expect(onSceneCommand).toHaveBeenCalledWith("set-weather", { weatherId: "overcast" });
+    expect(wxBtn.textContent).toContain("阴");
+
+    await act(async () => {
+      (container.querySelector("[data-testid=\"cockpit-wx-heavy_rain\"]") as HTMLButtonElement).click();
+    });
+    expect(onSceneCommand).toHaveBeenCalledWith("set-weather", { weatherId: "heavy_rain" });
+    expect(wxBtn.textContent).toContain("大雨");
+
+    // 验证光照时段切换 (黄昏)
+    await act(async () => {
+      (container.querySelector("[data-testid=\"cockpit-period-黄昏\"]") as HTMLButtonElement).click();
+    });
+    expect(onSceneCommand).toHaveBeenCalledWith("set-geo-period", { period: "黄昏" });
+
+    // 验证红线光幕档位切换
+    await act(async () => {
+      (container.querySelector("[data-testid=\"cockpit-glow-mid\"]") as HTMLButtonElement).click();
+    });
+    expect(onSceneCommand).toHaveBeenCalledWith("set-boundary-glow", { level: "mid" });
+
+    // 验证实况气象立即同步指令
+    await act(async () => {
+      (container.querySelector("[data-testid=\"cockpit-weather-refresh\"]") as HTMLButtonElement).click();
+    });
+    expect(onSceneCommand).toHaveBeenCalledWith("refresh-live-weather");
+  });
 });

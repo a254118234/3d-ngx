@@ -226,7 +226,7 @@ export function Original3dVisualHost({
     }
   }, []);
 
-  const engineRev = "20261210v42";
+  const engineRev = "20261210v43";
   const effectiveMenu = cockpitMenu ?? internalCockpitMenu;
 
   const sendSceneCommand = useCallback((cmd: string, extra?: Record<string, unknown>) => {
@@ -385,6 +385,10 @@ export function Original3dVisualHost({
           hasBackNav: Boolean(msg.hasBackNav),
           pureScene: Boolean(msg.pureScene),
           weatherText: typeof msg.weatherText === "string" ? msg.weatherText : "",
+          weatherState:
+            msg.weatherState && typeof msg.weatherState === "object"
+              ? (msg.weatherState as CockpitSceneMeta["weatherState"])
+              : undefined,
           wsOnline: msg.wsOnline !== undefined ? Boolean(msg.wsOnline) : true,
         };
         setSceneMeta(nextMeta);
