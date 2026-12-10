@@ -4501,6 +4501,51 @@
           saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
         }
       }
+      const HVAC_LIGHT_2D_ID = "hmi-hvac-light-2d";
+      if (!deletedSet.has(HVAC_LIGHT_2D_ID)) {
+        const effHvCid = resolveEffectiveCustomerId("customer-001");
+        const resolvedHvSiteId =
+          resolveGuardSiteIdForScope(seed, "asset-park-001", effHvCid) || TIANJIAO_REAL_SITE_UUID;
+        const existingHv = hmiMap[HVAC_LIGHT_2D_ID];
+        const needsHvBindings =
+          !existingHv ||
+          !existingHv.bindingDocument ||
+          Object.keys(existingHv.bindingDocument.symbolBindings || {}).length === 0;
+        if (needsHvBindings) {
+          try {
+            const [hvProjRes, hvBindRes] = await Promise.all([
+              existingHv?.project ? Promise.resolve(null) : nativeFetch(assetUrl("/seed/hvac-light-2d.json")),
+              nativeFetch(assetUrl("/seed/hvac-light-2d-bindings.json")),
+            ]);
+            const hvProj = existingHv?.project || (hvProjRes?.ok ? await hvProjRes.json() : null);
+            if (hvProj) {
+              const hvBindDoc = hvBindRes.ok
+                ? await hvBindRes.json()
+                : { schemaVersion: "tb-scada/1.0", entityAliases: {}, symbolBindings: {} };
+              hmiMap[HVAC_LIGHT_2D_ID] = {
+                id: HVAC_LIGHT_2D_ID,
+                name: existingHv?.name || "浅色暖通空调风柜工艺系统（二维组态）",
+                customerId: effHvCid,
+                updatedTs: existingHv?.updatedTs || Date.now(),
+                canvas: { width: 1920, height: 1080 },
+                binding: existingHv?.binding || {
+                  siteId: resolvedHvSiteId,
+                  siteName: "天骄科技园",
+                  groupId: TIANJIAO_REAL_GROUP_UUID,
+                  groupName: "浅色暖通空调风柜系统",
+                  viewType: "space",
+                },
+                project: hvProj,
+                bindingDocument: hvBindDoc,
+              };
+              saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
+            }
+          } catch (_) {}
+        } else if (existingHv.customerId !== effHvCid) {
+          existingHv.customerId = effHvCid;
+          saveJsonLS("3dvisual.hmiScreens.v1", hmiMap);
+        }
+      }
       const items2d = Object.values(hmiMap)
         .filter((rec) => rec && rec.id && !deletedSet.has(rec.id))
         .map((rec) => {

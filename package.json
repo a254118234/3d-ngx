@@ -13,6 +13,7 @@
     "typecheck": "pnpm --filter @idt/hmi-core build:types && pnpm --filter @idt/web typecheck",
     "build:types": "pnpm --filter @idt/hmi-core build:types",
     "sync:2d-scene": "node scripts/sync-2d-scene-assets.mjs",
+    "sync:2d-pack": "python3 scripts/import-2d-asset-pack.py",
     "sync:static": "node scripts/sync-static-assets.mjs",
     "sync:static:apply": "node scripts/sync-static-assets.mjs --apply",
     "sync:cos": "node scripts/sync-cos-assets.mjs",

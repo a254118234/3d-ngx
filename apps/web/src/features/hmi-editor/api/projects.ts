@@ -257,6 +257,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
 export const TIANJIAO_BASELINE_2D_ID = "hmi-tianjiao-heatpump-2d";
 export const SX5H_BASEMENT_2D_ID = "hmi-sx5h-basement-2d";
 export const COOLING_WATER_2D_ID = "hmi-cooling-water-2d";
+export const HVAC_LIGHT_2D_ID = "hmi-hvac-light-2d";
 
 async function fetchSeedJsonSafe(relPath: string): Promise<unknown | null> {
   try {
@@ -282,6 +283,10 @@ export async function loadHmiProject(auth: AuthHeadersConfig, assetId: string): 
     }
     if (assetId === COOLING_WATER_2D_ID) {
       const seedProj = await fetchSeedJsonSafe("/seed/cooling-water-2d.json");
+      if (seedProj) return seedProj;
+    }
+    if (assetId === HVAC_LIGHT_2D_ID) {
+      const seedProj = await fetchSeedJsonSafe("/seed/hvac-light-2d.json");
       if (seedProj) return seedProj;
     }
     return { version: "1.0.0", canvas: { width: 1920, height: 1080, presetId: "1920x1080" }, devices: [], pipes: [], effects: [], texts: [], groups: [], layerOrder: [] };
@@ -358,7 +363,19 @@ export async function loadHmiProjectMeta(
                   viewType: "space",
                 },
               }
-            : null;
+            : assetId === HVAC_LIGHT_2D_ID
+              ? {
+                  title: "浅色暖通空调风柜工艺系统（二维组态）",
+                  customerId: "fd8adcb0-ef34-11f1-ab10-4ba0b32640cd",
+                  binding: {
+                    siteId: "ea4dfa00-ef35-11f1-ab10-4ba0b32640cd",
+                    siteName: "天骄科技园",
+                    groupId: "f0cedcf0-ef35-11f1-ab10-4ba0b32640cd",
+                    groupName: "浅色暖通空调风柜系统",
+                    viewType: "space",
+                  },
+                }
+              : null;
 
     const store = readLocalHmiStore();
     const rec = store[assetId];
@@ -435,7 +452,8 @@ export async function loadHmiProjectBindingDocument(
     const isSeedScreen =
       assetId === TIANJIAO_BASELINE_2D_ID ||
       assetId === SX5H_BASEMENT_2D_ID ||
-      assetId === COOLING_WATER_2D_ID;
+      assetId === COOLING_WATER_2D_ID ||
+      assetId === HVAC_LIGHT_2D_ID;
     if (
       localDoc &&
       (!isSeedScreen || Object.keys(localDoc.symbolBindings ?? {}).length > 0)
@@ -452,6 +470,10 @@ export async function loadHmiProjectBindingDocument(
     }
     if (assetId === COOLING_WATER_2D_ID) {
       const seedDoc = await fetchSeedJsonSafe("/seed/cooling-water-2d-bindings.json");
+      if (seedDoc) return parseTbHmiBindingDocument(seedDoc);
+    }
+    if (assetId === HVAC_LIGHT_2D_ID) {
+      const seedDoc = await fetchSeedJsonSafe("/seed/hvac-light-2d-bindings.json");
       if (seedDoc) return parseTbHmiBindingDocument(seedDoc);
     }
     return EMPTY_TB_HMI_BINDING_DOC;

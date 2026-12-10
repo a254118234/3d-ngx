@@ -1493,6 +1493,7 @@ describe("跨租户容错保存、客户只读路由重定向与实装种子回�
       "sx5h-basement-2d-bindings.json",
       "tianjiao-heatpump-2d-bindings.json",
       "cooling-water-2d-bindings.json",
+      "hvac-light-2d-bindings.json",
     ]) {
       const fullPath = path.join(repoRoot, "apps/web/public/seed", seedFile);
       const raw = JSON.parse(fs.readFileSync(fullPath, "utf8")) as unknown;
