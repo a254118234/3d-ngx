@@ -1,0 +1,142 @@
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useAuthSession } from "../../auth/AuthSession";
+import {
+  fetchAndCacheRoleProfile,
+  getAdoptedRoleProfile,
+  type AdoptedEnergyRoleProfile,
+} from "../../auth/adopt-session-from-url";
+import { readLastCustomerId, usableCustomerId } from "../../auth/customer-scope";
+import { readActivePlatformToken } from "../../auth/platform-token-refresh";
+import { routes } from "../../constants/routes";
+import {
+  CockpitBigScreenHud,
+  type CockpitSceneMeta,
+} from "../../features/cockpit/CockpitBigScreenHud";
+import cockpitStyles from "../../features/cockpit/CockpitBigScreenHud.module.css";
+import { isValidCockpitMenuKey, type CockpitMenuKey } from "../../features/cockpit/cockpit-role";
+import { Original3dVisualHost } from "../../features/scene-runtime/Original3dVisualHost";
+
+const HmiEditorPage = lazy(() =>
+  import("../../features/hmi-editor/HmiEditorPage").then((m) => ({ default: m.HmiEditorPage })),
+);
+
+function useResolvedCockpitProfile() {
+  const [profile, setProfile] = useState<AdoptedEnergyRoleProfile | null>(() =>
+    getAdoptedRoleProfile(),
+  );
+
+  useEffect(() => {
+    if (profile) return;
+    const tok = readActivePlatformToken();
+    if (!tok) return;
+    let cancelled = false;
+    void fetchAndCacheRoleProfile(tok).then((p) => {
+      if (!cancelled && p) setProfile(p);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile]);
+
+  return profile;
+}
+
+export function CockpitHmiRuntimePage() {
+  const { hmiId } = useParams();
+  const nav = useNavigate();
+  const { role, authority, customerId, logout } = useAuthSession();
+  const profile = useResolvedCockpitProfile();
+  const effCid = usableCustomerId(customerId) ?? usableCustomerId(readLastCustomerId());
+
+  return (
+    <>
+      <CockpitBigScreenHud
+        sceneTitle="二维工艺组态可视化大屏"
+        customerId={effCid}
+        role={role}
+        authority={authority}
+        roleProfile={profile}
+        is2dHmi
+        hmiId={hmiId}
+        onNavigate={(p) => nav(p)}
+        onLogout={() => {
+          void logout().finally(() => nav(routes.login, { replace: true }));
+        }}
+        onExit2d={() => {
+          if (window.history.length > 1) {
+            nav(-1);
+          } else {
+            nav(routes.runtime);
+          }
+        }}
+      />
+      <div
+        className={cockpitStyles.runtimeFrameOffset}
+        style={{ overflow: "hidden", background: "#070b12" }}
+      >
+        <Suspense fallback={<div style={{ width: "100%", height: "100%", background: "#070b12" }} />}>
+          <HmiEditorPage forceRuntime hideRuntimeHud />
+        </Suspense>
+      </div>
+    </>
+  );
+}
+
+export function CockpitRoutePage() {
+  const { menuKey } = useParams();
+  const [searchParams] = useSearchParams();
+  const nav = useNavigate();
+  const { role, authority, customerId, logout } = useAuthSession();
+  const profile = useResolvedCockpitProfile();
+  const [sceneMeta, setSceneMeta] = useState<CockpitSceneMeta | null>(null);
+  const cmdRef = useRef<((cmd: string, extra?: Record<string, unknown>) => void) | null>(null);
+
+  const resolvedMenu: CockpitMenuKey = isValidCockpitMenuKey(menuKey) ? menuKey : "home";
+  const sceneId = searchParams.get("sceneId")?.trim() || undefined;
+  const effCid =
+    usableCustomerId(searchParams.get("customerId") || undefined) ??
+    usableCustomerId(customerId) ??
+    usableCustomerId(readLastCustomerId());
+
+  const handleMenuChange = (next: CockpitMenuKey) => {
+    const qs = searchParams.toString();
+    nav(`${routes.cockpitMenu(next)}${qs ? `?${qs}` : ""}`);
+  };
+
+  const handleBindCmd = useCallback((fn: (cmd: string, extra?: Record<string, unknown>) => void) => {
+    cmdRef.current = fn;
+  }, []);
+
+  const handleSendCmd = useCallback((cmd: string, extra?: Record<string, unknown>) => {
+    cmdRef.current?.(cmd, extra);
+  }, []);
+
+  return (
+    <>
+      <CockpitBigScreenHud
+        customerId={effCid}
+        role={role}
+        authority={authority}
+        roleProfile={profile}
+        activeMenu={resolvedMenu}
+        onActiveMenuChange={handleMenuChange}
+        sceneMeta={sceneMeta}
+        onSceneCommand={handleSendCmd}
+        onNavigate={(p) => nav(p)}
+        onLogout={() => {
+          void logout().finally(() => nav(routes.login, { replace: true }));
+        }}
+      />
+      <Original3dVisualHost
+        mode="runtime"
+        sceneId={sceneId}
+        customerIdParam={effCid ?? undefined}
+        cockpitMenu={resolvedMenu}
+        hideCockpitHud
+        onSceneMetaChange={setSceneMeta}
+        onBindSceneCommand={handleBindCmd}
+      />
+    </>
+  );
+}

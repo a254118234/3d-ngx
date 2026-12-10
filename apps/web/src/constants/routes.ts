@@ -8,6 +8,8 @@ export const routes = {
   templates: "/templates",
   customerScenes: (customerId: string) => `/customers/${customerId}/scenes`,
   runtime: "/runtime",
+  cockpit: "/cockpit",
+  cockpitMenu: (menuKey: string) => `/cockpit/${menuKey}`,
   studioScenes: "/studio/scenes",
   studioEditor: (id: string) => `/studio/editor/${id}`,
   studioHmi: "/studio/hmi",

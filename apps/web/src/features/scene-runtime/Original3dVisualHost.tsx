@@ -1,5 +1,5 @@
 import { getConnectedGuardClient } from "@idt/data-adapter";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
 import {
@@ -13,12 +13,20 @@ import { readLastCustomerId, usableCustomerId, writeLastCustomerId } from "../..
 import { assetBaseUrl, installGlobalAssetUrlBridge } from "../../config/asset-base";
 import { routes, withBasePath } from "../../constants/routes";
 import { twinStatsBus } from "../../services/stats-bus/statsBus";
+import { CockpitBigScreenHud, type CockpitSceneMeta } from "../cockpit/CockpitBigScreenHud";
+import cockpitStyles from "../cockpit/CockpitBigScreenHud.module.css";
+import type { CockpitMenuKey } from "../cockpit/cockpit-role";
 
 export interface Original3dVisualHostProps {
   mode: "login" | "console" | "runtime" | "studio";
   sceneId?: string;
   consoleView?: "customers" | "customer-dashboards" | "templates" | "settings";
   customerIdParam?: string;
+  cockpitMenu?: CockpitMenuKey;
+  onCockpitMenuChange?: (menu: CockpitMenuKey) => void;
+  hideCockpitHud?: boolean;
+  onSceneMetaChange?: (meta: CockpitSceneMeta) => void;
+  onBindSceneCommand?: (sender: (cmd: string, extra?: Record<string, unknown>) => void) => void;
 }
 
 interface StoredEngineSession {
@@ -142,6 +150,11 @@ export function Original3dVisualHost({
   sceneId,
   consoleView,
   customerIdParam,
+  cockpitMenu,
+  onCockpitMenuChange,
+  hideCockpitHud,
+  onSceneMetaChange,
+  onBindSceneCommand,
 }: Original3dVisualHostProps) {
   const nav = useNavigate();
   const location = useLocation();
@@ -149,9 +162,20 @@ export function Original3dVisualHost({
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const initialConfigRef = useRef({ mode, sceneId, consoleView, customerIdParam, search: location.search });
   const lastLoadedSceneRef = useRef(sceneId || "");
+  const [liveMode, setLiveMode] = useState<"login" | "console" | "runtime" | "studio">(mode);
+  const [sceneTitle, setSceneTitle] = useState<string>("");
+  const [sceneMeta, setSceneMeta] = useState<CockpitSceneMeta | null>(null);
+  const [internalCockpitMenu, setInternalCockpitMenu] = useState<CockpitMenuKey>("home");
+  const [liveCustomerId, setLiveCustomerId] = useState<string | undefined>(
+    () => usableCustomerId(customerIdParam || customerId) ?? usableCustomerId(readLastCustomerId()) ?? undefined,
+  );
   const [roleProfile, setRoleProfile] = useState<AdoptedEnergyRoleProfile | null>(() =>
     getAdoptedRoleProfile(),
   );
+
+  useEffect(() => {
+    setLiveMode(mode);
+  }, [mode]);
   const [readyStats, setReadyStats] = useState<{
     sceneId: string;
     widgetCount: number;
@@ -202,7 +226,34 @@ export function Original3dVisualHost({
     }
   }, []);
 
-  const engineRev = "20261209v38";
+  const engineRev = "20261210v41";
+  const effectiveMenu = cockpitMenu ?? internalCockpitMenu;
+
+  const sendSceneCommand = useCallback((cmd: string, extra?: Record<string, unknown>) => {
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: "3d-visual-scene-cmd", cmd, ...(extra ?? {}) },
+      "*",
+    );
+  }, []);
+
+  useEffect(() => {
+    onBindSceneCommand?.(sendSceneCommand);
+  }, [onBindSceneCommand, sendSceneCommand]);
+
+  const syncCockpitHudStateToEngine = useCallback(() => {
+    iframeRef.current?.contentWindow?.postMessage(
+      {
+        type: "3d-visual-cockpit-hud",
+        enabled: liveMode === "runtime",
+        overlayOpen: liveMode === "runtime" && effectiveMenu !== "home",
+      },
+      "*",
+    );
+  }, [liveMode, effectiveMenu]);
+
+  useEffect(() => {
+    syncCockpitHudStateToEngine();
+  }, [syncCockpitHudStateToEngine]);
   const iframeSrc = useMemo(() => {
     const initCfg = initialConfigRef.current;
     const outerSearch = new URLSearchParams(initCfg.search || "");
@@ -312,11 +363,37 @@ export function Original3dVisualHost({
           twinStatsBus.disposeScene(lastLoadedSceneRef.current);
         }
         lastLoadedSceneRef.current = msg.sceneId;
+        if (typeof msg.title === "string" && msg.title.trim()) {
+          setSceneTitle(msg.title.trim());
+        }
+        setLiveMode((prev) => (prev === "studio" ? "studio" : "runtime"));
         setReadyStats({
           sceneId: msg.sceneId,
           widgetCount: Number(msg.widgetCount || 6),
           selectableCount: Number(msg.selectableCount || 13),
         });
+      } else if (msg.type === "3d-visual-scene-meta") {
+        const nextMeta: CockpitSceneMeta = {
+          sceneId: typeof msg.sceneId === "string" ? msg.sceneId : "",
+          title: typeof msg.title === "string" ? msg.title.trim() : "",
+          siteId: typeof msg.siteId === "string" ? msg.siteId.trim() : "",
+          customerId: usableCustomerId(typeof msg.customerId === "string" ? msg.customerId : undefined),
+          dashboards: Array.isArray(msg.dashboards) ? msg.dashboards : [],
+          warpLabel: typeof msg.warpLabel === "string" ? msg.warpLabel : "",
+          warpTargetTitle: typeof msg.warpTargetTitle === "string" ? msg.warpTargetTitle : "",
+          hasCompanion2d: Boolean(msg.hasCompanion2d),
+          hasBackNav: Boolean(msg.hasBackNav),
+          pureScene: Boolean(msg.pureScene),
+          weatherText: typeof msg.weatherText === "string" ? msg.weatherText : "",
+          wsOnline: msg.wsOnline !== undefined ? Boolean(msg.wsOnline) : true,
+        };
+        setSceneMeta(nextMeta);
+        if (nextMeta.title) setSceneTitle(nextMeta.title);
+        if (nextMeta.customerId) {
+          writeLastCustomerId(nextMeta.customerId);
+          setLiveCustomerId(nextMeta.customerId);
+        }
+        onSceneMetaChange?.(nextMeta);
       } else if (msg.type === "3d-visual-route-changed" && typeof msg.path === "string") {
         if (typeof msg.sceneId === "string") {
           if (lastLoadedSceneRef.current && lastLoadedSceneRef.current !== msg.sceneId) {
@@ -327,6 +404,15 @@ export function Original3dVisualHost({
         const routeCid = usableCustomerId(typeof msg.customerId === "string" ? msg.customerId : undefined);
         if (routeCid) {
           writeLastCustomerId(routeCid);
+          setLiveCustomerId(routeCid);
+        }
+        const p = msg.path;
+        if (msg.mode === "studio" || p.startsWith("/studio/")) {
+          setLiveMode("studio");
+        } else if (msg.mode === "runtime" || p.startsWith("/digital-twin/runtime/") || p.startsWith("/runtime")) {
+          setLiveMode("runtime");
+        } else if (msg.view || p.startsWith("/customers") || p === "/templates" || p === "/settings") {
+          setLiveMode("console");
         }
         const nextHref = withBasePath(msg.path);
         if (window.location.pathname !== nextHref) {
@@ -336,64 +422,101 @@ export function Original3dVisualHost({
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [nav, customerId, customerIdParam, login, logout]);
+  }, [nav, customerId, customerIdParam, login, logout, onSceneMetaChange]);
 
   const widgetSlots = readyStats ? Math.max(0, readyStats.widgetCount) : 0;
+  const showCockpitHud = !hideCockpitHud && liveMode === "runtime";
+  const offsetForCockpitNav = liveMode === "runtime";
+
+  const handleHudMenuChange = useCallback(
+    (next: CockpitMenuKey) => {
+      setInternalCockpitMenu(next);
+      onCockpitMenuChange?.(next);
+    },
+    [onCockpitMenuChange],
+  );
+
+  const handleLogout = useCallback(() => {
+    void logout().finally(() => {
+      nav(routes.login, { replace: true });
+    });
+  }, [logout, nav]);
 
   return (
-    <div
-      data-testid="showcase-webgl-viewport"
-      style={{
-        position: "fixed",
-        inset: 0,
-        width: "100vw",
-        height: "100vh",
-        overflow: "hidden",
-        background: "#070b12",
-      }}
-    >
-      <iframe
-        key={engineRev}
-        ref={(el) => {
-          iframeRef.current = el;
-          if (el?.contentWindow) {
-            installGlobalAssetUrlBridge(el.contentWindow);
-          }
-        }}
-        onLoad={() => installGlobalAssetUrlBridge(iframeRef.current?.contentWindow)}
-        title="3D Digital Twin Engine"
-        src={iframeSrc}
-        allow="fullscreen; clipboard-write"
+    <>
+      {showCockpitHud ? (
+        <CockpitBigScreenHud
+          sceneTitle={sceneTitle}
+          customerId={liveCustomerId ?? usableCustomerId(customerIdParam || customerId)}
+          role={role}
+          authority={authority}
+          roleProfile={roleProfile}
+          activeMenu={effectiveMenu}
+          onActiveMenuChange={handleHudMenuChange}
+          sceneMeta={sceneMeta}
+          onSceneCommand={sendSceneCommand}
+          onNavigate={(p) => nav(p)}
+          onLogout={handleLogout}
+        />
+      ) : null}
+      <div
+        data-testid="showcase-webgl-viewport"
+        className={offsetForCockpitNav ? cockpitStyles.runtimeFrameOffset : undefined}
         style={{
-          width: "100%",
-          height: "100%",
-          border: 0,
-          display: "block",
+          position: "fixed",
+          inset: 0,
+          width: "100vw",
+          height: "100vh",
+          overflow: "hidden",
           background: "#070b12",
         }}
-      />
-
-      {readyStats ? (
-        <div
-          aria-hidden="true"
-          style={{
-            position: "fixed",
-            left: -9999,
-            top: -9999,
-            width: 1,
-            height: 1,
-            overflow: "hidden",
-            pointerEvents: "none",
+      >
+        <iframe
+          key={engineRev}
+          ref={(el) => {
+            iframeRef.current = el;
+            if (el?.contentWindow) {
+              installGlobalAssetUrlBridge(el.contentWindow);
+            }
           }}
-        >
-          <span data-testid="showcase-weather-btn">weather-ready</span>
-          {mode === "studio" ? <span data-testid="editor-toolbar">studio-ready</span> : null}
-          <span>{`可点选 ${readyStats.selectableCount} 个对象`}</span>
-          {Array.from({ length: widgetSlots }, (_, idx) => (
-            <span key={idx} data-testid={`scene-widget-${idx}`} />
-          ))}
-        </div>
-      ) : null}
-    </div>
+          onLoad={() => {
+            installGlobalAssetUrlBridge(iframeRef.current?.contentWindow);
+            syncCockpitHudStateToEngine();
+          }}
+          title="3D Digital Twin Engine"
+          src={iframeSrc}
+          allow="fullscreen; clipboard-write"
+          style={{
+            width: "100%",
+            height: "100%",
+            border: 0,
+            display: "block",
+            background: "#070b12",
+          }}
+        />
+
+        {readyStats ? (
+          <div
+            aria-hidden="true"
+            style={{
+              position: "fixed",
+              left: -9999,
+              top: -9999,
+              width: 1,
+              height: 1,
+              overflow: "hidden",
+              pointerEvents: "none",
+            }}
+          >
+            <span data-testid="showcase-weather-btn">weather-ready</span>
+            {mode === "studio" ? <span data-testid="editor-toolbar">studio-ready</span> : null}
+            <span>{`可点选 ${readyStats.selectableCount} 个对象`}</span>
+            {Array.from({ length: widgetSlots }, (_, idx) => (
+              <span key={idx} data-testid={`scene-widget-${idx}`} />
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </>
   );
 }

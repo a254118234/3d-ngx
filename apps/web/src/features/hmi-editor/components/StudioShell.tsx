@@ -307,7 +307,13 @@ function RuntimeFloatingHud() {
   );
 }
 
-function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
+function StudioShellInner({
+  runtimeOnly = false,
+  hideRuntimeHud = false,
+}: {
+  runtimeOnly?: boolean;
+  hideRuntimeHud?: boolean;
+}) {
   const { store, setStatusMessage, setInspectorOpen } = useStudio();
   const { hmiId } = useParams<{ hmiId?: string }>();
   const screenBooting = useHmiBindingStore((s) => s.screenBooting);
@@ -498,7 +504,7 @@ function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
       />
 
       {runtimeOnly ? (
-        <RuntimeFloatingHud />
+        hideRuntimeHud ? null : <RuntimeFloatingHud />
       ) : (
         <>
           <TopBar
@@ -544,10 +550,16 @@ function StudioShellInner({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
   );
 }
 
-export function StudioShell({ runtimeOnly = false }: { runtimeOnly?: boolean }) {
+export function StudioShell({
+  runtimeOnly = false,
+  hideRuntimeHud = false,
+}: {
+  runtimeOnly?: boolean;
+  hideRuntimeHud?: boolean;
+}) {
   return (
     <StudioProvider startEmpty>
-      <StudioShellInner runtimeOnly={runtimeOnly} />
+      <StudioShellInner runtimeOnly={runtimeOnly} hideRuntimeHud={hideRuntimeHud} />
     </StudioProvider>
   );
 }
