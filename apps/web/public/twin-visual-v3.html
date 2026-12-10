@@ -13578,7 +13578,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261210v48"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261210v49"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -20319,20 +20319,96 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
     function resolveActiveSiteScopeId() {
       const sc = state.runtimeCtx?.scope || getActiveConfig()?.scope || {};
-      const raw = sc.guardSiteId || sc.siteId || (state.dashboardId === "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd" ? "f25be590-ef35-11f1-ab10-4ba0b32640cd" : "");
-      return raw === "asset-park-002" ? "f25be590-ef35-11f1-ab10-4ba0b32640cd" : raw;
+      const raw = sc.guardSiteId || sc.rootAssetId || sc.siteId || (state.dashboardId === "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd" ? "f25be590-ef35-11f1-ab10-4ba0b32640cd" : "");
+      if (raw === "asset-park-002") return "f25be590-ef35-11f1-ab10-4ba0b32640cd";
+      return raw;
+    }
+
+    function isSx5hCampusScene() {
+      const rootId = resolveActiveSiteScopeId();
+      return Boolean(
+        state.dashboardId === "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd" ||
+        state.dashboardId === "tpl-sx5h-campus" ||
+        rootId === "f25be590-ef35-11f1-ab10-4ba0b32640cd"
+      );
+    }
+
+    function resolveRootOverviewTab() {
+      if (isSx5hCampusScene()) {
+        return SX5H_BOTTOM_BUILDING_TABS[0];
+      }
+      const rootId = resolveActiveSiteScopeId();
+      const sc0 = typeof getCurrentScene === "function" ? getCurrentScene() : null;
+      const cfg = getActiveConfig() || {};
+      const siteName = state.runtimeCtx?.scopeSummary?.siteName || cfg.scope?.siteName || "";
+      const defaultRootLbl = sc0?.rootTabLabel || (/医院|院区/.test(siteName + (cfg.meta?.name || "")) ? "全院总览" : "全园总览");
+      const rootAttrs = (rootId && state.assetServerAttrs?.[rootId]) || {};
+      const areaVal = Number(rootAttrs.buildingAreaM2 ?? state.runtimeCtx?.siteAttrs?.buildingAreaM2 ?? cfg.siteAttrs?.buildingAreaM2 ?? 0) || null;
+      const benchVal = Number(rootAttrs.benchmarkEuiKwhM2 ?? state.runtimeCtx?.siteAttrs?.benchmarkEuiKwhM2 ?? cfg.siteAttrs?.benchmarkEuiKwhM2 ?? 85.0) || 85.0;
+      const guideVal = Number(rootAttrs.guideEuiKwhM2 ?? state.runtimeCtx?.siteAttrs?.guideEuiKwhM2 ?? cfg.siteAttrs?.guideEuiKwhM2 ?? 70.0) || 70.0;
+      return {
+        id: "__all__",
+        label: defaultRootLbl,
+        viewPresetId: "bird",
+        nodeName: null,
+        subAssetId: rootId || null,
+        fallbackAssetId: null,
+        areaM2: areaVal,
+        benchmarkEuiKwhM2: benchVal,
+        guideEuiKwhM2: guideVal,
+      };
+    }
+
+    function stripSitePrefixFromChildName(raw) {
+      let s = String(raw || "").replace(/^山西省第五人民医院[·\-\s]*/, "").trim();
+      const siteName = String(state.runtimeCtx?.scopeSummary?.siteName || getActiveConfig()?.scope?.siteName || "").trim();
+      if (siteName && s.startsWith(siteName) && s.length > siteName.length) {
+        s = s.slice(siteName.length).replace(/^[·\-\s_]+/, "").trim() || s;
+      }
+      return s;
     }
 
     function getActiveBuildingTabs() {
       const rootId = resolveActiveSiteScopeId();
-      const dynamicTabs = state._containsBuildingTabsByRoot?.[rootId];
-      if (Array.isArray(dynamicTabs) && dynamicTabs.length > 1) {
+      const dynamicTabs = rootId ? state._containsBuildingTabsByRoot?.[rootId] : null;
+      if (Array.isArray(dynamicTabs) && dynamicTabs.length >= 1) {
         return dynamicTabs;
       }
-      return SX5H_BOTTOM_BUILDING_TABS;
+      if (isSx5hCampusScene()) {
+        return SX5H_BOTTOM_BUILDING_TABS;
+      }
+      const rootTab = resolveRootOverviewTab();
+      const scopedAssets = Array.isArray(state.runtimeCtx?.scopedAssets) ? state.runtimeCtx.scopedAssets : [];
+      const fallbackChildren = scopedAssets
+        .filter((a) => {
+          if (!a || !a.id || a.id === rootId) return false;
+          const nm = stripSitePrefixFromChildName(a.displayName || a.label || a.name || "");
+          const tp = String(a.type || "").toLowerCase();
+          if (!nm) return false;
+          if (/^(用能区域|用能分项|空间位置)(库)?$/.test(nm)) return false;
+          if (/library|hmi_project|energy_topology|scene_template/.test(tp)) return false;
+          return true;
+        })
+        .slice(0, 12)
+        .map((a, idx) => {
+          const nm = stripSitePrefixFromChildName(a.displayName || a.label || a.name || a.id);
+          return {
+            id: nm,
+            label: nm,
+            viewPresetId: null,
+            nodeName: nm,
+            subAssetId: a.id,
+            fallbackAssetId: null,
+            sortOrder: idx + 1,
+            areaM2: Number(state.assetServerAttrs?.[a.id]?.buildingAreaM2 ?? 0) || null,
+            benchmarkEuiKwhM2: Number(state.assetServerAttrs?.[a.id]?.benchmarkEuiKwhM2 ?? rootTab.benchmarkEuiKwhM2 ?? 85.0) || 85.0,
+            guideEuiKwhM2: Number(state.assetServerAttrs?.[a.id]?.guideEuiKwhM2 ?? rootTab.guideEuiKwhM2 ?? 70.0) || 70.0,
+          };
+        });
+      return [rootTab, ...fallbackChildren];
     }
 
-    // ThingsBoard 同构 · 按 Contains 关系（relationsQuery）从根场站动态发现下属楼栋子资产，零硬编码适配任意医院/园区
+    // ThingsBoard 同构 · 按 Contains 关系（relationsQuery）从根场站动态发现下属车间/厂房/楼栋/分区子资产，零硬编码适配任意工业园区与医院
     async function ensureContainsChildBuildingsLoaded(force = false) {
       const rootSiteId = resolveActiveSiteScopeId();
       if (!rootSiteId) return;
@@ -20369,30 +20445,35 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           }),
         );
 
+        const isSx5h = isSx5hCampusScene();
         const cfgBindings = getActiveConfig()?.objectBindings || [];
         const discovered = [];
         for (const { rel, aid, kv } of attrList) {
-          const rawName = String(rel.toName || kv.nodeName || "").replace(/^山西省第五人民医院[·\-\s]*/, "").trim();
+          const rawName = stripSitePrefixFromChildName(rel.toName || kv.nodeName || "");
           if (!rawName) continue;
           if (kv.showInBuildingBar === false || kv.showInBuildingBar === "false") continue;
-          // 排除内部用能分项/区域库容器与 B1 地下机房节点（B1 归属在 10号住院楼下）
-          if (/用能区域|用能分项|空间位置|energy_group|地下冷热源机房|板换|空调区/.test(rawName)) continue;
-          const isSwitchableBldg =
-            kv.showInBuildingBar === true ||
-            kv.showInBuildingBar === "true" ||
-            Boolean(kv.buildingCode) ||
-            /号.*楼|门诊|住院|手术|医技|放射|大楼|[0-9]+号楼/.test(rawName);
-          if (!isSwitchableBldg) continue;
+          // 排除内部虚拟分类容器（用能区域库 / 用能分项库 / 空间位置库）
+          if (/^(用能区域|用能分项|空间位置)(库)?$|energy_.*_library|hmi_project|energy_topology|scene_template/i.test(rawName)) continue;
+
+          if (isSx5h) {
+            if (/用能区域|用能分项|空间位置|energy_group|地下冷热源机房|板换|空调区/.test(rawName)) continue;
+            const isSx5hBldg =
+              kv.showInBuildingBar === true ||
+              kv.showInBuildingBar === "true" ||
+              Boolean(kv.buildingCode) ||
+              /号.*楼|门诊|住院|手术|医技|放射|大楼|[0-9]+号楼/.test(rawName);
+            if (!isSx5hBldg) continue;
+          }
 
           const bindHit = cfgBindings.find((b) => b?.assetId === aid || b?.nodeName === rawName || b?.shortName === rawName);
-          const seedFallback = SX5H_BOTTOM_BUILDING_TABS.find((t) => t.subAssetId === aid || t.label === rawName);
+          const seedFallback = isSx5h ? SX5H_BOTTOM_BUILDING_TABS.find((t) => t.subAssetId === aid || t.label === rawName) : null;
           discovered.push({
             id: rawName,
             label: rawName,
             viewPresetId: kv.viewPresetId || seedFallback?.viewPresetId || null,
             nodeName: kv.nodeName || bindHit?.nodeName || seedFallback?.nodeName || rawName,
             subAssetId: aid,
-            fallbackAssetId: seedFallback?.fallbackAssetId || (rawName === "10号住院楼" ? "f272f000-ef35-11f1-ab10-4ba0b32640cd" : null),
+            fallbackAssetId: seedFallback?.fallbackAssetId || (isSx5h && rawName === "10号住院楼" ? "f272f000-ef35-11f1-ab10-4ba0b32640cd" : null),
             sortOrder: Number(kv.buildingSortOrder ?? seedFallback?.sortOrder ?? 99),
             areaM2: Number(kv.buildingAreaM2 ?? bindHit?.buildingAreaM2 ?? seedFallback?.areaM2 ?? 0) || null,
             benchmarkEuiKwhM2: Number(kv.benchmarkEuiKwhM2 ?? bindHit?.benchmarkEuiKwhM2 ?? 85.0) || 85.0,
@@ -20400,10 +20481,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           });
         }
 
+        const rootTab = resolveRootOverviewTab();
         if (discovered.length > 0) {
           discovered.sort((a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label, "zh-Hans-CN"));
-          const rootTab = SX5H_BOTTOM_BUILDING_TABS[0];
           state._containsBuildingTabsByRoot[rootSiteId] = [rootTab, ...discovered];
+          renderViewPresetsBar();
+        } else if (!isSx5h) {
+          state._containsBuildingTabsByRoot[rootSiteId] = [rootTab];
           renderViewPresetsBar();
         }
       } catch (_) {}
@@ -20665,24 +20749,29 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     function resolveEffectiveHospitalQueryScope() {
       const rootSiteId = resolveActiveSiteScopeId();
       const tabs = getActiveBuildingTabs();
-      const selKey = state.sx5hSelectedBldgKey || "__all__";
+      const rootTab = resolveRootOverviewTab();
+      let selKey = state.sx5hSelectedBldgKey || "__all__";
+      if (selKey !== "__all__" && !tabs.some((t) => t.id === selKey) && !(isSx5hCampusScene() && SX5H_BOTTOM_BUILDING_TABS.some((t) => t.id === selKey))) {
+        selKey = "__all__";
+        state.sx5hSelectedBldgKey = "__all__";
+      }
       if (!selKey || selKey === "__all__") {
         const q = {
           scopeKey: "__all__",
-          label: "全院总览",
+          label: rootTab.label || "全园总览",
           scopeType: "site",
           scopeId: rootSiteId,
           fallbackScopeId: null,
           includeDescendants: true,
           unmeteredSingleBldg: false,
-          areaM2: 118500,
-          benchmarkEuiKwhM2: 85.0,
-          guideEuiKwhM2: 70.0,
+          areaM2: rootTab.areaM2,
+          benchmarkEuiKwhM2: rootTab.benchmarkEuiKwhM2,
+          guideEuiKwhM2: rootTab.guideEuiKwhM2,
         };
         syncDashboardStateEntity(q);
         return q;
       }
-      const tabSpec = tabs.find((t) => t.id === selKey) || SX5H_BOTTOM_BUILDING_TABS.find((t) => t.id === selKey);
+      const tabSpec = tabs.find((t) => t.id === selKey) || (isSx5hCampusScene() ? SX5H_BOTTOM_BUILDING_TABS.find((t) => t.id === selKey) : null);
       const cfgBindings = getActiveConfig()?.objectBindings || [];
       const bindHit = cfgBindings.find((b) => b?.nodeName === selKey || b?.shortName === selKey);
       const boundAssetId = tabSpec?.subAssetId || bindHit?.assetId || null;
@@ -23898,7 +23987,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       document.documentElement.classList.toggle("ngx-hospital-hud", isHospHud);
       const presets = getCurrentScene()?.viewPresets || [];
 
-      if (isHospHud && getCurrentScene()?.campusEnv) {
+      if (isHospHud && (getCurrentScene()?.campusEnv || getCurrentScene()?.dynamicChildSwitcher)) {
         void ensureContainsChildBuildingsLoaded(false);
         const activeTabs = getActiveBuildingTabs();
         const curSel = state.sx5hSelectedBldgKey || "__all__";
@@ -24719,6 +24808,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         state.telemetry = {};
         state.telemetryReady = false;
         state.equipStatusFilter = "all";
+        if (id !== state.dashboardId) {
+          state.sx5hSelectedBldgKey = "__all__";
+        }
 
         const isTenant = state.role === "TENANT_ADMIN";
         const list = await fetchDashboardsTbAligned();
@@ -29913,7 +30005,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       if (descEl) descEl.textContent = tpl.description || "点击更换其他可视化基线模板";
 
       if (syncSceneFromTpl && !_modalUserPinnedScene) {
-        const targetSceneId = kind === "campus" ? "scene-sx5h-campus" : "scene-chiller-unit";
+        const targetSceneId = tpl.id === "tpl-industrial-park-campus"
+          ? "scene-industrial-park-campus"
+          : (kind === "campus" ? "scene-sx5h-campus" : "scene-chiller-unit");
         const sceneSel = document.getElementById("newDashScene");
         if (sceneSel && Array.from(sceneSel.options).some((o) => o.value === targetSceneId)) {
           sceneSel.value = targetSceneId;
@@ -30077,7 +30171,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       populateSceneCatalogSelect();
       await syncModalSites(prefillOpts?.siteId || null, prefillOpts?.rootAssetId || null);
       const templates = tenantState.dashboards.filter((d) => d.kind === "template" || d.readonly);
-      const chosenTplId = prefillTemplateId || prefillOpts?.templateId || templates[0]?.id || "tpl-sx5h-campus";
+      const preferredParkTpl = templates.find((t) => t.id === "tpl-industrial-park-campus")?.id;
+      const chosenTplId = prefillTemplateId || prefillOpts?.templateId || preferredParkTpl || templates[0]?.id || "tpl-industrial-park-campus";
       applySelectedTemplateInModal(chosenTplId, true);
       document.getElementById("newDashTitle").value = prefillOpts?.suggestedTitle || "";
       setCreateModalScreenKind(prefillOpts?.screenKind === "2d" ? "2d" : "3d");
@@ -30114,7 +30209,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       if (mySeq !== _scopeOptSeq) return;
       if (remote && Array.isArray(remote.options) && remote.options.length) {
         regSel.innerHTML = remote.options.map((o) => {
-          const defSc = o.recommendedTemplateId === "tpl-sx5h-campus" ? "scene-sx5h-campus" : "scene-chiller-unit";
+          const defSc = o.recommendedTemplateId === "tpl-industrial-park-campus"
+            ? "scene-industrial-park-campus"
+            : (o.recommendedTemplateId === "tpl-sx5h-campus" ? "scene-sx5h-campus" : "scene-chiller-unit");
           return `<option value="${escapeHtml(o.id)}" data-rlabel="${escapeHtml(o.label || o.name)}" data-scene="${defSc}">${escapeHtml(o.name)}</option>`;
         }).join("");
       } else {

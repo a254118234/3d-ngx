@@ -1,0 +1,7 @@
+{
+  "schemaVersion": "tb-scada/1.0",
+  "stateEntityMode": "contains-child-assets",
+  "rootAliasId": "$stateEntity",
+  "childDiscoveryAliasId": "campus_child_buildings",
+  "totalRebindableSlots": 23
+}

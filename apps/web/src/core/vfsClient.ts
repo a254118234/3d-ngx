@@ -367,6 +367,17 @@ const DEFAULT_SCENE_CATALOG: SceneCatalogItem[] = [
 
 const FALLBACK_HEAT_PUMP_TEMPLATES: DashboardSummary[] = [
   {
+    id: "tpl-industrial-park-campus",
+    tenant_id: "tenant-001",
+    customer_id: null,
+    title: "通用工业园区 · 全域能耗总览与子资产联动模板",
+    kind: "template",
+    readonly: true,
+    source_template_id: null,
+    revision: 1,
+    updated_time: 1733824800000,
+  },
+  {
     id: "tpl-sx5h-campus",
     tenant_id: "tenant-001",
     customer_id: null,

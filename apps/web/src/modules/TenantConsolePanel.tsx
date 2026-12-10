@@ -234,7 +234,7 @@ export function TenantConsolePanel({
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizTitle, setWizTitle] = useState("");
   const [wizCustomerId, setWizCustomerId] = useState("customer-001");
-  const [wizTemplateId, setWizTemplateId] = useState("tpl-sx5h-campus");
+  const [wizTemplateId, setWizTemplateId] = useState("tpl-industrial-park-campus");
   const [wizSiteId, setWizSiteId] = useState("");
   const [wizRegionId, setWizRegionId] = useState("");
   const [wizSceneId, setWizSceneId] = useState("");
@@ -270,7 +270,7 @@ export function TenantConsolePanel({
     const cust = customers.find((c) => c.id === cid) ?? customers[0];
     const firstSite = cust?.sites[0];
     const firstReg = firstSite?.regions[0];
-    const tplId = prefillTemplateId ?? templates[0]?.id ?? "tpl-sx5h-campus";
+    const tplId = prefillTemplateId ?? templates[0]?.id ?? "tpl-industrial-park-campus";
     setWizCustomerId(cid);
     setWizTemplateId(tplId);
     setWizSiteId(firstSite?.id ?? "");

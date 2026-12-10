@@ -22,12 +22,17 @@ import { autoBindHmiSchemaToDevices } from "./hmi-schema-binder";
 import { uniqueEntitiesFromParsed } from "../../utils/hmi-entities";
 import { db } from "../storage/db";
 
+export const INDUSTRIAL_PARK_CAMPUS_TEMPLATE_ID = "tpl-industrial-park-campus";
 export const SX5H_CAMPUS_TEMPLATE_ID = "tpl-sx5h-campus";
 export const CHILLER_UNIT_TEMPLATE_ID = "tpl-chiller-unit";
 export const SX5H_CAMPUS_INSTANCE_ID = "inst-sx5h-campus";
 export const SX5H_CHILLER_INSTANCE_ID = "inst-sx5h-chiller";
 
-export const KEPT_TEMPLATE_IDS = new Set([SX5H_CAMPUS_TEMPLATE_ID, CHILLER_UNIT_TEMPLATE_ID]);
+export const KEPT_TEMPLATE_IDS = new Set([
+  INDUSTRIAL_PARK_CAMPUS_TEMPLATE_ID,
+  SX5H_CAMPUS_TEMPLATE_ID,
+  CHILLER_UNIT_TEMPLATE_ID,
+]);
 export const KEPT_INSTANCE_IDS = new Set([SX5H_CAMPUS_INSTANCE_ID, SX5H_CHILLER_INSTANCE_ID]);
 
 const SEEDED_STORAGE_PREFIX = "idt-3d-ngx-focused-2glb-v5:";
