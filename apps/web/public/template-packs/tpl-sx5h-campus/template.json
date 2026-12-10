@@ -333,5 +333,11 @@
     "hasModel": true,
     "glbObjectKey": "scene-template/tenant-001/tpl-sx5h-campus/shanxi_5th_hospital.glb",
     "glbFileName": "shanxi_5th_hospital.glb"
+  },
+  "siteAttrs": {
+    "buildingAreaM2": 118500,
+    "benchmarkEuiKwhM2": 85,
+    "guideEuiKwhM2": 70,
+    "euiStandardBasis": "GB/T 51161-2016（寒冷地区三级综合医院）"
   }
 }
