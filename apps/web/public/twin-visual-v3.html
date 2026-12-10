@@ -13254,7 +13254,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261210v42"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261210v43"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -21917,6 +21917,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         dust:          { id: "dust", label: "浮尘", cloud: 0.52, cloudType: "stratus", visKm: 1.2, sunMul: 0.32, rain: 0, snow: 0, wet: 0, snowCover: 0, haze: 0.22, dust: 0.88, wind: 0.82, lightning: 0, sat: 0.58 },
         light_rain:    { id: "light_rain", label: "小雨", cloud: 0.95, cloudType: "stratus", visKm: 6.5, sunMul: 0.15, rain: 0.42, snow: 0, wet: 0.76, snowCover: 0, haze: 0, dust: 0, wind: 0.28, lightning: 0, sat: 0.65 },
         heavy_rain:    { id: "heavy_rain", label: "大雨", cloud: 1.0, cloudType: "storm", visKm: 2.4, sunMul: 0.07, rain: 0.90, snow: 0, wet: 1.0, snowCover: 0, haze: 0, dust: 0, wind: 0.52, lightning: 0, sat: 0.54 },
+        storm_rain:    { id: "storm_rain", label: "暴风骤雨", cloud: 1.0, cloudType: "storm", visKm: 1.6, sunMul: 0.05, rain: 1.0, snow: 0, wet: 1.0, snowCover: 0, haze: 0.05, dust: 0, wind: 0.95, lightning: 0.45, sat: 0.48 },
         thunderstorm:  { id: "thunderstorm", label: "雷阵雨", cloud: 1.0, cloudType: "storm", visKm: 2.2, sunMul: 0.06, rain: 0.96, snow: 0, wet: 1.0, snowCover: 0, haze: 0, dust: 0, wind: 0.76, lightning: 1.0, sat: 0.52 },
         light_snow:    { id: "light_snow", label: "小雪", cloud: 0.95, cloudType: "stratus", visKm: 5.2, sunMul: 0.18, rain: 0, snow: 0.46, wet: 0.15, snowCover: 0.58, haze: 0, dust: 0, wind: 0.24, lightning: 0, sat: 0.60 },
         heavy_snow:    { id: "heavy_snow", label: "大雪", cloud: 1.0, cloudType: "stratus", visKm: 1.3, sunMul: 0.08, rain: 0, snow: 0.94, wet: 0.20, snowCover: 0.96, haze: 0, dust: 0, wind: 0.48, lightning: 0, sat: 0.50 },
@@ -22275,7 +22276,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const wrap = document.getElementById("geoWeatherWrap"), btn = document.getElementById("btnGeoWeather"), menu = document.getElementById("geoWeatherMenu");
       if (!wrap || !btn || !menu) return;
       const scene = getCurrentScene();
-      if (!scene?.campusEnv?.geoSkyEnabled) { wrap.classList.remove("visible"); menu.classList.remove("open"); return; }
+      if (!scene?.campusEnv?.geoSkyEnabled) {
+        wrap.classList.remove("visible");
+        menu.classList.remove("open");
+        if (typeof window.__NGX_EMIT_COCKPIT_SCENE_META === "function") window.__NGX_EMIT_COCKPIT_SCENE_META();
+        return;
+      }
       wrap.classList.add("visible");
       const gw = state.runtimeCtx?.geoWeather || {};
       const feed = state.liveWeatherFeed;
@@ -22289,13 +22295,17 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const timeTag = state.manualSolarMinutes !== null ? ` ${formatMinutesHHMM(state.manualSolarMinutes)}` : "";
       btn.title = `${city} · ${atm?.period || "白天"}${timeTag} · ${atm?.wx?.label || "晴"}${tempTxt}`;
       btn.innerHTML = `${egIcon(topGlyph, 14)} ${escapeHtml(atm?.wx?.label || "晴")}${escapeHtml(tempTxt || ` · ${atm?.period || "白天"}`)} ▾`;
-      if (document.activeElement?.id === "geoSolarSlider") return;
+      if (document.activeElement?.id === "geoSolarSlider") {
+        if (typeof window.__NGX_EMIT_COCKPIT_SCENE_META === "function") window.__NGX_EMIT_COCKPIT_SCENE_META();
+        return;
+      }
       const periods = gw.periods || ["黎明", "白天", "中午", "黄昏", "夜晚", "深夜"];
       const presets = gw.presets || [
         { id: "clear", label: "晴" }, { id: "few_clouds", label: "少云" }, { id: "partly_cloudy", label: "多云" },
         { id: "overcast", label: "阴" }, { id: "gale", label: "狂风" }, { id: "mist", label: "轻雾" }, { id: "dense_fog", label: "浓雾" },
         { id: "haze", label: "霾" }, { id: "dust", label: "浮尘" }, { id: "light_rain", label: "小雨" },
-        { id: "heavy_rain", label: "大雨" }, { id: "storm_rain", label: "暴风骤雨" }, { id: "thunderstorm", label: "雷阵雨" }, { id: "light_snow", label: "小雪" }, { id: "heavy_snow", label: "大雪" },
+        { id: "heavy_rain", label: "大雨" }, { id: "storm_rain", label: "暴风骤雨" }, { id: "thunderstorm", label: "雷阵雨" },
+        { id: "light_snow", label: "小雪" }, { id: "heavy_snow", label: "大雪" }, { id: "blizzard", label: "暴雪" },
       ];
       const nowD = new Date();
       const pMap = gw.periodMinutes || {};
@@ -22373,6 +22383,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           if (lbl) lbl.textContent = `${formatMinutesHHMM(state.manualSolarMinutes)} (${curAtm?.period || ''} · 仰角 ${formatNum(curAtm?.elDeg, 1)}°)`;
           btn.title = `${city} · ${curAtm?.period || '白天'} ${formatMinutesHHMM(state.manualSolarMinutes)} · ${curAtm?.wx?.label || '晴'}${tempTxt}`;
           btn.innerHTML = `${egIcon(curGlyph, 14)} ${escapeHtml(curAtm?.wx?.label || '晴')} ${formatMinutesHHMM(state.manualSolarMinutes)} ▾`;
+          if (typeof window.__NGX_EMIT_COCKPIT_SCENE_META === "function") window.__NGX_EMIT_COCKPIT_SCENE_META();
         };
       }
       menu.querySelectorAll("[data-geo-period]").forEach((b) => { b.onclick = (ev) => { ev.stopPropagation(); state.manualSolarMinutes = null; state.manualGeoPeriod = b.dataset.geoPeriod === "__auto__" ? null : b.dataset.geoPeriod; state._snapGeoAtmOnce = true; renderGeoWeatherControl(); }; });
@@ -22380,12 +22391,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         b.onclick = (ev) => {
           ev.stopPropagation();
           state.manualWeatherId = b.dataset.wxId === "__auto__" ? null : b.dataset.wxId;
-          if (state.manualWeatherId === "thunderstorm") state._forceLightningStartSec = performance.now() * 0.001;
+          if (state.manualWeatherId === "thunderstorm" || state.manualWeatherId === "storm_rain") state._forceLightningStartSec = performance.now() * 0.001;
           state._snapGeoAtmOnce = true;
           renderGeoWeatherControl();
         };
       });
       menu.querySelectorAll("[data-glow-lvl]").forEach((b) => { b.onclick = (ev) => { ev.stopPropagation(); state.boundaryGlowLevel = b.dataset.glowLvl || "strong"; renderGeoWeatherControl(); }; });
+      if (typeof window.__NGX_EMIT_COCKPIT_SCENE_META === "function") window.__NGX_EMIT_COCKPIT_SCENE_META();
     }
 
     (function initGeoAndPeekControls() {
@@ -33185,7 +33197,61 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const sib = typeof resolveCustomerSiblingScene === "function" ? resolveCustomerSiblingScene() : null;
         const compBtn = document.getElementById("btnCompanion2d");
         const backBtn = document.getElementById("btnBackNav");
-        const wxText = (document.getElementById("btnGeoWeather")?.textContent || "").replace(/\s*▾\s*$/, "").trim();
+
+        const scene = typeof getCurrentScene === "function" ? getCurrentScene() : null;
+        const geoSkyEnabled = Boolean(scene?.campusEnv?.geoSkyEnabled);
+        const isPlantScene = Boolean(scene?.plantEnv);
+        const gw = state.runtimeCtx?.geoWeather || {};
+        const feed = state.liveWeatherFeed;
+        const city = String(gw.city || state.runtimeCtx?.siteAttrs?.city || "太原");
+        const atm = (geoSkyEnabled && typeof computeActiveGeoAtmosphere === "function")
+          ? computeActiveGeoAtmosphere()
+          : null;
+        const envDev = typeof roleFirst === "function" ? roleFirst("env_sensor") : {};
+        const feedTemp = feed?.weather?.tempC;
+        const rawTemp = state.telemetryReady
+          ? (envDev?.ambient_temp_c ?? envDev?.ambient_temp ?? feedTemp ?? gw.weather?.tempC)
+          : (feedTemp ?? gw.weather?.tempC);
+        const tempNum = (rawTemp !== undefined && rawTemp !== null && Number.isFinite(Number(rawTemp)))
+          ? Number(Number(rawTemp).toFixed(1))
+          : null;
+        const nowD = new Date();
+        const pMap = gw.periodMinutes || {};
+        const sliderMinutes = (state.manualSolarMinutes !== null && Number.isFinite(Number(state.manualSolarMinutes)))
+          ? Math.round(Number(state.manualSolarMinutes))
+          : (state.manualGeoPeriod && pMap[state.manualGeoPeriod] !== undefined
+              ? Math.round(Number(pMap[state.manualGeoPeriod]))
+              : (nowD.getHours() * 60 + nowD.getMinutes()));
+        const autoWord = String(feed?.word || gw.weather?.word || gw.weather?.label || "晴");
+        const windScale = Number(feed?.weather?.windScale ?? gw.weather?.windScale ?? 2);
+        const rawSrc = String(feed?.source || gw.source || "");
+        const wxCfg = feed?.weatherConfig || gw.weatherConfig || {};
+        let sourceKind = "sensor";
+        let sourceLabel = `传感/天文 · ${windScale}级风`;
+        if (rawSrc === "qweather_live") {
+          sourceKind = "qweather";
+          sourceLabel = `和风天气实况 · ${windScale}级风`;
+        } else if (wxCfg.siteDefaultQweather && !wxCfg.qweatherConfigured) {
+          sourceKind = "qweather_pending";
+          sourceLabel = `和风默认开启(待配Key) · ${windScale}级风`;
+        } else if (rawSrc.includes("live") || rawSrc.includes("meteo") || rawSrc.includes("upstream")) {
+          sourceKind = "online";
+          sourceLabel = `在线气象实况 · ${windScale}级风`;
+        }
+        const defaultPresets = [
+          { id: "clear", label: "晴" }, { id: "few_clouds", label: "少云" }, { id: "partly_cloudy", label: "多云" },
+          { id: "overcast", label: "阴" }, { id: "light_rain", label: "小雨" }, { id: "heavy_rain", label: "大雨" },
+          { id: "storm_rain", label: "暴风骤雨" }, { id: "thunderstorm", label: "雷阵雨" },
+          { id: "light_snow", label: "小雪" }, { id: "heavy_snow", label: "大雪" }, { id: "blizzard", label: "暴雪" },
+          { id: "mist", label: "轻雾" }, { id: "dense_fog", label: "浓雾" }, { id: "haze", label: "霾" },
+          { id: "dust", label: "浮尘" }, { id: "gale", label: "狂风" },
+        ];
+        const activePeriod = String(atm?.period || state.manualGeoPeriod || gw.period || "白天");
+        const activeWeatherLabel = String(atm?.wx?.label || autoWord || "晴");
+        const fallbackWxText = `${activeWeatherLabel}${tempNum !== null ? ` · ${tempNum.toFixed(1)}℃` : ` · ${activePeriod}`}`;
+        const domWxText = (document.getElementById("btnGeoWeather")?.textContent || "").replace(/\s*▾\s*$/, "").trim();
+        const wxText = domWxText || fallbackWxText;
+
         window.parent.postMessage({
           type: "3d-visual-scene-meta",
           sceneId: state.dashboardId || "",
@@ -33204,6 +33270,34 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           hasBackNav: Boolean(backBtn && backBtn.style.display !== "none"),
           pureScene: Boolean(state.peekLeftCollapsed && state.peekRightCollapsed),
           weatherText: wxText,
+          weatherState: {
+            geoSkyEnabled,
+            isPlantScene,
+            city,
+            latitude: Number(gw.latitude ?? 37.81),
+            longitude: Number(gw.longitude ?? 112.56),
+            sunrise: String(gw.sunrise || "06:10"),
+            sunset: String(gw.sunset || "18:45"),
+            tempC: tempNum,
+            windScale,
+            sourceKind,
+            sourceLabel,
+            autoPeriod: String(gw.period || "白天"),
+            activePeriod,
+            manualGeoPeriod: state.manualGeoPeriod ? String(state.manualGeoPeriod) : null,
+            manualSolarMinutes: (state.manualSolarMinutes !== null && Number.isFinite(Number(state.manualSolarMinutes)))
+              ? Math.round(Number(state.manualSolarMinutes))
+              : null,
+            sliderMinutes,
+            elDeg: (atm && Number.isFinite(Number(atm.elDeg))) ? Number(Number(atm.elDeg).toFixed(1)) : null,
+            autoWord,
+            activeWeatherId: String(atm?.wx?.id || state.manualWeatherId || gw.weather?.id || "clear"),
+            activeWeatherLabel,
+            manualWeatherId: state.manualWeatherId ? String(state.manualWeatherId) : null,
+            boundaryGlowLevel: String(state.boundaryGlowLevel || "strong"),
+            periods: Array.isArray(gw.periods) && gw.periods.length > 0 ? gw.periods : ["黎明", "白天", "中午", "黄昏", "夜晚", "深夜"],
+            presets: Array.isArray(gw.presets) && gw.presets.length > 0 ? gw.presets : defaultPresets,
+          },
           wsOnline: Boolean(state.ws && state.ws.readyState === 1),
         }, "*");
       } catch (_) {}
@@ -33252,6 +33346,53 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           if (typeof openDeviceDrawer === "function") {
             openDeviceDrawer(String(msg.deviceId), String(msg.deviceName || msg.deviceId));
           }
+        } else if (cmd === "set-weather") {
+          const curSc = typeof getCurrentScene === "function" ? getCurrentScene() : null;
+          if (curSc && !curSc.plantEnv && !curSc.campusEnv?.geoSkyEnabled) {
+            curSc.campusEnv = { ...(curSc.campusEnv || {}), geoSkyEnabled: true };
+          }
+          const wid = String(msg.weatherId || "__auto__");
+          state.manualWeatherId = (wid === "__auto__" || !wid) ? null : wid;
+          if (state.manualWeatherId === "thunderstorm" || state.manualWeatherId === "storm_rain") {
+            state._forceLightningStartSec = performance.now() * 0.001;
+          }
+          state._snapGeoAtmOnce = true;
+          renderGeoWeatherControl();
+          emitCockpitSceneMeta();
+        } else if (cmd === "set-geo-period") {
+          const curSc = typeof getCurrentScene === "function" ? getCurrentScene() : null;
+          if (curSc && !curSc.plantEnv && !curSc.campusEnv?.geoSkyEnabled) {
+            curSc.campusEnv = { ...(curSc.campusEnv || {}), geoSkyEnabled: true };
+          }
+          const prd = String(msg.period || "__auto__");
+          state.manualSolarMinutes = null;
+          state.manualGeoPeriod = (prd === "__auto__" || !prd) ? null : prd;
+          state._snapGeoAtmOnce = true;
+          renderGeoWeatherControl();
+          emitCockpitSceneMeta();
+        } else if (cmd === "set-solar-minutes") {
+          const curSc = typeof getCurrentScene === "function" ? getCurrentScene() : null;
+          if (curSc && !curSc.plantEnv && !curSc.campusEnv?.geoSkyEnabled) {
+            curSc.campusEnv = { ...(curSc.campusEnv || {}), geoSkyEnabled: true };
+          }
+          const mins = Number(msg.minutes);
+          if (Number.isFinite(mins)) {
+            state.manualSolarMinutes = Math.max(0, Math.min(1435, Math.round(mins)));
+            state.manualGeoPeriod = null;
+            renderGeoWeatherControl();
+            emitCockpitSceneMeta();
+          }
+        } else if (cmd === "set-boundary-glow") {
+          const lvl = String(msg.level || "strong");
+          if (["off", "weak", "mid", "strong"].includes(lvl)) {
+            state.boundaryGlowLevel = lvl;
+            renderGeoWeatherControl();
+            emitCockpitSceneMeta();
+          }
+        } else if (cmd === "refresh-live-weather") {
+          state.manualWeatherId = null;
+          state._snapGeoAtmOnce = true;
+          void pollLiveWeatherFeed(false).finally(() => emitCockpitSceneMeta());
         }
       }
     });

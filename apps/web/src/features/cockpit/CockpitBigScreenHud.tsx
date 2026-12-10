@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { customerScopePath } from "@/auth/access";
 import type { AdoptedEnergyRoleProfile, EnergyBusinessRole } from "@/auth/adopt-session-from-url";
+import { EnergyGlyph, type EnergyGlyphName } from "@/components/EnergyGlyph";
 import { routes, withBasePath } from "@/constants/routes";
 import {
   type CockpitSiteItem,
@@ -35,6 +36,38 @@ export interface CockpitSceneDashboardOption {
   title: string;
 }
 
+export interface CockpitWeatherPresetOption {
+  id: string;
+  label: string;
+}
+
+export interface CockpitSceneWeatherState {
+  geoSkyEnabled?: boolean;
+  isPlantScene?: boolean;
+  city?: string;
+  latitude?: number;
+  longitude?: number;
+  sunrise?: string;
+  sunset?: string;
+  tempC?: number | null;
+  windScale?: number;
+  sourceKind?: string;
+  sourceLabel?: string;
+  autoPeriod?: string;
+  activePeriod?: string;
+  manualGeoPeriod?: string | null;
+  manualSolarMinutes?: number | null;
+  sliderMinutes?: number;
+  elDeg?: number | null;
+  autoWord?: string;
+  activeWeatherId?: string;
+  activeWeatherLabel?: string;
+  manualWeatherId?: string | null;
+  boundaryGlowLevel?: string;
+  periods?: string[];
+  presets?: CockpitWeatherPresetOption[];
+}
+
 export interface CockpitSceneMeta {
   sceneId: string;
   title: string;
@@ -47,7 +80,66 @@ export interface CockpitSceneMeta {
   hasBackNav?: boolean;
   pureScene?: boolean;
   weatherText?: string;
+  weatherState?: CockpitSceneWeatherState;
   wsOnline?: boolean;
+}
+
+const DEFAULT_GEO_PERIODS: readonly string[] = ["黎明", "白天", "中午", "黄昏", "夜晚", "深夜"];
+
+const DEFAULT_WEATHER_PRESETS: readonly CockpitWeatherPresetOption[] = [
+  { id: "clear", label: "晴" },
+  { id: "few_clouds", label: "少云" },
+  { id: "partly_cloudy", label: "多云" },
+  { id: "overcast", label: "阴" },
+  { id: "light_rain", label: "小雨" },
+  { id: "heavy_rain", label: "大雨" },
+  { id: "storm_rain", label: "暴风骤雨" },
+  { id: "thunderstorm", label: "雷阵雨" },
+  { id: "light_snow", label: "小雪" },
+  { id: "heavy_snow", label: "大雪" },
+  { id: "blizzard", label: "暴雪" },
+  { id: "mist", label: "轻雾" },
+  { id: "dense_fog", label: "浓雾" },
+  { id: "haze", label: "霾" },
+  { id: "dust", label: "浮尘" },
+  { id: "gale", label: "狂风" },
+];
+
+const BOUNDARY_GLOW_OPTIONS: ReadonlyArray<readonly [string, string]> = [
+  ["off", "关闭"],
+  ["weak", "弱"],
+  ["mid", "中"],
+  ["strong", "强"],
+];
+
+function resolvePeriodGlyphName(period?: string | null): EnergyGlyphName {
+  if (period === "夜晚" || period === "深夜") return "night-moon";
+  if (period === "黎明" || period === "黄昏") return "sunrise-dawn";
+  return "solar-noon";
+}
+
+function resolveWeatherGlyphName(wxIdOrWord?: string | null): EnergyGlyphName {
+  const s = String(wxIdOrWord || "");
+  if (/thunder|storm_rain|雷|暴风骤雨/.test(s)) return "weather-thunder";
+  if (/snow|blizzard|雪/.test(s)) return "weather-snow";
+  if (/rain|雨/.test(s)) return "weather-rain";
+  if (/gale|wind|风/.test(s)) return "weather-gale";
+  if (/fog|mist|haze|dust|雾|霾|尘/.test(s)) return "weather-fog";
+  if (/cloud|overcast|云|阴/.test(s)) return "weather-cloudy";
+  return "solar-noon";
+}
+
+function resolveSourceGlyphName(sourceKind?: string): EnergyGlyphName {
+  if (sourceKind === "qweather" || sourceKind === "qweather_pending") return "weather-cloudy";
+  if (sourceKind === "online") return "iiot-platform";
+  return "sensor-network";
+}
+
+function formatMinutesHHMM(mins: number): string {
+  const clamped = Math.max(0, Math.min(1439, Math.round(mins)));
+  const hh = String(Math.floor(clamped / 60)).padStart(2, "0");
+  const mm = String(clamped % 60).padStart(2, "0");
+  return `${hh}:${mm}`;
 }
 
 export interface CockpitBigScreenHudProps {
@@ -135,6 +227,13 @@ export function CockpitBigScreenHud({
   const [homeKpiOpen, setHomeKpiOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
+  const [weatherMenuOpen, setWeatherMenuOpen] = useState(false);
+  const weatherMenuRef = useRef<HTMLDivElement | null>(null);
+  const [localWeatherId, setLocalWeatherId] = useState<string | null | undefined>(undefined);
+  const [localPeriod, setLocalPeriod] = useState<string | null | undefined>(undefined);
+  const [localSolarMinutes, setLocalSolarMinutes] = useState<number | null | undefined>(undefined);
+  const [localGlow, setLocalGlow] = useState<string | undefined>(undefined);
+
   const [alarmBadgeCount, setAlarmBadgeCount] = useState(0);
   const [aiBadgeCount, setAiBadgeCount] = useState(0);
   const [clockStr, setClockStr] = useState(() =>
@@ -149,15 +248,35 @@ export function CockpitBigScreenHud({
   }, []);
 
   useEffect(() => {
-    if (!userMenuOpen) return;
+    setLocalWeatherId(undefined);
+    setLocalPeriod(undefined);
+    setLocalSolarMinutes(undefined);
+    setLocalGlow(undefined);
+  }, [sceneMeta?.weatherState]);
+
+  useEffect(() => {
+    if (!userMenuOpen && !weatherMenuOpen) return;
     const onDocDown = (ev: MouseEvent) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(ev.target as Node)) {
+      if (userMenuOpen && userMenuRef.current && !userMenuRef.current.contains(ev.target as Node)) {
         setUserMenuOpen(false);
+      }
+      if (weatherMenuOpen && weatherMenuRef.current && !weatherMenuRef.current.contains(ev.target as Node)) {
+        setWeatherMenuOpen(false);
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        setUserMenuOpen(false);
+        setWeatherMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", onDocDown);
-    return () => document.removeEventListener("mousedown", onDocDown);
-  }, [userMenuOpen]);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [userMenuOpen, weatherMenuOpen]);
 
   const effectiveCid = sceneMeta?.customerId || customerId || null;
 
@@ -262,6 +381,86 @@ export function CockpitBigScreenHud({
   const dashboards = sceneMeta?.dashboards ?? [];
   const activeSceneId = sceneMeta?.sceneId || "";
 
+  // ── 左上角三维天气粒子、24h连续日照轨迹与红线光幕环境状态推导 ──
+  const ws = sceneMeta?.weatherState;
+  const wxPresets = useMemo<readonly CockpitWeatherPresetOption[]>(() => {
+    if (Array.isArray(ws?.presets) && ws.presets.length > 0) {
+      const seen = new Set(ws.presets.map((p) => p.id));
+      const merged = [...ws.presets];
+      for (const defP of DEFAULT_WEATHER_PRESETS) {
+        if (!seen.has(defP.id)) merged.push(defP);
+      }
+      return merged;
+    }
+    return DEFAULT_WEATHER_PRESETS;
+  }, [ws?.presets]);
+  const geoPeriods = Array.isArray(ws?.periods) && ws.periods.length > 0 ? ws.periods : DEFAULT_GEO_PERIODS;
+
+  const effectiveManualWeatherId =
+    localWeatherId !== undefined ? localWeatherId : (ws?.manualWeatherId ?? null);
+  const effectiveManualPeriod =
+    localPeriod !== undefined ? localPeriod : (ws?.manualGeoPeriod ?? null);
+  const effectiveManualSolarMinutes =
+    localSolarMinutes !== undefined ? localSolarMinutes : (ws?.manualSolarMinutes ?? null);
+  const effectiveGlowLevel = localGlow ?? ws?.boundaryGlowLevel ?? "strong";
+
+  const nowDefaultMinutes = useMemo(() => {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  }, []);
+  const sliderMinutesVal =
+    effectiveManualSolarMinutes ??
+    (typeof ws?.sliderMinutes === "number" ? ws.sliderMinutes : nowDefaultMinutes);
+
+  const autoWord = ws?.autoWord || "晴";
+  const autoPeriod = ws?.autoPeriod || "白天";
+  const activePeriodLabel = effectiveManualPeriod || ws?.activePeriod || autoPeriod;
+  const matchedManualPreset = effectiveManualWeatherId
+    ? wxPresets.find((p) => p.id === effectiveManualWeatherId)
+    : undefined;
+  const activeWeatherLabel =
+    matchedManualPreset?.label || ws?.activeWeatherLabel || autoWord || "晴";
+
+  const topWeatherGlyph: EnergyGlyphName = effectiveManualWeatherId
+    ? resolveWeatherGlyphName(effectiveManualWeatherId)
+    : ws?.activeWeatherId && ws.activeWeatherId !== "clear"
+      ? resolveWeatherGlyphName(ws.activeWeatherId)
+      : resolvePeriodGlyphName(activePeriodLabel);
+
+  const topWeatherDisplayLabel = useMemo(() => {
+    if (effectiveManualWeatherId || effectiveManualPeriod || effectiveManualSolarMinutes !== null || ws) {
+      const tempPart =
+        ws?.tempC !== null && ws?.tempC !== undefined && Number.isFinite(ws.tempC)
+          ? ` · ${ws.tempC.toFixed(1)}℃`
+          : "";
+      const timePart =
+        effectiveManualSolarMinutes !== null
+          ? ` ${formatMinutesHHMM(effectiveManualSolarMinutes)}`
+          : tempPart || ` · ${activePeriodLabel}`;
+      return `${activeWeatherLabel}${timePart}`;
+    }
+    if (sceneMeta?.weatherText?.trim()) {
+      return sceneMeta.weatherText.trim();
+    }
+    return "晴 · 天气与环境";
+  }, [
+    effectiveManualWeatherId,
+    effectiveManualPeriod,
+    effectiveManualSolarMinutes,
+    ws,
+    activeWeatherLabel,
+    activePeriodLabel,
+    sceneMeta?.weatherText,
+  ]);
+
+  const wxCity = ws?.city || activeSiteObj?.label || "场站园区";
+  const wxLat = Number.isFinite(Number(ws?.latitude)) ? Number(ws?.latitude) : 37.81;
+  const wxLon = Number.isFinite(Number(ws?.longitude)) ? Number(ws?.longitude) : 112.56;
+  const wxSunrise = ws?.sunrise || "06:10";
+  const wxSunset = ws?.sunset || "18:45";
+  const wxWindScale = Number.isFinite(Number(ws?.windScale)) ? Number(ws?.windScale) : 2;
+  const wxSourceLabel = ws?.sourceLabel || `传感/天文 · ${wxWindScale}级风`;
+
   const toggleFullscreen = () => {
     if (typeof document === "undefined") return;
     if (document.fullscreenElement) {
@@ -274,7 +473,7 @@ export function CockpitBigScreenHud({
 
   return (
     <div className={styles.hudRoot} data-testid="cockpit-nine-menu-hud">
-      {/* 唯一统一单顶栏：左五功能项 | 中央棱台主标题（无场站下拉遮挡） | 右四功能项 + 账户控制台 */}
+      {/* 唯一统一单顶栏：左上角交互式天气环境控制器 + 左五功能项 | 中央棱台主标题 | 右四功能项 + 账户控制台 */}
       <header className={styles.masthead} role="navigation" aria-label="可视化大屏九大功能导航">
         <div className={styles.leftWing}>
           <div className={styles.leftCorner}>
@@ -287,14 +486,273 @@ export function CockpitBigScreenHud({
                 ↩ 上级场景
               </button>
             ) : null}
-            <span className={styles.cornerPill} title="实时孪生连接状态与场站气象">
-              <span
-                className={`${styles.liveDot} ${
-                  sceneMeta && sceneMeta.wsOnline === false ? styles.liveDotOff : ""
-                }`}
-              />
-              <span>{sceneMeta?.weatherText || activeSiteObj?.label || "实时遥测在线"}</span>
-            </span>
+
+            {is2dHmi ? (
+              <span className={styles.cornerPill} title="实时孪生连接状态">
+                <span
+                  className={`${styles.liveDot} ${
+                    sceneMeta && sceneMeta.wsOnline === false ? styles.liveDotOff : ""
+                  }`}
+                />
+                <span className={styles.weatherLabelText}>
+                  {sceneMeta?.weatherText || activeSiteObj?.label || "实时遥测在线"}
+                </span>
+              </span>
+            ) : (
+              <div className={styles.weatherWrap} ref={weatherMenuRef}>
+                <button
+                  type="button"
+                  data-testid="cockpit-weather-btn"
+                  aria-expanded={weatherMenuOpen}
+                  aria-haspopup="dialog"
+                  className={`${styles.cornerPill} ${styles.cornerBtn} ${
+                    weatherMenuOpen ? styles.weatherBtnActive : ""
+                  }`}
+                  title={`${wxCity} · ${activePeriodLabel} · ${activeWeatherLabel}（点击切换晴/阴/雨/雪/雾/24h日照与红线光幕）`}
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    setWeatherMenuOpen((v) => !v);
+                  }}
+                >
+                  <span
+                    className={`${styles.liveDot} ${
+                      sceneMeta && sceneMeta.wsOnline === false ? styles.liveDotOff : ""
+                    }`}
+                  />
+                  <EnergyGlyph name={topWeatherGlyph} size={16} style={{ flexShrink: 0 }} />
+                  <span className={styles.weatherLabelText}>{topWeatherDisplayLabel}</span>
+                  <span className={styles.weatherCaret} aria-hidden="true">
+                    ▾
+                  </span>
+                </button>
+
+                {weatherMenuOpen ? (
+                  <div
+                    className={styles.weatherPopover}
+                    data-testid="cockpit-weather-popover"
+                    role="dialog"
+                    aria-label="三维天气粒子、24小时日照轨迹与光幕环境控制"
+                  >
+                    {ws?.isPlantScene && !ws?.geoSkyEnabled ? (
+                      <div className={styles.wxPlantHint}>
+                        <span>当前为室内机房场景，室外天空粒子在院区总览生效</span>
+                        <button
+                          type="button"
+                          className={styles.wxMiniBtn}
+                          onClick={() => onSceneCommand?.("toggle-theme")}
+                        >
+                          深浅画布
+                        </button>
+                      </div>
+                    ) : null}
+
+                    <div className={styles.wxMetaTop}>
+                      <span className={styles.wxMetaInline}>
+                        <EnergyGlyph name="map-chart" size={16} style={{ flexShrink: 0 }} />
+                        <span>
+                          {wxCity} ({wxLat.toFixed(2)}°N, {wxLon.toFixed(2)}°E)
+                        </span>
+                      </span>
+                      <span className={styles.num}>
+                        日出 {wxSunrise} / 日落 {wxSunset}
+                      </span>
+                    </div>
+
+                    <div className={styles.wxSourceRow}>
+                      <span className={styles.wxMetaInline}>
+                        <EnergyGlyph
+                          name={resolveSourceGlyphName(ws?.sourceKind)}
+                          size={16}
+                          style={{ flexShrink: 0 }}
+                        />
+                        <span>{wxSourceLabel}</span>
+                      </span>
+                      <span className={styles.wxActionRow}>
+                        {effectiveRole === "tenant" ? (
+                          <button
+                            type="button"
+                            className={styles.wxMiniBtn}
+                            onClick={() => {
+                              setWeatherMenuOpen(false);
+                              navigateTo(routes.settings);
+                            }}
+                          >
+                            <EnergyGlyph name="scada-editor" size={15} style={{ flexShrink: 0 }} />
+                            <span>配置气象</span>
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          data-testid="cockpit-weather-refresh"
+                          className={styles.wxMiniBtn}
+                          onClick={() => {
+                            setLocalWeatherId(null);
+                            onSceneCommand?.("refresh-live-weather");
+                          }}
+                        >
+                          <EnergyGlyph name="refresh" size={15} style={{ flexShrink: 0 }} />
+                          <span>立即同步</span>
+                        </button>
+                      </span>
+                    </div>
+
+                    <div className={styles.wxSolarCard}>
+                      <div className={styles.wxSolarHead}>
+                        <span className={styles.wxSectionTitle}>
+                          <EnergyGlyph name="solar-noon" size={16} style={{ flexShrink: 0 }} />
+                          <span>24h 连续日照轨迹滑杆</span>
+                        </span>
+                        <span className={styles.wxSolarReadout}>
+                          {effectiveManualSolarMinutes !== null
+                            ? `${formatMinutesHHMM(sliderMinutesVal)}${
+                                ws?.elDeg !== null && ws?.elDeg !== undefined
+                                  ? ` · 仰角 ${ws.elDeg.toFixed(1)}°`
+                                  : ""
+                              }`
+                            : effectiveManualPeriod
+                              ? `${formatMinutesHHMM(sliderMinutesVal)} (${effectiveManualPeriod})`
+                              : "实时自动"}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        aria-label="24小时连续日照轨迹滑杆"
+                        data-testid="cockpit-solar-slider"
+                        className={styles.wxSlider}
+                        min={0}
+                        max={1435}
+                        step={5}
+                        value={sliderMinutesVal}
+                        onChange={(e) => {
+                          const nextVal = Number(e.target.value);
+                          setLocalSolarMinutes(nextVal);
+                          setLocalPeriod(null);
+                          onSceneCommand?.("set-solar-minutes", { minutes: nextVal });
+                        }}
+                      />
+                    </div>
+
+                    <div className={styles.wxSectionTitle}>光照时段</div>
+                    <div className={styles.wxChipGrid}>
+                      <button
+                        type="button"
+                        data-testid="cockpit-period-__auto__"
+                        className={`${styles.wxChip} ${
+                          !effectiveManualPeriod && effectiveManualSolarMinutes === null
+                            ? styles.wxChipActive
+                            : ""
+                        }`}
+                        onClick={() => {
+                          setLocalSolarMinutes(null);
+                          setLocalPeriod(null);
+                          onSceneCommand?.("set-geo-period", { period: "__auto__" });
+                        }}
+                      >
+                        <EnergyGlyph
+                          name={resolvePeriodGlyphName(autoPeriod)}
+                          size={15}
+                          style={{ flexShrink: 0 }}
+                        />
+                        <span>自动天文 ({autoPeriod})</span>
+                      </button>
+                      {geoPeriods.map((prd) => {
+                        const isPeriodActive =
+                          effectiveManualPeriod === prd && effectiveManualSolarMinutes === null;
+                        return (
+                          <button
+                            key={prd}
+                            type="button"
+                            data-testid={`cockpit-period-${prd}`}
+                            className={`${styles.wxChip} ${isPeriodActive ? styles.wxChipActive : ""}`}
+                            onClick={() => {
+                              setLocalSolarMinutes(null);
+                              setLocalPeriod(prd);
+                              onSceneCommand?.("set-geo-period", { period: prd });
+                            }}
+                          >
+                            <EnergyGlyph
+                              name={resolvePeriodGlyphName(prd)}
+                              size={15}
+                              style={{ flexShrink: 0 }}
+                            />
+                            <span>{prd}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className={styles.wxSectionTitle}>天气与环境粒子效果</div>
+                    <div className={styles.wxChipGrid}>
+                      <button
+                        type="button"
+                        data-testid="cockpit-wx-__auto__"
+                        className={`${styles.wxChip} ${
+                          !effectiveManualWeatherId ? styles.wxChipActive : ""
+                        }`}
+                        onClick={() => {
+                          setLocalWeatherId(null);
+                          onSceneCommand?.("set-weather", { weatherId: "__auto__" });
+                        }}
+                      >
+                        <EnergyGlyph
+                          name={resolveWeatherGlyphName(autoWord)}
+                          size={15}
+                          style={{ flexShrink: 0 }}
+                        />
+                        <span>实测自动 ({autoWord})</span>
+                      </button>
+                      {wxPresets.map((w) => {
+                        const isWxActive = effectiveManualWeatherId === w.id;
+                        return (
+                          <button
+                            key={w.id}
+                            type="button"
+                            data-testid={`cockpit-wx-${w.id}`}
+                            className={`${styles.wxChip} ${isWxActive ? styles.wxChipActive : ""}`}
+                            onClick={() => {
+                              setLocalWeatherId(w.id);
+                              onSceneCommand?.("set-weather", { weatherId: w.id });
+                            }}
+                          >
+                            <EnergyGlyph
+                              name={resolveWeatherGlyphName(w.id)}
+                              size={15}
+                              style={{ flexShrink: 0 }}
+                            />
+                            <span>{w.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className={styles.wxFooterRow}>
+                      <span className={styles.wxSectionTitle}>
+                        <EnergyGlyph name="campus" size={16} style={{ flexShrink: 0 }} />
+                        <span>院区红线光幕与周边压暗</span>
+                      </span>
+                      <div className={styles.wxChipGrid}>
+                        {BOUNDARY_GLOW_OPTIONS.map(([gk, gl]) => (
+                          <button
+                            key={gk}
+                            type="button"
+                            data-testid={`cockpit-glow-${gk}`}
+                            className={`${styles.wxChip} ${
+                              effectiveGlowLevel === gk ? styles.wxChipActive : ""
+                            }`}
+                            onClick={() => {
+                              setLocalGlow(gk);
+                              onSceneCommand?.("set-boundary-glow", { level: gk });
+                            }}
+                          >
+                            <span>{gl}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            )}
           </div>
 
           <div className={styles.menuGroup}>
@@ -364,7 +822,10 @@ export function CockpitBigScreenHud({
                 className={styles.userChipBtn}
                 data-testid="cockpit-user-menu-btn"
                 aria-expanded={userMenuOpen}
-                onClick={() => setUserMenuOpen((v) => !v)}
+                onClick={() => {
+                  setWeatherMenuOpen(false);
+                  setUserMenuOpen((v) => !v);
+                }}
               >
                 <span className={styles.roleBadge} data-testid="cockpit-role-badge">
                   {formatCockpitRoleLabel(effectiveRole)}
