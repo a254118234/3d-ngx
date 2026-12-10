@@ -95,6 +95,8 @@
     "scene-sx5h-campus": SX5H_HOSPITAL_ID,
     "scene-campus-overview": SX5H_HOSPITAL_ID,
     "scene-sx5h-basement-plant": SX5H_BASEMENT_ID,
+    "official_park_campus_3d": "tpl-industrial-park-campus",
+    "tpl-official-park-campus-3d": "tpl-industrial-park-campus",
   };
 
   function canonicalDashId(id) {
@@ -951,7 +953,9 @@
           isCurrent: bound.some((b) => b.isCurrent),
           primarySceneId: bound[0]?.id || null,
           primarySceneTitle: bound[0]?.title || null,
-          recommendedTemplateId: aid === siteRow.id || gk === "area" ? "tpl-sx5h-campus" : "tpl-chiller-unit",
+          recommendedTemplateId: aid === siteRow.id || gk === "area"
+            ? (/医院|院区|医疗/.test(siteLabel) ? "tpl-sx5h-campus" : "tpl-industrial-park-campus")
+            : "tpl-chiller-unit",
           boundScenes: bound,
         };
       });
@@ -1965,6 +1969,18 @@
   };
 
   const TEMPLATE_PACK_FILES = {
+    "tpl-industrial-park-campus": [
+      "SKILL.md",
+      "PROMPT-模板提示词.md",
+      "README-母本.md",
+      "GOVERNANCE-权限与开发边界.md",
+      "requirements.md",
+      "manifest.json",
+      "template.json",
+      "binding-plan.json",
+      "style-pack.json",
+      "widgets-catalog.json",
+    ],
     "tpl-sx5h-campus": [
       "SKILL.md",
       "PROMPT-模板提示词.md",
@@ -3052,7 +3068,9 @@
     if (tplExportZipMatch && method === "GET") {
       const tid = decodeURIComponent(tplExportZipMatch[1]);
       const tplRow = seed.dashboards[tid];
-      const basePack = tid.includes("campus") ? "tpl-sx5h-campus" : "tpl-chiller-unit";
+      const basePack = TEMPLATE_PACK_FILES[tid]
+        ? tid
+        : (tid.includes("park") ? "tpl-industrial-park-campus" : (tid.includes("campus") ? "tpl-sx5h-campus" : "tpl-chiller-unit"));
       const fnames = Array.from(new Set([...(TEMPLATE_PACK_FILES[basePack] || []), ...Object.keys(loadJsonLS(`3dvisual.tplFiles.${tid}`, {}))]));
       const customEdits = loadJsonLS(`3dvisual.tplFiles.${tid}`, {});
       const entries = [];
@@ -3172,7 +3190,9 @@
     const tplFilesListMatch = /^\/api\/energy\/scene-templates\/([^/]+)\/files$/.exec(p);
     if (tplFilesListMatch && method === "GET") {
       const tid = decodeURIComponent(tplFilesListMatch[1]);
-      const basePack = tid.includes("campus") ? "tpl-sx5h-campus" : "tpl-chiller-unit";
+      const basePack = TEMPLATE_PACK_FILES[tid]
+        ? tid
+        : (tid.includes("park") ? "tpl-industrial-park-campus" : (tid.includes("campus") ? "tpl-sx5h-campus" : "tpl-chiller-unit"));
       const fileNames = TEMPLATE_PACK_FILES[basePack] || [];
       const customEdits = loadJsonLS(`3dvisual.tplFiles.${tid}`, {});
       const allNames = Array.from(new Set([...fileNames, ...Object.keys(customEdits)]));
@@ -3208,7 +3228,9 @@
     const tplFileContentMatch = /^\/api\/energy\/scene-templates\/([^/]+)\/files\/content$/.exec(p);
     if (tplFileContentMatch) {
       const tid = decodeURIComponent(tplFileContentMatch[1]);
-      const basePack = tid.includes("campus") ? "tpl-sx5h-campus" : "tpl-chiller-unit";
+      const basePack = TEMPLATE_PACK_FILES[tid]
+        ? tid
+        : (tid.includes("park") ? "tpl-industrial-park-campus" : (tid.includes("campus") ? "tpl-sx5h-campus" : "tpl-chiller-unit"));
       if (method === "GET") {
         const fname = u.searchParams.get("name") || "SKILL.md";
         const customEdits = loadJsonLS(`3dvisual.tplFiles.${tid}`, {});
@@ -4694,7 +4716,9 @@
             options: remote.options.map((o) => ({
               ...o,
               label: o.label || o.name,
-              recommendedTemplateId: vk === "area" ? "tpl-sx5h-campus" : "tpl-chiller-unit",
+              recommendedTemplateId: vk === "area"
+                ? (/医院|院区|医疗/.test(String(o.label || o.name || "")) ? "tpl-sx5h-campus" : "tpl-industrial-park-campus")
+                : "tpl-chiller-unit",
             })),
           });
         }
@@ -4714,7 +4738,7 @@
             name: cnt > 0 ? `${g.label}（${cnt}台）` : g.label,
             label: g.label,
             deviceCount: cnt,
-            recommendedTemplateId: g.recommendedTemplateId || (vk === "area" ? "tpl-sx5h-campus" : "tpl-chiller-unit"),
+            recommendedTemplateId: g.recommendedTemplateId || (vk === "area" ? "tpl-industrial-park-campus" : "tpl-chiller-unit"),
           };
         })
       );
@@ -5229,24 +5253,64 @@
         });
       }
 
-      // === 分支 B：新建 3D 数字孪生大屏（严格限定在所选场站+分组类型+具体分组设备范围） ===
-      const tplId = body.templateId || "tpl-chiller-unit";
-      const tpl = seed.dashboards[tplId] || seed.dashboards["tpl-chiller-unit"];
+      // === 分支 B：新建 3D 数字孪生大屏（支持通用工业园区母本 $stateEntity + Contains 子资产动态切换与云端落库） ===
+      const rawTplId = canonicalDashId(body.templateId || "tpl-industrial-park-campus");
+      const tpl = seed.dashboards[rawTplId] || seed.dashboards["tpl-industrial-park-campus"] || seed.dashboards["tpl-chiller-unit"];
+      const tplId = tpl.id;
+      const isCampusOverviewTpl = Boolean(
+        tplId.includes("campus") ||
+        (tpl.configuration?.widgets || []).some((w) => String(w?.type || "").startsWith("hospital-"))
+      );
       const clonedCfg = JSON.parse(JSON.stringify(tpl.configuration));
-      const newId = `inst-${Date.now().toString(36)}`;
+      let newId = `inst-${Date.now().toString(36)}`;
       const title = body.name || body.title || `${tpl.title.replace(/模板$/, "")} · 实例`;
 
       const catList = await (await window.fetch("/api/energy/scene-catalog")).json();
       const pickedSceneId = body.activeSceneId || body.sceneId;
       const pickedScene = (catList || []).find((s) => s.id === pickedSceneId);
-      if (pickedScene && clonedCfg.scene3d?.scenes?.[0]) {
-        clonedCfg.scene3d.scenes[0].modelUrl = pickedScene.modelUrl;
-        clonedCfg.scene3d.scenes[0].modelType = pickedScene.modelType || "glb";
+      if (clonedCfg.scene3d?.scenes?.[0]) {
+        const sc0 = clonedCfg.scene3d.scenes[0];
+        if (pickedScene) {
+          sc0.modelUrl = pickedScene.modelUrl;
+          sc0.modelType = pickedScene.modelType || "glb";
+        } else if (body.glb?.url) {
+          sc0.modelUrl = body.glb.url;
+          sc0.modelType = "glb";
+        }
+        if (isCampusOverviewTpl) {
+          sc0.dynamicChildSwitcher = true;
+          sc0.campusEnv = sc0.campusEnv || { skyDome: true, dayNightLighting: true };
+          if (!sc0.rootTabLabel || (tplId === "tpl-sx5h-campus" && !/医院|院区/.test(title + (body.siteName || "")))) {
+            sc0.rootTabLabel = /医院|院区/.test(title + (body.siteName || "")) ? "全院总览" : "全园总览";
+          }
+        }
       }
       const chosenSiteId = body.siteId || "asset-park-001";
-      const chosenGroupKind = body.groupKind || "space";
+      const chosenGroupKind = body.groupKind || "area";
       const chosenRootId = (Array.isArray(body.roots) && body.roots[0]) || body.rootAssetId || chosenSiteId;
       const chosenRegionLabel = body.regionLabel || "";
+
+      // 若在真实 guard-server 环境且选定真实 UUID 场站，同步在后端创建 3D 拓扑实例以获取真实 UUID
+      if (liveCache.ready && UUID_STRICT_RE.test(chosenSiteId)) {
+        const createdTopo = await tryGuardJson("/api/energy/topologies", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            siteId: chosenSiteId,
+            ...(UUID_STRICT_RE.test(effCid) && !effCid.startsWith("13814000-") ? { customerId: effCid } : {}),
+            name: title,
+            viewType: chosenGroupKind,
+            roots: [chosenRootId],
+            sceneInstance: true,
+            publishState: "published",
+            templateId: tplId,
+            ...(body.glb ? { glb: body.glb } : {}),
+          }),
+        });
+        if (createdTopo?.id && UUID_STRICT_RE.test(createdTopo.id)) {
+          newId = createdTopo.id;
+        }
+      }
 
       const scoped3dDevs = await resolveScopedDevicesForScope(seed, {
         customerId: effCid,
@@ -5257,6 +5321,50 @@
 
       const scopedRoleBindings = {};
       const scopedAliases = {};
+      if (isCampusOverviewTpl) {
+        scopedAliases["$stateEntity"] = {
+          id: "$stateEntity",
+          alias: "当前状态资产 ($stateEntity)",
+          filter: {
+            type: "stateEntity",
+            resolveMultiple: false,
+            stateEntityParamName: null,
+            defaultStateEntity: { entityType: "ASSET", id: chosenRootId },
+          },
+        };
+        scopedAliases["campus_child_buildings"] = {
+          id: "campus_child_buildings",
+          alias: "下属车间/楼栋/分区子资产",
+          filter: {
+            type: "relationsQuery",
+            resolveMultiple: true,
+            rootStateEntity: false,
+            rootEntity: { entityType: "ASSET", id: chosenRootId },
+            direction: "FROM",
+            maxLevel: 1,
+            fetchLastLevelOnly: false,
+            filters: [{ relationType: "Contains", entityTypes: ["ASSET"] }],
+          },
+        };
+      }
+      // 预置根场站及子资产单实体别名，便于在右侧检查器直接下拉改绑任意车间/楼栋 Asset
+      const candidateAssets = Object.values(liveCache.assetsById || seed.assets || {}).filter((a) => {
+        if (!a || !a.id) return false;
+        if (a.id === chosenRootId || a.id === chosenSiteId) return true;
+        return a.customerId === effCid || a.customer_id === effCid;
+      });
+      candidateAssets.slice(0, 24).forEach((as, idx) => {
+        const aid = `alias_asset_${idx + 1}`;
+        scopedAliases[aid] = {
+          id: aid,
+          alias: as.label || as.displayName || as.name || `${idx + 1}# 资产`,
+          filter: {
+            type: "singleEntity",
+            resolveMultiple: false,
+            singleEntity: { entityType: "ASSET", id: as.id },
+          },
+        };
+      });
       scoped3dDevs.forEach((dv, idx) => {
         const rk = dv.roleKey || classifyGuardDeviceRole(dv);
         (scopedRoleBindings[rk] ||= []).push(dv.id);
@@ -5266,10 +5374,22 @@
           alias: dv.displayName || dv.label || dv.name || `${idx + 1}# 设备`,
           filter: {
             type: "singleEntity",
+            resolveMultiple: false,
             singleEntity: { entityType: "DEVICE", id: dv.id },
           },
         };
       });
+
+      // 新建其他客户场站时清理母本自带的五院固定面积，改由目标场站 SERVER_SCOPE 属性或现场录入驱动
+      if (chosenSiteId !== "f25be590-ef35-11f1-ab10-4ba0b32640cd" && chosenSiteId !== "asset-park-002") {
+        clonedCfg.siteAttrs = {
+          benchmarkEuiKwhM2: Number(clonedCfg.siteAttrs?.benchmarkEuiKwhM2 || 85),
+          guideEuiKwhM2: Number(clonedCfg.siteAttrs?.guideEuiKwhM2 || 70),
+          euiStandardBasis: /医院|院区/.test(title + (body.siteName || ""))
+            ? "GB/T 51161-2016（医疗建筑能耗定额基准）"
+            : "GB/T 2589 综合能耗计算通则 / 园区单耗定额基准",
+        };
+      }
 
       clonedCfg.meta = {
         ...(clonedCfg.meta || {}),
@@ -5277,13 +5397,14 @@
         name: title,
         kind: "instance",
         screenKind: "3d",
-        readonly: false,
+        readonly: isCampusOverviewTpl,
         customerId: effCid,
         sourceTemplateId: tplId,
       };
       clonedCfg.scope = {
         ...(clonedCfg.scope || {}),
         siteId: chosenSiteId,
+        guardSiteId: chosenRootId,
         siteName: body.siteName || "",
         rootAssetId: chosenRootId,
         groupKind: chosenGroupKind,
@@ -5292,6 +5413,7 @@
       clonedCfg.ngxTopologyMeta = {
         ...(clonedCfg.ngxTopologyMeta || {}),
         siteId: chosenSiteId,
+        guardSiteId: chosenRootId,
         siteName: body.siteName || "",
         groupKind: chosenGroupKind,
         viewType: chosenGroupKind,
@@ -5310,18 +5432,22 @@
           keys: Object.keys(seed.tsLatest?.[dv.seedFallbackKey] || seed.tsLatest?.[dv.id] || {}),
         })),
       };
-      const hpList = scoped3dDevs.filter((d) => (d.roleKey || classifyGuardDeviceRole(d)) === "heat_pump_units");
-      clonedCfg.objectBindings = (hpList.length ? hpList : scoped3dDevs).slice(0, 9).map((dv, idx) => ({
-        nodeName: String(idx + 1),
-        label: dv.displayName || dv.label || dv.name,
-        action: "role_drawer",
-        hmiRole: dv.roleKey || classifyGuardDeviceRole(dv),
-        hmiIndex: idx,
-        entityAliasId: `alias_${scoped3dDevs.findIndex((x) => x.id === dv.id) + 1}`,
-        entityType: "DEVICE",
-        entityId: dv.id,
-        hex: "#38bdf8",
-      }));
+      if (isCampusOverviewTpl) {
+        clonedCfg.objectBindings = [];
+      } else {
+        const hpList = scoped3dDevs.filter((d) => (d.roleKey || classifyGuardDeviceRole(d)) === "heat_pump_units");
+        clonedCfg.objectBindings = (hpList.length ? hpList : scoped3dDevs).slice(0, 9).map((dv, idx) => ({
+          nodeName: String(idx + 1),
+          label: dv.displayName || dv.label || dv.name,
+          action: "role_drawer",
+          hmiRole: dv.roleKey || classifyGuardDeviceRole(dv),
+          hmiIndex: idx,
+          entityAliasId: `alias_${scoped3dDevs.findIndex((x) => x.id === dv.id) + 1}`,
+          entityType: "DEVICE",
+          entityId: dv.id,
+          hex: "#38bdf8",
+        }));
+      }
 
       seed.dashboards[newId] = {
         id: newId,
@@ -5330,13 +5456,24 @@
         title,
         kind: "instance",
         screenKind: "3d",
-        readonly: false,
+        readonly: isCampusOverviewTpl,
         source_template_id: tplId,
         revision: 1,
         updated_time: Date.now(),
         configuration: clonedCfg,
       };
       persistDashRow(seed, newId);
+      if (liveCache.ready && UUID_STRICT_RE.test(newId)) {
+        await tryGuardJson(`/api/plugins/telemetry/ASSET/${encodeURIComponent(newId)}/attributes/SERVER_SCOPE`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ngxObjectBindings: clonedCfg.objectBindings || [],
+            ngxEntityAliases: clonedCfg.entityAliases || {},
+            ngxWidgets: clonedCfg.widgets || [],
+          }),
+        });
+      }
       const boundCount = scoped3dDevs.length;
       return jsonResponse({
         id: newId,
@@ -5798,6 +5935,7 @@
     if (p === "/api/energy/scene-catalog" && method === "GET") {
       const customCat = loadJsonLS("3dvisual.customSceneCatalog.v1", []);
       return jsonResponse([
+        { id: "scene-industrial-park-campus", name: "通用工业园区 · 多建筑群基准模型 (支持随时替换为客户实景 .glb)", modelType: "glb", modelUrl: assetUrl("/models/sx5h_real_campus.glb"), builtin: true },
         { id: "scene-sx5h-campus", name: "山西省第五人民医院 · 全院区实景 (20栋建筑+高架+双湖)", modelType: "glb", modelUrl: assetUrl("/models/sx5h_real_campus.glb"), builtin: true },
         { id: "scene-sx5h-basement-plant", name: "山西省第五人民医院 · 10号楼地下冷热源机房 (32设备+112管线)", modelType: "glb", modelUrl: assetUrl("/models/sx5h_basement_plant.glb"), builtin: true },
         { id: "scene-chiller-unit", name: "天骄科技园 · 开利 30RQ 风冷热泵机群 (9机组+双水泵+红蓝母管)", modelType: "glb", modelUrl: assetUrl("/models/tianjiao.glb"), builtin: true },
@@ -6209,7 +6347,9 @@
           createdTime: Date.now(),
         },
       ];
-      const tplPack = row?.source_template_id === "tpl-sx5h-campus" ? "tpl-sx5h-campus" : "tpl-chiller-unit";
+      const tplPack = TEMPLATE_PACK_FILES[row?.source_template_id]
+        ? row.source_template_id
+        : (row?.source_template_id === "tpl-sx5h-campus" ? "tpl-sx5h-campus" : "tpl-chiller-unit");
       let skillMd = "";
       try {
         const sr = await nativeFetch(assetUrl(`/template-packs/${tplPack}/SKILL.md`));

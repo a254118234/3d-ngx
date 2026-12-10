@@ -1,0 +1,73 @@
+{
+  "packId": "campus-daynight-v1",
+  "packVersion": "1.0.0",
+  "stylePack": "campus-daynight-v1@1.0.0",
+  "label": "园区全景昼夜联动套装",
+  "description": "院区/科技园室外昼夜光照与环境干球温度联动展示",
+  "suitability": "综合能源园区总览",
+  "defaultBaseType": "none",
+  "requireWeatherSite": true,
+  "render": {
+    "pipe": {
+      "flowSpeed": 0.85,
+      "idleOpacity": 0.5
+    },
+    "valve": {
+      "openColor": "#38bdf8",
+      "closedColor": "#64748b",
+      "tintClosed": false
+    },
+    "device": {
+      "statusRing": true,
+      "staleFadeMs": 300000
+    }
+  },
+  "spatialPinsEnabled": false,
+  "lighting": {
+    "keyLight": "#FFFFFF",
+    "keyIntensity": 1.3,
+    "skyAmbient": "#8A96A0",
+    "toneMapping": "ACES",
+    "exposure": 1.05,
+    "fovDeg": 40
+  },
+  "hudViewport": {
+    "skyDomeShader": true,
+    "holographicCompassStage": true,
+    "opaqueGroundSlab": false,
+    "peekGlassWithAsymmetricViewOffset": true,
+    "gtNoDemoTruthGate": true,
+    "canvasThemes": [
+      "blueprint",
+      "dawn",
+      "aurora",
+      "studio",
+      "industrial-dark",
+      "industrial-light"
+    ],
+    "defaultCanvasTheme": "dawn"
+  },
+  "fanDynamics": {
+    "axis": "local-center-horizontal-Y",
+    "faultColor": "#EF4444",
+    "stopOnFaultOrIdle": true
+  },
+  "pipeFlow": {
+    "mode": "axial-uv-u-chevron",
+    "independentToggle": true
+  },
+  "transition3d": {
+    "enabled": true,
+    "durationMs": 3000,
+    "zeroAudio": true,
+    "defaultMode": "city-cyan-rift",
+    "modes": [
+      "city-cyan-rift",
+      "city-crimson-arc",
+      "city-emerald-vortex",
+      "quantum-assembly",
+      "crystal-holo",
+      "thermal-flux"
+    ]
+  }
+}

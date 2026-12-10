@@ -144,6 +144,14 @@ export function TemplateFilePanel({
     setLoading(true);
     const fallbackCards: SceneTemplateCard[] = [
       {
+        id: "tpl-industrial-park-campus",
+        name: "通用工业园区 · 全域能耗总览与子资产联动模板",
+        templateVersion: "1.1.0",
+        stylePack: "campus-daynight-v1@1.0.0",
+        packId: "campus-daynight-v1",
+        hasModel: true,
+      },
+      {
         id: "tpl-sx5h-campus",
         name: "山西省第五人民医院 · 院区冷热源可视化模板",
         templateVersion: "1.0.0",
