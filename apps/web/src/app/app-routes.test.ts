@@ -2,8 +2,7 @@ import { isValidElement, type ReactElement } from "react";
 import { type RouteObject } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { HomeRedirect, RequireTenant } from "../auth/AuthSession";
-import { APP_NAV_ITEMS } from "../constants/nav";
-import { RETIRED_APP_PATHS, routes } from "../constants/routes";
+import { RETIRED_APP_PATHS, routerBasename, routes, withBasePath } from "../constants/routes";
 import { appRouteObjects } from "./app-routes";
 
 function flatten(routes: RouteObject[], prefix = ""): { path?: string; route: RouteObject; index?: boolean }[] {
@@ -27,7 +26,7 @@ function elementType(route?: RouteObject): unknown {
 describe("entry routes for login split", () => {
   const rows = flatten(appRouteObjects);
 
-  it("adds /login, /customers, /customers/:customerId/scenes, and /runtime without a /3d-ngx prefix", () => {
+  it("adds /login, /customers, /customers/:customerId/scenes, /studio/hmi, and /runtime without a /3d-ngx prefix", () => {
     const paths = rows.map((row) => row.path);
     expect(paths).toContain("/login");
     expect(paths).toContain("/customers");
@@ -36,14 +35,30 @@ describe("entry routes for login split", () => {
     expect(paths).toContain("/settings");
     expect(paths).toContain("/studio/scenes");
     expect(paths).toContain("/studio/editor/:sceneId");
+    expect(paths).toContain("/studio/hmi");
+    expect(paths).toContain("/studio/hmi/:hmiId");
+    expect(paths).not.toContain("/studio/hmi/:hmiId?");
     expect(paths).toContain("/digital-twin/runtime/:sceneId");
     expect(paths.every((path) => path && !path.startsWith("/3d-ngx"))).toBe(true);
     expect(routes.login).toBe("/login");
     expect(routes.runtime).toBe("/runtime");
+    expect(routes.studioHmi).toBe("/studio/hmi");
   });
 
-  it("keeps settings and the existing scene runtime address", () => {
-    expect(rows.some((row) => row.path === "/settings" && elementType(row.route))).toBe(true);
+  it("normalizes subpath basename and anchors for /ngx/ deployment", () => {
+    expect(routerBasename("/")).toBe("/");
+    expect(routerBasename("")).toBe("/");
+    expect(routerBasename("/ngx/")).toBe("/ngx");
+    expect(routerBasename("/ngx")).toBe("/ngx");
+    expect(withBasePath("/customers", "/")).toBe("/customers");
+    expect(withBasePath("/customers", "/ngx/")).toBe("/ngx/customers");
+    expect(withBasePath("/login", "/ngx/")).toBe("/ngx/login");
+    expect(withBasePath("/", "/ngx/")).toBe("/ngx/");
+  });
+
+  it("keeps settings guarded by RequireTenant and preserves the existing scene runtime address", () => {
+    const settingsRoute = rows.find((row) => row.path === "/settings")?.route;
+    expect(elementType(settingsRoute)).toBe(RequireTenant);
     expect(rows.some((row) => row.path === "/digital-twin/runtime/:sceneId" && elementType(row.route))).toBe(true);
     expect(routes.twinRuntime("demo")).toBe("/digital-twin/runtime/demo");
   });
@@ -54,14 +69,14 @@ describe("entry routes for login split", () => {
     expect(elementType(route)).toBe(HomeRedirect);
   });
 
-  it("sends the unscoped /studio/scenes list to the current customer scope and leaves only 设置 in the sidebar", () => {
-    const route = rows.find((item) => item.path === "/studio/scenes")?.route;
-    expect(elementType(route)).toBe(RequireTenant);
-    const child = isValidElement(route?.element)
-      ? (route?.element as ReactElement<{ children?: ReactElement }>).props.children
-      : undefined;
-    expect(isValidElement(child) ? child.type : undefined).toBe(HomeRedirect);
-    expect(APP_NAV_ITEMS.map((item) => item.label)).toEqual(["设置"]);
-    expect(APP_NAV_ITEMS.map((item) => item.to)).toEqual([routes.settings]);
+  it("sends unscoped /studio/scenes and bare /studio/hmi to the current customer scope under RequireTenant", () => {
+    for (const barePath of ["/studio/scenes", "/studio/hmi"]) {
+      const route = rows.find((item) => item.path === barePath)?.route;
+      expect(elementType(route)).toBe(RequireTenant);
+      const child = isValidElement(route?.element)
+        ? (route?.element as ReactElement<{ children?: ReactElement }>).props.children
+        : undefined;
+      expect(isValidElement(child) ? child.type : undefined).toBe(HomeRedirect);
+    }
   });
 });

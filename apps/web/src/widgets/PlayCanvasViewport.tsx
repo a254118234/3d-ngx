@@ -45,7 +45,7 @@ export function PlayCanvasViewport({ scene3d, runtimeCtx, onNavigateDashboard }:
       },
       (nodeName) => {
         if (/^Bldg_(HVAC|HYD)/i.test(nodeName)) {
-          onNavRef.current?.("inst-sx5h-chiller", "山西省第五人民医院 · 风冷热泵冷热机柜组");
+          onNavRef.current?.("inst-sx5h-chiller", "医院 · 风冷热泵冷热机柜组");
           return;
         }
         const ctx = runtimeCtxRef.current;

@@ -23,6 +23,7 @@ import {
 } from "@idt/data-adapter";
 import { emptyScene, saveScene } from "../../services/scene/sceneService";
 import { importAssetFile } from "../../services/asset/assetService";
+import { assetUrl } from "../../config/asset-base";
 import { parseHmiGlb } from "@idt/engine-adapter";
 import { attachHmiSnapshot } from "../../services/scene/sceneService";
 import { emptyGsplatHmiScene, isGsplatPathOrName, isSupportedModelFileName } from "../../utils/gsplat-converter";
@@ -172,7 +173,8 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
         const rawKey = pickedTemplate.glbObjectKey?.trim() || "";
         if (rawKey.startsWith("builtin-model:")) {
           const publicUrl = rawKey.slice("builtin-model:".length).trim();
-          const res = await fetch(publicUrl);
+          /* 基准模型也是静态资源，走同一层基址（2026-12-04）。 */
+          const res = await fetch(assetUrl(publicUrl));
           if (!res.ok) throw new GuardHttpError("基准模型读取失败", res.status);
           buffer = await res.arrayBuffer();
         } else {
@@ -492,9 +494,35 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
         const layout = applyScreenTemplate(null, screenTemplate, saved.scene.name);
         await saveSceneWidgets(getConnectedGuardClient(), saved.platform?.topologyId, layout, undefined, saved.scene.id);
       }
+      let autoBoundDevices = 0;
+      if (
+        connected &&
+        siteId &&
+        saved.platform?.topologyId &&
+        !saved.platform.topologyId.startsWith("local-topo-") &&
+        pickedTemplate &&
+        !isBuiltinLayoutCard(pickedTemplate)
+      ) {
+        try {
+          const autoRes = await getSceneTemplateApi().instantiate(pickedTemplate.id, {
+            siteId,
+            customerId,
+            topologyId: saved.platform.topologyId,
+            autoBind: true,
+          });
+          autoBoundDevices = autoRes?.autoBind?.matchedCount ?? 0;
+        } catch {
+          /* 智能预绑定为增值加速步骤，失败时不阻断手动绑定工作流 */
+        }
+      }
       const feedback = createdSceneFeedback({ connected, siteId, uploadDegraded: degraded });
-      if (feedback.type === "warning") message.warning(feedback.text);
-      else message.success(feedback.text);
+      if (feedback.type === "warning") {
+        message.warning(feedback.text);
+      } else if (autoBoundDevices > 0) {
+        message.success(`${feedback.text}（已按设备一级类型智能预绑定 ${autoBoundDevices} 台场站设备）`);
+      } else {
+        message.success(feedback.text);
+      }
       onCreated(saved, pickedTemplate);
     } catch (error) {
       message.error(error instanceof Error ? error.message : "创建场景失败");
@@ -650,7 +678,7 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
           </>
         ) : (
           <Typography.Paragraph type="secondary">
-            尚未连接后端。现在可以先建本地场景、导入模型做可视化。要按场站和设备拓扑筛选设备，请先到「设置」连接 guard-server。
+            尚未连接服务端，可先建本地场景并导入模型。按场站筛选设备请先在「设置」中连接。
           </Typography.Paragraph>
         )}
 

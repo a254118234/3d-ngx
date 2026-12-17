@@ -28,6 +28,52 @@ export interface SceneTemplateCard {
    * 此时调用方退回用 `glbObjectKey` 推断，不要当成 false。
    */
   hasModel?: boolean;
+  /** 是否为平台内置官方标准模板 */
+  official?: boolean;
+  /** 内置官方模板稳定标识码 */
+  builtinCode?: string;
+  /** 推荐绑定的大屏布局 ID */
+  layoutId?: string;
+  /** 预设智能预绑定槽位数 */
+  slotCount?: number;
+}
+
+export interface SceneTemplateInstantiateInput {
+  siteId: string;
+  customerId?: string;
+  topologyId?: string;
+  name?: string;
+  viewType?: string;
+  publishState?: "draft" | "published";
+  autoBind?: boolean;
+  setAsDefault?: boolean;
+}
+
+export interface SceneTemplateAutoBindSummary {
+  enabled: boolean;
+  siteDeviceTotal?: number;
+  totalSlots?: number;
+  matchedCount: number;
+  unmatchedSlotCount?: number;
+  matchedDevices?: Array<{
+    nodeKey: string;
+    slotLabel: string;
+    deviceId: string;
+    deviceName: string;
+    matchedBy: string;
+  }>;
+}
+
+export interface SceneTemplateInstantiateResult {
+  ok: boolean;
+  topologyId: string;
+  templateId: string;
+  templateLabel?: string;
+  siteId: string;
+  customerId?: string;
+  publishState?: string;
+  defaultSceneUpdated?: boolean;
+  autoBind?: SceneTemplateAutoBindSummary;
 }
 
 /**
@@ -153,6 +199,10 @@ export function parseSceneTemplate(raw: unknown): SceneTemplateCard | null {
       typeof first(src, ["hasModel"]) === "boolean"
         ? (first(src, ["hasModel"]) as boolean)
         : undefined,
+    ...(typeof src.official === "boolean" ? { official: src.official } : {}),
+    ...(text(src.builtinCode) ? { builtinCode: text(src.builtinCode) } : {}),
+    ...(text(src.layoutId) ? { layoutId: text(src.layoutId) } : {}),
+    ...(typeof src.slotCount === "number" ? { slotCount: src.slotCount } : {}),
   };
 }
 
@@ -327,6 +377,17 @@ export class SceneTemplateApi {
   async options(): Promise<SceneTemplateCard[]> {
     const payload = await this.client.requestJson<unknown>("GET", "/api/energy/scene-template-options");
     return parseSceneTemplateList(payload);
+  }
+
+  /**
+   * 一键套用场景模板并按场站设备一级类型（deviceType1）与编号顺序执行智能预绑定（Auto-Bind）。
+   */
+  async instantiate(templateId: string, input: SceneTemplateInstantiateInput): Promise<SceneTemplateInstantiateResult> {
+    return this.client.requestJson<SceneTemplateInstantiateResult>(
+      "POST",
+      `/api/energy/scene-templates/${encodeURIComponent(templateId)}/instantiate`,
+      input as unknown as Record<string, unknown>,
+    );
   }
 
   /**

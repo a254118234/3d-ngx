@@ -1,0 +1,84 @@
+.wrap {
+  --line: rgba(113, 188, 255, .2);
+  --ink: #c6e1ff;
+  --cyan: #6ce9ff;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+.rail, .track, .wrap button, .dialog header, .filter, .filter label { display: flex; align-items: center; gap: 8px }
+.wrap button {
+  background: none; border: 1px solid transparent; border-radius: 6px;
+  color: var(--ink); font: inherit; padding: 6px 10px; cursor: pointer; white-space: nowrap;
+}
+.wrap button:hover:not(:disabled), .wrap .open, .wrap .linked {
+  background: rgba(30, 126, 208, .18); color: var(--cyan); border-color: rgba(82, 196, 255, .4)
+}
+.wrap button:disabled { opacity: .6; cursor: wait }
+.rail {
+  gap: 4px; background: linear-gradient(100deg, #0b254aa8, #07193394);
+  padding: 4px; border: 1px solid var(--line); border-radius: 9px; overflow-x: auto;
+  scrollbar-width: thin;
+}
+.rail > * { flex-shrink: 0 }
+.rail .lock { margin: 0 7px; color: #ffd489; white-space: nowrap }
+.track { gap: 0; flex: 1 0 auto; justify-content: space-around }
+.track button { position: relative; padding: 6px clamp(6px,1vw,16px); gap: 7px }
+.track button:not(:last-child)::after {
+  content: ""; width: 5px; height: 5px; border: solid #74b6ec80; border-width: 1px 1px 0 0;
+  transform: rotate(45deg); position: absolute; right: -3px
+}
+.track button[data-current="true"] { background: #1f75ce26; color: #fff }
+.track strong { color: var(--cyan); font-weight: 600; font-variant-numeric: tabular-nums }
+.track button[data-warn="true"] strong { color: #ffcd84 }
+.wrap .refresh { color: #9bbddd; font-size: 12px; min-width: 78px }
+.dialog {
+  background: radial-gradient(ellipse at 30% -20%, #113969 0%, transparent 60%), #06162cfa;
+  box-shadow: 0 28px 96px #0009; border: 1px solid #4782ac; border-radius: 15px;
+  color: var(--ink); width: min(1100px, 95vw); padding: 20px; max-height: 88vh;
+  font-size: 13px; color-scheme: dark; box-sizing: border-box; pointer-events: auto
+}
+.dialog::backdrop { background: #020b1fb0; backdrop-filter: blur(5px) }
+.dialog header, .filter { flex-wrap: wrap }
+.dialog header div { margin-right: auto }
+.dialog header button { border-color: var(--line) }
+.dialog h2 { color: #fff; margin: 3px 0; font-size: 20px }
+.dialog small { color: var(--cyan); font-size: 12px }
+.guide { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 }
+.guide > div { padding: 13px; border-radius: 9px; background: #12345c66; border: 1px solid var(--line) }
+.guide b { color: #f1f8ff; font-size: 14px }
+.guide p { margin: 6px 0; line-height: 1.6; color: #aed0f0 }
+.guide button, .tableFrame button { display: inline-block; padding: 4px 6px; color: var(--cyan); margin-left: -6px }
+.filter { justify-content: space-between; gap: 14px; margin: 12px 0 }
+.filter span { margin-left: auto; color: #aac7e4 }
+.filter input[type=search] {
+  padding: 8px 12px; background: #061a34; border: 1px solid #30567a; border-radius: 7px;
+  color: #fff; width: 285px; max-width: 100%; font-size: 13px
+}
+.tableFrame { max-height: 42vh; overflow: auto; border-radius: 8px; border: 1px solid var(--line) }
+.tableFrame table { text-align: left; width: 100%; border-spacing: 0; font-size: 13px; table-layout: fixed; min-width: 740px }
+.tableFrame th { position: sticky; top: 0; background: #103157; color: #e6f4ff; padding: 10px 14px }
+.tableFrame td { border-top: 1px solid var(--line); padding: 7px 14px; color: #93acc8 }
+.tableFrame tr:hover { background: #163a6455 }
+.tableFrame td button { white-space: normal; text-align: left; overflow-wrap: anywhere }
+.tableFrame td:nth-child(2) button, .dialog footer strong { color: #ffd190 }
+.tableFrame p { padding: 22px; text-align: center }
+.dialog footer { margin-top: 14px; color: #a3bedc; font-size: 12px; line-height: 1.6 }
+@media (max-width: 1250px) {
+  .track button { font-size: 12px; padding-inline: 8px; gap: 5px }
+  .rail .track svg { display: none }
+}
+@media (max-width: 760px) {
+  .guide { grid-template-columns: 1fr }
+  .dialog { padding: 13px }
+}
+
+.gap {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  color: #ffd490; font-size: 12px; padding: 5px 9px 0;
+}
+.gap button { padding: 1px 6px; color: var(--cyan); font-size: 12px }
+@media (max-width: 1400px) {
+  .rail .track button { padding-inline: 9px; font-size: 12px; gap: 5px; }
+  .rail .refresh { min-width: auto; }
+}

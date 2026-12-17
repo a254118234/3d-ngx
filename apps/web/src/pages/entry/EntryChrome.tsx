@@ -3,9 +3,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
 import { brandPath, workbenchChrome } from "../../auth/access";
 import { readLastCustomerId } from "../../auth/customer-scope";
+import { EnergyGlyph } from "../../components/EnergyGlyph";
 import { routes } from "../../constants/routes";
 import { PresetWidgetLibraryDrawer } from "../../features/scene-widgets/PresetWidgetLibraryDrawer";
-import { SX5H_CAMPUS_INSTANCE_ID } from "../../services/scene/baseline-customer-scenes";
 import { ThemeToggle } from "../../theme/ThemeToggle";
 import styles from "./EntryChrome.module.css";
 
@@ -24,10 +24,31 @@ export function EntryChrome(props: {
     <div className={styles.stage}>
       <div className={styles.top}>
         <Link className={styles.brand} to={brandTo} data-testid="app-logo">
-          3D-NGX
+          {chrome.showPlatformSettings
+            ? "智慧能源管理平台 · 组态大屏工坊"
+            : "智慧能源管理平台 · 场站组态大屏"}
         </Link>
         <div className={styles.crumb}>{props.crumbs}</div>
         <div className={styles.spacer} />
+        {chrome.showPlatformSettings ? (
+          <a
+            className={styles.ghost}
+            href="/ops-overview"
+            style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
+          >
+            <EnergyGlyph name="campus" size={18} style={{ color: "#34d399" }} />
+            返回运营后台
+          </a>
+        ) : (
+          <a
+            className={styles.ghost}
+            href="/home"
+            style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
+          >
+            <EnergyGlyph name="campus" size={18} style={{ color: "#38bdf8" }} />
+            返回能耗工作台
+          </a>
+        )}
         {chrome.showPlatformSettings ? (
           <button
             type="button"
@@ -35,16 +56,19 @@ export function EntryChrome(props: {
             data-testid="open-tenant-widget-library"
             onClick={() => setWidgetLibOpen(true)}
           >
-            📚 微件库
+            <EnergyGlyph name="kpi-card" size={18} style={{ color: "#38bdf8" }} />
+            微件库
           </button>
         ) : null}
         {chrome.showPlatformSettings ? (
           <Link className={styles.ghost} to={routes.templates} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+            <EnergyGlyph name="asset-model" size={18} style={{ color: "#818cf8" }} />
             模板库
           </Link>
         ) : null}
         {chrome.showPlatformSettings ? (
           <Link className={styles.ghost} to={routes.settings} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+            <EnergyGlyph name="sliders" size={18} style={{ color: "#94a3b8" }} />
             设置
           </Link>
         ) : null}
@@ -66,7 +90,7 @@ export function EntryChrome(props: {
           setWidgetLibOpen(false);
           const cid = customerId || readLastCustomerId();
           if (cid) {
-            nav(routes.studioEditor(SX5H_CAMPUS_INSTANCE_ID));
+            nav(routes.customerScenes(cid));
           } else {
             nav(routes.selectCustomer);
           }

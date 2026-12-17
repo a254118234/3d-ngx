@@ -74,7 +74,7 @@ export function SceneJumpSection({ objectId, objectLabel }: { objectId: string; 
     <div className={styles.section}>
       <div className={styles.sectionLabel}>进入场景</div>
       {!customerId || !fromTopologyId ? (
-        <div className={styles.muted}>这条画面还没有挂到客户拓扑，不能配置跳转。</div>
+        <div className={styles.muted}>这条画面还没有挂到项目拓扑，不能配置跳转。</div>
       ) : (
         <>
           <Select
@@ -88,7 +88,7 @@ export function SceneJumpSection({ objectId, objectLabel }: { objectId: string; 
             options={options.map((item) => ({ value: item.topologyId, label: item.label }))}
             onChange={(value) => apply(value)}
           />
-          <div className={styles.muted}>选项来自该客户已有场景的分组节点或名称。{source === "local-draft" ? LOCAL_DRAFT_NOTICE : "已同步到平台"}。</div>
+          <div className={styles.muted}>选项来自该项目已有场景的分组节点或名称。{source === "local-draft" ? LOCAL_DRAFT_NOTICE : "已同步到平台"}。</div>
         </>
       )}
     </div>

@@ -24,6 +24,10 @@ function displayLabel(device: Device): string {
   return formatPlatformDeviceName({ name: device.name, label: device.label }) || device.label || device.name || device.id;
 }
 
+function isCarrierModule(device: Device): boolean {
+  return /开利|carrier|TJ-HP-/i.test(`${device.label ?? ""} ${device.name}`);
+}
+
 export function autoBindHmiSchemaToDevices(args: {
   hmi: ParsedHmiScene | null | undefined;
   devices: Device[];
@@ -45,22 +49,20 @@ export function autoBindHmiSchemaToDevices(args: {
     .sort((a, b) => (extractIndexNumber(`${a.label ?? ""} ${a.name} ${a.id}`) ?? 99) - (extractIndexNumber(`${b.label ?? ""} ${b.name} ${b.id}`) ?? 99));
 
   const meters = devices.filter((d) => /meter|电表|进线/i.test(`${d.type} ${d.label ?? ""} ${d.name}`));
-  const leadHp = heatPumps[0] ?? devices[0];
-  const leadPump = pumps[0] ?? leadHp;
-  const secondPump = pumps[1] ?? leadPump;
-  const leadMeter = meters[0] ?? leadHp;
+  const leadHp = heatPumps[0];
+  const leadPump = pumps[0];
+  const secondPump = pumps[1];
+  const leadMeter = meters[0];
 
-  const moduleByNumber = new Map<number, Device>();
-  heatPumps.forEach((hp, idx) => {
-    const num = extractIndexNumber(`${hp.label ?? ""} ${hp.name} ${hp.id}`) ?? idx + 1;
-    if (!moduleByNumber.has(num)) moduleByNumber.set(num, hp);
-  });
-
-  const pickModuleDevice = (moduleNum: number): Device | undefined => {
-    if (moduleByNumber.has(moduleNum)) return moduleByNumber.get(moduleNum);
-    if (heatPumps.length === 0) return leadHp;
-    return heatPumps[(moduleNum - 1) % heatPumps.length];
-  };
+  // Do not bind a missing module, pump, meter or cabinet to a different device.
+  const moduleByNumber = new Map<number, Device | undefined>();
+  for (const hp of heatPumps) {
+    const archiveNo = /^(?:SIM-)?TJ-HP-0([1-9])$/i.exec(hp.name);
+    const num = extractIndexNumber(`${hp.label ?? ""} ${hp.name}`) ??
+      (archiveNo ? Number(archiveNo[1]) : /^[0-9a-f-]{36}$/i.test(hp.id) ? null : extractIndexNumber(hp.id));
+    if (num != null) moduleByNumber.set(num, moduleByNumber.has(num) ? undefined : hp);
+  }
+  const pickModuleDevice = (moduleNum: number) => moduleByNumber.get(moduleNum);
 
   const bindings: DeviceBinding[] = [];
 
@@ -75,10 +77,11 @@ export function autoBindHmiSchemaToDevices(args: {
       const target = pickModuleDevice(modNum);
       if (!target) continue;
       const dLabel = displayLabel(target);
+      const carrier = isCarrierModule(target);
       const spinAct = hmiDev.actions.find((a) => a.id.includes("spin") || a.label.includes("风扇"));
       const ledAct = hmiDev.actions.find((a) => a.id.includes("blink") || a.label.includes("指示灯"));
 
-      bindings.push({
+      const moduleBinding: DeviceBinding = {
         id: `auto-bind-module-${node}`,
         sceneEntityId: node,
         deviceId: target.id,
@@ -89,7 +92,7 @@ export function autoBindHmiSchemaToDevices(args: {
           rules: [
             { operator: "eq", value: 8, state: "alarm" },
             { operator: "eq", value: 7, state: "warning" },
-            { operator: "eq", value: 1, state: "offline" },
+            { operator: "eq", value: 1, state: carrier ? "normal" : "offline" },
             { operator: "eq", value: 5, state: "normal" },
           ],
         },
@@ -104,7 +107,8 @@ export function autoBindHmiSchemaToDevices(args: {
         ],
         actionMappings: [
           ...(spinAct
-            ? [{ actionId: spinAct.id, label: spinAct.label, clip: spinAct.clip, commandId: "setSystemPower" }]
+            ? [{ actionId: spinAct.id, label: spinAct.label, clip: spinAct.clip,
+                ...(carrier ? { telemetryKey: "running", whenValue: true } : { commandId: "setSystemPower" }) }]
             : []),
           ...(ledAct
             ? [{ actionId: ledAct.id, label: ledAct.label, clip: ledAct.clip, telemetryKey: "alarm_active", whenValue: true }]
@@ -122,7 +126,18 @@ export function autoBindHmiSchemaToDevices(args: {
           { slot: "spec.glycolPct", source: "attribute", scope: "SERVER_SCOPE", key: "glycol_pct", unit: "%", displayType: "number" },
           { slot: "spec.nominalWaterDpKpa", source: "attribute", scope: "SERVER_SCOPE", key: "nominal_water_dp_kpa", unit: "kPa", displayType: "number" },
         ],
-      });
+      };
+      if (carrier) {
+        // The Carrier module table has no individual power, loading, discharge temperature or pressure.
+        moduleBinding.telemetryMappings = moduleBinding.telemetryMappings!.filter(m =>
+          ["water_in_temp", "water_out_temp", "sys_run_state"].includes(m.telemetryKey));
+        moduleBinding.telemetryMappings.push(
+          { field: "运行压缩机", telemetryKey: "compressors_running", label: "运行压缩机", unit: "台", displayType: "number" },
+          { field: "报警码", telemetryKey: "alarm_code", label: "报警码", displayType: "text" },
+        );
+        moduleBinding.points = moduleBinding.points!.filter(p => !["power_total", "load_rate"].includes(p.key));
+      }
+      bindings.push(moduleBinding);
       continue;
     }
 
@@ -170,7 +185,7 @@ export function autoBindHmiSchemaToDevices(args: {
     // Case C: PLC Control Cabinets (`PLC控制柜`, `PLC控制柜_2`)
     if (/plc|控制柜/i.test(`${node} ${hmiDev.name}`)) {
       const isSecond = /_2|2#|\s2$/.test(`${node} ${hmiDev.name}`);
-      const target = (isSecond ? plcs[1] ?? plcs[0] : plcs[0]) ?? leadMeter ?? leadHp;
+      const target = isSecond ? plcs[1] : plcs[0];
       if (!target) continue;
       const dLabel = displayLabel(target);
       const ledAct = hmiDev.actions.find((a) => a.id.includes("blink") || a.label.includes("指示灯"));
@@ -204,7 +219,8 @@ export function autoBindHmiSchemaToDevices(args: {
     }
 
     // Case D: Hospital Campus GLB Buildings (`Bldg_HVAC_*`, `Bldg_HYD_*`, `Bldg_NW_*`, etc.)
-    if (node.startsWith("Bldg_HVAC") && leadHp) {
+    if (node.startsWith("Bldg_HVAC")) {
+      if (!leadHp) continue;
       const dLabel = displayLabel(leadHp);
       bindings.push({
         id: `auto-bind-campus-hvac`,
@@ -219,7 +235,8 @@ export function autoBindHmiSchemaToDevices(args: {
         ],
         actionMappings: [],
       });
-    } else if (node.startsWith("Bldg_HYD") && leadPump) {
+    } else if (node.startsWith("Bldg_HYD")) {
+      if (!leadPump) continue;
       const dLabel = displayLabel(leadPump);
       bindings.push({
         id: `auto-bind-campus-hyd`,
@@ -227,8 +244,8 @@ export function autoBindHmiSchemaToDevices(args: {
         deviceId: leadPump.id,
         deviceName: dLabel,
         telemetryMappings: [
-          { field: "供水温度", telemetryKey: "pump_freq", label: "循环泵频率", unit: "Hz", displayType: "number" },
-          { field: "回水温度", telemetryKey: "pv_power_kw", label: "水泵功率", unit: "kW", displayType: "number" },
+          { field: "循环泵频率", telemetryKey: "pump_freq", label: "循环泵频率", unit: "Hz", displayType: "number" },
+          { field: "水泵功率", telemetryKey: "pv_power_kw", label: "水泵功率", unit: "kW", displayType: "number" },
         ],
         actionMappings: [],
       });
@@ -240,7 +257,7 @@ export function autoBindHmiSchemaToDevices(args: {
         deviceId: leadMeter.id,
         deviceName: dLabel,
         telemetryMappings: [
-          { field: "供水温度", telemetryKey: "active_power_kw", label: "总进线功率", unit: "kW", displayType: "number" },
+          { field: "总进线功率", telemetryKey: "active_power_kw", label: "总进线功率", unit: "kW", displayType: "number" },
         ],
         actionMappings: [],
       });
@@ -253,6 +270,8 @@ export function autoBindHmiSchemaToDevices(args: {
     let target: Device | undefined;
     if (xvMatch) {
       target = pickModuleDevice(Number(xvMatch[1]));
+      // Carrier's module register table provides no feedback for the external branch valve.
+      if (target && isCarrierModule(target)) continue;
     } else if (valve.node === "V-101" || valve.node === "V-105") {
       target = secondPump;
     } else {

@@ -6,10 +6,28 @@
   "packageManager": "pnpm@10.32.1",
   "scripts": {
     "dev": "pnpm --filter @idt/web dev",
+    "dev:local": "bash scripts/dev-local.sh",
     "build": "pnpm --filter @idt/web build",
     "preview": "pnpm --filter @idt/web preview",
     "test": "pnpm --filter @idt/web test",
-    "typecheck": "pnpm --filter @idt/web typecheck"
+    "typecheck": "pnpm --filter @idt/hmi-core build:types && pnpm --filter @idt/web typecheck",
+    "build:types": "pnpm --filter @idt/hmi-core build:types",
+    "sync:2d-scene": "node scripts/sync-2d-scene-assets.mjs",
+    "sync:2d-pack": "python3 scripts/import-2d-asset-pack.py",
+    "sync:static": "node scripts/sync-static-assets.mjs",
+    "sync:static:apply": "node scripts/sync-static-assets.mjs --apply",
+    "sync:cos": "node scripts/sync-cos-assets.mjs",
+    "sync:cos:apply": "node scripts/sync-cos-assets.mjs --apply",
+    "build:cos": "node -e \"const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=require('node:child_process');const f=process.env.GUARD_COS_ENV_FILE||path.join(os.homedir(),'.config','guard-cos.env');let b=process.env.VITE_ASSET_BASE||'';if(!b&&fs.existsSync(f)){const line=fs.readFileSync(f,'utf8').split(/\\r?\\n/).find((l)=>/^\\s*(?:export\\s+)?COS_PUBLIC_BASE=/.test(l));if(line)b=line.slice(line.indexOf('=')+1).trim().replace(/^['\\\"]|['\\\"]$/g,'');}if(!/^https?:\\/\\//i.test(b)){console.error('缺少 COS_PUBLIC_BASE / VITE_ASSET_BASE');process.exit(1);}cp.execSync('pnpm --filter @idt/hmi-core build:types && pnpm --filter @idt/web build',{stdio:'inherit',env:{...process.env,VITE_ASSET_BASE:b.replace(/\\/+$/,'')}});\"",
+    "deploy:ngx": "node scripts/deploy-ngx.mjs",
+    "deploy:ngx:apply": "node scripts/deploy-ngx.mjs --apply",
+    "release:cloud": "node scripts/release-cloud-ngx.mjs",
+    "cutover:cloud": "NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/cutover-cloud-ngx.mjs",
+    "cutover:cloud:apply": "NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/cutover-cloud-ngx.mjs --apply",
+    "verify:cloud": "NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/verify-cloud-ngx-browser.mjs",
+    "deploy:v2": "bash scripts/deploy-sx5h-v2-cloud.sh",
+    "smoke:v2": "bash scripts/smoke-check-sx5h-v2.sh",
+    "setup:tianjiao": "bash scripts/run-tianjiao-setup.sh"
   },
   "engines": {
     "node": ">=20"

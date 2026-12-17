@@ -1,0 +1,3456 @@
+{
+  "schemaVersion": "tb-scada/1.0",
+  "entityAliases": {
+    "alias_cw_ct_01": {
+      "id": "alias_cw_ct_01",
+      "alias": "1# 五联风机横流冷却塔",
+      "description": "12号楼车间屋面 1# 五联风机横流冷却塔",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-ct-001"
+        }
+      }
+    },
+    "alias_cw_ct_02": {
+      "id": "alias_cw_ct_02",
+      "alias": "2# 五联风机横流冷却塔",
+      "description": "12号楼车间屋面 2# 五联风机横流冷却塔",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-ct-002"
+        }
+      }
+    },
+    "alias_cw_chiller_01": {
+      "id": "alias_cw_chiller_01",
+      "alias": "1# 工业壳管式冷水机组",
+      "description": "12号楼车间核心冷源 1# 工业壳管式冷水机组",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "347d7780-f2bb-11f1-bfd6-d7a5a824d1bc"
+        }
+      }
+    },
+    "alias_cw_chiller_02": {
+      "id": "alias_cw_chiller_02",
+      "alias": "2# 工业壳管式冷水机组",
+      "description": "12号楼车间核心冷源 2# 工业壳管式冷水机组",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "355d5030-f2bb-11f1-bfd6-d7a5a824d1bc"
+        }
+      }
+    },
+    "alias_cw_chiller_03": {
+      "id": "alias_cw_chiller_03",
+      "alias": "3# 工业壳管式冷水机组",
+      "description": "12号楼车间核心冷源 3# 工业壳管式冷水机组",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "360e77c0-f2bb-11f1-bfd6-d7a5a824d1bc"
+        }
+      }
+    },
+    "alias_cw_chiller_04": {
+      "id": "alias_cw_chiller_04",
+      "alias": "4# 工业壳管式冷水机组",
+      "description": "12号楼车间核心冷源 4# 工业壳管式冷水机组",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "36bbf5d0-f2bb-11f1-bfd6-d7a5a824d1bc"
+        }
+      }
+    },
+    "alias_cw_pump_01": {
+      "id": "alias_cw_pump_01",
+      "alias": "1# 一次冷却水循环泵",
+      "description": "12号楼车间 1# 一次冷却水循环泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-pump-001"
+        }
+      }
+    },
+    "alias_cw_pump_02": {
+      "id": "alias_cw_pump_02",
+      "alias": "2# 一次冷却水循环泵",
+      "description": "12号楼车间 2# 一次冷却水循环泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-pump-002"
+        }
+      }
+    },
+    "alias_cw_pump_03": {
+      "id": "alias_cw_pump_03",
+      "alias": "3# 一次冷却水循环泵",
+      "description": "12号楼车间 3# 一次冷却水循环泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-pump-003"
+        }
+      }
+    },
+    "alias_cw_pump_04": {
+      "id": "alias_cw_pump_04",
+      "alias": "4# 一次冷却水循环泵",
+      "description": "12号楼车间 4# 一次冷却水循环泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-pump-004"
+        }
+      }
+    },
+    "alias_cw_pump_05": {
+      "id": "alias_cw_pump_05",
+      "alias": "5# 冷冻水一次循环泵",
+      "description": "12号楼车间 5# 冷冻水一次循环泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-pump-005"
+        }
+      }
+    },
+    "alias_cw_pump_06": {
+      "id": "alias_cw_pump_06",
+      "alias": "6# 冷冻水一次循环泵",
+      "description": "12号楼车间 6# 冷冻水一次循环泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-pump-006"
+        }
+      }
+    },
+    "alias_cw_pump_07": {
+      "id": "alias_cw_pump_07",
+      "alias": "7# 冷冻水一次循环泵",
+      "description": "12号楼车间 7# 冷冻水一次循环泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-pump-007"
+        }
+      }
+    },
+    "alias_cw_pump_08": {
+      "id": "alias_cw_pump_08",
+      "alias": "8# 冷冻水一次循环泵",
+      "description": "12号楼车间 8# 冷冻水一次循环泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-pump-008"
+        }
+      }
+    },
+    "alias_cw_pump_09": {
+      "id": "alias_cw_pump_09",
+      "alias": "9# 工艺二次供水泵",
+      "description": "12号楼车间 9# 工艺二次供水泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-pump-009"
+        }
+      }
+    },
+    "alias_cw_pump_10": {
+      "id": "alias_cw_pump_10",
+      "alias": "10# 工艺二次供水泵",
+      "description": "12号楼车间 10# 工艺二次供水泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-pump-010"
+        }
+      }
+    },
+    "alias_cw_pump_11": {
+      "id": "alias_cw_pump_11",
+      "alias": "11# 工艺二次供水泵",
+      "description": "12号楼车间 11# 工艺二次供水泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-pump-011"
+        }
+      }
+    },
+    "alias_cw_pump_12": {
+      "id": "alias_cw_pump_12",
+      "alias": "12# 工艺二次供水泵",
+      "description": "12号楼车间 12# 工艺二次供水泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-pump-012"
+        }
+      }
+    },
+    "alias_cw_valve_01": {
+      "id": "alias_cw_valve_01",
+      "alias": "1# 冷机出口联锁截止阀",
+      "description": "与 1# 冷水机组联锁的电动/法兰截止阀",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-valve-001"
+        }
+      }
+    },
+    "alias_cw_valve_02": {
+      "id": "alias_cw_valve_02",
+      "alias": "2# 冷机出口联锁截止阀",
+      "description": "与 2# 冷水机组联锁的电动/法兰截止阀",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-valve-002"
+        }
+      }
+    },
+    "alias_cw_valve_03": {
+      "id": "alias_cw_valve_03",
+      "alias": "3# 冷机出口联锁截止阀",
+      "description": "与 3# 冷水机组联锁的电动/法兰截止阀",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-valve-003"
+        }
+      }
+    },
+    "alias_cw_valve_04": {
+      "id": "alias_cw_valve_04",
+      "alias": "4# 冷机出口联锁截止阀",
+      "description": "与 4# 冷水机组联锁的电动/法兰截止阀",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-valve-004"
+        }
+      }
+    },
+    "alias_cw_filter_01": {
+      "id": "alias_cw_filter_01",
+      "alias": "1# 单罐旁流砂滤循环泵组",
+      "description": "12号楼车间冷却水工艺系统 · 1# 单罐旁流砂滤循环泵组",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-filter-001"
+        }
+      }
+    },
+    "alias_cw_filter_02": {
+      "id": "alias_cw_filter_02",
+      "alias": "2# 双罐并联砂滤循环泵组",
+      "description": "12号楼车间冷却水工艺系统 · 2# 双罐并联砂滤循环泵组",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-filter-002"
+        }
+      }
+    },
+    "alias_cw_dosing_01": {
+      "id": "alias_cw_dosing_01",
+      "alias": "1# 冷却塔水质稳定PLC加药装置",
+      "description": "12号楼车间冷却水工艺系统 · 1# 冷却塔水质稳定PLC加药装置",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-dosing-001"
+        }
+      }
+    },
+    "alias_cw_dosing_02": {
+      "id": "alias_cw_dosing_02",
+      "alias": "2# 工艺水缓蚀阻垢PLC加药装置",
+      "description": "12号楼车间冷却水工艺系统 · 2# 工艺水缓蚀阻垢PLC加药装置",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-dosing-002"
+        }
+      }
+    },
+    "alias_cw_manifold_01": {
+      "id": "alias_cw_manifold_01",
+      "alias": "1# 冷却水不锈钢三通分集水器",
+      "description": "12号楼车间冷却水工艺系统 · 1# 冷却水不锈钢三通分集水器",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-manifold-001"
+        }
+      }
+    },
+    "alias_cw_manifold_02": {
+      "id": "alias_cw_manifold_02",
+      "alias": "2# 工艺供回水不锈钢三通分集水器",
+      "description": "12号楼车间冷却水工艺系统 · 2# 工艺供回水不锈钢三通分集水器",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-manifold-002"
+        }
+      }
+    },
+    "alias_cw_tank_01": {
+      "id": "alias_cw_tank_01",
+      "alias": "1# 立式不锈钢护栏缓冲水罐",
+      "description": "12号楼车间冷却水工艺系统 · 1# 立式不锈钢护栏缓冲水罐",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-tank-001"
+        }
+      }
+    },
+    "alias_cw_tank_02": {
+      "id": "alias_cw_tank_02",
+      "alias": "2# 立式不锈钢护栏缓冲水罐",
+      "description": "12号楼车间冷却水工艺系统 · 2# 立式不锈钢护栏缓冲水罐",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-tank-002"
+        }
+      }
+    },
+    "alias_cw_phe_01": {
+      "id": "alias_cw_phe_01",
+      "alias": "1# 车间工艺板式换热器",
+      "description": "12号楼车间冷却水工艺系统 · 1# 车间工艺板式换热器",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-phe-001"
+        }
+      }
+    },
+    "alias_cw_phe_02": {
+      "id": "alias_cw_phe_02",
+      "alias": "2# 车间工艺板式换热器",
+      "description": "12号楼车间冷却水工艺系统 · 2# 车间工艺板式换热器",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-phe-002"
+        }
+      }
+    },
+    "alias_cw_vfd_plc": {
+      "id": "alias_cw_vfd_plc",
+      "alias": "12号楼冷却水群控变频电控柜",
+      "description": "12号楼车间冷却水工艺系统 · 12号楼冷却水群控变频电控柜",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-plc-001"
+        }
+      }
+    },
+    "alias_cw_sensor_01": {
+      "id": "alias_cw_sensor_01",
+      "alias": "1# 工艺供水投入式液位温度传感器",
+      "description": "12号楼车间冷却水工艺系统 · 1# 工艺供水投入式液位温度传感器",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-sensor-001"
+        }
+      }
+    },
+    "alias_cw_sensor_02": {
+      "id": "alias_cw_sensor_02",
+      "alias": "2# 工艺回水投入式液位温度传感器",
+      "description": "12号楼车间冷却水工艺系统 · 2# 工艺回水投入式液位温度传感器",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-sensor-002"
+        }
+      }
+    },
+    "alias_cw_flow_01": {
+      "id": "alias_cw_flow_01",
+      "alias": "车间供水主管法兰电磁流量计",
+      "description": "12号楼车间冷却水工艺系统 · 车间供水主管法兰电磁流量计",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-cw-flow-001"
+        }
+      }
+    }
+  },
+  "symbolBindings": {
+    "canvas-background": {
+      "targetDevice": {
+        "type": "entity"
+      },
+      "dataKeys": [],
+      "styleConfig": {
+        "ignoreUnbound": true
+      }
+    },
+    "device-1796811243260-1-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_ct_01",
+        "label": "1# 五联风机横流冷却塔"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "冷却塔1#",
+          "entityAliasId": "alias_cw_ct_01",
+          "decimals": 0,
+          "valueMap": {
+            "0": "停机",
+            "1": "运行",
+            "2": "待机",
+            "4": "待机",
+            "5": "运行",
+            "8": "故障"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 8,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "eq",
+              "value": 0,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "进塔",
+          "entityAliasId": "alias_cw_ct_01",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出塔",
+          "entityAliasId": "alias_cw_ct_01",
+          "units": "℃",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 34,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "gte",
+              "value": 32,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "风机",
+          "entityAliasId": "alias_cw_ct_01",
+          "units": "Hz",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 1# 五联风机横流冷却塔",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setSystemPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 1# 五联风机横流冷却塔 下发风机群远程启停指令吗？"
+        }
+      }
+    },
+    "effect-1796812018359-eatrt": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_ct_01",
+        "label": "1# 五联风机横流冷却塔"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_cw_ct_01",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-copy-1796812023109-vsmp5": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_ct_01",
+        "label": "1# 五联风机横流冷却塔"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_cw_ct_01",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-copy-1796812027525-ut891": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_ct_01",
+        "label": "1# 五联风机横流冷却塔"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_cw_ct_01",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "device-copy-1796811650923-ey5bi": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_ct_02",
+        "label": "2# 五联风机横流冷却塔"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "冷却塔2#",
+          "entityAliasId": "alias_cw_ct_02",
+          "decimals": 0,
+          "valueMap": {
+            "0": "停机",
+            "1": "运行",
+            "2": "待机",
+            "4": "待机",
+            "5": "运行",
+            "8": "故障"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 8,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "eq",
+              "value": 0,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "进塔",
+          "entityAliasId": "alias_cw_ct_02",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出塔",
+          "entityAliasId": "alias_cw_ct_02",
+          "units": "℃",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 34,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "gte",
+              "value": 32,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "风机",
+          "entityAliasId": "alias_cw_ct_02",
+          "units": "Hz",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 2# 五联风机横流冷却塔",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setSystemPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 2# 五联风机横流冷却塔 下发风机群远程启停指令吗？"
+        }
+      }
+    },
+    "effect-copy-1796812041613-l5ru1": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_ct_02",
+        "label": "2# 五联风机横流冷却塔"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_cw_ct_02",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-copy-1796812042315-z7p22": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_ct_02",
+        "label": "2# 五联风机横流冷却塔"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_cw_ct_02",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "device-1796811501117-8-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_chiller_01",
+        "label": "1# 工业壳管式冷水机组"
+      },
+      "dataKeys": [
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_cw_chiller_01",
+          "units": "℃",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 13,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "gte",
+              "value": 10.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "回水",
+          "entityAliasId": "alias_cw_chiller_01",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "load_rate",
+          "type": "timeseries",
+          "label": "负载",
+          "entityAliasId": "alias_cw_chiller_01",
+          "units": "%",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 95,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "gte",
+              "value": 88,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_chiller_01",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 1# 工业壳管式冷水机组",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setSystemPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 1# 工业壳管式冷水机组 下发受控远程启停指令吗？"
+        }
+      }
+    },
+    "device-copy-1796811535844-bfhyp": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_chiller_02",
+        "label": "2# 工业壳管式冷水机组"
+      },
+      "dataKeys": [
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_cw_chiller_02",
+          "units": "℃",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 13,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "gte",
+              "value": 10.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "回水",
+          "entityAliasId": "alias_cw_chiller_02",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "load_rate",
+          "type": "timeseries",
+          "label": "负载",
+          "entityAliasId": "alias_cw_chiller_02",
+          "units": "%",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 95,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "gte",
+              "value": 88,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_chiller_02",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 2# 工业壳管式冷水机组",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setSystemPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 2# 工业壳管式冷水机组 下发受控远程启停指令吗？"
+        }
+      }
+    },
+    "device-copy-1796811538875-0b76a": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_chiller_03",
+        "label": "3# 工业壳管式冷水机组"
+      },
+      "dataKeys": [
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_cw_chiller_03",
+          "units": "℃",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 13,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "gte",
+              "value": 10.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "回水",
+          "entityAliasId": "alias_cw_chiller_03",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "load_rate",
+          "type": "timeseries",
+          "label": "负载",
+          "entityAliasId": "alias_cw_chiller_03",
+          "units": "%",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 95,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "gte",
+              "value": 88,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_chiller_03",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 3# 工业壳管式冷水机组",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setSystemPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 3# 工业壳管式冷水机组 下发受控远程启停指令吗？"
+        }
+      }
+    },
+    "device-copy-1796811541611-pbu2f": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_chiller_04",
+        "label": "4# 工业壳管式冷水机组"
+      },
+      "dataKeys": [
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_cw_chiller_04",
+          "units": "℃",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 13,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "gte",
+              "value": 10.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "回水",
+          "entityAliasId": "alias_cw_chiller_04",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "load_rate",
+          "type": "timeseries",
+          "label": "负载",
+          "entityAliasId": "alias_cw_chiller_04",
+          "units": "%",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 95,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "gte",
+              "value": 88,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_chiller_04",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 4# 工业壳管式冷水机组",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setSystemPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 4# 工业壳管式冷水机组 下发受控远程启停指令吗？"
+        }
+      }
+    },
+    "device-1796811365536-4-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_pump_01",
+        "label": "1# 一次冷却水循环泵"
+      },
+      "dataKeys": [
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "频率",
+          "entityAliasId": "alias_cw_pump_01",
+          "units": "Hz",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 49.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_pressure_out",
+          "type": "timeseries",
+          "label": "出口水压",
+          "entityAliasId": "alias_cw_pump_01",
+          "units": "MPa",
+          "decimals": 2
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_pump_01",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 1# 一次冷却水循环泵",
+          "executeRpc": {
+            "method": "setPumpPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPumpPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 1# 一次冷却水循环泵 下发变频水泵远程启停指令吗？"
+        }
+      }
+    },
+    "device-copy-1796811376336-02jdv": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_pump_02",
+        "label": "2# 一次冷却水循环泵"
+      },
+      "dataKeys": [
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "频率",
+          "entityAliasId": "alias_cw_pump_02",
+          "units": "Hz",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 49.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_pressure_out",
+          "type": "timeseries",
+          "label": "出口水压",
+          "entityAliasId": "alias_cw_pump_02",
+          "units": "MPa",
+          "decimals": 2
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_pump_02",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 2# 一次冷却水循环泵",
+          "executeRpc": {
+            "method": "setPumpPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPumpPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 2# 一次冷却水循环泵 下发变频水泵远程启停指令吗？"
+        }
+      }
+    },
+    "device-copy-1796811379585-loqlr": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_pump_03",
+        "label": "3# 一次冷却水循环泵"
+      },
+      "dataKeys": [
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "频率",
+          "entityAliasId": "alias_cw_pump_03",
+          "units": "Hz",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 49.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_pressure_out",
+          "type": "timeseries",
+          "label": "出口水压",
+          "entityAliasId": "alias_cw_pump_03",
+          "units": "MPa",
+          "decimals": 2
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_pump_03",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 3# 一次冷却水循环泵",
+          "executeRpc": {
+            "method": "setPumpPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPumpPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 3# 一次冷却水循环泵 下发变频水泵远程启停指令吗？"
+        }
+      }
+    },
+    "device-copy-1796811382536-u396p": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_pump_04",
+        "label": "4# 一次冷却水循环泵"
+      },
+      "dataKeys": [
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "频率",
+          "entityAliasId": "alias_cw_pump_04",
+          "units": "Hz",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 49.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_pressure_out",
+          "type": "timeseries",
+          "label": "出口水压",
+          "entityAliasId": "alias_cw_pump_04",
+          "units": "MPa",
+          "decimals": 2
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_pump_04",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 4# 一次冷却水循环泵",
+          "executeRpc": {
+            "method": "setPumpPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPumpPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 4# 一次冷却水循环泵 下发变频水泵远程启停指令吗？"
+        }
+      }
+    },
+    "feee2e65-336e-4aa9-b77f-eb665d2e7819": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_pump_05",
+        "label": "5# 冷冻水一次循环泵"
+      },
+      "dataKeys": [
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "频率",
+          "entityAliasId": "alias_cw_pump_05",
+          "units": "Hz",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 49.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_pressure_out",
+          "type": "timeseries",
+          "label": "出口水压",
+          "entityAliasId": "alias_cw_pump_05",
+          "units": "MPa",
+          "decimals": 2
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_pump_05",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 5# 冷冻水一次循环泵",
+          "executeRpc": {
+            "method": "setPumpPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPumpPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 5# 冷冻水一次循环泵 下发变频水泵远程启停指令吗？"
+        }
+      }
+    },
+    "44dcecc0-a887-44b6-b248-7467930fb94f": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_pump_06",
+        "label": "6# 冷冻水一次循环泵"
+      },
+      "dataKeys": [
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "频率",
+          "entityAliasId": "alias_cw_pump_06",
+          "units": "Hz",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 49.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_pressure_out",
+          "type": "timeseries",
+          "label": "出口水压",
+          "entityAliasId": "alias_cw_pump_06",
+          "units": "MPa",
+          "decimals": 2
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_pump_06",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 6# 冷冻水一次循环泵",
+          "executeRpc": {
+            "method": "setPumpPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPumpPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 6# 冷冻水一次循环泵 下发变频水泵远程启停指令吗？"
+        }
+      }
+    },
+    "63bcb951-38ae-4774-8c08-16d25ff0f721": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_pump_07",
+        "label": "7# 冷冻水一次循环泵"
+      },
+      "dataKeys": [
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "频率",
+          "entityAliasId": "alias_cw_pump_07",
+          "units": "Hz",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 49.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_pressure_out",
+          "type": "timeseries",
+          "label": "出口水压",
+          "entityAliasId": "alias_cw_pump_07",
+          "units": "MPa",
+          "decimals": 2
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_pump_07",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 7# 冷冻水一次循环泵",
+          "executeRpc": {
+            "method": "setPumpPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPumpPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 7# 冷冻水一次循环泵 下发变频水泵远程启停指令吗？"
+        }
+      }
+    },
+    "0a6e1133-55a6-4d7a-94d0-ac2aafbafe92": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_pump_08",
+        "label": "8# 冷冻水一次循环泵"
+      },
+      "dataKeys": [
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "频率",
+          "entityAliasId": "alias_cw_pump_08",
+          "units": "Hz",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 49.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_pressure_out",
+          "type": "timeseries",
+          "label": "出口水压",
+          "entityAliasId": "alias_cw_pump_08",
+          "units": "MPa",
+          "decimals": 2
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_pump_08",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 8# 冷冻水一次循环泵",
+          "executeRpc": {
+            "method": "setPumpPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPumpPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 8# 冷冻水一次循环泵 下发变频水泵远程启停指令吗？"
+        }
+      }
+    },
+    "8f52854c-fe2b-456a-b7dc-9dce5badf69b": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_pump_09",
+        "label": "9# 工艺二次供水泵"
+      },
+      "dataKeys": [
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "频率",
+          "entityAliasId": "alias_cw_pump_09",
+          "units": "Hz",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 49.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_pressure_out",
+          "type": "timeseries",
+          "label": "出口水压",
+          "entityAliasId": "alias_cw_pump_09",
+          "units": "MPa",
+          "decimals": 2
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_pump_09",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 9# 工艺二次供水泵",
+          "executeRpc": {
+            "method": "setPumpPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPumpPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 9# 工艺二次供水泵 下发变频水泵远程启停指令吗？"
+        }
+      }
+    },
+    "9667fb6e-63c0-411e-a2f1-78074909434d": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_pump_10",
+        "label": "10# 工艺二次供水泵"
+      },
+      "dataKeys": [
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "频率",
+          "entityAliasId": "alias_cw_pump_10",
+          "units": "Hz",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 49.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_pressure_out",
+          "type": "timeseries",
+          "label": "出口水压",
+          "entityAliasId": "alias_cw_pump_10",
+          "units": "MPa",
+          "decimals": 2
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_pump_10",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 10# 工艺二次供水泵",
+          "executeRpc": {
+            "method": "setPumpPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPumpPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 10# 工艺二次供水泵 下发变频水泵远程启停指令吗？"
+        }
+      }
+    },
+    "d2a3a12d-925f-4de9-a225-714870eb7b8f": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_pump_11",
+        "label": "11# 工艺二次供水泵"
+      },
+      "dataKeys": [
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "频率",
+          "entityAliasId": "alias_cw_pump_11",
+          "units": "Hz",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 49.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_pressure_out",
+          "type": "timeseries",
+          "label": "出口水压",
+          "entityAliasId": "alias_cw_pump_11",
+          "units": "MPa",
+          "decimals": 2
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_pump_11",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 11# 工艺二次供水泵",
+          "executeRpc": {
+            "method": "setPumpPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPumpPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 11# 工艺二次供水泵 下发变频水泵远程启停指令吗？"
+        }
+      }
+    },
+    "0c250d98-6990-4def-9a9b-29e741d29a03": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_pump_12",
+        "label": "12# 工艺二次供水泵"
+      },
+      "dataKeys": [
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "频率",
+          "entityAliasId": "alias_cw_pump_12",
+          "units": "Hz",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 49.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_pressure_out",
+          "type": "timeseries",
+          "label": "出口水压",
+          "entityAliasId": "alias_cw_pump_12",
+          "units": "MPa",
+          "decimals": 2
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_cw_pump_12",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "启停 12# 工艺二次供水泵",
+          "executeRpc": {
+            "method": "setPumpPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        },
+        "onDoubleClick": {
+          "type": "EXECUTE_RPC",
+          "rpcMethod": "setPumpPower",
+          "paramMode": "toggle",
+          "toggleKey": "sys_run_state",
+          "confirmText": "确认向 12# 工艺二次供水泵 下发变频水泵远程启停指令吗？"
+        }
+      }
+    },
+    "device-1796812062296-30-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_valve_01",
+        "label": "1# 冷机出口联锁截止阀"
+      },
+      "dataKeys": [
+        {
+          "name": "valve_open_pct",
+          "type": "timeseries",
+          "label": "开度",
+          "entityAliasId": "alias_cw_valve_01",
+          "units": "%",
+          "decimals": 0,
+          "thresholds": [
+            {
+              "operator": "lte",
+              "value": 5,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "调节 1# 冷机出口联锁截止阀",
+          "executeRpc": {
+            "method": "setValveOpening",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-copy-1796812070278-rez4r": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_valve_02",
+        "label": "2# 冷机出口联锁截止阀"
+      },
+      "dataKeys": [
+        {
+          "name": "valve_open_pct",
+          "type": "timeseries",
+          "label": "开度",
+          "entityAliasId": "alias_cw_valve_02",
+          "units": "%",
+          "decimals": 0,
+          "thresholds": [
+            {
+              "operator": "lte",
+              "value": 5,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "调节 2# 冷机出口联锁截止阀",
+          "executeRpc": {
+            "method": "setValveOpening",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-copy-1796812073767-2v0x9": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_valve_03",
+        "label": "3# 冷机出口联锁截止阀"
+      },
+      "dataKeys": [
+        {
+          "name": "valve_open_pct",
+          "type": "timeseries",
+          "label": "开度",
+          "entityAliasId": "alias_cw_valve_03",
+          "units": "%",
+          "decimals": 0,
+          "thresholds": [
+            {
+              "operator": "lte",
+              "value": 5,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "调节 3# 冷机出口联锁截止阀",
+          "executeRpc": {
+            "method": "setValveOpening",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-copy-1796812078174-yp9mz": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_valve_04",
+        "label": "4# 冷机出口联锁截止阀"
+      },
+      "dataKeys": [
+        {
+          "name": "valve_open_pct",
+          "type": "timeseries",
+          "label": "开度",
+          "entityAliasId": "alias_cw_valve_04",
+          "units": "%",
+          "decimals": 0,
+          "thresholds": [
+            {
+              "operator": "lte",
+              "value": 5,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "调节 4# 冷机出口联锁截止阀",
+          "executeRpc": {
+            "method": "setValveOpening",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1796811252238-2-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_filter_01",
+        "label": "1# 单罐旁流砂滤循环泵组"
+      },
+      "dataKeys": [
+        {
+          "name": "water_pressure_in",
+          "type": "timeseries",
+          "label": "进压",
+          "units": "MPa",
+          "decimals": 2,
+          "entityAliasId": "alias_cw_filter_01"
+        },
+        {
+          "name": "water_pressure_out",
+          "type": "timeseries",
+          "label": "出压",
+          "units": "MPa",
+          "decimals": 2,
+          "entityAliasId": "alias_cw_filter_01"
+        },
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "频率",
+          "units": "Hz",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_filter_01"
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程控制 1# 单罐旁流砂滤循环泵组",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1796811701354-29-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_filter_02",
+        "label": "2# 双罐并联砂滤循环泵组"
+      },
+      "dataKeys": [
+        {
+          "name": "water_pressure_in",
+          "type": "timeseries",
+          "label": "进压",
+          "units": "MPa",
+          "decimals": 2,
+          "entityAliasId": "alias_cw_filter_02"
+        },
+        {
+          "name": "water_pressure_out",
+          "type": "timeseries",
+          "label": "出压",
+          "units": "MPa",
+          "decimals": 2,
+          "entityAliasId": "alias_cw_filter_02"
+        },
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "频率",
+          "units": "Hz",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_filter_02"
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程控制 2# 双罐并联砂滤循环泵组",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1796811309705-3-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_dosing_01",
+        "label": "1# 冷却塔水质稳定PLC加药装置"
+      },
+      "dataKeys": [
+        {
+          "name": "water_level",
+          "type": "timeseries",
+          "label": "药箱液位",
+          "units": "m",
+          "decimals": 2,
+          "thresholds": [
+            {
+              "operator": "lte",
+              "value": 0.25,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "lte",
+              "value": 0.4,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ],
+          "entityAliasId": "alias_cw_dosing_01"
+        },
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "计量频",
+          "units": "Hz",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_dosing_01"
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程控制 1# 冷却塔水质稳定PLC加药装置",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1796811672667-24-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_dosing_02",
+        "label": "2# 工艺水缓蚀阻垢PLC加药装置"
+      },
+      "dataKeys": [
+        {
+          "name": "water_level",
+          "type": "timeseries",
+          "label": "药箱液位",
+          "units": "m",
+          "decimals": 2,
+          "thresholds": [
+            {
+              "operator": "lte",
+              "value": 0.25,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "lte",
+              "value": 0.4,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ],
+          "entityAliasId": "alias_cw_dosing_02"
+        },
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "计量频",
+          "units": "Hz",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_dosing_02"
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程控制 2# 工艺水缓蚀阻垢PLC加药装置",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1796811550745-12-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_manifold_01",
+        "label": "1# 冷却水不锈钢三通分集水器"
+      },
+      "dataKeys": [
+        {
+          "name": "supply_temp",
+          "type": "timeseries",
+          "label": "供温",
+          "units": "℃",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_manifold_01"
+        },
+        {
+          "name": "return_temp",
+          "type": "timeseries",
+          "label": "回温",
+          "units": "℃",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_manifold_01"
+        },
+        {
+          "name": "supply_pressure",
+          "type": "timeseries",
+          "label": "供压",
+          "units": "MPa",
+          "decimals": 2,
+          "entityAliasId": "alias_cw_manifold_01"
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-copy-1796811592306-wovs1": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_manifold_02",
+        "label": "2# 工艺供回水不锈钢三通分集水器"
+      },
+      "dataKeys": [
+        {
+          "name": "supply_temp",
+          "type": "timeseries",
+          "label": "供温",
+          "units": "℃",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_manifold_02"
+        },
+        {
+          "name": "return_temp",
+          "type": "timeseries",
+          "label": "回温",
+          "units": "℃",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_manifold_02"
+        },
+        {
+          "name": "supply_pressure",
+          "type": "timeseries",
+          "label": "供压",
+          "units": "MPa",
+          "decimals": 2,
+          "entityAliasId": "alias_cw_manifold_02"
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1796811559465-13-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_tank_01",
+        "label": "1# 立式不锈钢护栏缓冲水罐"
+      },
+      "dataKeys": [
+        {
+          "name": "water_level",
+          "type": "timeseries",
+          "label": "液位",
+          "units": "m",
+          "decimals": 2,
+          "thresholds": [
+            {
+              "operator": "lte",
+              "value": 0.6,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ],
+          "entityAliasId": "alias_cw_tank_01"
+        },
+        {
+          "name": "temperature",
+          "type": "timeseries",
+          "label": "水温",
+          "units": "℃",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_tank_01"
+        },
+        {
+          "name": "water_pressure",
+          "type": "timeseries",
+          "label": "静压",
+          "units": "MPa",
+          "decimals": 2,
+          "entityAliasId": "alias_cw_tank_01"
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-copy-1796811579290-to720": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_tank_02",
+        "label": "2# 立式不锈钢护栏缓冲水罐"
+      },
+      "dataKeys": [
+        {
+          "name": "water_level",
+          "type": "timeseries",
+          "label": "液位",
+          "units": "m",
+          "decimals": 2,
+          "thresholds": [
+            {
+              "operator": "lte",
+              "value": 0.6,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ],
+          "entityAliasId": "alias_cw_tank_02"
+        },
+        {
+          "name": "temperature",
+          "type": "timeseries",
+          "label": "水温",
+          "units": "℃",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_tank_02"
+        },
+        {
+          "name": "water_pressure",
+          "type": "timeseries",
+          "label": "静压",
+          "units": "MPa",
+          "decimals": 2,
+          "entityAliasId": "alias_cw_tank_02"
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1796811608032-20-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_phe_01",
+        "label": "1# 车间工艺板式换热器"
+      },
+      "dataKeys": [
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "一次进温",
+          "units": "℃",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_phe_01"
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "二次出温",
+          "units": "℃",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_phe_01"
+        },
+        {
+          "name": "cond_approach_temp",
+          "type": "timeseries",
+          "label": "端差",
+          "units": "℃",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 5,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "gte",
+              "value": 3.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ],
+          "entityAliasId": "alias_cw_phe_01"
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-copy-1796811612868-yj7z4": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_phe_02",
+        "label": "2# 车间工艺板式换热器"
+      },
+      "dataKeys": [
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "一次进温",
+          "units": "℃",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_phe_02"
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "二次出温",
+          "units": "℃",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_phe_02"
+        },
+        {
+          "name": "cond_approach_temp",
+          "type": "timeseries",
+          "label": "端差",
+          "units": "℃",
+          "decimals": 1,
+          "thresholds": [
+            {
+              "operator": "gte",
+              "value": 5,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "gte",
+              "value": 3.5,
+              "color": "#f59e0b",
+              "blink": false
+            }
+          ],
+          "entityAliasId": "alias_cw_phe_02"
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1796811631318-22-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_vfd_plc",
+        "label": "12号楼冷却水群控变频电控柜"
+      },
+      "dataKeys": [
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "总功率",
+          "units": "kW",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_vfd_plc"
+        },
+        {
+          "name": "load_rate",
+          "type": "timeseries",
+          "label": "负载率",
+          "units": "%",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_vfd_plc"
+        },
+        {
+          "name": "frequency",
+          "type": "timeseries",
+          "label": "电网频率",
+          "units": "Hz",
+          "decimals": 2,
+          "entityAliasId": "alias_cw_vfd_plc"
+        },
+        {
+          "name": "energy_used_day",
+          "type": "timeseries",
+          "label": "日用电",
+          "units": "kW·h",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_vfd_plc"
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程控制 12号楼冷却水群控变频电控柜",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1796812120113-34-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_sensor_01",
+        "label": "1# 工艺供水投入式液位温度传感器"
+      },
+      "dataKeys": [
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "供水温度",
+          "units": "℃",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_sensor_01"
+        },
+        {
+          "name": "water_level",
+          "type": "timeseries",
+          "label": "管位/液位",
+          "units": "m",
+          "decimals": 2,
+          "entityAliasId": "alias_cw_sensor_01"
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1796812145823-35-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_sensor_02",
+        "label": "2# 工艺回水投入式液位温度传感器"
+      },
+      "dataKeys": [
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "回水温度",
+          "units": "℃",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_sensor_02"
+        },
+        {
+          "name": "water_level",
+          "type": "timeseries",
+          "label": "管位/液位",
+          "units": "m",
+          "decimals": 2,
+          "entityAliasId": "alias_cw_sensor_02"
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1796812155339-36-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_cw_flow_01",
+        "label": "车间供水主管法兰电磁流量计"
+      },
+      "dataKeys": [
+        {
+          "name": "power",
+          "type": "timeseries",
+          "label": "瞬时流量",
+          "units": "m³/h",
+          "decimals": 1,
+          "entityAliasId": "alias_cw_flow_01"
+        },
+        {
+          "name": "water_pressure",
+          "type": "timeseries",
+          "label": "管网水压",
+          "units": "MPa",
+          "decimals": 2,
+          "entityAliasId": "alias_cw_flow_01"
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    }
+  }
+}

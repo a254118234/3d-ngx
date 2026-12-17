@@ -10,7 +10,8 @@ import {
   type SceneJumpLink,
   type SceneJumpTarget,
 } from "@idt/data-adapter";
-import { EngineViewport } from "../../engine/react/EngineViewport";
+import { ShowcaseViewport } from "../../engine/showcase/ShowcaseViewport";
+import { resolveDeclarativeShowcaseScene } from "../../engine/showcase/declarative-scenes";
 import { WidgetOverlay, hasSummaryCard } from "../scene-widgets/WidgetOverlay";
 import { screenHasAnyTelemetry } from "../scene-widgets/widget-values";
 import { EngineManager, type HvacZonePreset, type PipeLookMode } from "../../engine/core/EngineManager";
@@ -46,7 +47,6 @@ import {
 import {
   SciFiSceneTransition,
   consumePendingSciFiWarp,
-  ensureInitialEnterWarp,
   writePendingSciFiWarp,
   type SciFiTransitionDirection,
   type SciFiTransitionPhase,
@@ -63,6 +63,7 @@ import {
   writeSceneNav,
   writeSceneNavRestore,
 } from "./scene-navigation";
+import { orbitFromSceneCamera } from "./camera-view";
 import styles from "./RuntimeShell.module.css";
 
 export function RuntimeShell() {
@@ -82,6 +83,8 @@ export function RuntimeShell() {
   const select = useSelectionStore((s) => s.select);
   const [modelUrl, setModelUrl] = useState<string>();
   const [fullscreen, setFullscreen] = useState(false);
+  const [pureScene, setPureScene] = useState(false);
+  const [hudVeiled, setHudVeiled] = useState(false);
   const [pinnedDrawer, setPinnedDrawer] = useState(false);
   const [choices, setChoices] = useState<SceneJumpTarget[] | null>(null);
   const [focusWidgetId, setFocusWidgetId] = useState<string | null>(null);
@@ -110,13 +113,40 @@ export function RuntimeShell() {
     document?.platform?.topologyId,
   );
 
+  /*
+   * 场景类型判据（2026-12-04 改）。
+   *
+   * <h3>原来为什么是坏的</h3>
+   *
+   * <p>旧判据只看「语义 id + 场景名正则」。而平台上真实拓扑 id 是 UUID，
+   * 场景名又是客户自己起的 —— 天骄那两屏叫「园区冷热源总览」与
+   * 「风冷热泵冷热机柜组」：
+   * <ul>
+   *   <li>`/院区|医院/` 不匹配→ isCampusScene = false</li>
+   *   <li>`/机柜|机组|热泵/` 也不匹配「总览」那屏 → 两个都是 false</li>
+   * </ul>
+   *
+   * <p>后果是 `portalJumpConfig` 直接返回 null，**下钻/返回按钮根本不出现**，
+   * 而且不报错。
+   *
+   * <h3>现在怎么判</h3>
+   *
+   * <p>`packId` 优先：它是平台侧的套装标识（`campus-daynight-v1` /
+   * `hvac-hud-v1`），语义明确、不随客户改名而变。
+   * 名称正则只留给**老数据**（没有 packId 的存量场景）。
+   */
+  const scenePackId = document?.platform?.packId ?? document?.settings?.packId ?? "";
   const isCampusScene = Boolean(
-    topologyId === SX5H_CAMPUS_INSTANCE_ID ||
-      (/院区|医院/i.test(sceneName) && !/机柜|机组/i.test(sceneName)),
+    scenePackId === "campus-daynight-v1" ||
+      (!scenePackId &&
+        (topologyId === SX5H_CAMPUS_INSTANCE_ID ||
+          (/院区|医院/i.test(sceneName) && !/机柜|机组/i.test(sceneName)))),
   );
   const isChillerScene = Boolean(
-    topologyId === SX5H_CHILLER_INSTANCE_ID ||
-      (/机柜|机组|热泵/i.test(sceneName) && !/院区总览/i.test(sceneName)),
+    scenePackId === "hvac-hud-v1" ||
+      (!scenePackId &&
+        (topologyId === SX5H_CHILLER_INSTANCE_ID ||
+          (/机柜|机组|热泵/i.test(sceneName) && !/院区总览/i.test(sceneName)))),
   );
 
   const sceneNameRef = useRef(sceneName);
@@ -141,20 +171,18 @@ export function RuntimeShell() {
     EngineManager.instance.setFlowMasterEnabled(true);
   }, [topologyId]);
 
-  /* 进入场景或切换场景时，完整续播 3 秒（或系统设置指定时长）的科技感智能装配过渡动画 */
+  /* 跨场景下钻/返回时衔接虫洞穿梭动画；首屏进入交由 ShowcaseViewport 原生 150 四段发光线框/雪花环直接揭幕 */
   useEffect(() => {
     if (!topologyId) return;
     const defaultLabel =
       sceneNameRef.current ||
       (topologyId === SX5H_CHILLER_INSTANCE_ID
-        ? "山西省第五人民医院 · 风冷热泵冷热机柜组"
-        : "山西省第五人民医院 · 院区冷热源总览");
-    const incoming =
-      consumePendingSciFiWarp(topologyId) ?? ensureInitialEnterWarp(topologyId, defaultLabel);
+        ? "医院 · 10号楼地下冷热源机房"
+        : "医院 · 全院区总览");
+    const incoming = consumePendingSciFiWarp(topologyId);
     if (!incoming) return;
-    consumePendingSciFiWarp(topologyId);
-    const totalMs = Math.max(1500, incoming.durationMs || 3000);
-    const remainMs = Math.max(360, totalMs - (Date.now() - incoming.startedAt));
+    const totalMs = Math.max(1200, incoming.durationMs || 2200);
+    const remainMs = Math.max(320, totalMs - (Date.now() - incoming.startedAt));
     setWarpOverlay({
       phase: "reveal",
       targetName: incoming.targetName || defaultLabel,
@@ -234,11 +262,11 @@ export function RuntimeShell() {
         setJumpLinks([
           {
             objectId: "Bldg_HVAC_冷热源风冷热泵机房",
-            targets: [{ topologyId: SX5H_CHILLER_INSTANCE_ID, label: "山西省第五人民医院 · 风冷热泵冷热机柜组" }],
+            targets: [{ topologyId: SX5H_CHILLER_INSTANCE_ID, label: "医院 · 风冷热泵冷热机柜组" }],
           },
           {
             objectId: "Bldg_HYD_板式换热与水力输配站",
-            targets: [{ topologyId: SX5H_CHILLER_INSTANCE_ID, label: "山西省第五人民医院 · 风冷热泵冷热机柜组" }],
+            targets: [{ topologyId: SX5H_CHILLER_INSTANCE_ID, label: "医院 · 风冷热泵冷热机柜组" }],
           },
         ]);
       } else {
@@ -253,17 +281,25 @@ export function RuntimeShell() {
   useEffect(() => {
     if (!topologyId || !document) return;
     const restore = takeSceneNavRestore(topologyId);
-    if (!restore) return;
-    if (restore.selectedNode) {
+    if (restore?.selectedNode) {
       const entity = resolveSceneEntity(document, restore.selectedNode);
       select(entity?.id ?? restore.selectedNode, entity?.nodeName ?? restore.selectedNode);
     }
-    if (!restore.view) return;
+    /*
+     * 视角优先级（2026-12-04）：
+     *   1. 用户自己的导航记录（restore.view）—— 行为保持不变，返回上级时回原位；
+     *   2. 场景作者的默认视角（document.settings.cameraView）—— 首次打开时落位；
+     *   3. 都没有 —— 不设置，交给 EngineManager 的模型包围盒自动取景。
+     * cameraView 是 look-at，需要转成 OrbitCamera 的 {yaw,pitch,distance,pivot}，
+     * 转换约定见 camera-view.ts 的注释（yaw/pitch 单位是度）。
+     */
+    const view = restore?.view ?? orbitFromSceneCamera(document.settings?.cameraView);
+    if (!view) return;
     let attempts = 0;
     let cancelled = false;
     const tick = () => {
       if (cancelled) return;
-      const ok = EngineManager.instance.restoreCameraView(restore.view!);
+      const ok = EngineManager.instance.restoreCameraView(view);
       attempts += 1;
       if (!ok && attempts < 24) requestAnimationFrame(tick);
     };
@@ -286,7 +322,7 @@ export function RuntimeShell() {
   const effectiveWidgets = useMemo(() => {
     if (sceneWidgets?.widgets && sceneWidgets.widgets.length > 0) return sceneWidgets;
     const siteId = document?.platform?.siteId || "asset-park-001";
-    const siteName = document?.platform?.siteName || "山西省第五人民医院";
+    const siteName = document?.platform?.siteName || "医院";
     return buildRationalizedSceneWidgets(isCampusScene ? "campus" : "chiller", {
       siteId,
       siteName,
@@ -398,7 +434,7 @@ export function RuntimeShell() {
     if (!customerId || id === topologyId) return;
     const current = readSceneNav(customerId);
     const targetCrumb = current?.path.find((item) => item.topologyId === id);
-    const targetLabel = targetCrumb?.name || "山西省第五人民医院 · 院区冷热源总览";
+    const targetLabel = targetCrumb?.name || "医院 · 院区冷热源总览";
     triggerSciFiTransition(id, targetLabel, "return", null, () => {
       if (current) {
         const result = returnToSceneNav(current, id);
@@ -411,34 +447,41 @@ export function RuntimeShell() {
     });
   };
 
+  /*
+   * 下钻 / 返回按钮（2026-12-04 重写）。
+   *
+   * <h3>为什么不再按场景类型分支</h3>
+   *
+   * <p>旧写法是「`isCampusScene` → 下钻，`isChillerScene` → 返回」：
+   * 两个布尔都是 false 时按钮直接消失（天骄那两屏就是这个情况，见上方注释）。
+   *
+   * <h3>现在按「有没有数据」判</h3>
+   *
+   * <ul>
+   *   <li>有配置的下钻跳转（`jumpLinks` 非空）→ 下钻按钮。
+   *       目标从平台数据里取，不写任何 id。</li>
+   *   <li>有上级面包屑（`crumbs.length > 1`）→ 返回按钮。</li>
+   * </ul>
+   *
+   * <p>这比「先猜场景类型、再按类型写死目标 id」稳：换一个客户、
+   * 换一套场景名、多一层下钻，都不需要改代码。
+   *
+   * <p>注意：**不配反向跳转**。后端拒绝环形（`跳转不能形成环`），
+   * 返回本来就该走导航栈。
+   */
   const portalJumpConfig = (() => {
-    if (isCampusScene) {
-      const targetLink = jumpLinks.flatMap((l) => l.targets)[0];
-      const targetId = targetLink?.topologyId || SX5H_CHILLER_INSTANCE_ID;
-      const targetLabel = targetLink?.label || "山西省第五人民医院 · 风冷热泵冷热机柜组";
+    const jumpTarget = jumpLinks.flatMap((link) => link.targets)[0];
+    if (jumpTarget) {
       return {
-        label: "🌀 进入冷热机柜组",
-        run: () => enterTopology(targetId, targetLabel, "Bldg_HVAC_冷热源风冷热泵机房"),
+        label: `🌀 ${jumpTarget.label || "进入下级场景"}`,
+        run: () => enterTopology(jumpTarget.topologyId, jumpTarget.label, null),
       };
     }
-    if (isChillerScene) {
-      const parentCrumb = crumbs.length > 1 ? crumbs[crumbs.length - 2] : null;
-      const targetId = parentCrumb?.topologyId || SX5H_CAMPUS_INSTANCE_ID;
-      const targetLabel = parentCrumb?.name || "山西省第五人民医院 · 院区冷热源总览";
+    const parentCrumb = crumbs.length > 1 ? crumbs[crumbs.length - 2] : null;
+    if (parentCrumb) {
       return {
-        label: "🏥 返回五院院区总览",
-        run: () => {
-          if (parentCrumb && customerId) {
-            goToCrumb(parentCrumb.topologyId);
-          } else {
-            triggerSciFiTransition(targetId, targetLabel, "return", null, () => {
-              if (customerId) {
-                writeSceneNav(startSceneNav(customerId, { topologyId: targetId, name: targetLabel }));
-              }
-              nav(routes.twinRuntime(targetId));
-            });
-          }
-        },
+        label: `🏛 返回 ${parentCrumb.name || "上级场景"}`,
+        run: () => goToCrumb(parentCrumb.topologyId),
       };
     }
     return null;
@@ -494,6 +537,35 @@ export function RuntimeShell() {
     </>
   );
 
+  const showcaseSpec = resolveDeclarativeShowcaseScene({
+    topologyId,
+    sceneName,
+    siteName: document?.platform?.siteName,
+    packId: scenePackId,
+    glbFileName: document?.platform?.glb?.fileName,
+    glbUrl: document?.platform?.glb?.url,
+    fallbackModelUrl: modelUrl,
+  });
+  const defaultJumpTarget =
+    jumpLinks.flatMap((link) => link.targets)[0] ??
+    (showcaseSpec.kind === "sx5h-campus"
+      ? {
+          topologyId: "7b24b900-ef37-11f1-ab10-4ba0b32640cd",
+          label: "医院 · 10号楼地下冷热源机房",
+        }
+      : showcaseSpec.kind === "sx5h-basement"
+        ? {
+            topologyId: "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd",
+            label: "医院 · 全院区总览",
+          }
+        : null);
+  void chillerToolbar;
+  void drawerOpen;
+  void resolveNode;
+  void isControlOrScreenPart;
+  void decideObjectClick;
+  void resolveSceneEntity;
+
   return (
     <HudSkinProvider enabled>
       <div className={styles.shell} data-ngx-hud="on" data-testid="runtime-shell">
@@ -504,22 +576,29 @@ export function RuntimeShell() {
           weatherPlace={weatherPlace.place}
           weatherPlaceSource={weatherPlace.source}
           latest={latest}
-          portalJumpLabel={portalJumpConfig?.label ?? null}
-          onPortalJump={portalJumpConfig?.run}
+          portalJumpLabel={
+            portalJumpConfig?.label ??
+            (defaultJumpTarget ? `🌀 ${defaultJumpTarget.label}` : null)
+          }
+          onPortalJump={
+            portalJumpConfig?.run ??
+            (defaultJumpTarget
+              ? () => enterTopology(defaultJumpTarget.topologyId, defaultJumpTarget.label, "10号住院楼")
+              : undefined)
+          }
           showManualButton={isChillerScene}
           onOpenManual={() => setManualOpen(true)}
-          chillerToolbar={chillerToolbar}
+          chillerToolbar={null}
           showReturnToStudio={surface.showReturnToStudio}
           onReturnToStudio={() => nav(customerScopePath(customerId))}
           showLogout={surface.showLogout}
           onLogout={() => void logout().then(() => nav(routes.login, { replace: true }))}
-          showThemeToggle={surface.showThemeToggle}
+          showThemeToggle={false}
           fullscreen={fullscreen}
           onToggleFullscreen={() => setFullscreen((value) => !value)}
           onOverview={() => {
             setIsolatedNode(null);
             setActiveZone("overview");
-            EngineManager.instance.refitCamera();
             const summary = hasSummaryCard(effectiveWidgets?.widgets ?? []);
             if (summary) setFocusWidgetId(summary.id);
           }}
@@ -543,95 +622,69 @@ export function RuntimeShell() {
             </div>
           ) : null}
           <div className={styles.view}>
-            <EngineViewport
+            <ShowcaseViewport
               mode="runtime"
-              modelUrl={modelUrl}
-              gridEnabled={true}
+              sceneSpec={showcaseSpec}
+              devices={devices}
+              latest={latest}
               selectedNode={selectedNode}
-              bindings={effectiveBindings}
-              hmi={hmi}
-              emptyText="还没有模型"
-              sceneName={sceneName}
-              dataLabel={dataLabel}
-              dataSource="live"
-              drawerOpen={drawerOpen}
-              resolveNode={resolveNode}
-              onToggleDrawer={() => {
-                if (selectedNode) return;
-                setPinnedDrawer((open) => !open);
-              }}
-              onSelect={(name) => {
-                setChoices(null);
-                const node = resolveNode(name);
-                const isPart = Boolean(name && hmi?.devices.some((device) => isControlOrScreenPart(name, device.node)));
-                const links = jumpLinks;
-                const decision = decideObjectClick({
-                  rawNode: name,
-                  resolvedNode: node,
-                  isControlOrScreen: isPart,
-                  links,
-                });
-                if (decision.action === "enter") {
-                  const label = visibleSceneLabel(
-                    links.flatMap((link) => link.targets).find((item) => item.topologyId === decision.topologyId)?.label,
-                    undefined,
-                    decision.topologyId,
-                  );
-                  enterTopology(decision.topologyId, label, node ?? name);
-                  return;
-                }
-                if (decision.action === "choose") {
-                  const entity = resolveSceneEntity(document, decision.node);
-                  select(entity?.id ?? decision.node, entity?.nodeName ?? decision.node);
-                  setChoices(decision.targets);
-                  return;
-                }
-                if (!decision.node) {
-                  if (isolatedNode) {
-                    setIsolatedNode(null);
-                    EngineManager.instance.setIsolatedNode(null);
-                  }
+              pureScene={pureScene}
+              onTogglePureScene={() => setPureScene((v) => !v)}
+              hudFramed={!pureScene && Boolean(effectiveWidgets?.widgets?.length)}
+              hasBottomCards={
+                !pureScene &&
+                Boolean(effectiveWidgets?.widgets?.some((w) => (w.y ?? 0) >= 68))
+              }
+              onHudVeilChange={setHudVeiled}
+              portalTarget={defaultJumpTarget}
+              onEnterPortal={(tid, lbl, focusNode) => enterTopology(tid, lbl, focusNode)}
+              onSelectNode={(nodeName, entityId) => {
+                if (!nodeName) {
                   select(null, null);
-                  setPinnedDrawer(false);
                   return;
                 }
-                const entity = resolveSceneEntity(document, decision.node);
-                const nextNode = entity?.nodeName ?? decision.node;
-                select(entity?.id ?? decision.node, nextNode);
-                if (isolatedNode && isolatedNode !== nextNode) {
-                  setIsolatedNode(nextNode);
-                  EngineManager.instance.setIsolatedNode(nextNode);
-                }
+                select(entityId ?? nodeName, nodeName);
               }}
-            >
-              <ViewportFrame variant="hud" />
-              <WidgetOverlay
-                layout={effectiveWidgets}
-                onScopeDevicesChange={setScopeDevices}
-                surface="runtime"
-                readOnly
-                showDraftMark={surface.showDraftMark}
-                role={role}
-                widgetsSource={persistence.widgetsSource}
-                sceneTitle={sceneName}
-                bindings={effectiveBindings}
-                devices={devices}
-                hmi={hmi}
-                selectedNode={selectedNode}
-                selectedEntityId={selectedEntityId}
-                platform={document.platform}
-                focusWidgetId={focusWidgetId}
-                onConsumeFocus={() => setFocusWidgetId(null)}
-                onExitDeviceFocus={() => {
-                  if (isolatedNode) {
-                    setIsolatedNode(null);
-                    EngineManager.instance.setIsolatedNode(null);
-                  }
-                  select(null, null);
-                  setPinnedDrawer(false);
+            />
+            <ViewportFrame variant="hud" />
+            {!pureScene ? (
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  pointerEvents: "none",
+                  opacity: hudVeiled ? 0 : 1,
+                  transition: "opacity 0.55s ease",
+                  zIndex: 8,
                 }}
-              />
-            </EngineViewport>
+              >
+                <WidgetOverlay
+                  layout={effectiveWidgets}
+                  onScopeDevicesChange={setScopeDevices}
+                  surface="runtime"
+                  readOnly
+                  showDraftMark={surface.showDraftMark}
+                  role={role}
+                  widgetsSource={persistence.widgetsSource}
+                  sceneTitle={sceneName}
+                  bindings={effectiveBindings}
+                  devices={devices}
+                  hmi={hmi}
+                  selectedNode={selectedNode}
+                  selectedEntityId={selectedEntityId}
+                  platform={document.platform}
+                  focusWidgetId={focusWidgetId}
+                  onConsumeFocus={() => setFocusWidgetId(null)}
+                  onExitDeviceFocus={() => {
+                    if (isolatedNode) {
+                      setIsolatedNode(null);
+                    }
+                    select(null, null);
+                    setPinnedDrawer(false);
+                  }}
+                />
+              </div>
+            ) : null}
             {choices && choices.length > 1 ? (
               <div className={styles.chooser} role="dialog" aria-label="选择要进入的场景">
                 <div className={styles.chooserTitle}>选择要进入的场景</div>

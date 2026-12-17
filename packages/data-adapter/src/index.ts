@@ -13,6 +13,8 @@ export {
   connectGuard,
   disconnectGuard,
   restoreGuardConnection,
+  getPendingGuardRestore,
+  getActiveOrConnectingGuardClient,
   loadSavedGuardSettings,
   clearSavedGuardSettings,
   hasRefreshSession,
@@ -71,7 +73,15 @@ export {
 export type { ResolvedDataSource } from "./scene-data-sources";
 
 export { SceneTemplateApi, parseSceneTemplate, parseSceneTemplateList } from "./scene-template-client";
-export type { SceneTemplateCard, SceneTemplateAssetRef, SceneTemplateFile, SceneTemplateFileContent } from "./scene-template-client";
+export type {
+  SceneTemplateCard,
+  SceneTemplateAssetRef,
+  SceneTemplateFile,
+  SceneTemplateFileContent,
+  SceneTemplateInstantiateInput,
+  SceneTemplateAutoBindSummary,
+  SceneTemplateInstantiateResult,
+} from "./scene-template-client";
 export {
   TopologyApi,
   devicesFromTopologyNodes,
@@ -293,6 +303,8 @@ export {
   OVERVIEW_SITUATION_REPLACE_CONFIRM,
   parseSceneWidgetControl,
   parseSceneWidgetControlList,
+  parseKpiMatrix,
+  parseFaultDiagnostic,
   energyMetricOf,
   energyKindOf,
 } from "./scene-widget-layout";
@@ -307,6 +319,11 @@ export type {
   SceneWidgetScope,
   SceneWidgetScopeKind,
   SceneWidgetControl,
+  SceneWidgetKpiCell,
+  SceneWidgetKpiBadge,
+  SceneWidgetKpiMatrix,
+  SceneWidgetFaultEntry,
+  SceneWidgetFaultDiagnostic,
 } from "./scene-widget-layout";
 export {
   SCREEN_TEMPLATE_SCHEMA,
@@ -419,3 +436,43 @@ export type {
   NormalRange,
   WorkingMode,
 } from "./metric-diagnosis";
+
+export {
+  EMPTY_TB_HMI_BINDING_DOC,
+  isTargetDeviceValid,
+  matchConcreteEntityForAlias,
+  resolveTbEntityAlias,
+  resolveTbTargetEntity,
+  parseTbHmiBindingDocument,
+  sceneDataSourceToTbAlias,
+  deviceBindingToTbScada,
+  tbScadaToDeviceBinding,
+} from "./tb-scada-binding";
+export type {
+  TbEntityType,
+  TbAliasFilterType,
+  TbEntityRef,
+  TbRelationFilter,
+  TbEntityAliasFilter,
+  TbEntityAlias,
+  TbTargetDeviceType,
+  TbTargetDevice,
+  TbDataKeyType,
+  TbAggregationType,
+  TbDataKey,
+  TbGetValueAction,
+  TbGetValueSettings,
+  TbSetValueAction,
+  TbSetValueSettings,
+  TbScadaBehaviorConfig,
+  TbValueThresholdRule,
+  TbVisibilityRule,
+  TbElementDisplayMode,
+  TbElementStyleBinding,
+  TbElementActionType,
+  TbElementInteraction,
+  TbScadaSymbolBinding,
+  TbHmiBindingDocument,
+  CandidatePlatformEntity,
+} from "./tb-scada-binding";
+

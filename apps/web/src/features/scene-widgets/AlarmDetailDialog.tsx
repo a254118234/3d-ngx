@@ -229,8 +229,8 @@ export function AlarmDetailDialog({
                        * 写全「TENANT_ADMIN」现场没人看得懂。
                        */}
                       {user.name}
-                      {user.authority === "TENANT_ADMIN" ? "（租户管理员）" : ""}
-                      {user.authority === "CUSTOMER_USER" ? "（客户）" : ""}
+                      {user.authority === "TENANT_ADMIN" ? "（企业管理员）" : ""}
+                      {user.authority === "CUSTOMER_USER" ? "（项目账号）" : ""}
                       {user.email && user.email !== user.name ? ` · ${user.email}` : ""}
                     </option>
                   ))}
@@ -258,7 +258,7 @@ export function AlarmDetailDialog({
                  * 前者要用户去建人，后者要管理员去看权限。
                  */
                 <p className={styles.alarmAssignNote} data-testid="alarm-assign-empty">
-                  租户下还没有可指派的人员。先在平台「用户管理」里添加账号。
+                  企业下还没有可指派的人员。先在平台「账号管理」里添加账号。
                 </p>
               ) : null}
             </section>

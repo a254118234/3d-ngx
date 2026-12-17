@@ -63,7 +63,7 @@ describe("resolveOpenScene", () => {
 
   it("uses the scheme sentences for each open-failure reason", () => {
     expect(SCENE_OPEN_ERRORS["not-found"]).toBe("找不到这个场景");
-    expect(SCENE_OPEN_ERRORS["not-owned"]).toBe("这个场景不属于当前客户");
+    expect(SCENE_OPEN_ERRORS["not-owned"]).toBe("这个场景不属于当前项目");
     expect(SCENE_OPEN_ERRORS.unavailable).toBe("暂时连不上服务，请稍后重试");
     expect(SCENE_OPEN_ERRORS.timeout).toBe("打开超时，请刷新或返回场景管理");
     expect(SCENE_OPEN_UNKNOWN_MESSAGE).toBe("打不开这个场景，请返回后重试");

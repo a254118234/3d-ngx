@@ -1,0 +1,2724 @@
+{
+  "app": "industrial-config-editor",
+  "version": 1,
+  "savedAt": "2026-12-08T03:55:40.710Z",
+  "devices": [
+    {
+      "id": "zone-frame-ctrl",
+      "name": "群控主站与总配电气象区",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22392%22%20height%3D%22432%22%20viewBox%3D%220%200%20392%20432%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22390%22%20height%3D%22430%22%20rx%3D%2212%22%20fill%3D%22%23091526%22%20fill-opacity%3D%220.82%22%20stroke%3D%22%23244b7a%22%20stroke-opacity%3D%220.85%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 32,
+      "y": 168,
+      "w": 392,
+      "h": 432,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 82,
+        "strokeAlpha": 85,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 400,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "panel",
+        "text": "",
+        "fill": "#091526",
+        "stroke": "#244b7a",
+        "strokeWidth": 1.5,
+        "radius": 12
+      },
+      "locked": true
+    },
+    {
+      "id": "zone-title-ctrl",
+      "name": "群控主站与总配电气象区标题",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22356%22%20height%3D%2230%22%20viewBox%3D%220%200%20356%2030%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22354%22%20height%3D%2228%22%20rx%3D%226%22%20fill%3D%22transparent%22%20fill-opacity%3D%221%22%20stroke%3D%22transparent%22%20stroke-opacity%3D%221%22%20stroke-width%3D%220%22%2F%3E%3Ctext%20x%3D%228%22%20y%3D%2215%22%20text-anchor%3D%22start%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23bae6fd%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%228%22%20dy%3D%220%22%3E%E7%BE%A4%E6%8E%A7%E4%B8%BB%E7%AB%99%E4%B8%8E%E6%80%BB%E9%85%8D%E7%94%B5%E6%B0%94%E8%B1%A1%E5%8C%BA%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 50,
+      "y": 178,
+      "w": 356,
+      "h": 30,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "left",
+        "letterSpacing": 0,
+        "kind": "text",
+        "text": "群控主站与总配电气象区",
+        "fontSize": 15,
+        "textColor": "#bae6fd",
+        "fill": "transparent",
+        "stroke": "transparent",
+        "strokeWidth": 0
+      },
+      "locked": true
+    },
+    {
+      "id": "zone-frame-chillers",
+      "name": "风冷热泵冷热机柜组阵列（模块机 1# ~ 9#）",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221444%22%20height%3D%22432%22%20viewBox%3D%220%200%201444%20432%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221442%22%20height%3D%22430%22%20rx%3D%2212%22%20fill%3D%22%23091526%22%20fill-opacity%3D%220.82%22%20stroke%3D%22%231d5d8f%22%20stroke-opacity%3D%220.85%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 444,
+      "y": 168,
+      "w": 1444,
+      "h": 432,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 82,
+        "strokeAlpha": 85,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 400,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "panel",
+        "text": "",
+        "fill": "#091526",
+        "stroke": "#1d5d8f",
+        "strokeWidth": 1.5,
+        "radius": 12
+      },
+      "locked": true
+    },
+    {
+      "id": "zone-title-chillers",
+      "name": "风冷热泵冷热机柜组阵列（模块机 1# ~ 9#）标题",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221408%22%20height%3D%2230%22%20viewBox%3D%220%200%201408%2030%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221406%22%20height%3D%2228%22%20rx%3D%226%22%20fill%3D%22transparent%22%20fill-opacity%3D%221%22%20stroke%3D%22transparent%22%20stroke-opacity%3D%221%22%20stroke-width%3D%220%22%2F%3E%3Ctext%20x%3D%228%22%20y%3D%2215%22%20text-anchor%3D%22start%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23bae6fd%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%228%22%20dy%3D%220%22%3E%E9%A3%8E%E5%86%B7%E7%83%AD%E6%B3%B5%E5%86%B7%E7%83%AD%E6%9C%BA%E6%9F%9C%E7%BB%84%E9%98%B5%E5%88%97%EF%BC%88%E6%A8%A1%E5%9D%97%E6%9C%BA%201%23%20~%209%23%EF%BC%89%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 462,
+      "y": 178,
+      "w": 1408,
+      "h": 30,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "left",
+        "letterSpacing": 0,
+        "kind": "text",
+        "text": "风冷热泵冷热机柜组阵列（模块机 1# ~ 9#）",
+        "fontSize": 15,
+        "textColor": "#bae6fd",
+        "fill": "transparent",
+        "stroke": "transparent",
+        "strokeWidth": 0
+      },
+      "locked": true
+    },
+    {
+      "id": "zone-frame-pumps",
+      "name": "水力输配站（1# / 2# 立式管道离心泵）",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22540%22%20height%3D%22430%22%20viewBox%3D%220%200%20540%20430%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22538%22%20height%3D%22428%22%20rx%3D%2212%22%20fill%3D%22%23091526%22%20fill-opacity%3D%220.82%22%20stroke%3D%22%231b5e57%22%20stroke-opacity%3D%220.85%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 32,
+      "y": 618,
+      "w": 540,
+      "h": 430,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 82,
+        "strokeAlpha": 85,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 400,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "panel",
+        "text": "",
+        "fill": "#091526",
+        "stroke": "#1b5e57",
+        "strokeWidth": 1.5,
+        "radius": 12
+      },
+      "locked": true
+    },
+    {
+      "id": "zone-title-pumps",
+      "name": "水力输配站（1# / 2# 立式管道离心泵）标题",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22504%22%20height%3D%2230%22%20viewBox%3D%220%200%20504%2030%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22502%22%20height%3D%2228%22%20rx%3D%226%22%20fill%3D%22transparent%22%20fill-opacity%3D%221%22%20stroke%3D%22transparent%22%20stroke-opacity%3D%221%22%20stroke-width%3D%220%22%2F%3E%3Ctext%20x%3D%228%22%20y%3D%2215%22%20text-anchor%3D%22start%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23bae6fd%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%228%22%20dy%3D%220%22%3E%E6%B0%B4%E5%8A%9B%E8%BE%93%E9%85%8D%E7%AB%99%EF%BC%881%23%20%2F%202%23%20%E7%AB%8B%E5%BC%8F%E7%AE%A1%E9%81%93%E7%A6%BB%E5%BF%83%E6%B3%B5%EF%BC%89%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 50,
+      "y": 628,
+      "w": 504,
+      "h": 30,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "left",
+        "letterSpacing": 0,
+        "kind": "text",
+        "text": "水力输配站（1# / 2# 立式管道离心泵）",
+        "fontSize": 15,
+        "textColor": "#bae6fd",
+        "fill": "transparent",
+        "stroke": "transparent",
+        "strokeWidth": 0
+      },
+      "locked": true
+    },
+    {
+      "id": "zone-frame-building-a",
+      "name": "A栋办公区与锅炉房（1#/2#锅炉 · 大小热水泵 · 新风机组 · 室内环境）",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221296%22%20height%3D%22430%22%20viewBox%3D%220%200%201296%20430%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221294%22%20height%3D%22428%22%20rx%3D%2212%22%20fill%3D%22%23091526%22%20fill-opacity%3D%220.82%22%20stroke%3D%22%235c3d2e%22%20stroke-opacity%3D%220.85%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 592,
+      "y": 618,
+      "w": 1296,
+      "h": 430,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 82,
+        "strokeAlpha": 85,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 400,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "panel",
+        "text": "",
+        "fill": "#091526",
+        "stroke": "#5c3d2e",
+        "strokeWidth": 1.5,
+        "radius": 12
+      },
+      "locked": true
+    },
+    {
+      "id": "zone-title-building-a",
+      "name": "A栋办公区与锅炉房（1#/2#锅炉 · 大小热水泵 · 新风机组 · 室内环境）标题",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221260%22%20height%3D%2230%22%20viewBox%3D%220%200%201260%2030%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221258%22%20height%3D%2228%22%20rx%3D%226%22%20fill%3D%22transparent%22%20fill-opacity%3D%221%22%20stroke%3D%22transparent%22%20stroke-opacity%3D%221%22%20stroke-width%3D%220%22%2F%3E%3Ctext%20x%3D%228%22%20y%3D%2215%22%20text-anchor%3D%22start%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23bae6fd%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%228%22%20dy%3D%220%22%3EA%E6%A0%8B%E5%8A%9E%E5%85%AC%E5%8C%BA%E4%B8%8E%E9%94%85%E7%82%89%E6%88%BF%EF%BC%881%23%2F2%23%E9%94%85%E7%82%89%20%C2%B7%20%E5%A4%A7%E5%B0%8F%E7%83%AD%E6%B0%B4%E6%B3%B5%20%C2%B7%20%E6%96%B0%E9%A3%8E%E6%9C%BA%E7%BB%84%20%C2%B7%20%E5%AE%A4%E5%86%85%E7%8E%AF%E5%A2%83%EF%BC%89%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 610,
+      "y": 628,
+      "w": 1260,
+      "h": 30,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "left",
+        "letterSpacing": 0,
+        "kind": "text",
+        "text": "A栋办公区与锅炉房（1#/2#锅炉 · 大小热水泵 · 新风机组 · 室内环境）",
+        "fontSize": 15,
+        "textColor": "#bae6fd",
+        "fill": "transparent",
+        "stroke": "transparent",
+        "strokeWidth": 0
+      },
+      "locked": true
+    },
+    {
+      "id": "ui-main-title",
+      "name": "大屏主标题",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22820%22%20height%3D%2248%22%20viewBox%3D%220%200%20820%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%225%22%20flood-color%3D%22%2338bdf8%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%20filter%3D%22url(%23ui-shadow)%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22818%22%20height%3D%2246%22%20rx%3D%226%22%20fill%3D%22transparent%22%20fill-opacity%3D%221%22%20stroke%3D%22transparent%22%20stroke-opacity%3D%221%22%20stroke-width%3D%220%22%2F%3E%3Ctext%20x%3D%228%22%20y%3D%2224%22%20text-anchor%3D%22start%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2227%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23e0f7ff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%228%22%20dy%3D%220%22%3E%E5%A4%A9%E9%AA%84%E7%A7%91%E6%8A%80%E5%9B%AD%20%C2%B7%20%E7%BB%BC%E5%90%88%E5%86%B7%E7%83%AD%E6%BA%90%E4%B8%8E%E5%8C%BA%E5%9F%9F%E6%9C%BA%E7%94%B5%E7%9B%91%E6%8E%A7%E7%BB%84%E6%80%81%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 32,
+      "y": 18,
+      "w": 820,
+      "h": 48,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "left",
+        "letterSpacing": 0,
+        "kind": "text",
+        "text": "天骄科技园 · 综合冷热源与区域机电监控组态",
+        "fontSize": 27,
+        "textColor": "#e0f7ff",
+        "fill": "transparent",
+        "stroke": "transparent",
+        "strokeWidth": 0,
+        "shadow": "glow",
+        "shadowColor": "#38bdf8",
+        "shadowBlur": 10
+      },
+      "locked": true
+    },
+    {
+      "id": "btn-jump-3d",
+      "name": "三维实景跳转按钮",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22180%22%20height%3D%2244%22%20viewBox%3D%220%200%20180%2044%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22178%22%20height%3D%2242%22%20rx%3D%228%22%20fill%3D%22%230a72ce%22%20fill-opacity%3D%221%22%20stroke%3D%22%2372c6ff%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221.2%22%2F%3E%3Ctext%20x%3D%2290%22%20y%3D%2222%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23ffffff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2290%22%20dy%3D%220%22%3E%E5%88%87%E8%87%B3%203D%20%E5%AD%AA%E7%94%9F%E5%AE%9E%E6%99%AF%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1708,
+      "y": 20,
+      "w": 180,
+      "h": 44,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "button",
+        "text": "切至 3D 孪生实景",
+        "fontSize": 16,
+        "fill": "#0a72ce",
+        "stroke": "#72c6ff",
+        "strokeWidth": 1.2,
+        "radius": 8,
+        "textColor": "#ffffff"
+      }
+    },
+    {
+      "id": "kpi-total-power",
+      "name": "总进线有功功率",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22296%22%20height%3D%2264%22%20viewBox%3D%220%200%20296%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22294%22%20height%3D%2262%22%20rx%3D%229%22%20fill%3D%22%230c1c33%22%20fill-opacity%3D%220.94%22%20stroke%3D%22%2338bdf8%22%20stroke-opacity%3D%220.75%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%22148%22%20y%3D%2232%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2217%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23e0f2fe%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%22148%22%20dy%3D%220%22%3E%E6%80%BB%E8%BF%9B%E7%BA%BF%E5%8A%9F%E7%8E%87%20%20468.9%20kW%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 32,
+      "y": 84,
+      "w": 296,
+      "h": 64,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 94,
+        "strokeAlpha": 75,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "panel",
+        "text": "总进线功率  468.9 kW",
+        "fontSize": 17,
+        "fill": "#0c1c33",
+        "stroke": "#38bdf8",
+        "strokeWidth": 1.5,
+        "radius": 9,
+        "textColor": "#e0f2fe"
+      }
+    },
+    {
+      "id": "kpi-total-energy",
+      "name": "累计总用电量",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22296%22%20height%3D%2264%22%20viewBox%3D%220%200%20296%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22294%22%20height%3D%2262%22%20rx%3D%229%22%20fill%3D%22%230c1c33%22%20fill-opacity%3D%220.94%22%20stroke%3D%22%236366f1%22%20stroke-opacity%3D%220.75%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%22148%22%20y%3D%2232%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2217%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23e0e7ff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%22148%22%20dy%3D%220%22%3E%E7%B4%AF%E8%AE%A1%E6%80%BB%E7%94%B5%E9%87%8F%20%20184322%20kWh%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 344,
+      "y": 84,
+      "w": 296,
+      "h": 64,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 94,
+        "strokeAlpha": 75,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "panel",
+        "text": "累计总电量  184322 kWh",
+        "fontSize": 17,
+        "fill": "#0c1c33",
+        "stroke": "#6366f1",
+        "strokeWidth": 1.5,
+        "radius": 9,
+        "textColor": "#e0e7ff"
+      }
+    },
+    {
+      "id": "kpi-ambient-temp",
+      "name": "室外环境温度",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22296%22%20height%3D%2264%22%20viewBox%3D%220%200%20296%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22294%22%20height%3D%2262%22%20rx%3D%229%22%20fill%3D%22%230c1c33%22%20fill-opacity%3D%220.94%22%20stroke%3D%22%23f59e0b%22%20stroke-opacity%3D%220.75%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%22148%22%20y%3D%2232%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2217%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23fef3c7%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%22148%22%20dy%3D%220%22%3E%E5%AE%A4%E5%A4%96%E7%8E%AF%E5%A2%83%E6%B8%A9%E5%BA%A6%20%2025.8%20%E2%84%83%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 656,
+      "y": 84,
+      "w": 296,
+      "h": 64,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 94,
+        "strokeAlpha": 75,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "panel",
+        "text": "室外环境温度  25.8 ℃",
+        "fontSize": 17,
+        "fill": "#0c1c33",
+        "stroke": "#f59e0b",
+        "strokeWidth": 1.5,
+        "radius": 9,
+        "textColor": "#fef3c7"
+      }
+    },
+    {
+      "id": "kpi-supply-temp",
+      "name": "供水总管温度",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22296%22%20height%3D%2264%22%20viewBox%3D%220%200%20296%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22294%22%20height%3D%2262%22%20rx%3D%229%22%20fill%3D%22%230c1c33%22%20fill-opacity%3D%220.94%22%20stroke%3D%22%230ea5e9%22%20stroke-opacity%3D%220.75%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%22148%22%20y%3D%2232%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2217%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23bae6fd%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%22148%22%20dy%3D%220%22%3E%E4%BE%9B%E6%B0%B4%E6%80%BB%E7%AE%A1%E6%B8%A9%E5%BA%A6%20%207.1%20%E2%84%83%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 968,
+      "y": 84,
+      "w": 296,
+      "h": 64,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 94,
+        "strokeAlpha": 75,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "panel",
+        "text": "供水总管温度  7.1 ℃",
+        "fontSize": 17,
+        "fill": "#0c1c33",
+        "stroke": "#0ea5e9",
+        "strokeWidth": 1.5,
+        "radius": 9,
+        "textColor": "#bae6fd"
+      }
+    },
+    {
+      "id": "kpi-return-temp",
+      "name": "回水总管温度",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22296%22%20height%3D%2264%22%20viewBox%3D%220%200%20296%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22294%22%20height%3D%2262%22%20rx%3D%229%22%20fill%3D%22%230c1c33%22%20fill-opacity%3D%220.94%22%20stroke%3D%22%2310b981%22%20stroke-opacity%3D%220.75%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%22148%22%20y%3D%2232%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2217%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23d1fae5%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%22148%22%20dy%3D%220%22%3E%E5%9B%9E%E6%B0%B4%E6%80%BB%E7%AE%A1%E6%B8%A9%E5%BA%A6%20%2011.8%20%E2%84%83%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1280,
+      "y": 84,
+      "w": 296,
+      "h": 64,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 94,
+        "strokeAlpha": 75,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "panel",
+        "text": "回水总管温度  11.8 ℃",
+        "fontSize": 17,
+        "fill": "#0c1c33",
+        "stroke": "#10b981",
+        "strokeWidth": 1.5,
+        "radius": 9,
+        "textColor": "#d1fae5"
+      }
+    },
+    {
+      "id": "kpi-delta-p",
+      "name": "板换水压降",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22296%22%20height%3D%2264%22%20viewBox%3D%220%200%20296%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22294%22%20height%3D%2262%22%20rx%3D%229%22%20fill%3D%22%230c1c33%22%20fill-opacity%3D%220.94%22%20stroke%3D%22%23ec4899%22%20stroke-opacity%3D%220.75%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%22148%22%20y%3D%2232%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2217%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23fce7f3%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%22148%22%20dy%3D%220%22%3E%E6%9D%BF%E6%8D%A2%E6%B0%B4%E5%8E%8B%E9%99%8D%20%2070.9%20kPa%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1592,
+      "y": 84,
+      "w": 296,
+      "h": 64,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 94,
+        "strokeAlpha": 75,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "panel",
+        "text": "板换水压降  70.9 kPa",
+        "fontSize": 17,
+        "fill": "#0c1c33",
+        "stroke": "#ec4899",
+        "strokeWidth": 1.5,
+        "radius": 9,
+        "textColor": "#fce7f3"
+      }
+    },
+    {
+      "id": "tj-hp-01",
+      "name": "1# 开利风冷热泵",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22140%22%20height%3D%22108%22%20viewBox%3D%220%200%20140%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2214%22%20y%3D%2218%22%20width%3D%22112%22%20height%3D%2276%22%20rx%3D%2210%22%2F%3E%3Cline%20x1%3D%2214%22%20y1%3D%2254%22%20x2%3D%22126%22%20y2%3D%2254%22%2F%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Cpath%20d%3D%22M30%2068h80M30%2080h56%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 468,
+      "y": 248,
+      "w": 136,
+      "h": 108,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "badge-hp-fault-01",
+      "name": "1# 开利风冷热泵故障告警角标",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2284%22%20height%3D%2222%22%20viewBox%3D%220%200%2084%2022%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2282%22%20height%3D%2220%22%20rx%3D%2211%22%20fill%3D%22%23450a0a%22%20fill-opacity%3D%221%22%20stroke%3D%22%23ef4444%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%2242%22%20y%3D%2211%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2211%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23fecaca%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2242%22%20dy%3D%220%22%3E%E6%95%85%E9%9A%9C%20%7Bcode%7D%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 524,
+      "y": 234,
+      "w": 84,
+      "h": 22,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "故障 {code}",
+        "fontSize": 11,
+        "fill": "#450a0a",
+        "stroke": "#ef4444",
+        "strokeWidth": 1.5,
+        "radius": 11,
+        "textColor": "#fecaca"
+      }
+    },
+    {
+      "id": "lbl-hp-01",
+      "name": "1# 开利风冷热泵状态温度与负载",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22152%22%20height%3D%2238%22%20viewBox%3D%220%200%20152%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22150%22%20height%3D%2236%22%20rx%3D%225%22%20fill%3D%22%23081523%22%20fill-opacity%3D%221%22%20stroke%3D%22%2328b8ff%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%2276%22%20y%3D%2219%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2212%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23dff8ff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2276%22%20dy%3D%220%22%3E1%23%20%7B%E7%8A%B6%E6%80%81%7D%20%7C%207.1%20%E2%84%83%20%7C%2080.5%25%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 460,
+      "y": 372,
+      "w": 152,
+      "h": 38,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "1# {状态} | 7.1 ℃ | 80.5%",
+        "fontSize": 12,
+        "fill": "#081523",
+        "stroke": "#28b8ff",
+        "strokeWidth": 1,
+        "radius": 5,
+        "textColor": "#dff8ff"
+      }
+    },
+    {
+      "id": "tj-hp-02",
+      "name": "2# 开利风冷热泵",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22140%22%20height%3D%22108%22%20viewBox%3D%220%200%20140%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2214%22%20y%3D%2218%22%20width%3D%22112%22%20height%3D%2276%22%20rx%3D%2210%22%2F%3E%3Cline%20x1%3D%2214%22%20y1%3D%2254%22%20x2%3D%22126%22%20y2%3D%2254%22%2F%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Cpath%20d%3D%22M30%2068h80M30%2080h56%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 624,
+      "y": 248,
+      "w": 136,
+      "h": 108,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "badge-hp-fault-02",
+      "name": "2# 开利风冷热泵故障告警角标",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2284%22%20height%3D%2222%22%20viewBox%3D%220%200%2084%2022%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2282%22%20height%3D%2220%22%20rx%3D%2211%22%20fill%3D%22%23450a0a%22%20fill-opacity%3D%221%22%20stroke%3D%22%23ef4444%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%2242%22%20y%3D%2211%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2211%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23fecaca%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2242%22%20dy%3D%220%22%3E%E6%95%85%E9%9A%9C%20%7Bcode%7D%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 680,
+      "y": 234,
+      "w": 84,
+      "h": 22,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "故障 {code}",
+        "fontSize": 11,
+        "fill": "#450a0a",
+        "stroke": "#ef4444",
+        "strokeWidth": 1.5,
+        "radius": 11,
+        "textColor": "#fecaca"
+      }
+    },
+    {
+      "id": "lbl-hp-02",
+      "name": "2# 开利风冷热泵状态温度与负载",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22152%22%20height%3D%2238%22%20viewBox%3D%220%200%20152%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22150%22%20height%3D%2236%22%20rx%3D%225%22%20fill%3D%22%23081523%22%20fill-opacity%3D%221%22%20stroke%3D%22%2328b8ff%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%2276%22%20y%3D%2219%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2212%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23dff8ff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2276%22%20dy%3D%220%22%3E2%23%20%7B%E7%8A%B6%E6%80%81%7D%20%7C%207.2%20%E2%84%83%20%7C%2078.2%25%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 616,
+      "y": 372,
+      "w": 152,
+      "h": 38,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "2# {状态} | 7.2 ℃ | 78.2%",
+        "fontSize": 12,
+        "fill": "#081523",
+        "stroke": "#28b8ff",
+        "strokeWidth": 1,
+        "radius": 5,
+        "textColor": "#dff8ff"
+      }
+    },
+    {
+      "id": "tj-hp-03",
+      "name": "3# 开利风冷热泵",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22140%22%20height%3D%22108%22%20viewBox%3D%220%200%20140%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2214%22%20y%3D%2218%22%20width%3D%22112%22%20height%3D%2276%22%20rx%3D%2210%22%2F%3E%3Cline%20x1%3D%2214%22%20y1%3D%2254%22%20x2%3D%22126%22%20y2%3D%2254%22%2F%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Cpath%20d%3D%22M30%2068h80M30%2080h56%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 780,
+      "y": 248,
+      "w": 136,
+      "h": 108,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "badge-hp-fault-03",
+      "name": "3# 开利风冷热泵故障告警角标",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2284%22%20height%3D%2222%22%20viewBox%3D%220%200%2084%2022%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2282%22%20height%3D%2220%22%20rx%3D%2211%22%20fill%3D%22%23450a0a%22%20fill-opacity%3D%221%22%20stroke%3D%22%23ef4444%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%2242%22%20y%3D%2211%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2211%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23fecaca%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2242%22%20dy%3D%220%22%3E%E6%95%85%E9%9A%9C%20%7Bcode%7D%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 836,
+      "y": 234,
+      "w": 84,
+      "h": 22,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "故障 {code}",
+        "fontSize": 11,
+        "fill": "#450a0a",
+        "stroke": "#ef4444",
+        "strokeWidth": 1.5,
+        "radius": 11,
+        "textColor": "#fecaca"
+      }
+    },
+    {
+      "id": "lbl-hp-03",
+      "name": "3# 开利风冷热泵状态温度与负载",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22152%22%20height%3D%2238%22%20viewBox%3D%220%200%20152%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22150%22%20height%3D%2236%22%20rx%3D%225%22%20fill%3D%22%23081523%22%20fill-opacity%3D%221%22%20stroke%3D%22%2328b8ff%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%2276%22%20y%3D%2219%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2212%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23dff8ff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2276%22%20dy%3D%220%22%3E3%23%20%7B%E7%8A%B6%E6%80%81%7D%20%7C%207.1%20%E2%84%83%20%7C%2079.0%25%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 772,
+      "y": 372,
+      "w": 152,
+      "h": 38,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "3# {状态} | 7.1 ℃ | 79.0%",
+        "fontSize": 12,
+        "fill": "#081523",
+        "stroke": "#28b8ff",
+        "strokeWidth": 1,
+        "radius": 5,
+        "textColor": "#dff8ff"
+      }
+    },
+    {
+      "id": "tj-hp-04",
+      "name": "4# 开利风冷热泵",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22140%22%20height%3D%22108%22%20viewBox%3D%220%200%20140%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2214%22%20y%3D%2218%22%20width%3D%22112%22%20height%3D%2276%22%20rx%3D%2210%22%2F%3E%3Cline%20x1%3D%2214%22%20y1%3D%2254%22%20x2%3D%22126%22%20y2%3D%2254%22%2F%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Cpath%20d%3D%22M30%2068h80M30%2080h56%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 936,
+      "y": 248,
+      "w": 136,
+      "h": 108,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "badge-hp-fault-04",
+      "name": "4# 开利风冷热泵故障告警角标",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2284%22%20height%3D%2222%22%20viewBox%3D%220%200%2084%2022%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2282%22%20height%3D%2220%22%20rx%3D%2211%22%20fill%3D%22%23450a0a%22%20fill-opacity%3D%221%22%20stroke%3D%22%23ef4444%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%2242%22%20y%3D%2211%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2211%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23fecaca%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2242%22%20dy%3D%220%22%3E%E6%95%85%E9%9A%9C%20%7Bcode%7D%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 992,
+      "y": 234,
+      "w": 84,
+      "h": 22,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "故障 {code}",
+        "fontSize": 11,
+        "fill": "#450a0a",
+        "stroke": "#ef4444",
+        "strokeWidth": 1.5,
+        "radius": 11,
+        "textColor": "#fecaca"
+      }
+    },
+    {
+      "id": "lbl-hp-04",
+      "name": "4# 开利风冷热泵状态温度与负载",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22152%22%20height%3D%2238%22%20viewBox%3D%220%200%20152%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22150%22%20height%3D%2236%22%20rx%3D%225%22%20fill%3D%22%23081523%22%20fill-opacity%3D%221%22%20stroke%3D%22%2328b8ff%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%2276%22%20y%3D%2219%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2212%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23dff8ff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2276%22%20dy%3D%220%22%3E4%23%20%7B%E7%8A%B6%E6%80%81%7D%20%7C%207.3%20%E2%84%83%20%7C%2076.4%25%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 928,
+      "y": 372,
+      "w": 152,
+      "h": 38,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "4# {状态} | 7.3 ℃ | 76.4%",
+        "fontSize": 12,
+        "fill": "#081523",
+        "stroke": "#28b8ff",
+        "strokeWidth": 1,
+        "radius": 5,
+        "textColor": "#dff8ff"
+      }
+    },
+    {
+      "id": "tj-hp-05",
+      "name": "5# 开利风冷热泵",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22140%22%20height%3D%22108%22%20viewBox%3D%220%200%20140%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2214%22%20y%3D%2218%22%20width%3D%22112%22%20height%3D%2276%22%20rx%3D%2210%22%2F%3E%3Cline%20x1%3D%2214%22%20y1%3D%2254%22%20x2%3D%22126%22%20y2%3D%2254%22%2F%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Cpath%20d%3D%22M30%2068h80M30%2080h56%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1092,
+      "y": 248,
+      "w": 136,
+      "h": 108,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "badge-hp-fault-05",
+      "name": "5# 开利风冷热泵故障告警角标",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2284%22%20height%3D%2222%22%20viewBox%3D%220%200%2084%2022%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2282%22%20height%3D%2220%22%20rx%3D%2211%22%20fill%3D%22%23450a0a%22%20fill-opacity%3D%221%22%20stroke%3D%22%23ef4444%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%2242%22%20y%3D%2211%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2211%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23fecaca%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2242%22%20dy%3D%220%22%3E%E6%95%85%E9%9A%9C%20%7Bcode%7D%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1148,
+      "y": 234,
+      "w": 84,
+      "h": 22,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "故障 {code}",
+        "fontSize": 11,
+        "fill": "#450a0a",
+        "stroke": "#ef4444",
+        "strokeWidth": 1.5,
+        "radius": 11,
+        "textColor": "#fecaca"
+      }
+    },
+    {
+      "id": "lbl-hp-05",
+      "name": "5# 开利风冷热泵状态温度与负载",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22152%22%20height%3D%2238%22%20viewBox%3D%220%200%20152%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22150%22%20height%3D%2236%22%20rx%3D%225%22%20fill%3D%22%23081523%22%20fill-opacity%3D%221%22%20stroke%3D%22%2328b8ff%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%2276%22%20y%3D%2219%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2212%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23dff8ff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2276%22%20dy%3D%220%22%3E5%23%20%7B%E7%8A%B6%E6%80%81%7D%20%7C%207.2%20%E2%84%83%20%7C%2077.8%25%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1084,
+      "y": 372,
+      "w": 152,
+      "h": 38,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "5# {状态} | 7.2 ℃ | 77.8%",
+        "fontSize": 12,
+        "fill": "#081523",
+        "stroke": "#28b8ff",
+        "strokeWidth": 1,
+        "radius": 5,
+        "textColor": "#dff8ff"
+      }
+    },
+    {
+      "id": "tj-hp-06",
+      "name": "6# 开利风冷热泵",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22140%22%20height%3D%22108%22%20viewBox%3D%220%200%20140%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2214%22%20y%3D%2218%22%20width%3D%22112%22%20height%3D%2276%22%20rx%3D%2210%22%2F%3E%3Cline%20x1%3D%2214%22%20y1%3D%2254%22%20x2%3D%22126%22%20y2%3D%2254%22%2F%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Cpath%20d%3D%22M30%2068h80M30%2080h56%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1248,
+      "y": 248,
+      "w": 136,
+      "h": 108,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "badge-hp-fault-06",
+      "name": "6# 开利风冷热泵故障告警角标",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2284%22%20height%3D%2222%22%20viewBox%3D%220%200%2084%2022%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2282%22%20height%3D%2220%22%20rx%3D%2211%22%20fill%3D%22%23450a0a%22%20fill-opacity%3D%221%22%20stroke%3D%22%23ef4444%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%2242%22%20y%3D%2211%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2211%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23fecaca%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2242%22%20dy%3D%220%22%3E%E6%95%85%E9%9A%9C%20%7Bcode%7D%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1304,
+      "y": 234,
+      "w": 84,
+      "h": 22,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "故障 {code}",
+        "fontSize": 11,
+        "fill": "#450a0a",
+        "stroke": "#ef4444",
+        "strokeWidth": 1.5,
+        "radius": 11,
+        "textColor": "#fecaca"
+      }
+    },
+    {
+      "id": "lbl-hp-06",
+      "name": "6# 开利风冷热泵状态温度与负载",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22152%22%20height%3D%2238%22%20viewBox%3D%220%200%20152%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22150%22%20height%3D%2236%22%20rx%3D%225%22%20fill%3D%22%23081523%22%20fill-opacity%3D%221%22%20stroke%3D%22%2328b8ff%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%2276%22%20y%3D%2219%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2212%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23dff8ff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2276%22%20dy%3D%220%22%3E6%23%20%7B%E7%8A%B6%E6%80%81%7D%20%7C%207.1%20%E2%84%83%20%7C%2081.0%25%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1240,
+      "y": 372,
+      "w": 152,
+      "h": 38,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "6# {状态} | 7.1 ℃ | 81.0%",
+        "fontSize": 12,
+        "fill": "#081523",
+        "stroke": "#28b8ff",
+        "strokeWidth": 1,
+        "radius": 5,
+        "textColor": "#dff8ff"
+      }
+    },
+    {
+      "id": "tj-hp-07",
+      "name": "7# 开利风冷热泵",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22140%22%20height%3D%22108%22%20viewBox%3D%220%200%20140%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2214%22%20y%3D%2218%22%20width%3D%22112%22%20height%3D%2276%22%20rx%3D%2210%22%2F%3E%3Cline%20x1%3D%2214%22%20y1%3D%2254%22%20x2%3D%22126%22%20y2%3D%2254%22%2F%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Cpath%20d%3D%22M30%2068h80M30%2080h56%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1404,
+      "y": 248,
+      "w": 136,
+      "h": 108,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "badge-hp-fault-07",
+      "name": "7# 开利风冷热泵故障告警角标",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2284%22%20height%3D%2222%22%20viewBox%3D%220%200%2084%2022%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2282%22%20height%3D%2220%22%20rx%3D%2211%22%20fill%3D%22%23450a0a%22%20fill-opacity%3D%221%22%20stroke%3D%22%23ef4444%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%2242%22%20y%3D%2211%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2211%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23fecaca%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2242%22%20dy%3D%220%22%3E%E6%95%85%E9%9A%9C%20%7Bcode%7D%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1460,
+      "y": 234,
+      "w": 84,
+      "h": 22,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "故障 {code}",
+        "fontSize": 11,
+        "fill": "#450a0a",
+        "stroke": "#ef4444",
+        "strokeWidth": 1.5,
+        "radius": 11,
+        "textColor": "#fecaca"
+      }
+    },
+    {
+      "id": "lbl-hp-07",
+      "name": "7# 开利风冷热泵状态温度与负载",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22152%22%20height%3D%2238%22%20viewBox%3D%220%200%20152%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22150%22%20height%3D%2236%22%20rx%3D%225%22%20fill%3D%22%23081523%22%20fill-opacity%3D%221%22%20stroke%3D%22%2328b8ff%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%2276%22%20y%3D%2219%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2212%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23dff8ff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2276%22%20dy%3D%220%22%3E7%23%20%7B%E7%8A%B6%E6%80%81%7D%20%7C%207.3%20%E2%84%83%20%7C%2075.6%25%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1396,
+      "y": 372,
+      "w": 152,
+      "h": 38,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "7# {状态} | 7.3 ℃ | 75.6%",
+        "fontSize": 12,
+        "fill": "#081523",
+        "stroke": "#28b8ff",
+        "strokeWidth": 1,
+        "radius": 5,
+        "textColor": "#dff8ff"
+      }
+    },
+    {
+      "id": "tj-hp-08",
+      "name": "8# 开利风冷热泵",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22140%22%20height%3D%22108%22%20viewBox%3D%220%200%20140%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2214%22%20y%3D%2218%22%20width%3D%22112%22%20height%3D%2276%22%20rx%3D%2210%22%2F%3E%3Cline%20x1%3D%2214%22%20y1%3D%2254%22%20x2%3D%22126%22%20y2%3D%2254%22%2F%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Cpath%20d%3D%22M30%2068h80M30%2080h56%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1560,
+      "y": 248,
+      "w": 136,
+      "h": 108,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "badge-hp-fault-08",
+      "name": "8# 开利风冷热泵故障告警角标",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2284%22%20height%3D%2222%22%20viewBox%3D%220%200%2084%2022%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2282%22%20height%3D%2220%22%20rx%3D%2211%22%20fill%3D%22%23450a0a%22%20fill-opacity%3D%221%22%20stroke%3D%22%23ef4444%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%2242%22%20y%3D%2211%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2211%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23fecaca%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2242%22%20dy%3D%220%22%3E%E6%95%85%E9%9A%9C%20%7Bcode%7D%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1616,
+      "y": 234,
+      "w": 84,
+      "h": 22,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "故障 {code}",
+        "fontSize": 11,
+        "fill": "#450a0a",
+        "stroke": "#ef4444",
+        "strokeWidth": 1.5,
+        "radius": 11,
+        "textColor": "#fecaca"
+      }
+    },
+    {
+      "id": "lbl-hp-08",
+      "name": "8# 开利风冷热泵状态温度与负载",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22152%22%20height%3D%2238%22%20viewBox%3D%220%200%20152%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22150%22%20height%3D%2236%22%20rx%3D%225%22%20fill%3D%22%23081523%22%20fill-opacity%3D%221%22%20stroke%3D%22%2328b8ff%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%2276%22%20y%3D%2219%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2212%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23dff8ff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2276%22%20dy%3D%220%22%3E8%23%20%7B%E7%8A%B6%E6%80%81%7D%20%7C%2014.8%20%E2%84%83%20%7C%200.0%25%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1552,
+      "y": 372,
+      "w": 152,
+      "h": 38,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "8# {状态} | 14.8 ℃ | 0.0%",
+        "fontSize": 12,
+        "fill": "#081523",
+        "stroke": "#28b8ff",
+        "strokeWidth": 1,
+        "radius": 5,
+        "textColor": "#dff8ff"
+      }
+    },
+    {
+      "id": "tj-hp-09",
+      "name": "9# 开利风冷热泵",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22140%22%20height%3D%22108%22%20viewBox%3D%220%200%20140%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2320d7ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2214%22%20y%3D%2218%22%20width%3D%22112%22%20height%3D%2276%22%20rx%3D%2210%22%2F%3E%3Cline%20x1%3D%2214%22%20y1%3D%2254%22%20x2%3D%22126%22%20y2%3D%2254%22%2F%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2236%22%20r%3D%2212%22%2F%3E%3Cpath%20d%3D%22M30%2068h80M30%2080h56%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1716,
+      "y": 248,
+      "w": 136,
+      "h": 108,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "badge-hp-fault-09",
+      "name": "9# 开利风冷热泵故障告警角标",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2284%22%20height%3D%2222%22%20viewBox%3D%220%200%2084%2022%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2282%22%20height%3D%2220%22%20rx%3D%2211%22%20fill%3D%22%23450a0a%22%20fill-opacity%3D%221%22%20stroke%3D%22%23ef4444%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221.5%22%2F%3E%3Ctext%20x%3D%2242%22%20y%3D%2211%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2211%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23fecaca%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2242%22%20dy%3D%220%22%3E%E6%95%85%E9%9A%9C%20%7Bcode%7D%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1772,
+      "y": 234,
+      "w": 84,
+      "h": 22,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "故障 {code}",
+        "fontSize": 11,
+        "fill": "#450a0a",
+        "stroke": "#ef4444",
+        "strokeWidth": 1.5,
+        "radius": 11,
+        "textColor": "#fecaca"
+      }
+    },
+    {
+      "id": "lbl-hp-09",
+      "name": "9# 开利风冷热泵状态温度与负载",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22152%22%20height%3D%2238%22%20viewBox%3D%220%200%20152%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22150%22%20height%3D%2236%22%20rx%3D%225%22%20fill%3D%22%23081523%22%20fill-opacity%3D%221%22%20stroke%3D%22%2328b8ff%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%2276%22%20y%3D%2219%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2212%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23dff8ff%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2276%22%20dy%3D%220%22%3E9%23%20%7B%E7%8A%B6%E6%80%81%7D%20%7C%209.8%20%E2%84%83%20%7C%200.0%25%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1708,
+      "y": 372,
+      "w": 152,
+      "h": 38,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "9# {状态} | 9.8 ℃ | 0.0%",
+        "fontSize": 12,
+        "fill": "#081523",
+        "stroke": "#28b8ff",
+        "strokeWidth": 1,
+        "radius": 5,
+        "textColor": "#dff8ff"
+      }
+    },
+    {
+      "id": "tj-plc-01",
+      "name": "1# 群控主站 PLC 控制柜",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22130%22%20height%3D%22108%22%20viewBox%3D%220%200%20130%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2222%22%20y%3D%2212%22%20width%3D%2286%22%20height%3D%2286%22%20rx%3D%228%22%2F%3E%3Cline%20x1%3D%2265%22%20y1%3D%2212%22%20x2%3D%2265%22%20y2%3D%2298%22%2F%3E%3Crect%20x%3D%2232%22%20y%3D%2224%22%20width%3D%2222%22%20height%3D%2214%22%20rx%3D%222%22%2F%3E%3Ccircle%20cx%3D%2282%22%20cy%3D%2230%22%20r%3D%224%22%2F%3E%3Ccircle%20cx%3D%2282%22%20cy%3D%2246%22%20r%3D%224%22%2F%3E%3Cpath%20d%3D%22M32%2068h22M74%2068h22%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 56,
+      "y": 228,
+      "w": 146,
+      "h": 108,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "tj-plc-02",
+      "name": "2# 水力联锁 PLC 控制柜",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22130%22%20height%3D%22108%22%20viewBox%3D%220%200%20130%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2222%22%20y%3D%2212%22%20width%3D%2286%22%20height%3D%2286%22%20rx%3D%228%22%2F%3E%3Cline%20x1%3D%2265%22%20y1%3D%2212%22%20x2%3D%2265%22%20y2%3D%2298%22%2F%3E%3Crect%20x%3D%2232%22%20y%3D%2224%22%20width%3D%2222%22%20height%3D%2214%22%20rx%3D%222%22%2F%3E%3Ccircle%20cx%3D%2282%22%20cy%3D%2230%22%20r%3D%224%22%2F%3E%3Ccircle%20cx%3D%2282%22%20cy%3D%2246%22%20r%3D%224%22%2F%3E%3Cpath%20d%3D%22M32%2068h22M74%2068h22%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 242,
+      "y": 228,
+      "w": 146,
+      "h": 108,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "tj-meter-01",
+      "name": "冷热源中心总进线电表",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22130%22%20height%3D%22108%22%20viewBox%3D%220%200%20130%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%23f59e0b%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2220%22%20y%3D%2214%22%20width%3D%2290%22%20height%3D%2282%22%20rx%3D%2210%22%2F%3E%3Crect%20x%3D%2232%22%20y%3D%2226%22%20width%3D%2266%22%20height%3D%2226%22%20rx%3D%224%22%2F%3E%3Cpath%20d%3D%22M36%2070h16l8-10%2010%2018%208-8h16%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 56,
+      "y": 404,
+      "w": 146,
+      "h": 108,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "tj-env-01",
+      "name": "院区屋顶室外气象站",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22130%22%20height%3D%22108%22%20viewBox%3D%220%200%20130%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2367e8f9%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Cline%20x1%3D%2265%22%20y1%3D%2222%22%20x2%3D%2265%22%20y2%3D%2292%22%2F%3E%3Cpath%20d%3D%22M42%2092h46%22%2F%3E%3Ccircle%20cx%3D%2265%22%20cy%3D%2224%22%20r%3D%228%22%2F%3E%3Cpath%20d%3D%22M38%2044h54M46%2062h38%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 242,
+      "y": 404,
+      "w": 146,
+      "h": 108,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "lbl-meter-pf",
+      "name": "总电表功率因数与频率",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22166%22%20height%3D%2238%22%20viewBox%3D%220%200%20166%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22164%22%20height%3D%2236%22%20rx%3D%225%22%20fill%3D%22%23081523%22%20fill-opacity%3D%221%22%20stroke%3D%22%23f59e0b%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%2283%22%20y%3D%2219%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2213%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23fef3c7%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2283%22%20dy%3D%220%22%3E%E5%9B%A0%E6%95%B0%200.97%20%7C%2050.0%20Hz%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 48,
+      "y": 526,
+      "w": 166,
+      "h": 38,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "因数 0.97 | 50.0 Hz",
+        "fontSize": 13,
+        "fill": "#081523",
+        "stroke": "#f59e0b",
+        "strokeWidth": 1,
+        "radius": 5,
+        "textColor": "#fef3c7"
+      }
+    },
+    {
+      "id": "lbl-weather-irr",
+      "name": "气象站太阳辐照度",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22166%22%20height%3D%2238%22%20viewBox%3D%220%200%20166%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22164%22%20height%3D%2236%22%20rx%3D%225%22%20fill%3D%22%23081523%22%20fill-opacity%3D%221%22%20stroke%3D%22%2367e8f9%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%2283%22%20y%3D%2219%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2213%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23cffafe%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2283%22%20dy%3D%220%22%3E%E8%BE%90%E7%85%A7%20640%20W%2Fm%C2%B2%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 234,
+      "y": 526,
+      "w": 166,
+      "h": 38,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "辐照 640 W/m²",
+        "fontSize": 13,
+        "fill": "#081523",
+        "stroke": "#67e8f9",
+        "strokeWidth": 1,
+        "radius": 5,
+        "textColor": "#cffafe"
+      }
+    },
+    {
+      "id": "tj-pump-01",
+      "name": "1# 立式管道离心泵",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22130%22%20height%3D%22106%22%20viewBox%3D%220%200%20130%20106%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2256%22%20r%3D%2228%22%2F%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2256%22%20r%3D%2211%22%2F%3E%3Cpath%20d%3D%22M64%2028h46v18H88%22%2F%3E%3Cpath%20d%3D%22M20%2056h16%22%2F%3E%3Cpath%20d%3D%22M40%2086l-10%2012h68l-10-12%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 84,
+      "y": 710,
+      "w": 152,
+      "h": 114,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "lbl-pump-01",
+      "name": "1# 立式管道离心泵频率与功率",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22180%22%20height%3D%2240%22%20viewBox%3D%220%200%20180%2040%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22178%22%20height%3D%2238%22%20rx%3D%225%22%20fill%3D%22%23081523%22%20fill-opacity%3D%221%22%20stroke%3D%22%2334d399%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%2290%22%20y%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2213.5%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23d1fae5%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2290%22%20dy%3D%220%22%3E1%23%E6%B3%B5%2046.5%20Hz%20%7C%2018.5%20kW%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 70,
+      "y": 846,
+      "w": 180,
+      "h": 40,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "1#泵 46.5 Hz | 18.5 kW",
+        "fontSize": 13.5,
+        "fill": "#081523",
+        "stroke": "#34d399",
+        "strokeWidth": 1,
+        "radius": 5,
+        "textColor": "#d1fae5"
+      }
+    },
+    {
+      "id": "tj-pump-02",
+      "name": "2# 立式管道离心泵",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22130%22%20height%3D%22106%22%20viewBox%3D%220%200%20130%20106%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2256%22%20r%3D%2228%22%2F%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2256%22%20r%3D%2211%22%2F%3E%3Cpath%20d%3D%22M64%2028h46v18H88%22%2F%3E%3Cpath%20d%3D%22M20%2056h16%22%2F%3E%3Cpath%20d%3D%22M40%2086l-10%2012h68l-10-12%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 332,
+      "y": 710,
+      "w": 152,
+      "h": 114,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "lbl-pump-02",
+      "name": "2# 立式管道离心泵频率与功率",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22180%22%20height%3D%2240%22%20viewBox%3D%220%200%20180%2040%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22178%22%20height%3D%2238%22%20rx%3D%225%22%20fill%3D%22%23081523%22%20fill-opacity%3D%221%22%20stroke%3D%22%2334d399%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20x%3D%2290%22%20y%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2213.5%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23d1fae5%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%2290%22%20dy%3D%220%22%3E2%23%E6%B3%B5%2045.2%20Hz%20%7C%2017.8%20kW%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 318,
+      "y": 846,
+      "w": 180,
+      "h": 40,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 100,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "label",
+        "text": "2#泵 45.2 Hz | 17.8 kW",
+        "fontSize": 13.5,
+        "fill": "#081523",
+        "stroke": "#34d399",
+        "strokeWidth": 1,
+        "radius": 5,
+        "textColor": "#d1fae5"
+      }
+    },
+    {
+      "id": "tj-boiler-01",
+      "name": "A栋 1#锅炉",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22140%22%20height%3D%22108%22%20viewBox%3D%220%200%20140%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%23fb923c%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2222%22%20y%3D%2220%22%20width%3D%2296%22%20height%3D%2274%22%20rx%3D%2214%22%2F%3E%3Cpath%20d%3D%22M42%2020v-8h18v8M86%2020v-8h16v8%22%2F%3E%3Cpath%20d%3D%22M70%2042c8%2010%2014%2018%2014%2026a14%2014%200%200%201-28%200c0-8%206-16%2014-26z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 640,
+      "y": 696,
+      "w": 148,
+      "h": 110,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "tj-boiler-02",
+      "name": "A栋 2#锅炉",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22140%22%20height%3D%22108%22%20viewBox%3D%220%200%20140%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%23fb923c%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2222%22%20y%3D%2220%22%20width%3D%2296%22%20height%3D%2274%22%20rx%3D%2214%22%2F%3E%3Cpath%20d%3D%22M42%2020v-8h18v8M86%2020v-8h16v8%22%2F%3E%3Cpath%20d%3D%22M70%2042c8%2010%2014%2018%2014%2026a14%2014%200%200%201-28%200c0-8%206-16%2014-26z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 640,
+      "y": 866,
+      "w": 148,
+      "h": 110,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "tj-hwp-01",
+      "name": "A栋 热水泵(大)",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22130%22%20height%3D%22106%22%20viewBox%3D%220%200%20130%20106%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2256%22%20r%3D%2228%22%2F%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2256%22%20r%3D%2211%22%2F%3E%3Cpath%20d%3D%22M64%2028h46v18H88%22%2F%3E%3Cpath%20d%3D%22M20%2056h16%22%2F%3E%3Cpath%20d%3D%22M40%2086l-10%2012h68l-10-12%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 980,
+      "y": 696,
+      "w": 148,
+      "h": 110,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "tj-hwp-02",
+      "name": "A栋 热水泵(小)",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22130%22%20height%3D%22106%22%20viewBox%3D%220%200%20130%20106%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2256%22%20r%3D%2228%22%2F%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2256%22%20r%3D%2211%22%2F%3E%3Cpath%20d%3D%22M64%2028h46v18H88%22%2F%3E%3Cpath%20d%3D%22M20%2056h16%22%2F%3E%3Cpath%20d%3D%22M40%2086l-10%2012h68l-10-12%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 980,
+      "y": 866,
+      "w": 148,
+      "h": 110,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "tj-ahu-01",
+      "name": "A栋 新风机组",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22140%22%20height%3D%22108%22%20viewBox%3D%220%200%20140%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2214%22%20y%3D%2222%22%20width%3D%22112%22%20height%3D%2268%22%20rx%3D%229%22%2F%3E%3Cline%20x1%3D%2252%22%20y1%3D%2222%22%20x2%3D%2252%22%20y2%3D%2290%22%2F%3E%3Cline%20x1%3D%2288%22%20y1%3D%2222%22%20x2%3D%2288%22%20y2%3D%2290%22%2F%3E%3Ccircle%20cx%3D%22107%22%20cy%3D%2256%22%20r%3D%2213%22%2F%3E%3Cpath%20d%3D%22M26%2042l14%2014-14%2014M64%2034v44%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1340,
+      "y": 710,
+      "w": 148,
+      "h": 110,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "tj-env-a",
+      "name": "A栋 室内环境",
+      "src": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22130%22%20height%3D%22108%22%20viewBox%3D%220%200%20130%20108%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22g%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%20result%3D%22b%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22b%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22rgba(10%2C37%2C58%2C.42)%22%20stroke%3D%22%23a78bfa%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20filter%3D%22url(%23g)%22%3E%3Crect%20x%3D%2228%22%20y%3D%2218%22%20width%3D%2274%22%20height%3D%2274%22%20rx%3D%2212%22%2F%3E%3Ccircle%20cx%3D%2265%22%20cy%3D%2248%22%20r%3D%2214%22%2F%3E%3Cpath%20d%3D%22M46%2076h38%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1640,
+      "y": 710,
+      "w": 148,
+      "h": 110,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0.1,
+        "y": 0.12,
+        "w": 0.8,
+        "h": 0.76
+      }
+    },
+    {
+      "id": "lbl-building-a-room",
+      "name": "A栋室内环境温湿度卡片",
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22448%22%20height%3D%2264%22%20viewBox%3D%220%200%20448%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ui-gradient%22%20gradientTransform%3D%22rotate(90%2C0.5%2C0.5)%22%3E%3Cstop%20stop-color%3D%22%231683ff%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2335d5ff%22%20stop-opacity%3D%221%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22ui-shadow%22%20x%3D%22-50%25%22%20y%3D%22-50%25%22%20width%3D%22200%25%22%20height%3D%22200%25%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%222%22%20stdDeviation%3D%224%22%20flood-color%3D%22%2335d5ff%22%20flood-opacity%3D%221%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20opacity%3D%221%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22446%22%20height%3D%2262%22%20rx%3D%228%22%20fill%3D%22%230c1c33%22%20fill-opacity%3D%220.92%22%20stroke%3D%22%23a78bfa%22%20stroke-opacity%3D%221%22%20stroke-width%3D%221.4%22%2F%3E%3Ctext%20x%3D%22224%22%20y%3D%2232%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Microsoft%20YaHei%2CArial%2Csans-serif%22%20font-size%3D%2217%22%20font-weight%3D%22700%22%20letter-spacing%3D%220%22%20fill%3D%22%23ede9fe%22%20fill-opacity%3D%221%22%3E%3Ctspan%20x%3D%22224%22%20dy%3D%220%22%3EA%E6%A0%8B%E5%8A%9E%E5%85%AC%E5%8C%BA%E5%AE%A4%E5%86%85%E6%B8%A9%E5%BA%A6%20%2023.6%20%E2%84%83%3C%2Ftspan%3E%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "x": 1340,
+      "y": 868,
+      "w": 448,
+      "h": 64,
+      "rotation": 0,
+      "ui": {
+        "opacity": 1,
+        "fillAlpha": 92,
+        "strokeAlpha": 100,
+        "textColorAlpha": 100,
+        "fontFamily": "Microsoft YaHei,Arial,sans-serif",
+        "fontWeight": 700,
+        "textAlign": "center",
+        "letterSpacing": 0,
+        "kind": "panel",
+        "text": "A栋办公区室内温度  23.6 ℃",
+        "fontSize": 17,
+        "fill": "#0c1c33",
+        "stroke": "#a78bfa",
+        "strokeWidth": 1.4,
+        "radius": 8,
+        "textColor": "#ede9fe"
+      }
+    }
+  ],
+  "pipes": [
+    {
+      "id": "pipe-sup-p1-hp1",
+      "kind": "supply",
+      "style": "glass",
+      "from": "tj-pump-01",
+      "to": "tj-hp-01",
+      "points": [],
+      "color": "#0ea5e9",
+      "innerColor": "#e0f2fe",
+      "glow": "#38bdf8",
+      "width": 8,
+      "innerWidth": 3.6,
+      "opacity": 0.92,
+      "innerOpacity": 0.95,
+      "speed": 2.2,
+      "speedVariance": 0.15,
+      "fillRatio": 0.85,
+      "dashGap": 26,
+      "flowLength": 18,
+      "flowDensity": 1.1,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "flowDirection": 1,
+      "flowState": "running",
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-sup-p2-hp2",
+      "kind": "supply",
+      "style": "glass",
+      "from": "tj-pump-02",
+      "to": "tj-hp-02",
+      "points": [],
+      "color": "#0ea5e9",
+      "innerColor": "#e0f2fe",
+      "glow": "#38bdf8",
+      "width": 7,
+      "innerWidth": 3.2,
+      "opacity": 0.92,
+      "innerOpacity": 0.95,
+      "speed": 2.2,
+      "speedVariance": 0.15,
+      "fillRatio": 0.85,
+      "dashGap": 26,
+      "flowLength": 18,
+      "flowDensity": 1.1,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "flowDirection": 1,
+      "flowState": "running",
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-hp-link-1",
+      "kind": "supply",
+      "style": "classic",
+      "from": "tj-hp-01",
+      "to": "tj-hp-02",
+      "points": [],
+      "color": "#0284c7",
+      "innerColor": "#bae6fd",
+      "glow": "#38bdf8",
+      "width": 6,
+      "innerWidth": 2.7,
+      "opacity": 0.92,
+      "innerOpacity": 0.95,
+      "speed": 2.2,
+      "speedVariance": 0.15,
+      "fillRatio": 0.85,
+      "dashGap": 26,
+      "flowLength": 18,
+      "flowDensity": 1.1,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "flowDirection": 1,
+      "flowState": "running",
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-hp-link-2",
+      "kind": "supply",
+      "style": "classic",
+      "from": "tj-hp-02",
+      "to": "tj-hp-03",
+      "points": [],
+      "color": "#0284c7",
+      "innerColor": "#bae6fd",
+      "glow": "#38bdf8",
+      "width": 6,
+      "innerWidth": 2.7,
+      "opacity": 0.92,
+      "innerOpacity": 0.95,
+      "speed": 2.2,
+      "speedVariance": 0.15,
+      "fillRatio": 0.85,
+      "dashGap": 26,
+      "flowLength": 18,
+      "flowDensity": 1.1,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "flowDirection": 1,
+      "flowState": "running",
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-hp-link-3",
+      "kind": "supply",
+      "style": "classic",
+      "from": "tj-hp-03",
+      "to": "tj-hp-04",
+      "points": [],
+      "color": "#0284c7",
+      "innerColor": "#bae6fd",
+      "glow": "#38bdf8",
+      "width": 6,
+      "innerWidth": 2.7,
+      "opacity": 0.92,
+      "innerOpacity": 0.95,
+      "speed": 2.2,
+      "speedVariance": 0.15,
+      "fillRatio": 0.85,
+      "dashGap": 26,
+      "flowLength": 18,
+      "flowDensity": 1.1,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "flowDirection": 1,
+      "flowState": "running",
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-hp-link-4",
+      "kind": "supply",
+      "style": "classic",
+      "from": "tj-hp-04",
+      "to": "tj-hp-05",
+      "points": [],
+      "color": "#0284c7",
+      "innerColor": "#bae6fd",
+      "glow": "#38bdf8",
+      "width": 6,
+      "innerWidth": 2.7,
+      "opacity": 0.92,
+      "innerOpacity": 0.95,
+      "speed": 2.2,
+      "speedVariance": 0.15,
+      "fillRatio": 0.85,
+      "dashGap": 26,
+      "flowLength": 18,
+      "flowDensity": 1.1,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "flowDirection": 1,
+      "flowState": "running",
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-hp-link-5",
+      "kind": "supply",
+      "style": "classic",
+      "from": "tj-hp-05",
+      "to": "tj-hp-06",
+      "points": [],
+      "color": "#0284c7",
+      "innerColor": "#bae6fd",
+      "glow": "#38bdf8",
+      "width": 6,
+      "innerWidth": 2.7,
+      "opacity": 0.92,
+      "innerOpacity": 0.95,
+      "speed": 2.2,
+      "speedVariance": 0.15,
+      "fillRatio": 0.85,
+      "dashGap": 26,
+      "flowLength": 18,
+      "flowDensity": 1.1,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "flowDirection": 1,
+      "flowState": "running",
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-hp-link-6",
+      "kind": "supply",
+      "style": "classic",
+      "from": "tj-hp-06",
+      "to": "tj-hp-07",
+      "points": [],
+      "color": "#0284c7",
+      "innerColor": "#bae6fd",
+      "glow": "#38bdf8",
+      "width": 6,
+      "innerWidth": 2.7,
+      "opacity": 0.92,
+      "innerOpacity": 0.95,
+      "speed": 2.2,
+      "speedVariance": 0.15,
+      "fillRatio": 0.85,
+      "dashGap": 26,
+      "flowLength": 18,
+      "flowDensity": 1.1,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "flowDirection": 1,
+      "flowState": "running",
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-hp-link-7",
+      "kind": "supply",
+      "style": "classic",
+      "from": "tj-hp-07",
+      "to": "tj-hp-08",
+      "points": [],
+      "color": "#0284c7",
+      "innerColor": "#bae6fd",
+      "glow": "#38bdf8",
+      "width": 6,
+      "innerWidth": 2.7,
+      "opacity": 0.92,
+      "innerOpacity": 0.95,
+      "speed": 2.2,
+      "speedVariance": 0.15,
+      "fillRatio": 0.85,
+      "dashGap": 26,
+      "flowLength": 18,
+      "flowDensity": 1.1,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "flowDirection": 1,
+      "flowState": "running",
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-hp-link-8",
+      "kind": "supply",
+      "style": "classic",
+      "from": "tj-hp-08",
+      "to": "tj-hp-09",
+      "points": [],
+      "color": "#0284c7",
+      "innerColor": "#bae6fd",
+      "glow": "#38bdf8",
+      "width": 6,
+      "innerWidth": 2.7,
+      "opacity": 0.92,
+      "innerOpacity": 0.95,
+      "speed": 2.2,
+      "speedVariance": 0.15,
+      "fillRatio": 0.85,
+      "dashGap": 26,
+      "flowLength": 18,
+      "flowDensity": 1.1,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "flowDirection": 1,
+      "flowState": "running",
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-blr1-hwp1",
+      "kind": "steam",
+      "style": "classic",
+      "from": "tj-boiler-01",
+      "to": "tj-hwp-01",
+      "points": [],
+      "color": "#f97316",
+      "innerColor": "#ffedd5",
+      "glow": "#fb923c",
+      "width": 7,
+      "innerWidth": 3.2,
+      "opacity": 0.92,
+      "innerOpacity": 0.95,
+      "speed": 2.2,
+      "speedVariance": 0.15,
+      "fillRatio": 0.85,
+      "dashGap": 26,
+      "flowLength": 18,
+      "flowDensity": 1.1,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "flowDirection": 1,
+      "flowState": "running",
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-blr2-hwp2",
+      "kind": "steam",
+      "style": "classic",
+      "from": "tj-boiler-02",
+      "to": "tj-hwp-02",
+      "points": [],
+      "color": "#f97316",
+      "innerColor": "#ffedd5",
+      "glow": "#fb923c",
+      "width": 7,
+      "innerWidth": 3.2,
+      "opacity": 0.92,
+      "innerOpacity": 0.95,
+      "speed": 2.2,
+      "speedVariance": 0.15,
+      "fillRatio": 0.85,
+      "dashGap": 26,
+      "flowLength": 18,
+      "flowDensity": 1.1,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "flowDirection": 1,
+      "flowState": "running",
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-hwp1-ahu1",
+      "kind": "steam",
+      "style": "glass",
+      "from": "tj-hwp-01",
+      "to": "tj-ahu-01",
+      "points": [],
+      "color": "#fb923c",
+      "innerColor": "#fff7ed",
+      "glow": "#fdba74",
+      "width": 7,
+      "innerWidth": 3.2,
+      "opacity": 0.92,
+      "innerOpacity": 0.95,
+      "speed": 2.2,
+      "speedVariance": 0.15,
+      "fillRatio": 0.85,
+      "dashGap": 26,
+      "flowLength": 18,
+      "flowDensity": 1.1,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "flowDirection": 1,
+      "flowState": "running",
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    },
+    {
+      "id": "pipe-hwp2-ahu1",
+      "kind": "return",
+      "style": "classic",
+      "from": "tj-hwp-02",
+      "to": "tj-ahu-01",
+      "points": [],
+      "color": "#10b981",
+      "innerColor": "#d1fae5",
+      "glow": "#34d399",
+      "width": 6,
+      "innerWidth": 2.7,
+      "opacity": 0.92,
+      "innerOpacity": 0.95,
+      "speed": 2.2,
+      "speedVariance": 0.15,
+      "fillRatio": 0.85,
+      "dashGap": 26,
+      "flowLength": 18,
+      "flowDensity": 1.1,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "flowDirection": 1,
+      "flowState": "running",
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true
+    }
+  ],
+  "effects": [
+    {
+      "id": "effect-1796535000000-fan01",
+      "kind": "cloverFan",
+      "x": 490,
+      "y": 266,
+      "w": 36,
+      "h": 36,
+      "speed": 1.4,
+      "color": "#38bdf8",
+      "opacity": 0.88,
+      "density": 6,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1796535000001-fan02",
+      "kind": "cloverFan",
+      "x": 646,
+      "y": 266,
+      "w": 36,
+      "h": 36,
+      "speed": 1.4,
+      "color": "#38bdf8",
+      "opacity": 0.88,
+      "density": 6,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1796535000002-fan03",
+      "kind": "cloverFan",
+      "x": 802,
+      "y": 266,
+      "w": 36,
+      "h": 36,
+      "speed": 1.4,
+      "color": "#38bdf8",
+      "opacity": 0.88,
+      "density": 6,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1796535000003-fan04",
+      "kind": "cloverFan",
+      "x": 958,
+      "y": 266,
+      "w": 36,
+      "h": 36,
+      "speed": 1.4,
+      "color": "#38bdf8",
+      "opacity": 0.88,
+      "density": 6,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1796535000004-fan05",
+      "kind": "cloverFan",
+      "x": 1114,
+      "y": 266,
+      "w": 36,
+      "h": 36,
+      "speed": 1.4,
+      "color": "#38bdf8",
+      "opacity": 0.88,
+      "density": 6,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1796535000005-fan06",
+      "kind": "cloverFan",
+      "x": 1270,
+      "y": 266,
+      "w": 36,
+      "h": 36,
+      "speed": 1.4,
+      "color": "#38bdf8",
+      "opacity": 0.88,
+      "density": 6,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1796535000006-fan07",
+      "kind": "cloverFan",
+      "x": 1426,
+      "y": 266,
+      "w": 36,
+      "h": 36,
+      "speed": 1.4,
+      "color": "#38bdf8",
+      "opacity": 0.88,
+      "density": 6,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1796535000007-fan08",
+      "kind": "cloverFan",
+      "x": 1582,
+      "y": 266,
+      "w": 36,
+      "h": 36,
+      "speed": 1.4,
+      "color": "#38bdf8",
+      "opacity": 0.88,
+      "density": 6,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1796535000008-fan09",
+      "kind": "cloverFan",
+      "x": 1738,
+      "y": 266,
+      "w": 36,
+      "h": 36,
+      "speed": 1.4,
+      "color": "#38bdf8",
+      "opacity": 0.88,
+      "density": 6,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1796535000100-rot01",
+      "kind": "compressorRotor",
+      "x": 136,
+      "y": 752,
+      "w": 38,
+      "h": 38,
+      "speed": 1.5,
+      "color": "#34d399",
+      "opacity": 0.88,
+      "density": 6,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1796535000101-rot02",
+      "kind": "compressorRotor",
+      "x": 384,
+      "y": 752,
+      "w": 38,
+      "h": 38,
+      "speed": 1.5,
+      "color": "#34d399",
+      "opacity": 0.88,
+      "density": 6,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1796535000201-fire1",
+      "kind": "fire",
+      "x": 694,
+      "y": 734,
+      "w": 40,
+      "h": 44,
+      "speed": 1.1,
+      "color": "#fb923c",
+      "opacity": 0.88,
+      "density": 6,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1796535000202-ahuw1",
+      "kind": "ahuWheel",
+      "x": 1430,
+      "y": 744,
+      "w": 38,
+      "h": 38,
+      "speed": 1.3,
+      "color": "#38bdf8",
+      "opacity": 0.88,
+      "density": 6,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    }
+  ],
+  "texts": [],
+  "layerOrder": [
+    {
+      "kind": "device",
+      "id": "zone-frame-ctrl"
+    },
+    {
+      "kind": "device",
+      "id": "zone-title-ctrl"
+    },
+    {
+      "kind": "device",
+      "id": "zone-frame-chillers"
+    },
+    {
+      "kind": "device",
+      "id": "zone-title-chillers"
+    },
+    {
+      "kind": "device",
+      "id": "zone-frame-pumps"
+    },
+    {
+      "kind": "device",
+      "id": "zone-title-pumps"
+    },
+    {
+      "kind": "device",
+      "id": "zone-frame-building-a"
+    },
+    {
+      "kind": "device",
+      "id": "zone-title-building-a"
+    },
+    {
+      "kind": "device",
+      "id": "ui-main-title"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-sup-p1-hp1"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-sup-p2-hp2"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-hp-link-1"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-hp-link-2"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-hp-link-3"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-hp-link-4"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-hp-link-5"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-hp-link-6"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-hp-link-7"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-hp-link-8"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-blr1-hwp1"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-blr2-hwp2"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-hwp1-ahu1"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-hwp2-ahu1"
+    },
+    {
+      "kind": "device",
+      "id": "btn-jump-3d"
+    },
+    {
+      "kind": "device",
+      "id": "kpi-total-power"
+    },
+    {
+      "kind": "device",
+      "id": "kpi-total-energy"
+    },
+    {
+      "kind": "device",
+      "id": "kpi-ambient-temp"
+    },
+    {
+      "kind": "device",
+      "id": "kpi-supply-temp"
+    },
+    {
+      "kind": "device",
+      "id": "kpi-return-temp"
+    },
+    {
+      "kind": "device",
+      "id": "kpi-delta-p"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-01"
+    },
+    {
+      "kind": "device",
+      "id": "badge-hp-fault-01"
+    },
+    {
+      "kind": "device",
+      "id": "lbl-hp-01"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-02"
+    },
+    {
+      "kind": "device",
+      "id": "badge-hp-fault-02"
+    },
+    {
+      "kind": "device",
+      "id": "lbl-hp-02"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-03"
+    },
+    {
+      "kind": "device",
+      "id": "badge-hp-fault-03"
+    },
+    {
+      "kind": "device",
+      "id": "lbl-hp-03"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-04"
+    },
+    {
+      "kind": "device",
+      "id": "badge-hp-fault-04"
+    },
+    {
+      "kind": "device",
+      "id": "lbl-hp-04"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-05"
+    },
+    {
+      "kind": "device",
+      "id": "badge-hp-fault-05"
+    },
+    {
+      "kind": "device",
+      "id": "lbl-hp-05"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-06"
+    },
+    {
+      "kind": "device",
+      "id": "badge-hp-fault-06"
+    },
+    {
+      "kind": "device",
+      "id": "lbl-hp-06"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-07"
+    },
+    {
+      "kind": "device",
+      "id": "badge-hp-fault-07"
+    },
+    {
+      "kind": "device",
+      "id": "lbl-hp-07"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-08"
+    },
+    {
+      "kind": "device",
+      "id": "badge-hp-fault-08"
+    },
+    {
+      "kind": "device",
+      "id": "lbl-hp-08"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hp-09"
+    },
+    {
+      "kind": "device",
+      "id": "badge-hp-fault-09"
+    },
+    {
+      "kind": "device",
+      "id": "lbl-hp-09"
+    },
+    {
+      "kind": "device",
+      "id": "tj-plc-01"
+    },
+    {
+      "kind": "device",
+      "id": "tj-plc-02"
+    },
+    {
+      "kind": "device",
+      "id": "tj-meter-01"
+    },
+    {
+      "kind": "device",
+      "id": "tj-env-01"
+    },
+    {
+      "kind": "device",
+      "id": "lbl-meter-pf"
+    },
+    {
+      "kind": "device",
+      "id": "lbl-weather-irr"
+    },
+    {
+      "kind": "device",
+      "id": "tj-pump-01"
+    },
+    {
+      "kind": "device",
+      "id": "lbl-pump-01"
+    },
+    {
+      "kind": "device",
+      "id": "tj-pump-02"
+    },
+    {
+      "kind": "device",
+      "id": "lbl-pump-02"
+    },
+    {
+      "kind": "device",
+      "id": "tj-boiler-01"
+    },
+    {
+      "kind": "device",
+      "id": "tj-boiler-02"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hwp-01"
+    },
+    {
+      "kind": "device",
+      "id": "tj-hwp-02"
+    },
+    {
+      "kind": "device",
+      "id": "tj-ahu-01"
+    },
+    {
+      "kind": "device",
+      "id": "tj-env-a"
+    },
+    {
+      "kind": "device",
+      "id": "lbl-building-a-room"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1796535000000-fan01"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1796535000001-fan02"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1796535000002-fan03"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1796535000003-fan04"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1796535000004-fan05"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1796535000005-fan06"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1796535000006-fan07"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1796535000007-fan08"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1796535000008-fan09"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1796535000100-rot01"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1796535000101-rot02"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1796535000201-fire1"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1796535000202-ahuw1"
+    }
+  ],
+  "backgroundSrc": null,
+  "canvasSize": {
+    "width": 1920,
+    "height": 1080
+  }
+}

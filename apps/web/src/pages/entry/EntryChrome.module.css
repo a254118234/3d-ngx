@@ -57,8 +57,11 @@
 }
 
 .ghost {
-  height: var(--ngx-ctl-h);
-  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px;
   border: 1px solid var(--ngx-color-border);
   background: var(--ngx-color-surface);
   border-radius: var(--ngx-radius-ctl);

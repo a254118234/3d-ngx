@@ -635,7 +635,7 @@ export function PresetWidgetLibraryDrawer({
 
   const ctx = useMemo<PresetBuildContext>(() => {
     const siteId = platform?.siteId || "asset-park-001";
-    const siteName = platform?.siteName || "山西省第五人民医院";
+    const siteName = platform?.siteName || "医院";
     const siteScope: SceneWidgetScope = { kind: "site", siteId, siteName };
     const heatPumps = devices.filter((d) =>
       /heat_pump|chiller|模块机|热泵|冷水|主机/i.test(`${d.type} ${d.label ?? ""} ${d.name}`),
@@ -702,7 +702,7 @@ export function PresetWidgetLibraryDrawer({
     <Drawer
       title={`📚 微件库（共沉淀 ${PRESET_SCENE_WIDGET_LIBRARY.length} 款冷热源与院区标准微件）`}
       placement="right"
-      width={500}
+      size={500}   /* antd 6：width 已废弃，size 接受 number/string */
       open={open}
       onClose={onClose}
     >

@@ -41,7 +41,9 @@ import {
   BarCompareCardBody,
   CaptionCardBody,
   DeviceListCardBody,
+  FaultDiagnosticCardBody,
   GaugeRingCardBody,
+  KpiMatrixCardBody,
   MetricCardBody,
   RatioRingCardBody,
   SelectionCardBody,
@@ -453,13 +455,19 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
   }, [arranging, customerId, platform?.siteId, platform?.viewType]);
 
   useEffect(() => {
-    const needed = new Map<string, { siteId?: string; topologyId?: string }>();
+    const needed = new Map<string, { siteId?: string; topologyId?: string; deviceIds?: string[] }>();
     for (const widget of layout.widgets) {
       const key = widgetScopeKey(widget.scope);
       if (!key || !widget.scope) continue;
       needed.set(key, {
         siteId: widget.scope.kind === "site" ? widget.scope.siteId : undefined,
         topologyId: widget.scope.kind === "topology" ? widget.scope.topologyId : undefined,
+        /*
+         * devices 白名单直接拿来用，**不发请求**（2026-12-04）。
+         * 它就是一个固定的 id 列表，再去问平台「这些设备属于哪个范围」
+         * 既没有接口也毫无意义。
+         */
+        deviceIds: widget.scope.kind === "devices" ? widget.scope.deviceIds : undefined,
       });
     }
     if (!needed.size) return;
@@ -467,6 +475,10 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
     void (async () => {
       const next: Record<string, string[]> = {};
       for (const [key, query] of needed) {
+        if (query.deviceIds) {
+          next[key] = [...query.deviceIds];
+          continue;
+        }
         try {
           const list = await listRealtimeDevices({
             siteId: query.siteId,
@@ -703,6 +715,22 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
                 <ControlBarCardBody widget={widget} devices={devices} latest={latest} />
               ) : widget.type === "alarm-ticker" ? (
                 <AlarmTickerCardBody widget={widget} />
+              ) : widget.type === "kpi-matrix" ? (
+                <KpiMatrixCardBody
+                  widget={widget}
+                  bindings={bindings}
+                  latest={latest}
+                  devices={devices}
+                  scopeDeviceIds={scopeDeviceIds}
+                />
+              ) : widget.type === "fault-diagnostic" ? (
+                <FaultDiagnosticCardBody
+                  widget={widget}
+                  bindings={bindings}
+                  latest={latest}
+                  devices={devices}
+                  scopeDeviceIds={scopeDeviceIds}
+                />
               ) : widget.type === "selection-card" ? (
                 <SelectionCardBody selectedNode={props.selectedNode} selectedEntityId={props.selectedEntityId} bindings={bindings} latest={latest} devices={devices} />
               ) : widget.type === "title" ? (

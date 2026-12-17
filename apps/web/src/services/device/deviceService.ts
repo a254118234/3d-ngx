@@ -8,9 +8,15 @@ function inferType(point: DevicePoint): DevicePoint["displayType"] {
   return point.displayType;
 }
 
-export async function listDevices(options?: { siteId?: string; topologyId?: string; customerId?: string }): Promise<Device[]> {
+export async function listDevices(options?: { siteId?: string; topologyId?: string; customerId?: string; roots?: string[] }): Promise<Device[]> {
   if (getProviderKind() === "guard") {
-    const devices = await listRealtimeDevices({ siteId: options?.siteId, topologyId: options?.topologyId, customerId: options?.customerId });
+    const devices = await listRealtimeDevices({
+      siteId: options?.siteId,
+      topologyId: options?.topologyId,
+      customerId: options?.customerId,
+      /* 分组（资产子树）：让设备候选收窄到「这块分项/区域」*/ 
+      roots: options?.roots,
+    });
     return devices.filter(isRealtimePlatformDevice);
   }
   const rows = await db.devices.toArray();

@@ -1,0 +1,1814 @@
+{
+  "schemaVersion": "tb-scada/1.0",
+  "entityAliases": {
+    "alias_hvac_ahu_01": {
+      "id": "alias_hvac_ahu_01",
+      "alias": "1# 组合式净化空调风柜",
+      "description": "浅色暖通空调风柜工艺系统 · 1# 组合式净化空调风柜",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-001"
+        }
+      }
+    },
+    "alias_hvac_ahu_02": {
+      "id": "alias_hvac_ahu_02",
+      "alias": "2# 暖通盘管与风机段",
+      "description": "浅色暖通空调风柜工艺系统 · 2# 暖通盘管与风机段",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-002"
+        }
+      }
+    },
+    "alias_hvac_ahu_03": {
+      "id": "alias_hvac_ahu_03",
+      "alias": "3# 暖通盘管与风机段",
+      "description": "浅色暖通空调风柜工艺系统 · 3# 暖通盘管与风机段",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-003"
+        }
+      }
+    },
+    "alias_hvac_ahu_04": {
+      "id": "alias_hvac_ahu_04",
+      "alias": "4# 暖通盘管与风机段",
+      "description": "浅色暖通空调风柜工艺系统 · 4# 暖通盘管与风机段",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-004"
+        }
+      }
+    },
+    "alias_hvac_ahu_05": {
+      "id": "alias_hvac_ahu_05",
+      "alias": "5# 暖通盘管与风机段",
+      "description": "浅色暖通空调风柜工艺系统 · 5# 暖通盘管与风机段",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-005"
+        }
+      }
+    },
+    "alias_hvac_ahu_06": {
+      "id": "alias_hvac_ahu_06",
+      "alias": "6# 暖通盘管与风机段",
+      "description": "浅色暖通空调风柜工艺系统 · 6# 暖通盘管与风机段",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-006"
+        }
+      }
+    },
+    "alias_hvac_ahu_07": {
+      "id": "alias_hvac_ahu_07",
+      "alias": "7# 暖通盘管与风机段",
+      "description": "浅色暖通空调风柜工艺系统 · 7# 暖通盘管与风机段",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-007"
+        }
+      }
+    },
+    "alias_hvac_ahu_08": {
+      "id": "alias_hvac_ahu_08",
+      "alias": "8# 暖通盘管与风机段",
+      "description": "浅色暖通空调风柜工艺系统 · 8# 暖通盘管与风机段",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-008"
+        }
+      }
+    },
+    "alias_hvac_ahu_09": {
+      "id": "alias_hvac_ahu_09",
+      "alias": "9# 暖通盘管与风机段",
+      "description": "浅色暖通空调风柜工艺系统 · 9# 暖通盘管与风机段",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-009"
+        }
+      }
+    },
+    "alias_hvac_ahu_10": {
+      "id": "alias_hvac_ahu_10",
+      "alias": "10# 暖通盘管与风机段",
+      "description": "浅色暖通空调风柜工艺系统 · 10# 暖通盘管与风机段",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-010"
+        }
+      }
+    },
+    "alias_hvac_ahu_11": {
+      "id": "alias_hvac_ahu_11",
+      "alias": "11# 组合式净化空调风柜",
+      "description": "浅色暖通空调风柜工艺系统 · 11# 组合式净化空调风柜",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-011"
+        }
+      }
+    },
+    "alias_hvac_ahu_12": {
+      "id": "alias_hvac_ahu_12",
+      "alias": "12# 组合式净化空调风柜",
+      "description": "浅色暖通空调风柜工艺系统 · 12# 组合式净化空调风柜",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-012"
+        }
+      }
+    },
+    "alias_hvac_ahu_13": {
+      "id": "alias_hvac_ahu_13",
+      "alias": "13# 风道温湿度压差变送器",
+      "description": "浅色暖通空调风柜工艺系统 · 13# 风道温湿度压差变送器",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-013"
+        }
+      }
+    },
+    "alias_hvac_ahu_14": {
+      "id": "alias_hvac_ahu_14",
+      "alias": "14# 风道温湿度压差变送器",
+      "description": "浅色暖通空调风柜工艺系统 · 14# 风道温湿度压差变送器",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-014"
+        }
+      }
+    },
+    "alias_hvac_ahu_15": {
+      "id": "alias_hvac_ahu_15",
+      "alias": "15# 风道温湿度压差变送器",
+      "description": "浅色暖通空调风柜工艺系统 · 15# 风道温湿度压差变送器",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-015"
+        }
+      }
+    },
+    "alias_hvac_ahu_16": {
+      "id": "alias_hvac_ahu_16",
+      "alias": "16# 风道温湿度压差变送器",
+      "description": "浅色暖通空调风柜工艺系统 · 16# 风道温湿度压差变送器",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-016"
+        }
+      }
+    },
+    "alias_hvac_ahu_17": {
+      "id": "alias_hvac_ahu_17",
+      "alias": "17# 风道温湿度压差变送器",
+      "description": "浅色暖通空调风柜工艺系统 · 17# 风道温湿度压差变送器",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-017"
+        }
+      }
+    },
+    "alias_hvac_ahu_18": {
+      "id": "alias_hvac_ahu_18",
+      "alias": "18# 风道温湿度压差变送器",
+      "description": "浅色暖通空调风柜工艺系统 · 18# 风道温湿度压差变送器",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "dev-hvac-light-018"
+        }
+      }
+    }
+  },
+  "symbolBindings": {
+    "canvas-background": {
+      "targetDevice": {
+        "type": "entity"
+      },
+      "dataKeys": [],
+      "styleConfig": {
+        "ignoreUnbound": true
+      }
+    },
+    "device-1788493549077-0-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_01",
+        "label": "1# 组合式净化空调风柜"
+      },
+      "dataKeys": [
+        {
+          "name": "supply_temp",
+          "type": "timeseries",
+          "label": "送风",
+          "entityAliasId": "alias_hvac_ahu_01",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "return_temp",
+          "type": "timeseries",
+          "label": "回风",
+          "entityAliasId": "alias_hvac_ahu_01",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "风机频率",
+          "entityAliasId": "alias_hvac_ahu_01",
+          "units": "Hz",
+          "decimals": 1
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_hvac_ahu_01",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程启停 1# 组合式净化空调风柜",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788493563530-1-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_02",
+        "label": "2# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "进温",
+          "entityAliasId": "alias_hvac_ahu_02",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出温",
+          "entityAliasId": "alias_hvac_ahu_02",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "valve_open_pct",
+          "type": "timeseries",
+          "label": "阀位",
+          "entityAliasId": "alias_hvac_ahu_02",
+          "units": "%",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程启停 2# 暖通盘管与风机段",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788493572922-2-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_03",
+        "label": "3# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "进温",
+          "entityAliasId": "alias_hvac_ahu_03",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出温",
+          "entityAliasId": "alias_hvac_ahu_03",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "valve_open_pct",
+          "type": "timeseries",
+          "label": "阀位",
+          "entityAliasId": "alias_hvac_ahu_03",
+          "units": "%",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程启停 3# 暖通盘管与风机段",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788493591918-3-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_04",
+        "label": "4# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "进温",
+          "entityAliasId": "alias_hvac_ahu_04",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出温",
+          "entityAliasId": "alias_hvac_ahu_04",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "valve_open_pct",
+          "type": "timeseries",
+          "label": "阀位",
+          "entityAliasId": "alias_hvac_ahu_04",
+          "units": "%",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程启停 4# 暖通盘管与风机段",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788493654459-4-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_05",
+        "label": "5# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "进温",
+          "entityAliasId": "alias_hvac_ahu_05",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出温",
+          "entityAliasId": "alias_hvac_ahu_05",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "valve_open_pct",
+          "type": "timeseries",
+          "label": "阀位",
+          "entityAliasId": "alias_hvac_ahu_05",
+          "units": "%",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程启停 5# 暖通盘管与风机段",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788493664501-5-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_06",
+        "label": "6# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "进温",
+          "entityAliasId": "alias_hvac_ahu_06",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出温",
+          "entityAliasId": "alias_hvac_ahu_06",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "valve_open_pct",
+          "type": "timeseries",
+          "label": "阀位",
+          "entityAliasId": "alias_hvac_ahu_06",
+          "units": "%",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程启停 6# 暖通盘管与风机段",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788493679093-6-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_07",
+        "label": "7# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "进温",
+          "entityAliasId": "alias_hvac_ahu_07",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出温",
+          "entityAliasId": "alias_hvac_ahu_07",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "valve_open_pct",
+          "type": "timeseries",
+          "label": "阀位",
+          "entityAliasId": "alias_hvac_ahu_07",
+          "units": "%",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程启停 7# 暖通盘管与风机段",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788493690640-7-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_08",
+        "label": "8# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "进温",
+          "entityAliasId": "alias_hvac_ahu_08",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出温",
+          "entityAliasId": "alias_hvac_ahu_08",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "valve_open_pct",
+          "type": "timeseries",
+          "label": "阀位",
+          "entityAliasId": "alias_hvac_ahu_08",
+          "units": "%",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程启停 8# 暖通盘管与风机段",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788493702624-8-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_09",
+        "label": "9# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "进温",
+          "entityAliasId": "alias_hvac_ahu_09",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出温",
+          "entityAliasId": "alias_hvac_ahu_09",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "valve_open_pct",
+          "type": "timeseries",
+          "label": "阀位",
+          "entityAliasId": "alias_hvac_ahu_09",
+          "units": "%",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程启停 9# 暖通盘管与风机段",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788493716078-9-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_10",
+        "label": "10# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "water_in_temp",
+          "type": "timeseries",
+          "label": "进温",
+          "entityAliasId": "alias_hvac_ahu_10",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出温",
+          "entityAliasId": "alias_hvac_ahu_10",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "valve_open_pct",
+          "type": "timeseries",
+          "label": "阀位",
+          "entityAliasId": "alias_hvac_ahu_10",
+          "units": "%",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程启停 10# 暖通盘管与风机段",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788493947511-10-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_11",
+        "label": "11# 组合式净化空调风柜"
+      },
+      "dataKeys": [
+        {
+          "name": "supply_temp",
+          "type": "timeseries",
+          "label": "送风",
+          "entityAliasId": "alias_hvac_ahu_11",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "return_temp",
+          "type": "timeseries",
+          "label": "回风",
+          "entityAliasId": "alias_hvac_ahu_11",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "风机频率",
+          "entityAliasId": "alias_hvac_ahu_11",
+          "units": "Hz",
+          "decimals": 1
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_hvac_ahu_11",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程启停 11# 组合式净化空调风柜",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788493964364-11-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_12",
+        "label": "12# 组合式净化空调风柜"
+      },
+      "dataKeys": [
+        {
+          "name": "supply_temp",
+          "type": "timeseries",
+          "label": "送风",
+          "entityAliasId": "alias_hvac_ahu_12",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "return_temp",
+          "type": "timeseries",
+          "label": "回风",
+          "entityAliasId": "alias_hvac_ahu_12",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "pump_freq",
+          "type": "timeseries",
+          "label": "风机频率",
+          "entityAliasId": "alias_hvac_ahu_12",
+          "units": "Hz",
+          "decimals": 1
+        },
+        {
+          "name": "power_total",
+          "type": "timeseries",
+          "label": "功率",
+          "entityAliasId": "alias_hvac_ahu_12",
+          "units": "kW",
+          "decimals": 1
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        },
+        "warningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "eq",
+          "compareValue": 1
+        },
+        "criticalState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_fault_level"
+          },
+          "operator": "gte",
+          "compareValue": 2
+        },
+        "controlAction": {
+          "action": "EXECUTE_RPC",
+          "actionLabel": "远程启停 12# 组合式净化空调风柜",
+          "executeRpc": {
+            "method": "setSystemPower",
+            "requestTimeout": 5000
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "hud_card",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788493981941-12-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_13",
+        "label": "13# 风道温湿度压差变送器"
+      },
+      "dataKeys": [
+        {
+          "name": "temperature",
+          "type": "timeseries",
+          "label": "风温",
+          "entityAliasId": "alias_hvac_ahu_13",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "humidity",
+          "type": "timeseries",
+          "label": "湿度",
+          "entityAliasId": "alias_hvac_ahu_13",
+          "units": "%RH",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788493991749-13-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_14",
+        "label": "14# 风道温湿度压差变送器"
+      },
+      "dataKeys": [
+        {
+          "name": "temperature",
+          "type": "timeseries",
+          "label": "风温",
+          "entityAliasId": "alias_hvac_ahu_14",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "humidity",
+          "type": "timeseries",
+          "label": "湿度",
+          "entityAliasId": "alias_hvac_ahu_14",
+          "units": "%RH",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788494030671-14-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_15",
+        "label": "15# 风道温湿度压差变送器"
+      },
+      "dataKeys": [
+        {
+          "name": "temperature",
+          "type": "timeseries",
+          "label": "风温",
+          "entityAliasId": "alias_hvac_ahu_15",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "humidity",
+          "type": "timeseries",
+          "label": "湿度",
+          "entityAliasId": "alias_hvac_ahu_15",
+          "units": "%RH",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-1788494048535-15-0": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_16",
+        "label": "16# 风道温湿度压差变送器"
+      },
+      "dataKeys": [
+        {
+          "name": "temperature",
+          "type": "timeseries",
+          "label": "风温",
+          "entityAliasId": "alias_hvac_ahu_16",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "humidity",
+          "type": "timeseries",
+          "label": "湿度",
+          "entityAliasId": "alias_hvac_ahu_16",
+          "units": "%RH",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-copy-1788494059161-gw39z": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_17",
+        "label": "17# 风道温湿度压差变送器"
+      },
+      "dataKeys": [
+        {
+          "name": "temperature",
+          "type": "timeseries",
+          "label": "风温",
+          "entityAliasId": "alias_hvac_ahu_17",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "humidity",
+          "type": "timeseries",
+          "label": "湿度",
+          "entityAliasId": "alias_hvac_ahu_17",
+          "units": "%RH",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "device-copy-1788494064033-v7lw8": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_18",
+        "label": "18# 风道温湿度压差变送器"
+      },
+      "dataKeys": [
+        {
+          "name": "temperature",
+          "type": "timeseries",
+          "label": "风温",
+          "entityAliasId": "alias_hvac_ahu_18",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "humidity",
+          "type": "timeseries",
+          "label": "湿度",
+          "entityAliasId": "alias_hvac_ahu_18",
+          "units": "%RH",
+          "decimals": 1
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "value_badge",
+        "blinkOnAlarm": true
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "effect-1788494078383-ziluz": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_02",
+        "label": "2# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_02",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-1788494139513-yst6t": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_04",
+        "label": "4# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_04",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-copy-1788494167353-ls00w": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_02",
+        "label": "2# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_02",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-1788494193004-n55cv": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_09",
+        "label": "9# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_09",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-copy-1788494209793-znth9": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_10",
+        "label": "10# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_10",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-1788494232456-9xfx7": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_04",
+        "label": "4# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_04",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-copy-1788494256522-wqkh7": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_04",
+        "label": "4# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_04",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-copy-1788494275697-gv302": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_10",
+        "label": "10# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_10",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-copy-1788494281170-vlbps": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_10",
+        "label": "10# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_10",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-1788494302093-j9twd": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_17",
+        "label": "17# 风道温湿度压差变送器"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_17",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-1788494370331-swca1": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_08",
+        "label": "8# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_08",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-1788494403772-feegm": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_06",
+        "label": "6# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_06",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-copy-1788494425569-y5tc6": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_06",
+        "label": "6# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_06",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-copy-1788494429017-f3kby": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_18",
+        "label": "18# 风道温湿度压差变送器"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_18",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-copy-1788494432768-zm3pu": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_18",
+        "label": "18# 风道温湿度压差变送器"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_18",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    },
+    "effect-1788494444715-go3r5": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_hvac_ahu_09",
+        "label": "9# 暖通盘管与风机段"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "运行",
+          "entityAliasId": "alias_hvac_ahu_09",
+          "decimals": 0
+        }
+      ],
+      "behavior": {
+        "runningState": {
+          "action": "GET_TIME_SERIES",
+          "getTimeSeries": {
+            "key": "sys_run_state"
+          }
+        }
+      },
+      "styleConfig": {
+        "displayMode": "status_only",
+        "stopFlowWhenIdle": true
+      }
+    }
+  }
+}

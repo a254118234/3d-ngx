@@ -1,0 +1,59 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.actions input { flex: 1 1 140px; width: auto; min-width: 100px; }
+.inventory {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  color: #b9d5f4;
+  font-size: 12px;
+}
+.inventory button[aria-pressed="true"] {
+  background: rgb(18 107 174 / 38%);
+  color: #e3fcff;
+  border-color: #39c7ee;
+}
+.note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #b9d5f4;
+  overflow-wrap: anywhere;
+}
+.heading {
+  color: #f2faff;
+  font-size: 16px;
+  font-weight: 650;
+}
+.rowButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #d9f4ff;
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+.rowButton:hover { color: #69e1ff; text-decoration: underline; }
+.detail {
+  padding: 10px 12px;
+  border: 1px solid rgb(98 186 255 / 24%);
+  border-radius: 6px;
+  background: rgb(15 76 135 / 16%);
+  line-height: 1.65;
+}
+.detail strong { color: #e0f2fe; }
+.timeline { margin: 0; padding-inline-start: 19px; color: #bdd6f4; }
+.timeline li + li { margin-top: 5px; }

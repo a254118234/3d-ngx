@@ -10,8 +10,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { Navigate, useLocation } from "react-router-dom";
 import { useAppStore } from "../stores/app.store";
 import { homePath } from "./access";
-import { routes } from "../constants/routes";
-import { CustomerAccessBlocked } from "../pages/entry/CustomerAccessBlocked";
+import { routes, withBasePath } from "../constants/routes";
 import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS } from "../constants/load-timeout";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import entryStyles from "../pages/entry/EntryChrome.module.css";
@@ -25,37 +24,109 @@ interface AuthContextValue extends AuthSnapshot {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+export function readEngineSessionFallback(): {
+  active: boolean;
+  role: SessionRole;
+  customerId?: string;
+  username?: string;
+  displayName?: string;
+} {
+  try {
+    const raw = sessionStorage.getItem("3dngx_session");
+    if (!raw) return { active: false, role: "anonymous" };
+    const parsed = JSON.parse(raw) as {
+      token?: string;
+      role?: string;
+      authority?: string;
+      customer_id?: string;
+      username?: string;
+      display_name?: string;
+    };
+    if (!parsed?.token || parsed.token === "local-preview-session" || parsed.token === "local-seed-session") {
+      return { active: false, role: "anonymous" };
+    }
+    const auth = parsed.authority || parsed.role || "TENANT_ADMIN";
+    return {
+      active: true,
+      role: auth === "CUSTOMER_USER" ? "customer" : "tenant",
+      customerId: parsed.customer_id || undefined,
+      username: parsed.username || undefined,
+      displayName: parsed.display_name || undefined,
+    };
+  } catch {
+    return { active: false, role: "anonymous" };
+  }
+}
+
 export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const bootReady = useAppStore((s) => s.ready);
   const [snapshot, setSnapshot] = useState<AuthSnapshot>(() => getAuthSnapshot());
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    const sync = () => setSnapshot(getAuthSnapshot());
+    const sync = () => {
+      setSnapshot(getAuthSnapshot());
+      setTick((n) => n + 1);
+    };
+    const onMessage = (ev: MessageEvent) => {
+      const msg = ev.data;
+      if (!msg || typeof msg !== "object") return;
+      if (
+        msg.type === "3d-visual-session-ready" ||
+        msg.type === "3d-visual-login-success" ||
+        msg.type === "3d-visual-logout"
+      ) {
+        sync();
+      }
+    };
     sync();
     window.addEventListener("idt-provider-changed", sync);
-    return () => window.removeEventListener("idt-provider-changed", sync);
+    window.addEventListener("storage", sync);
+    window.addEventListener("message", onMessage);
+    return () => {
+      window.removeEventListener("idt-provider-changed", sync);
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("message", onMessage);
+    };
   }, [bootReady]);
 
-  const value = useMemo<AuthContextValue>(() => ({
-    ...snapshot,
-    ready: bootReady,
-    async login(username: string, password: string) {
-      const saved = loadSavedGuardSettings();
-      await connectGuard({
-        apiBase: saved?.apiBase || "/api",
-        username,
-        password,
-      });
-      const next = getAuthSnapshot();
-      setSnapshot(next);
-      return next;
-    },
-    async logout() {
-      await disconnectGuard();
-      const next = getAuthSnapshot();
-      setSnapshot(next);
-    },
-  }), [snapshot, bootReady]);
+  const value = useMemo<AuthContextValue>(() => {
+    void tick;
+    const engineSess = readEngineSessionFallback();
+    const effectiveConnected = snapshot.connected || engineSess.active;
+    const effectiveRole = snapshot.connected ? snapshot.role : engineSess.role;
+    return {
+      ...snapshot,
+      connected: effectiveConnected,
+      role: effectiveRole,
+      customerId: snapshot.customerId ?? engineSess.customerId,
+      username: snapshot.username ?? engineSess.username,
+      ready: bootReady,
+      async login(username: string, password: string) {
+        const saved = loadSavedGuardSettings();
+        await connectGuard({
+          apiBase: saved?.apiBase || "/api",
+          username,
+          password,
+        });
+        const next = getAuthSnapshot();
+        setSnapshot(next);
+        setTick((n) => n + 1);
+        return next;
+      },
+      async logout() {
+        try {
+          sessionStorage.removeItem("3dngx_session");
+        } catch {
+          // ignore
+        }
+        await disconnectGuard();
+        const next = getAuthSnapshot();
+        setSnapshot(next);
+        setTick((n) => n + 1);
+      },
+    };
+  }, [snapshot, bootReady, tick]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -81,20 +152,22 @@ function BootPlaceholder() {
       </div>
     );
   }
+  const customersHref = withBasePath(routes.selectCustomer);
+  const loginHref = withBasePath(routes.login);
   return (
     <div className={entryStyles.stage} style={{ minHeight: "100vh" }}>
       <div className={entryStyles.top}>
-        <a className={entryStyles.brand} href={routes.selectCustomer} data-testid="app-logo">
-          3D-NGX
+        <a className={entryStyles.brand} href={customersHref} data-testid="app-logo">
+          智慧能源管理平台 · 数据分析可视化大屏
         </a>
         <div className={entryStyles.crumb}>
-          <a href={routes.selectCustomer} className={entryStyles.link} style={{ marginRight: 0 }}>
-            选择客户
+          <a href={customersHref} className={entryStyles.link} style={{ marginRight: 0 }}>
+            选择项目
           </a>
         </div>
         <div className={entryStyles.spacer} />
         <ThemeToggle />
-        <a className={entryStyles.ghost} href={routes.login} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+        <a className={entryStyles.ghost} href={loginHref} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
           退出
         </a>
       </div>
@@ -106,7 +179,7 @@ function BootPlaceholder() {
               刷新
             </button>
             <a
-              href={routes.login}
+              href={loginHref}
               className={entryStyles.ghost}
               style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
             >
@@ -123,7 +196,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const { ready, connected } = useAuthSession();
   const location = useLocation();
   if (!ready) return <BootPlaceholder />;
-  if (!connected) {
+  const engineSess = readEngineSessionFallback();
+  if (!connected && !engineSess.active) {
     return <Navigate to={routes.login} replace state={{ from: location.pathname }} />;
   }
   return children;
@@ -132,20 +206,31 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 export function GuestOnly({ children }: { children: ReactNode }) {
   const { ready, connected, role, customerId } = useAuthSession();
   if (!ready) return <BootPlaceholder />;
-  if (connected) return <Navigate to={homePath(role, customerId)} replace />;
+  const engineSess = readEngineSessionFallback();
+  const effConnected = connected || engineSess.active;
+  const effRole = connected ? role : engineSess.role;
+  const effCid = customerId ?? engineSess.customerId;
+  if (effConnected) return <Navigate to={homePath(effRole, effCid)} replace />;
   return children;
 }
 
 export function RequireTenant({ children }: { children: ReactNode }) {
-  const { role } = useAuthSession();
-  if (role === "customer") return <CustomerAccessBlocked />;
+  const { connected, role } = useAuthSession();
+  const engineSess = readEngineSessionFallback();
+  const effRole = connected ? role : engineSess.active ? engineSess.role : role;
+  if (effRole === "customer") return <Navigate to={routes.runtime} replace />;
   return children;
 }
 
 export function HomeRedirect() {
-  const { ready, role, customerId } = useAuthSession();
+  const { ready, connected, role, customerId } = useAuthSession();
+  const location = useLocation();
   if (!ready) return <BootPlaceholder />;
-  return <Navigate to={homePath(role, customerId)} replace />;
+  const engineSess = readEngineSessionFallback();
+  const effRole = connected ? role : engineSess.active ? engineSess.role : role;
+  const queryCid = new URLSearchParams(location.search).get("customerId")?.trim() || undefined;
+  const effCid = queryCid || (customerId ?? engineSess.customerId);
+  return <Navigate to={homePath(effRole, effCid)} replace />;
 }
 
 export type { SessionRole };

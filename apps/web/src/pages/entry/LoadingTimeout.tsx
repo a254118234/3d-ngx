@@ -25,7 +25,7 @@ export function LoadingTimeout(props: {
   const nav = useNavigate();
   const crumbs = props.customerName?.trim()
     ? <CustomerTrail customerName={props.customerName} current="场景管理" nameTo={props.backTo} />
-    : <b>选择客户</b>;
+    : <b>选择项目</b>;
   return (
     <EntryChrome crumbs={crumbs}>
       <div className={`${styles.empty} ${styles.fill}`}>
