@@ -3,3 +3,4 @@ export type * from "./device";
 export type * from "./hmi";
 export type * from "./scene";
 export type * from "./provider";
+export * from "./twin-v2";

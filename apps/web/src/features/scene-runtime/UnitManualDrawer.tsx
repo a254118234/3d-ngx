@@ -1,5 +1,6 @@
 import { Drawer } from "antd";
 import { useMemo, useState } from "react";
+import { assetUrl } from "../../config/asset-base";
 import {
   CHILLER_MANUAL_FILENAME,
   CHILLER_MANUAL_PDF_URL,
@@ -33,7 +34,7 @@ export function UnitManualDrawer(props: {
     <Drawer
       open={props.open}
       onClose={props.onClose}
-      width={780}
+      size={780}   /* antd 6：width 已废弃，size 接受 number/string */
       title={
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <span style={{ color: "#f8fafc", fontSize: 15, fontWeight: 600 }}>
@@ -82,7 +83,7 @@ export function UnitManualDrawer(props: {
             </button>
           </div>
           <a
-            href={CHILLER_MANUAL_PDF_URL}
+            href={assetUrl(CHILLER_MANUAL_PDF_URL)}
             target="_blank"
             rel="noreferrer"
             className={styles.openLink}
@@ -246,7 +247,7 @@ export function UnitManualDrawer(props: {
         {tab === "pdf" ? (
           <iframe
             title={CHILLER_MANUAL_FILENAME}
-            src={CHILLER_MANUAL_PDF_URL}
+            src={assetUrl(CHILLER_MANUAL_PDF_URL)}
             className={styles.pdfFrame}
           />
         ) : null}

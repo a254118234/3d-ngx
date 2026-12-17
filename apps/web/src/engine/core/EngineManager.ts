@@ -19,6 +19,7 @@ import {
 } from "../animation/track-mount";
 import { disposeSharedPicker } from "../interaction/PickingManager";
 import { convertSplatBufferToPlyBuffer, extractModelFileName, isGsplatPathOrName, stripUrlHash } from "../../utils/gsplat-converter";
+import { assetUrl } from "../../config/asset-base";
 
 export interface LoadedModel {
   url: string;
@@ -419,10 +420,14 @@ export class EngineManager {
   }
 
   private cameraEntity(): Entity | null {
-    const app = this.app;
-    if (!app) return null;
-    const cameras = app.root.findComponents("camera") as Array<{ entity?: Entity }>;
-    return cameras.find((item) => item.entity?.name === "camera")?.entity ?? cameras[0]?.entity ?? null;
+    const rootNode = this.app?.root;
+    if (!rootNode || typeof rootNode.findComponents !== "function") return null;
+    try {
+      const cameras = rootNode.findComponents("camera") as Array<{ entity?: Entity }>;
+      return cameras.find((item) => item.entity?.name === "camera")?.entity ?? cameras[0]?.entity ?? null;
+    } catch {
+      return null;
+    }
   }
 
   private orbitCamera(): OrbitLike | null {
@@ -440,7 +445,7 @@ export class EngineManager {
     const token = ++this.overviewFitToken;
     let attempts = 0;
     const tick = () => {
-      if (token !== this.overviewFitToken) return;
+      if (token !== this.overviewFitToken || !this.app?.root) return;
       if (this.model?.root) {
         this.cachedBounds = aabbOf(this.model.root);
         this.fitCameraToModel(this.model.root);
@@ -463,7 +468,20 @@ export class EngineManager {
     if (!app) throw new Error("引擎尚未初始化");
     const token = ++this.loadToken;
     this.disposeModel();
-    const cleanUrl = stripUrlHash(url);
+    /*
+     * 基址在这里拼一次，覆盖下面**全部**加载路径（2026-12-04）：
+     *   · GLB 走 `new Asset({url: cleanUrl})` —— PlayCanvas 自己发请求，
+     *     所以必须在构造 Asset 之前就拼好；
+     *   · gsplat 的 `.splat/.ksplat` 走 `fetch(cleanUrl)` 转 PLY；
+     *   · `.ply/.sog` 直接把 cleanUrl 交给 PlayCanvas。
+     *
+     * <p>传进来的 url 可能是 `/models/x.glb`（站点相对，需拼基址），
+     * 也可能是 `blob:` / `https://platform/…`（`assetUrl` 原样返回）。
+     *
+     * <p>`this.model.url` 仍存**原始** url：那是可移植的标识，
+     * 拿它当缓存 key 或回写文档时不能带 CDN 前缀。
+     */
+    const cleanUrl = assetUrl(stripUrlHash(url));
 
     if (isGsplatPathOrName(url)) {
       let gsplatLoadUrl = cleanUrl;
@@ -490,8 +508,8 @@ export class EngineManager {
         });
         app.assets.load(gsplatAsset);
       });
-      if (token !== this.loadToken) {
-        app.assets.remove(gsplatAsset);
+      if (token !== this.loadToken || !app.root || this.app !== app) {
+        app.assets?.remove(gsplatAsset);
         gsplatAsset.unload();
         throw new Error("模型加载已取消");
       }
@@ -519,8 +537,8 @@ export class EngineManager {
       app.assets.load(asset);
     });
 
-    if (token !== this.loadToken) {
-      app.assets.remove(asset);
+    if (token !== this.loadToken || !app.root || this.app !== app) {
+      app.assets?.remove(asset);
       asset.unload();
       throw new Error("模型加载已取消");
     }
@@ -569,6 +587,7 @@ export class EngineManager {
   }
 
   disposeModel(): void {
+    this.cancelOverviewFit();
     const app = this.app;
     if (this.gsplatTempUrl) {
       URL.revokeObjectURL(this.gsplatTempUrl);
@@ -1118,9 +1137,14 @@ export class EngineManager {
   }
 
   private fitCameraToModel(root: Entity): void {
-    const app = this.app;
-    if (!app) return;
-    const cameras = app.root.findComponents("camera") as Array<{ entity: Entity }>;
+    const rootNode = this.app?.root;
+    if (!rootNode || typeof rootNode.findComponents !== "function") return;
+    let cameras: Array<{ entity: Entity }> = [];
+    try {
+      cameras = rootNode.findComponents("camera") as Array<{ entity: Entity }>;
+    } catch {
+      return;
+    }
     const camera = cameras[0]?.entity;
     if (!camera) return;
     const box = aabbOf(root);
@@ -1154,11 +1178,12 @@ export class EngineManager {
 
   worldToScreen(nodeName: string): { x: number; y: number; z: number; visible: boolean } | null {
     const app = this.app;
+    const rootNode = app?.root;
     const entity = this.findEntity(nodeName);
-    if (!app || !entity || !entity.enabled) return null;
+    if (!rootNode || typeof rootNode.findComponents !== "function" || !entity || !entity.enabled) return null;
     // 若处于单体隔离模式，非当前隔离设备不投影悬浮铭牌，保持画面极致纯净
     if (this.isolatedNode && this.isolatedNode !== nodeName) return null;
-    const cameras = app.root.findComponents("camera") as Array<{
+    const cameras = rootNode.findComponents("camera") as Array<{
       entity?: { name?: string; enabled?: boolean };
       enabled?: boolean;
       worldToScreen?: (world: Vec3, screen?: Vec3) => Vec3;

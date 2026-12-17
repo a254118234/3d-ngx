@@ -193,7 +193,7 @@ export function useTemplateDocs(input: {
           loading: false,
           requirements: null,
           error: /403|forbidden|权限/i.test(text)
-            ? "当前身份不能读取场景模板（只有租户管理员可以）。"
+            ? "当前身份不能读取场景模板（只有企业管理员可以）。"
             : text,
         });
         return;

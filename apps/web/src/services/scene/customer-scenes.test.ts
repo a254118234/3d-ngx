@@ -17,7 +17,7 @@ describe("list scenes by customer", () => {
   it("keeps only this customer's topologies and does not reuse an unscoped local scene list", () => {
     const cards = [
       { id: "topo-a", name: "场站总览", customerId: "cust-1", siteName: "天骄科技园", rootNames: ["整站"], packVersion: "1.0.0", sceneInstance: true },
-      { id: "topo-b", name: "别的客户总览", customerId: "cust-2", siteName: "五院", sceneInstance: true },
+      { id: "topo-b", name: "别的客户总览", customerId: "cust-2", siteName: "医院", sceneInstance: true },
     ];
     const local = [
       localDoc("cust-1", "topo-a", "场站总览草稿"),
@@ -64,11 +64,11 @@ describe("list scenes by customer", () => {
 
   it("explains why a customer scene list is empty", () => {
     const none = emptySceneListMessage({ rows: [], stats: { customerTotal: 0, sceneTotal: 0, twoDTotal: 0, otherSceneTotal: 0 } });
-    expect(none).toBe("该客户还没有可管理的三维场景，可以新建一个。");
+    expect(none).toBe("该项目还没有可管理的三维场景，可以新建一个。");
     const filtered = emptySceneListMessage({ rows: [], stats: { customerTotal: 2, sceneTotal: 0, twoDTotal: 2, otherSceneTotal: 0 } });
     expect(filtered).toContain("普通二维图");
     const unattached = emptySceneListMessage({ rows: [], stats: { customerTotal: 0, sceneTotal: 0, twoDTotal: 0, otherSceneTotal: 3 } });
-    expect(unattached).toContain("没有挂靠到这个客户");
+    expect(unattached).toContain("没有挂靠到这个项目");
     const down = emptySceneListMessage({ rows: [], sourceError: "timeout", stats: { customerTotal: 0, sceneTotal: 0, twoDTotal: 0, otherSceneTotal: 0 } });
     expect(down).toContain("接口不可用或超时");
     expect(emptySceneListMessage({ rows: [{ topologyId: "t1" } as never], stats: { customerTotal: 1, sceneTotal: 1, twoDTotal: 0, otherSceneTotal: 0 } })).toBeNull();

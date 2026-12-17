@@ -1,0 +1,72 @@
+{
+  "e32ac480c649": {
+    "slug": "cooling-water-workshop-bg",
+    "name": "车间冷却水工艺蓝图",
+    "category": "背景"
+  },
+  "a47f357cbca0": {
+    "slug": "five-fan-cooling-tower",
+    "name": "五联风机横流冷却塔",
+    "category": "工艺设备"
+  },
+  "4d77110f7eba": {
+    "slug": "blue-sand-filter-pump-skid",
+    "name": "单罐蓝色砂滤循环泵组",
+    "category": "工艺设备"
+  },
+  "0d94a0f01b00": {
+    "slug": "plc-chemical-dosing-skid",
+    "name": "智能PLC加药计量装置",
+    "category": "工艺设备"
+  },
+  "30de9028bea2": {
+    "slug": "red-vertical-inline-pump",
+    "name": "立式红电机管道离心泵",
+    "category": "工艺设备"
+  },
+  "fd14e93265c0": {
+    "slug": "shell-tube-chiller-unit",
+    "name": "工业壳管式冷水机组",
+    "category": "工艺设备"
+  },
+  "bfae16d271a2": {
+    "slug": "stainless-manifold-header",
+    "name": "卧式不锈钢三通分集水器",
+    "category": "工艺设备"
+  },
+  "f61b3440650a": {
+    "slug": "stainless-vertical-buffer-tank",
+    "name": "立式不锈钢护栏缓冲水罐",
+    "category": "工艺设备"
+  },
+  "dda41e7b1155": {
+    "slug": "blue-plate-heat-exchanger",
+    "name": "蓝色板式换热器",
+    "category": "工艺设备"
+  },
+  "7f86a86f9e9e": {
+    "slug": "vertical-vfd-control-cabinet",
+    "name": "立式银灰变频电控柜",
+    "category": "工艺设备"
+  },
+  "fcb6cb1652ce": {
+    "slug": "dual-tank-sand-filter-skid",
+    "name": "蓝色双罐并联砂滤泵组",
+    "category": "工艺设备"
+  },
+  "23586190ba21": {
+    "slug": "red-handwheel-globe-valve",
+    "name": "红手轮法兰截止阀",
+    "category": "工艺设备"
+  },
+  "f14f895e09ab": {
+    "slug": "immersion-temp-level-sensor",
+    "name": "投入式液位温度传感器",
+    "category": "工艺设备"
+  },
+  "717cf4ce4b10": {
+    "slug": "flanged-flow-transmitter",
+    "name": "法兰管道电磁流量计",
+    "category": "工艺设备"
+  }
+}

@@ -74,6 +74,13 @@ export const sceneSettingsSchema = z.object({
   pedestal: z.enum(["auto", "steel-rail", "concrete-pad", "none", "steel", "concrete"]).optional(),
   weatherSite: z.string().optional(),
   weatherPlace: z.string().optional(),
+  cameraView: z
+    .object({
+      position: vec3,
+      target: vec3,
+      fov: z.number().optional(),
+    })
+    .optional(),
 });
 
 export const sceneMetaSchema = z.object({
@@ -190,3 +197,6 @@ export function parseSceneDocument(data: unknown): SceneDocumentInput {
 export function safeParseSceneDocument(data: unknown) {
   return sceneDocumentSchema.safeParse(data);
 }
+
+export * from "./twin-v2-schema";
+

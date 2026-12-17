@@ -1,0 +1,120 @@
+import { useEffect, useRef, useState } from "react";
+import { fetchSiteMode, sendControlledSwitch, sendControlledTune } from "./cockpit-api";
+import { useCockpitFlow } from "./CockpitFlow";
+import { isUuid, siteCapability, type OpsRow } from "./OpsEvidence";
+import styles from "./CockpitBigScreenHud.module.css";
+import ops from "./OpsPanels.module.css";
+
+type Action = "START" | "STOP" | "TUNE";
+
+export function OpsControls({ deviceId, siteId, sceneId, name, specs, mode, enabled, recent }: {
+  deviceId: string; siteId: string; sceneId?: string; name: string; specs: OpsRow[];
+  mode: OpsRow | null; enabled: boolean; recent: boolean;
+}) {
+  const { go, canVisit } = useCockpitFlow();
+  const [key, setKey] = useState("");
+  const [target, setTarget] = useState("");
+  const [reason, setReason] = useState("");
+  const [result, setResult] = useState<{ text: string; preview?: string; commandId?: string }>();
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const generation = useRef(0);
+  useEffect(() => () => { generation.current++; }, [enabled, recent, deviceId, siteId]);
+  const spec = specs.find(item => item.key === key);
+  const value = Number(target);
+  const inRange = Boolean(spec && target.trim() && Number.isFinite(value) && value >= Number(spec.safeMin) &&
+    value <= Number(spec.safeMax) && Math.abs(value - Math.round(value * 100) / 100) < 1e-8);
+  const capability = siteCapability(mode, siteId);
+  const preview = enabled && isUuid(deviceId) && capability.preview;
+  const send = preview && recent && capability.send;
+  const token = (action: Action) => JSON.stringify([deviceId, action, key, target, reason.trim()]);
+  const allowed = (action: Action, dryRun: boolean) => !busy && preview && (action !== "TUNE" || inRange) &&
+    (dryRun || (send && !!reason.trim() && result?.preview === token(action)));
+
+  const run = async (action: Action, dryRun: boolean) => {
+    if (pending.current || !allowed(action, dryRun)) return;
+    const label = action === "TUNE" ? String(spec?.label || key) + " → " + value + String(spec?.unit || "") :
+      action === "START" ? "启机" : "停机";
+    if (!dryRun && !window.confirm(`确认对「${name}」执行${label}？\n原因：${reason.trim()}`)) return;
+    pending.current = true;
+    const seq = generation.current;
+    setBusy(true);
+    setResult(undefined);
+    try {
+      const check = await fetchSiteMode(siteId);
+      if (generation.current !== seq) return;
+      const gate = siteCapability(check.data, siteId);
+      if (!check.ok || !gate.preview || (!dryRun && !gate.send)) {
+        setResult({ text: "场站权限或模式已变化，未提交指令。请刷新工况后重试。" });
+        return;
+      }
+      const common = { deviceId, sceneId, dryRun, reason: reason.trim() || "运行监控预演" };
+      const res = action === "TUNE" ? await sendControlledTune({ ...common, paramKey: key, targetValue: value }) :
+        await sendControlledSwitch({ ...common, targetState: action });
+      const r = res.data;
+      if (!r || r.deviceId !== deviceId || (action === "TUNE" ? r.paramKey !== key || r.targetValue !== value :
+          r.targetState !== action)) {
+        setResult({ text: res.error || (r?.ok === false && String(r.blockedReason || "")) || "无法核实指令回执，请查看控制轨迹" });
+        return;
+      }
+      const commandId = !dryRun && typeof r.commandId === "string" ? r.commandId : undefined;
+      if (!res.ok || r.ok !== true) {
+        setResult({ text: String(r.blockedReason || res.error || "指令未通过，请核对护栏反馈"), commandId });
+      } else if (dryRun && r.dryRun === true && r.executedLive === false && r.receiptState === "simulated") {
+        setResult({ text: label + "预演通过，未下发。实发时将重新校验安全条件。", preview: token(action) });
+      } else {
+        const issued = commandId && r.dryRun !== true && r.receiptState === "transitioning" &&
+          (action === "TUNE" ? r.executedLive === true : r.executedLive !== false);
+        setResult({ text: issued ? label + "指令已受理，等待设备反馈" : "未确认设备下发，请核对轨迹", commandId });
+      }
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  };
+  const buttons = (action: Action, label: string) => (
+    <div className={ops.actions}>
+      <button type="button" className={styles.btn} disabled={!allowed(action, true)}
+        onClick={() => void run(action, true)}>预演{label}</button>
+      <button type="button" className={`${styles.btn} ${action === "STOP" ? styles.btnWarn : styles.btnPrimary}`}
+        disabled={!allowed(action, false)} onClick={() => void run(action, false)}>受控实发{label}</button>
+    </div>
+  );
+
+  return <div className={ops.stack}>
+    <div className={ops.note}>{!enabled ? "当前范围只读。仅在设备直属场站且获授权后可操作。" :
+      !capability.valid ? "未核实场站权限，操作已锁定" : mode?.eStopActive ? "急停锁定" :
+      !preview ? "当前场站未授予控制权" : !recent ? "缺少近期测点，仅可预演" :
+      !send ? "当前模式仅可预演" : "填写操作原因并预演，核对目标后再实发。"}</div>
+    {result && <div className={styles.noticeBanner} role="status">{result.text}
+      {result.commandId && <div className={ops.actions}>
+        <span>指令号 {result.commandId}</span>
+        {canVisit("log") && <button type="button" className={styles.btn}
+          onClick={() => go("log", "control", { deviceId, commandId: result.commandId })}>查看本次轨迹</button>}
+      </div>}
+    </div>}
+    <label className={styles.fieldLabel}>操作原因
+      <input className={styles.inputField} disabled={!preview || busy} value={reason}
+        placeholder="填写本次调整的现场依据" onChange={e => { setReason(e.target.value); setResult(undefined); }} />
+    </label>
+    <div className={ops.actions}>{buttons("START", "启机")}{buttons("STOP", "停机")}</div>
+    <div className={styles.formGrid}>
+      <label className={styles.fieldLabel}>受控参数
+        <select className={styles.inputField} disabled={busy || !specs.length} value={key}
+          onChange={e => { setKey(e.target.value); setTarget(""); setResult(undefined); }}>
+          <option value="">{specs.length ? "选择参数" : "未获取参数白名单"}</option>
+          {specs.map(s => <option key={String(s.key)} value={String(s.key)}>{String(s.label || s.key)}</option>)}
+        </select>
+      </label>
+      <label className={styles.fieldLabel}>目标值 {String(spec?.unit || "")}
+        <input type="number" step="0.01" className={styles.inputField} disabled={busy || !preview || !spec}
+          min={Number(spec?.safeMin ?? 0)} max={Number(spec?.safeMax ?? 0)}
+          value={target} onChange={e => { setTarget(e.target.value); setResult(undefined); }} />
+      </label>
+    </div>
+    {spec && <div className={ops.note}>范围 {String(spec.safeMin)} ~ {String(spec.safeMax)} {String(spec.unit || "")}
+      {spec.maxStepDelta != null && " · 最大单步 " + String(spec.maxStepDelta)}
+      {target && !inRange && " · 请核对范围，最多保留两位小数"}</div>}
+    {buttons("TUNE", "微调")}
+  </div>;
+}

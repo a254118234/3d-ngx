@@ -144,8 +144,16 @@ export function TemplateFilePanel({
     setLoading(true);
     const fallbackCards: SceneTemplateCard[] = [
       {
+        id: "tpl-industrial-park-campus",
+        name: "通用工业园区 · 全域能耗总览与子资产联动模板",
+        templateVersion: "1.1.0",
+        stylePack: "campus-daynight-v1@1.0.0",
+        packId: "campus-daynight-v1",
+        hasModel: true,
+      },
+      {
         id: "tpl-sx5h-campus",
-        name: "山西省第五人民医院 · 院区冷热源可视化模板",
+        name: "医院 · 院区冷热源可视化模板",
         templateVersion: "1.0.0",
         stylePack: "campus-daynight-v1@1.0.0",
         packId: "campus-daynight-v1",
@@ -176,7 +184,7 @@ export function TemplateFilePanel({
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
       if (/403|forbidden|权限/i.test(text)) {
-        setBlocked("当前身份不能编辑场景模板（只有租户管理员可以）。");
+        setBlocked("当前身份不能编辑场景模板（只有企业管理员可以）。");
         setTemplates([]);
       } else {
         setBlocked(null);

@@ -2,7 +2,6 @@
 import { Application, Entity } from "@playcanvas/react";
 import { Camera } from "@playcanvas/react/components";
 import { OrbitControls } from "@playcanvas/react/scripts";
-import { ngxHudTokens } from "@idt/config";
 import type { DeviceBinding, ParsedHmiScene } from "@idt/shared-types";
 import { useEffect, useMemo, useState, useCallback, type ReactNode } from "react";
 import { EngineManager } from "../core/EngineManager";

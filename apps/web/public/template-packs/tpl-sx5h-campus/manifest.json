@@ -1,7 +1,7 @@
 {
   "packageFormat": "idt-twin-template-package/v3",
   "templateId": "tpl-sx5h-campus",
-  "templateName": "山西省第五人民医院 · 院区冷热源可视化模板",
+  "templateName": "医院 · 院区冷热源可视化模板",
   "templateVersion": "1.0.0",
   "templateRevision": 1,
   "assetPolicy": "pure-glb",
@@ -19,18 +19,18 @@
     },
     {
       "name": "PROMPT-模板提示词.md",
-      "bytes": 3843,
-      "sha256": "f467d60d3e536757144897f44eb991824357560618b47ae6862daee21a047104"
+      "bytes": 3810,
+      "sha256": "c29035e0177c9761d390bf7c7ec1c198c1861674901406b79beba01ea66af7d6"
     },
     {
       "name": "README-母本.md",
-      "bytes": 1593,
-      "sha256": "e509bffd1f637b493b24f8d6e3955ee0289105e42c24d99d50ac7c56b80897e4"
+      "bytes": 1551,
+      "sha256": "bbb3ca0b3899084a2029de59e9a041f0775168b6ef122df5ad0c8146919223bd"
     },
     {
       "name": "SKILL.md",
-      "bytes": 12224,
-      "sha256": "2a001da9e05616724f9d72d2cdbb206cb16268f433fc65d495cb2944dcad5b2e"
+      "bytes": 12191,
+      "sha256": "2d7509ef00bf1cac47633859e30feb7df6789d0865fd4269249855e13d882d05"
     },
     {
       "name": "binding-plan.json",
@@ -53,9 +53,9 @@
       "sha256": "f3accf536d057b04105c78a3d61dc808bbf8d658f855b2c24ce72f8294aab3db"
     },
     {
-      "name": "models/山西省第五人民医院院区.md",
-      "bytes": 1783,
-      "sha256": "b30e23a9b971be792d9f38e97776b72ae35debf6dd0db86407d208f7eacfb618"
+      "name": "models/医院院区.md",
+      "bytes": 1762,
+      "sha256": "b7d79b449782e2e263a0f8c77becb72f9d72982665511d0c43ab7ef0b71b9e72"
     },
     {
       "name": "object-binding.json",
@@ -79,8 +79,8 @@
     },
     {
       "name": "requirements.md",
-      "bytes": 1231,
-      "sha256": "2cf7f8879cbc9f924f4424d13cef19df7dca972f1f5f5edfc927607369d67078"
+      "bytes": 1210,
+      "sha256": "af66d35fcb226e13ff6a62247095ae0e2f34f797bca5e13809f4380bbaf8533f"
     },
     {
       "name": "scada3d-seed.json",
@@ -104,8 +104,8 @@
     },
     {
       "name": "template.json",
-      "bytes": 6829,
-      "sha256": "64d1249904042bb9859488519a7add89f164da8c104ea80bf7a29f5fc7ca0f44"
+      "bytes": 45276,
+      "sha256": "091ed8e6de44a872d62e2f704e453118ccb3bb18c3cf63b583a3f1f93b08b370"
     },
     {
       "name": "widgets-catalog.json",

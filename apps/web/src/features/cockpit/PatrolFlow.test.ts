@@ -1,0 +1,133 @@
+// @vitest-environment jsdom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { PatrolFlow } from "./PatrolFlow";
+import { CockpitAiPanel } from "./CockpitPanelsOps";
+import type { PatrolItem } from "./patrol-matching";
+
+const items: PatrolItem[] = [
+  { id: "a", name: "1 号机", kind: "clear", reason: "暂无待办" },
+  { id: "b", name: "2 号机", kind: "alert", reason: "出水探头异常" },
+];
+
+describe("巡检记录分流回放", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+  async function click(label: string) {
+    const target = [...container.querySelectorAll("button")].find(el => el.textContent === label);
+    expect(target).toBeTruthy();
+    await act(async () => target!.click());
+  }
+
+  it("暂停和继续不清零，卡片分流后只计一次，可直接跳过与重播", async () => {
+    const select = vi.fn();
+    await act(async () => root.render(createElement(PatrolFlow, { scope: "测试机房", items, note: "", onSelect: select })));
+    const count = () => container.querySelector("progress")?.value;
+    expect(count()).toBe(0);
+    await click("暂停");
+    expect(container.querySelector('[data-paused="true"]')).toBeTruthy();
+    await click("继续");
+    const tag = container.querySelector("div[data-kind=clear] span")!;
+    const emit = () => tag.dispatchEvent(new Event("animationend", { bubbles: true }));
+    await act(async () => { emit(); emit(); });
+    expect(count()).toBe(1);
+    await click("看结果");
+    expect(count()).toBe(2);
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("1 台需跟进");
+    await act(async () => container.querySelector<HTMLButtonElement>("button[data-kind=alert]")!.click());
+    expect(select).toHaveBeenCalledWith(items[1]);
+    await click("重播");
+    expect(count()).toBe(0);
+    expect(container.querySelectorAll("button[data-kind]").length).toBe(0);
+  });
+
+  it("减弱动态效果直接展示结果，空清单不判通过", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    await act(async () => root.render(createElement(PatrolFlow, { scope: "测试机房", items, note: "" })));
+    expect(container.querySelector("progress")?.value).toBe(2);
+    expect(container.querySelectorAll("div[data-kind]")).toHaveLength(0);
+    await act(async () => root.render(createElement(PatrolFlow, { scope: "无设备", items: [], note: "等待档案" })));
+    expect(container.textContent).toContain("等待档案");
+    expect(container.querySelector("progress")).toBeNull();
+  });
+
+  it("只读总览只取当前场站记录并按设备归并，重播没有额外请求", async () => {
+    const requests: URL[] = [];
+    const methods: string[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const u = new URL(String(input), "https://example.invalid");
+      requests.push(u);
+      methods.push(init?.method ?? "GET");
+      const reply = (data: unknown) => new Response(JSON.stringify(data), { status: 200 });
+      if (u.pathname.endsWith("/overview/read-only")) return reply({
+        readOnly: true, snapshotComplete: true, foundationIssues: [],
+        prescriptions: [{ id: "suggest", deviceId: "a", siteId: "site", status: "pending", title: "核对水温",
+          paramLabel: "出水温度", paramKey: "setpoint", recommendedVal: 7.15, unit: "℃", remoteControllable: true,
+          estSavingKwhMonth: 21, estSavingYuanMonth: 12.34 }],
+      });
+      if (u.pathname.endsWith("/site-devices")) return reply({
+        siteId: "site", totalElements: 2, hasNext: false, data: items.map(d => ({ name: d.name, id: d.id, siteId: "site" })),
+      });
+      if (u.pathname.endsWith("/alarm-events")) return reply({
+        tab: "all", totalElements: 2, hasNext: false, data: [
+          { id: "alarm-1", originatorId: "b", cleared: false, type: "水温异常" },
+          { id: "alarm-2", originatorId: "other", cleared: false, type: "其他客户" },
+        ],
+      });
+      return reply({});
+    });
+    await act(async () => root.render(createElement(CockpitAiPanel, { l2Key: "prescriptions", role: "tenant",
+      sceneReadonly: true, allowEnergyControl: true, siteId: "site", customerId: "c" })));
+    expect(container.textContent).not.toContain("发起客户巡检");
+    expect(container.textContent).toContain("21.0 度 / 12.34 元");
+    expect(container.textContent).toContain("7.15 ℃");
+    expect(container.textContent).toContain("暂无建议依据");
+    expect([...container.querySelectorAll("button")].find(b => b.textContent === "受控执行")?.disabled).toBe(true);
+    expect(requests.map(u => u.pathname).sort()).toEqual([
+      "/api/energy/ai-patrol/overview/read-only", "/api/energy/alarm-events", "/api/energy/site-devices",
+    ]);
+    const alarms = requests.find(r => r.pathname.endsWith("alarm-events"))!;
+    expect(alarms.searchParams.get("tab")).toBe("all");
+    expect(alarms.searchParams.get("statusList")).toBe("ACTIVE");
+    await click("看结果");
+    expect(container.querySelectorAll("button[data-kind=alert]")).toHaveLength(1);
+    expect(container.querySelectorAll("button[data-kind=advice]")).toHaveLength(1);
+    expect(container.textContent).not.toContain("其他客户");
+    await click("重播");
+    expect(methods).toEqual(["GET", "GET", "GET"]);
+  });
+
+  it("只允许按所选客户巡检，护栏返回拒绝时即使 HTTP 成功也显示原因", async () => {
+    const mutations: string[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(input), "https://example.invalid").pathname;
+      if (init?.method === "POST") {
+        mutations.push(path);
+        return Response.json({ ok: false, blockedReason: "设备未就绪" });
+      }
+      return Response.json({ readOnly: true, snapshotComplete: true, foundationIssues: [], prescriptions: [
+        { id: "r1", status: "pending", deviceId: "a", remoteControllable: true, paramKey: "setpoint", recommendedVal: 7 },
+      ] });
+    });
+    await act(async () => root.render(createElement(CockpitAiPanel, {
+      l2Key: "prescriptions", role: "tenant", allowEnergyControl: true,
+    })));
+    expect([...container.querySelectorAll("button")].find(b => b.textContent === "发起项目巡检")?.disabled).toBe(true);
+    await click("预演");
+    expect(mutations).toEqual(["/api/energy/ai-patrol/prescriptions/r1/execute"]);
+    expect(container.textContent).toContain("设备未就绪");
+    expect(container.textContent).not.toContain("已完成预演");
+  });
+});

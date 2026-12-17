@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DeviceBinding, SceneDocument } from "@idt/shared-types";
-import type { SceneWidgetLayout } from "@idt/data-adapter";
+import { expandDefaultTitle, getBuiltinScreenTemplate, type SceneWidgetLayout } from "@idt/data-adapter";
 import { buildAiSceneContext, buildStatsVocabulary, buildTemplateBaseline, collectDevices, collectTelemetryKeys, suggestKeysForSlot } from "./ai-context";
 
 /*
@@ -327,6 +327,25 @@ describe("统计口径进上下文（2026-11-24）", () => {
 });
 
 describe("buildTemplateBaseline（实例偏离 = 用户偏好）", () => {
+  /*
+   * 从**模板本身**取区域坐标，而不是在测试里硬编码。
+   *
+   * 原来写死 `{x:20, y:1, w:60, h:6.5}`：模板 2026-11-28 把标题调成
+   * `22/1.2/56/6.4` 后，这行立刻被判成「用户挪位」——测试挂了，但代码是对的。
+   * 改为按 id 取模板值后，模板怎么调几何，这里都只验「同样的几何不算偏离」。
+   */
+  const tplRegion = (id: string) => {
+    const region = getBuiltinScreenTemplate("tianjiao-heat-pump")?.regions.find((r) => r.id === id);
+    if (!region) throw new Error(`模板里找不到区域 ${id}`);
+    return region;
+  };
+  /*
+   * 标题同理：模板文案改过一次（`{sceneName} · 冷热站监控` → `{sceneName}`，
+   * 副标题单独承载说明文字）。硬编码展开结果会让这条测试在文案调整时误报，
+   * 而它真正要验的是「占位符展开后一致 ⇒ 不算用户改名」，与文案内容无关。
+   */
+  const tplTitle = (sceneName: string) => expandDefaultTitle(tplRegion("title").defaultTitle, sceneName);
+
   it("★ 没有 templateId 时返回 undefined（不编造基线）", () => {
     expect(buildTemplateBaseline({ schemaVersion: "1.0.0", widgets: [] })).toBeUndefined();
     expect(buildTemplateBaseline(null)).toBeUndefined();
@@ -342,8 +361,16 @@ describe("buildTemplateBaseline（实例偏离 = 用户偏好）", () => {
       templateId: "tianjiao-heat-pump",
       widgets: [
         /* 与模板一致（标题用占位符展开后的值）→ 不该出现在偏离里 */
-        { id: "title", type: "title", title: "天骄科技园 · 冷热站监控", x: 20, y: 1, w: 60, h: 6.5 },
-        /* 挪位（79,61.4 → 81,40）+ 改名 */
+        {
+          id: "title",
+          type: "title",
+          title: tplTitle("天骄科技园"),
+          x: tplRegion("title").x,
+          y: tplRegion("title").y,
+          w: tplRegion("title").w,
+          h: tplRegion("title").h,
+        },
+        /* 挪位（模板坐标 → 81,40）+ 改名 */
         { id: "alarm-ticker", type: "alarm-ticker", title: "现场告警（重要）", x: 81, y: 40, w: 18.6, h: 31.6 },
         /* 用户自己加的 */
         { id: "user-added", type: "metric-card", title: "自定义", x: 2, y: 90, w: 18, h: 8 },
@@ -374,7 +401,17 @@ describe("buildTemplateBaseline（实例偏离 = 用户偏好）", () => {
     const baseline = buildTemplateBaseline({
       schemaVersion: "1.0.0",
       templateId: "tianjiao-heat-pump",
-      widgets: [{ id: "title", type: "title", title: "天骄科技园 · 冷热站监控", x: 20, y: 1, w: 60, h: 6.5 }],
+      widgets: [
+        {
+          id: "title",
+          type: "title",
+          title: tplTitle("天骄科技园"),
+          x: tplRegion("title").x,
+          y: tplRegion("title").y,
+          w: tplRegion("title").w,
+          h: tplRegion("title").h,
+        },
+      ],
     } as unknown as SceneWidgetLayout, "天骄科技园");
     expect(baseline?.deviations?.retitled ?? []).toEqual([]);
   });

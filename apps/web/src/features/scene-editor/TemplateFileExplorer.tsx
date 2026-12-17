@@ -7,6 +7,7 @@ import {
   type SceneTemplateFileContent,
 } from "@idt/data-adapter";
 import { buildBuiltinTemplateFiles } from "../../services/manual/chiller-unit-manual";
+import { assetUrl } from "../../config/asset-base";
 import styles from "./TemplateFileExplorer.module.css";
 
 function confirmDanger(options: { title: string; content: string; okText: string }): Promise<boolean> {
@@ -29,7 +30,22 @@ export interface TemplateFileExplorerProps {
   onClose: () => void;
 }
 
-type ExtendedTemplateFile = SceneTemplateFile & {
+/**
+ * 文件列表的**视图模型**，两种来源合并而成：
+ *   · 内置标准套件（`buildBuiltinTemplateFiles`）—— 只有 name/ext/size/editable/category；
+ *   · 模板库远端清单（`SceneTemplateFile`）—— 有 name/kind/ext/editable。
+ *
+ * 所以这里不能直接用 `SceneTemplateFile & {...}`：
+ * 远端才有的 `kind` 在内置项上不存在，内置才有的 `size` 远端项上也不存在。
+ * 两者都设为可选，合并后的对象才成立。
+ *
+ * ⚠ 不要把它当成服务端契约来用 —— 落库/上传仍然只发 `SceneTemplateFile` 的字段。
+ */
+type ExtendedTemplateFile = Omit<SceneTemplateFile, "kind"> & {
+  /** 仅远端点有（glb | pack）。 */
+  kind?: string;
+  /** 仅内置项有（字节数，来自打包时的实测值）。 */
+  size?: number;
   category?: "skill" | "pack" | "doc" | "model";
   builtinContent?: string;
   textUrl?: string;
@@ -46,7 +62,8 @@ async function fetchBuiltinTextFallback(target: ExtendedTemplateFile): Promise<s
   if (target.builtinContent !== undefined) return target.builtinContent;
   if (target.textUrl) {
     try {
-      const resp = await fetch(target.textUrl);
+      /* 模板包同样是静态资源（/template-packs/…），走同一层基址（2026-12-04）。 */
+      const resp = await fetch(assetUrl(target.textUrl));
       if (resp.ok) return await resp.text();
     } catch {
       /* Ignore static fetch error */

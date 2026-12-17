@@ -22,6 +22,8 @@ import {
   readScopedAggregate,
   readGaugeRings,
   readRatioRingGroups,
+  readKpiMatrix,
+  readFaultDiagnostic,
   type AssetAttributeLookup,
   selectionBindings,
   listScopedDevices,
@@ -29,6 +31,7 @@ import {
   widgetScopeDeviceIds,
   type RatioRingGroup,
   type GaugeRing,
+  type KpiCellReading,
   type SlotReading,
 } from "./widget-values";
 import styles from "./WidgetOverlay.module.css";
@@ -1428,5 +1431,111 @@ export function TrendCardWithHistory({
       devices={devices}
       scopedHistory={hasAggregate ? scopedHistory : undefined}
     />
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * KPI 矩阵 / 故障诊断（2026-12-04）
+ *
+ * 视觉对齐 3d-api 的四张暖通专用卡（换热包络 / 防冻裕度 / 集群总览 /
+ * 冷媒回路）与故障诊断卡：标题行一个 badge，中间一组 KPI 格，可选脚注。
+ *
+ * 取值全在 `widget-values.ts` 的 `readKpiMatrix` / `readFaultDiagnostic`，
+ * 这里只负责画。分开的理由：同一份判据还要给待绑定清单与 AI 上下文用。
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+export function KpiMatrixCardBody({
+  widget,
+  latest,
+  scopeDeviceIds,
+}: {
+  widget: SceneWidget;
+  bindings: DeviceBinding[];
+  latest: Record<string, TelemetryRecord>;
+  devices?: Device[] | null;
+  scopeDeviceIds?: Record<string, string[]>;
+}) {
+  const reading = readKpiMatrix(widget, latest, scopeDeviceIds);
+  if (!reading) return <Empty />;
+  /*
+   * 全缺失时仍然把格子画出来（一排「—」），而不是显示「未绑定」：
+   * 卡已经绑了 9 台机组，只是设备还没上报 —— 这两种状态让人做的事
+   * 完全不同（一个是去配绑定，一个是去查网关）。
+   */
+  return (
+    <div className={styles.kpiLayout} data-testid="kpi-matrix">
+      {reading.badge ? (
+        <div
+          className={`${styles.kpiBadge} ${reading.badge.warn ? styles.kpiBadgeWarn : ""}`}
+          data-testid="kpi-badge"
+        >
+          {reading.badge.text}
+        </div>
+      ) : null}
+      <div className={styles.kpiGrid}>
+        {reading.cells.map((cell, index) => (
+          <KpiCell key={`${cell.label}-${index}`} cell={cell} />
+        ))}
+      </div>
+      {reading.footnote ? <div className={styles.kpiFootnote}>{reading.footnote}</div> : null}
+    </div>
+  );
+}
+
+function KpiCell({ cell }: { cell: KpiCellReading }) {
+  const valueColor = cell.warn
+    ? "var(--ngx-hud-danger, #f87171)"
+    : cell.accentColor ?? "var(--ngx-hud-accent, #2ec7f0)";
+  return (
+    <div className={styles.kpiCell} data-testid="kpi-cell">
+      <div className={styles.kpiCellLabel}>{cell.label}</div>
+      <div className={styles.kpiCellValue} style={{ color: valueColor }}>
+        <span className={styles.kpiCellNumber}>{cell.text}</span>
+        {cell.unit ? <span className={styles.kpiCellUnit}>{cell.unit}</span> : null}
+      </div>
+    </div>
+  );
+}
+
+export function FaultDiagnosticCardBody({
+  widget,
+  latest,
+  devices,
+  scopeDeviceIds,
+}: {
+  widget: SceneWidget;
+  bindings: DeviceBinding[];
+  latest: Record<string, TelemetryRecord>;
+  devices?: Device[] | null;
+  scopeDeviceIds?: Record<string, string[]>;
+}) {
+  const reading = readFaultDiagnostic(widget, latest, devices, scopeDeviceIds);
+  return (
+    <div className={styles.faultLayout} data-testid="fault-diagnostic">
+      {reading.rows.length === 0 ? (
+        <div className={styles.faultEmpty}>
+          {reading.catalogSize === 0
+            ? reading.emptyText
+            : `${reading.emptyText}（已装载 ${reading.catalogSize} 个报警码）`}
+        </div>
+      ) : (
+        reading.rows.map((row) => (
+          <div key={`${row.deviceName}-${row.code}`} className={styles.faultRow} data-testid="fault-row">
+            <div className={styles.faultHead}>
+              <strong className={styles.faultCode}>[{row.code}] {row.title}</strong>
+              <span className={styles.faultMeta}>
+                {row.deviceName}
+                {row.resetReg ? ` · 复位:${row.resetReg}` : ""}
+              </span>
+            </div>
+            {row.analysis ? <div className={styles.faultAnalysis}>机理：{row.analysis}</div> : null}
+            {row.solution ? <div className={styles.faultSolution}>处置：{row.solution}</div> : null}
+          </div>
+        ))
+      )}
+      {reading.total > reading.rows.length ? (
+        <div className={styles.faultMore}>另有 {reading.total - reading.rows.length} 条未展开</div>
+      ) : null}
+    </div>
   );
 }

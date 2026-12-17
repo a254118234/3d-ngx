@@ -156,6 +156,39 @@ function cloneWidget(widget: SceneWidget): SceneWidget {
     ...(widget.controls ? { controls: widget.controls.map((control) => ({ ...control })) } : {}),
     ...(widget.scope ? { scope: { ...widget.scope } } : {}),
     ...(widget.style ? { style: { ...widget.style } } : {}),
+    /*
+     * kpi / fault 也要深拷（2026-12-04）。
+     *
+     * <p>它们比槽位嵌套更深（cells[] / catalog{}），只靠顶层 `...widget`
+     * 共享引用时，布局脚本改一格 cells 会连带污染原布局 ——
+     * 而脚本是 AI 生成的，改错一次无从回滚。
+     */
+    ...(widget.kpi
+      ? {
+          kpi: {
+            ...widget.kpi,
+            cells: widget.kpi.cells.map((cell) => ({
+              ...cell,
+              ...(cell.pair ? { pair: [...cell.pair] as [string, string] } : {}),
+            })),
+            ...(widget.kpi.badge ? { badge: { ...widget.kpi.badge } } : {}),
+          },
+        }
+      : {}),
+    ...(widget.fault
+      ? {
+          fault: {
+            ...widget.fault,
+            ...(widget.fault.catalog
+              ? {
+                  catalog: Object.fromEntries(
+                    Object.entries(widget.fault.catalog).map(([code, entry]) => [code, { ...entry }]),
+                  ),
+                }
+              : {}),
+          },
+        }
+      : {}),
   };
 }
 

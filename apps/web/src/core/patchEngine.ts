@@ -13,7 +13,8 @@ function decodePointer(path: string): string[] {
 function resolveParent(doc: unknown, tokens: string[]): [Record<string, unknown> | unknown[], string] {
   let curr: unknown = doc;
   for (let i = 0; i < tokens.length - 1; i++) {
-    const seg = tokens[i];
+    /* tokens 来自 split("/")，i < length-1 保证存在 */
+    const seg = tokens[i]!;
     if (Array.isArray(curr)) {
       curr = curr[Number(seg)];
     } else if (curr && typeof curr === "object") {
@@ -25,7 +26,8 @@ function resolveParent(doc: unknown, tokens: string[]): [Record<string, unknown>
   if (!curr || typeof curr !== "object") {
     throw new Error("Target parent is not a container");
   }
-  return [curr as Record<string, unknown> | unknown[], tokens[tokens.length - 1]];
+  /* tokens 至少 1 个元素（split 的行为），末尾下标必然存在 */
+  return [curr as Record<string, unknown> | unknown[], tokens[tokens.length - 1]!];
 }
 
 export function applyRfc6902Patch<T>(document: T, ops: JsonPatchOp[]): T {

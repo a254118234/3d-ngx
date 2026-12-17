@@ -5,7 +5,7 @@
     "name": "风冷热泵冷热机柜组 · 可视化模板",
     "kind": "template",
     "readonly": true,
-    "revision": 2,
+    "revision": 1,
     "sourceTemplateId": null,
     "description": "内置 hvac-3d-showcase SKILL 套件（17 份模板资源包）与 hmi-scene/1 标准 Schema：支持供回水红蓝分色、管道三态（实体/透明/剖面）、6 态指示灯、单体设备隔离及 30RBRQ065-750VHS 手册工况诊断。",
     "tags": []
@@ -261,7 +261,7 @@
   ],
   "objectBindings": [],
   "ngxTemplateMeta": {
-    "templateVersion": "1.0.25",
+    "templateVersion": "1.0.24",
     "stylePack": "hvac-hud-v1@1.0.0",
     "packId": "hvac-hud-v1",
     "packVersion": "1.0.0",

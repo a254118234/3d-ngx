@@ -6,7 +6,7 @@ export type SceneOpenFailureKind = "not-found" | "not-owned" | "not-scene" | "un
 
 export const SCENE_OPEN_ERRORS: Record<SceneOpenFailureKind, string> = {
   "not-found": "找不到这个场景",
-  "not-owned": "这个场景不属于当前客户",
+  "not-owned": "这个场景不属于当前项目",
   "not-scene": "这不是三维场景，或还没有标记为三维实例。",
   unavailable: "暂时连不上服务，请稍后重试",
   timeout: "打开超时，请刷新或返回场景管理",

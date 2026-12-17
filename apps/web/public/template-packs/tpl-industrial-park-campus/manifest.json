@@ -1,0 +1,62 @@
+{
+  "packageFormat": "idt-twin-template-package/v3",
+  "templateId": "tpl-industrial-park-campus",
+  "builtinCode": "official_park_campus_3d",
+  "templateName": "通用工业园区 · 全域能耗总览与子资产联动模板",
+  "templateVersion": "1.1.0",
+  "templateRevision": 1,
+  "assetPolicy": "pure-glb",
+  "stylePack": "campus-daynight-v1@1.0.0",
+  "glbFileName": "sx5h_real_campus.glb",
+  "pureGlb": true,
+  "zeroSpatialPins": true,
+  "updatedTime": 1796897787794,
+  "syncedAt": "2026-12-10T10:16:27.794Z",
+  "files": [
+    {
+      "name": "template.json",
+      "bytes": 42581,
+      "sha256": "94d3921d72df7bb8f3c7ff1f2987c2cbcb9192e416e762a8cf31fe652f820863"
+    },
+    {
+      "name": "README-母本.md",
+      "bytes": 1209,
+      "sha256": "1ea9ab123ae3651f2b6d66a73874ca94e44d96049365e0b17e1609046a1ae848"
+    },
+    {
+      "name": "SKILL.md",
+      "bytes": 1126,
+      "sha256": "2357dbb76143f4079aa8261b0416ee845b4cd0b40fc562859507b0df6e062918"
+    },
+    {
+      "name": "PROMPT-模板提示词.md",
+      "bytes": 258,
+      "sha256": "b816ace3ef800c59737edfa7fbad2b8f4593f83a756635f305526f6fadb7ece1"
+    },
+    {
+      "name": "GOVERNANCE-权限与开发边界.md",
+      "bytes": 407,
+      "sha256": "7962a1c487d0f413f393ff4f0a40786f771bb9063d085375b050b503d9ccb574"
+    },
+    {
+      "name": "requirements.md",
+      "bytes": 580,
+      "sha256": "c46b8b771958fe57f5c50f42f949d66fc9cb0e0d3d435960fead18c9516bdb13"
+    },
+    {
+      "name": "binding-plan.json",
+      "bytes": 200,
+      "sha256": "45c4f76fcb342d49b1d50954a2aa1994d607ed7e21a73f218c2f0c989dffc11e"
+    },
+    {
+      "name": "widgets-catalog.json",
+      "bytes": 7892,
+      "sha256": "3c9712557da453edc43a3bfadeaacd13a3f39ff3d68b8b90fd0f0842be07969f"
+    },
+    {
+      "name": "style-pack.json",
+      "bytes": 1699,
+      "sha256": "42d784d48aa7c35d1ecd7e06bc27c169e27434e203a370a0af739d25f940ce6e"
+    }
+  ]
+}

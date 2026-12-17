@@ -1,10 +1,12 @@
 import type { ModelAsset, ModelAssetType } from "@idt/shared-types";
 import { db, type StoredAsset } from "../storage/db";
 import { createId } from "../../utils/id";
+import { assetUrl } from "../../config/asset-base";
 
 const URL_CACHE = new Map<string, string>();
 
 export const BASELINE_GLB_SX5H_ASSET_ID = "baseline-asset-glb-sx5h";
+export const BASELINE_GLB_SX5H_BASEMENT_ASSET_ID = "baseline-asset-glb-sx5h-basement";
 export const BASELINE_GLB_ASSET_ID = "baseline-asset-glb-park";
 /** Backward-compatible alias pointing to the Chiller Cabinet Group GLB model. */
 export const BASELINE_GSPLAT_CHILLER_ASSET_ID = BASELINE_GLB_ASSET_ID;
@@ -19,11 +21,19 @@ export const BASELINE_MODEL_SPECS: ReadonlyArray<{
 }> = [
   {
     id: BASELINE_GLB_SX5H_ASSET_ID,
-    name: "山西省第五人民医院 · 院区三维模型 (GLB)",
+    name: "医院 · 院区三维模型 (GLB)",
     type: "glb",
     url: "/models/shanxi_5th_hospital.glb",
     fileName: "shanxi_5th_hospital.glb",
     fileSize: 461396,
+  },
+  {
+    id: BASELINE_GLB_SX5H_BASEMENT_ASSET_ID,
+    name: "医院 · 10号楼地下冷热源机房 (GLB)",
+    type: "glb",
+    url: "/models/sx5h_basement_plant.glb",
+    fileName: "sx5h_basement_plant.glb",
+    fileSize: 37732024,
   },
   {
     id: BASELINE_GLB_ASSET_ID,
@@ -192,7 +202,15 @@ export async function readAssetBuffer(id: string): Promise<ArrayBuffer> {
   if (stored?.blob) return stored.blob.arrayBuffer();
   if (stored?.url) {
     const cleanUrl = stored.url.split("#")[0] ?? stored.url;
-    const res = await fetch(cleanUrl);
+    /*
+     * 基址只在这里拼（2026-12-04）。
+     *
+     * <p>`stored.url` 是存进 IndexedDB 的**站点相对路径**（可能是 /models/…，
+     * 也可能是平台给的 /api/energy/topology-assets?…）。
+     * 存储保持相对，fetch 时才基址 —— 这样搬去 COS 不用重写存量数据。
+     * `assetUrl` 只改写白名单前缀，`/api/…` 原样返回。
+     */
+    const res = await fetch(assetUrl(cleanUrl));
     if (!res.ok) throw new Error("下载模型失败");
     return res.arrayBuffer();
   }
@@ -201,7 +219,7 @@ export async function readAssetBuffer(id: string): Promise<ArrayBuffer> {
 
 export async function importPublicModel(url: string, name: string): Promise<StoredAsset> {
   const cleanUrl = url.split("#")[0] ?? url;
-  const res = await fetch(cleanUrl);
+  const res = await fetch(assetUrl(cleanUrl));
   if (!res.ok) throw new Error(`无法加载示例模型：${cleanUrl}`);
   const blob = await res.blob();
   const extMatch = /\.(glb|gltf|splat|ply|sog|ksplat)$/i.exec(cleanUrl);

@@ -85,7 +85,7 @@ export function TemplatePickerDialog({ open, selectedId, onClose, onPick }: Temp
   const builtins = useMemo(() => builtinLayoutCards(), []);
 
   /*
-   * 当平台已返回标准 GLB 模板（第五人民医院院区 + 风冷热泵冷热机柜组）时，
+   * 当平台已返回标准 GLB 模板（医院院区 + 风冷热泵冷热机柜组）时，
    * 仅展示这两套纯净模板，不再叠加多余的内置空骨架卡片；仅离线/无模板时回退内置布局。
    */
   const visible = useMemo(() => {
@@ -121,7 +121,7 @@ export function TemplatePickerDialog({ open, selectedId, onClose, onPick }: Temp
               <span className={styles.titleMark} aria-hidden>⌜</span>
             </h2>
             <p className={styles.lead}>
-              选择可复用的 GLB 三维场景模板（山西省第五人民医院院区 / 风冷热泵冷热机柜组）。
+              选择可复用的 GLB 三维场景模板（医院院区 / 风冷热泵冷热机柜组）。
             </p>
           </div>
           <div className={styles.headRight}>

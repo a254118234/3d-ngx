@@ -132,6 +132,39 @@ export const SCENE_WIDGET_TYPE_REGISTRY: SceneWidgetTypeMeta[] = [
    * （「这块到底要不要绑 total？」）。类型分开，语义就清楚。
    */
   { type: "gauge-ring", label: "环形仪表", defaultSize: { w: 20.4, h: 20 }, usesSlots: true },
+  /*
+   * KPI 矩阵（2026-12-04，迁移 3d-api 的四张暖通专用卡时抽出来的）。
+   *
+   * <h3>为什么是一个通用类型而不是四个专用类型</h3>
+   *
+   * <p>3d-api 有 `hvac-hydronic-envelope-card`（换热温差包络）、
+   * `hvac-antifreeze-guard-card`（防冻裕度）、`hvac-cluster-overview`（集群总览）、
+   * `compressor-refrigerant-card`（冷媒回路）四张卡。
+   * 逐行读完它们的渲染代码后发现：**视觉骨架完全一样** ——
+   * 标题右侧一个 badge、中间 4 个 KPI 小格、可选的底部手册脚注。
+   * 差别全在「这 4 格看哪个指标、怎么聚合、超阈值染什么色」。
+   *
+   * <p>写成四个组件就是四份重复的 CSS 和四套阈值判断，而客户下一个现场
+   * 要一张「水质硬度」卡就又得加第五个。做成配置驱动后，
+   * 新卡 = 一段 JSON，不是一次发版。
+   *
+   * <p>它**仍然用 slots + scope**：scope 决定看哪些设备（支持 `kind:"devices"`
+   * 的设备白名单），slots 里的 `telemetryKey` + `aggregate` 决定怎么聚合。
+   * `kpi.cells` 只是「这 4 格怎么摆、叫什么、什么颜色」。
+   */
+  { type: "kpi-matrix", label: "KPI 矩阵", defaultSize: { w: 20.4, h: 26 }, usesSlots: true, usesScope: true, scopeRequired: true },
+  /*
+   * 故障诊断（2026-12-04）。
+   *
+   * <p>它不是「告警列表」：告警是平台产生的**事件**（有 id、可确认/复位），
+   * 故障诊断是**手册知识**——把设备上报的 `alarm_code` 翻译成
+   * 「机理 + 处置 + 复位寄存器」。两者数据源不同，不能合并。
+   *
+   * <p>字典存在 widget 配置里（`fault.catalog`），因为它表达的是产品知识
+   * （暖通手册 §18 报警码表），不是运行时状态。放运行时上下文里，
+   * 换台机器打开大屏就没了。
+   */
+  { type: "fault-diagnostic", label: "故障诊断", defaultSize: { w: 20.4, h: 30 }, usesSlots: true, usesScope: true, scopeRequired: true },
   { type: "title", label: "标题", defaultSize: { w: 56, h: 7 }, maxCount: 1 },
   { type: "caption", label: "右上说明", defaultSize: { w: 20, h: 6 }, maxCount: 1 },
 ];
@@ -228,7 +261,30 @@ export interface SceneWidgetSlot {
   staleAfterSec?: number;
 }
 
-export type SceneWidgetScopeKind = "site" | "topology";
+/**
+ * 卡片的汇总范围。
+ *
+ * <p>三种 kind 的语义：
+ * <ul>
+ *   <li>`site` —— 整个场站下的设备（`/api/energy/site-devices`）。</li>
+ *   <li>`topology` —— 某个拓扑视图内的设备（`listRealtimeDevices`）。</li>
+ *   <li>`devices` —— **显式设备白名单**（2026-12-04 加）。</li>
+ * </ul>
+ *
+ * <h3>为什么需要 `devices`</h3>
+ *
+ * <p>3d-api 的部件用「角色绑定」表达范围（`heat_pump_units` /
+ * `circulation_pumps` / `env_sensor` / `inlet_meter`）—— 那是**业务角色**，
+ * 不是场站也不是拓扑。天骄场站里同时有 9 台模块机、2 台泵、2 台 PLC 柜、
+ * 1 个电表、1 个气象站，一张「冷媒回路诊断」卡只该看 9 台模块机。
+ *
+ * <p>靠 `filterText` 不行：设备名不统一（「模块机 1#」与「900RT 磁悬浮主机」
+ * 都对，但名字里没有共同子串）。所以直接把设备 id 列出来。
+ *
+ * <p>**id 是租户实例的**，换环境重建会变。这与 `topologyId` 同样的性质 ——
+ * 整个 scope 体系本来就是按实例 id 跑的，不是跨环境可移植的配置。
+ */
+export type SceneWidgetScopeKind = "site" | "topology" | "devices";
 
 /** 卡片自己的汇总范围。和模型上的「目标设备」分开，未选则这张卡未绑定。 */
 export interface SceneWidgetScope {
@@ -237,6 +293,111 @@ export interface SceneWidgetScope {
   siteName?: string;
   topologyId?: string;
   topologyName?: string;
+  /** `kind: "devices"` 时用：显式设备 id 白名单。 */
+  deviceIds?: string[];
+}
+
+/**
+ * KPI 矩阵的一格（2026-12-04）。
+ *
+ * <p>一个格子只能选一种取值方式（按优先级）：
+ * <ol>
+ *   <li>`text` —— 固定文案，不读遥测。用于「禁止断主电(≥12h)」这种纯提示。</li>
+ *   <li>`pair` —— 两个指标并列，如「进/出水均温 → 7.1 / 12.3 °C」。</li>
+ *   <li>`key` —— 单个指标按 `aggregate` 聚合。</li>
+ * </ol>
+ *
+ * <h3>为什么 `aggregate` 默认是 avg 而不是 sum</h3>
+ *
+ * <p>暖通的这四张卡读的都是**温度 / 压力 / 浓度 / 裕度** ——
+ * 九台机组的水温相加物理上没意义。真正需要 sum 的只有「总功率」这类，
+ * 显式写 `aggregate: "sum"` 即可。默认取 avg 是为了让最常见的写法不出错。
+ */
+export interface SceneWidgetKpiCell {
+  label: string;
+  /** 单指标键（遥测键，与 slot.telemetryKey 同一套） */
+  key?: string;
+  /** 双指标并列，如进/出水均温 */
+  pair?: [string, string];
+  aggregate?: "sum" | "avg" | "max" | "min" | "first";
+  unit?: string;
+  precision?: number;
+  /** 数值低于此值染红 */
+  warnBelow?: number;
+  /** 数值高于此值染红 */
+  warnAbove?: number;
+  /** 固定文案（不读遥测），如「禁止断主电(≥12h)」 */
+  text?: string;
+  /** 正常态颜色，缺省用主题色 */
+  accentColor?: string;
+}
+
+/**
+ * KPI 矩阵标题右侧的 badge（2026-12-04）。
+ *
+ * <p>三种写法，优先级从高到低：
+ * <ul>
+ *   <li>`derive: "mode"` —— 「制冷 · 5/9台运行 · 7.0°C」</li>
+ *   <li>`derive: "run"` —— 「5/9台运行」</li>
+ *   <li>`text` / `warnText` —— 静态文本，看 `watchKey` 是否超阈值。</li>
+ * </ul>
+ *
+ * <p>`derive` 确实带点特化，但它表达的就是这张卡的语义本身
+ * （「集群总览要报运行模式与台数」），而不是渲染细节 ——
+ * 比在 JSON 里堆三个 `sumSlots` 算式清楚得多。
+ */
+export interface SceneWidgetKpiBadge {
+  text?: string;
+  /** 超阈值时改用它，并染红 */
+  warnText?: string;
+  /** 判据指标（聚合后） */
+  watchKey?: string;
+  watchAggregate?: "avg" | "max" | "min" | "first";
+  warnBelow?: number;
+  warnAbove?: number;
+  /** 动态派生，优先于 text */
+  derive?: "run" | "mode";
+  /** `derive: "mode"` 拼在结尾的设定温度单位，缺省 "°C" */
+  deriveUnit?: string;
+}
+
+export interface SceneWidgetKpiMatrix {
+  /** 格子（渲染成 2×2 或 1×4，由容器宽度决定） */
+  cells: SceneWidgetKpiCell[];
+  badge?: SceneWidgetKpiBadge;
+  /** 底部脚注，如手册条款 */
+  footnote?: string;
+}
+
+/** 一条报警码的手册释义（2026-12-04）。 */
+export interface SceneWidgetFaultEntry {
+  /** 短标题 */
+  title?: string;
+  /** 一行描述，缺省用 title */
+  desc?: string;
+  /** 故障机理 */
+  analysis?: string;
+  /** 处置建议 */
+  solution?: string;
+  /** Modbus 复位寄存器 */
+  modbusResetReg?: string;
+}
+
+/**
+ * 故障诊断配置（2026-12-04）。
+ *
+ * <p>`catalog` 是**产品知识**（暖通手册 §18 报警码表），写在 widget 里
+ * 而不是运行时上下文 —— 换台机器打开大屏，字典必须还在。
+ */
+export interface SceneWidgetFaultDiagnostic {
+  /** 报警码 → 释义。`code` 大小写不敏感匹配。 */
+  catalog?: Record<string, SceneWidgetFaultEntry>;
+  /** 最多列几条，缺省 3 */
+  maxItems?: number;
+  /** 从哪个遥测键取报警码，缺省 `alarm_code` */
+  codeKey?: string;
+  /** 全部正常时显示的文案 */
+  emptyText?: string;
 }
 
 export interface SceneWidget {
@@ -342,6 +503,10 @@ export interface SceneWidget {
    * 不在这里写死命令名 —— 换网关、换协议时只改设备属性。
    */
   controls?: SceneWidgetControl[];
+  /** `kpi-matrix` 的格子与 badge 配置（2026-12-04）。 */
+  kpi?: SceneWidgetKpiMatrix;
+  /** `fault-diagnostic` 的报警码字典（2026-12-04）。 */
+  fault?: SceneWidgetFaultDiagnostic;
 }
 
 /**
@@ -666,6 +831,18 @@ export function parseWidgetScope(raw: unknown): SceneWidgetScope | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const row = raw as Record<string, unknown>;
   const kind = text(row.kind);
+  if (kind === "devices") {
+    /*
+     * 白名单必须是「非空数组」。空数组不能当成一个合法范围 ——
+     * 否则一张 `kind:"devices", deviceIds:[]` 的卡会永远 resolved=false，
+     * 而编辑器里看起来「已绑定」，排查时非常费解。
+     */
+    const ids = Array.isArray(row.deviceIds)
+      ? row.deviceIds.map((item) => text(item)).filter((item): item is string => Boolean(item))
+      : [];
+    if (!ids.length) return undefined;
+    return { kind: "devices", deviceIds: [...new Set(ids)] };
+  }
   if (kind === "site") {
     const siteId = text(row.siteId);
     if (!siteId) return undefined;
@@ -693,6 +870,13 @@ export function widgetScopeKey(scope?: SceneWidgetScope | null): string | undefi
   if (!scope) return undefined;
   if (scope.kind === "site" && scope.siteId) return `site:${scope.siteId}`;
   if (scope.kind === "topology" && scope.topologyId) return `topology:${scope.topologyId}`;
+  /*
+   * devices 的 key 必须**排序后**拼接：同一批设备换个顺序要得到同一个 key，
+   * 否则 `scopeDeviceIds` 缓存会命中不到，每帧都重新解析。
+   */
+  if (scope.kind === "devices" && scope.deviceIds?.length) {
+    return `devices:${[...scope.deviceIds].sort().join(",")}`;
+  }
   return undefined;
 }
 
@@ -792,6 +976,135 @@ export function parseSceneWidgetControlList(raw: unknown): SceneWidgetControl[] 
     : [];
 }
 
+/* ─────────────── kpi-matrix / fault-diagnostic 的解析（2026-12-04） ─────────────── */
+
+const KPI_AGGREGATES = ["sum", "avg", "max", "min", "first"] as const;
+type KpiAggregate = (typeof KPI_AGGREGATES)[number];
+
+function kpiAggregateOf(value: unknown, fallback: KpiAggregate | undefined): KpiAggregate | undefined {
+  return KPI_AGGREGATES.includes(value as KpiAggregate) ? (value as KpiAggregate) : fallback;
+}
+
+/** 可选数字：非有限值一律丢弃，不写成 0（0 是合法阈值，不能与「没填」混）。 */
+function optionalNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === "") return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function parseKpiCell(raw: unknown): SceneWidgetKpiCell | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const row = raw as Record<string, unknown>;
+  const label = text(row.label);
+  if (!label) return null;
+  const cell: SceneWidgetKpiCell = { label };
+
+  const key = text(row.key);
+  if (key) cell.key = key;
+  /*
+   * pair 必须是恰好两项的字符串数组。写成三项或含空串都当没写 ——
+   * 半残的 pair 会让卡片显示「7.1 / -- °C」，比直接不显示更让人困惑。
+   */
+  if (Array.isArray(row.pair) && row.pair.length === 2) {
+    const a = text(row.pair[0]);
+    const b = text(row.pair[1]);
+    if (a && b) cell.pair = [a, b];
+  }
+  const aggregate = kpiAggregateOf(row.aggregate, undefined);
+  if (aggregate) cell.aggregate = aggregate;
+  const unit = text(row.unit);
+  if (unit) cell.unit = unit;
+  const precision = optionalNumber(row.precision);
+  if (precision !== undefined) cell.precision = precision;
+  const warnBelow = optionalNumber(row.warnBelow);
+  if (warnBelow !== undefined) cell.warnBelow = warnBelow;
+  const warnAbove = optionalNumber(row.warnAbove);
+  if (warnAbove !== undefined) cell.warnAbove = warnAbove;
+  const fixed = text(row.text);
+  if (fixed) cell.text = fixed;
+  const accentColor = text(row.accentColor);
+  if (accentColor) cell.accentColor = accentColor;
+
+  /* 一格必须有内容可显示，否则白占位置 */
+  if (!cell.key && !cell.pair && !cell.text) return null;
+  return cell;
+}
+
+function parseKpiBadge(raw: unknown): SceneWidgetKpiBadge | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const row = raw as Record<string, unknown>;
+  const badge: SceneWidgetKpiBadge = {};
+  const badgeText = text(row.text);
+  if (badgeText) badge.text = badgeText;
+  const warnText = text(row.warnText);
+  if (warnText) badge.warnText = warnText;
+  const watchKey = text(row.watchKey);
+  if (watchKey) badge.watchKey = watchKey;
+  const watchAggregate = kpiAggregateOf(row.watchAggregate, undefined);
+  if (watchAggregate && watchAggregate !== "sum") badge.watchAggregate = watchAggregate;
+  const warnBelow = optionalNumber(row.warnBelow);
+  if (warnBelow !== undefined) badge.warnBelow = warnBelow;
+  const warnAbove = optionalNumber(row.warnAbove);
+  if (warnAbove !== undefined) badge.warnAbove = warnAbove;
+  const derive = text(row.derive);
+  if (derive === "run" || derive === "mode") badge.derive = derive;
+  const deriveUnit = text(row.deriveUnit);
+  if (deriveUnit) badge.deriveUnit = deriveUnit;
+  return Object.keys(badge).length ? badge : undefined;
+}
+
+export function parseKpiMatrix(raw: unknown): SceneWidgetKpiMatrix | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const row = raw as Record<string, unknown>;
+  const cells = Array.isArray(row.cells)
+    ? row.cells.map(parseKpiCell).filter((item): item is SceneWidgetKpiCell => Boolean(item))
+    : [];
+  if (!cells.length) return undefined;
+  const matrix: SceneWidgetKpiMatrix = { cells };
+  const badge = parseKpiBadge(row.badge);
+  if (badge) matrix.badge = badge;
+  const footnote = text(row.footnote);
+  if (footnote) matrix.footnote = footnote;
+  return matrix;
+}
+
+export function parseFaultDiagnostic(raw: unknown): SceneWidgetFaultDiagnostic | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const row = raw as Record<string, unknown>;
+  const fault: SceneWidgetFaultDiagnostic = {};
+
+  if (row.catalog && typeof row.catalog === "object" && !Array.isArray(row.catalog)) {
+    const catalog: Record<string, SceneWidgetFaultEntry> = {};
+    for (const [code, entryRaw] of Object.entries(row.catalog as Record<string, unknown>)) {
+      const key = code.trim().toUpperCase();
+      if (!key) continue;
+      if (!entryRaw || typeof entryRaw !== "object" || Array.isArray(entryRaw)) continue;
+      const entry = entryRaw as Record<string, unknown>;
+      const parsed: SceneWidgetFaultEntry = {};
+      const title = text(entry.title);
+      if (title) parsed.title = title;
+      const desc = text(entry.desc);
+      if (desc) parsed.desc = desc;
+      const analysis = text(entry.analysis);
+      if (analysis) parsed.analysis = analysis;
+      const solution = text(entry.solution);
+      if (solution) parsed.solution = solution;
+      const resetReg = text(entry.modbusResetReg);
+      if (resetReg) parsed.modbusResetReg = resetReg;
+      if (Object.keys(parsed).length) catalog[key] = parsed;
+    }
+    if (Object.keys(catalog).length) fault.catalog = catalog;
+  }
+
+  const maxItems = optionalNumber(row.maxItems);
+  if (maxItems !== undefined && maxItems > 0) fault.maxItems = Math.floor(maxItems);
+  const codeKey = text(row.codeKey);
+  if (codeKey) fault.codeKey = codeKey;
+  const emptyText = text(row.emptyText);
+  if (emptyText) fault.emptyText = emptyText;
+  return Object.keys(fault).length ? fault : undefined;
+}
+
 /**
  * 能耗卡的默认统计口径（2026-11-24）。
  *
@@ -888,6 +1201,17 @@ export function parseSceneWidget(raw: unknown, index = 0): SceneWidget | null {
   if (controls.length) widget.controls = controls;
   const scope = parseWidgetScope(row.scope);
   if (scope) widget.scope = scope;
+  /*
+   * 白名单解析（2026-12-04）。
+   *
+   * <p>✓ 这是必须改的一处：`parseSceneWidget` 对所有字段做**白名单**，
+   * 不在这里显式接的两个新字段会被静默丢弃 —— 卡片配置写对了、
+   * 存回平台再读回来就没了，且不报错。
+   */
+  const kpi = parseKpiMatrix(row.kpi);
+  if (kpi) widget.kpi = kpi;
+  const fault = parseFaultDiagnostic(row.fault);
+  if (fault) widget.fault = fault;
   return widget;
 }
 

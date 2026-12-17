@@ -1,0 +1,1789 @@
+{
+  "schemaVersion": "tb-scada/1.0",
+  "entityAliases": {
+    "alias_tj_hp_01": {
+      "id": "alias_tj_hp_01",
+      "alias": "1# 开利风冷热泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "347d7780-f2bb-11f1-bfd6-d7a5a824d1bc"
+        }
+      }
+    },
+    "alias_tj_hp_02": {
+      "id": "alias_tj_hp_02",
+      "alias": "2# 开利风冷热泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "355d5030-f2bb-11f1-bfd6-d7a5a824d1bc"
+        }
+      }
+    },
+    "alias_tj_hp_03": {
+      "id": "alias_tj_hp_03",
+      "alias": "3# 开利风冷热泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "360e77c0-f2bb-11f1-bfd6-d7a5a824d1bc"
+        }
+      }
+    },
+    "alias_tj_hp_04": {
+      "id": "alias_tj_hp_04",
+      "alias": "4# 开利风冷热泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "36bbf5d0-f2bb-11f1-bfd6-d7a5a824d1bc"
+        }
+      }
+    },
+    "alias_tj_hp_05": {
+      "id": "alias_tj_hp_05",
+      "alias": "5# 开利风冷热泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "375e2940-f2bb-11f1-bfd6-d7a5a824d1bc"
+        }
+      }
+    },
+    "alias_tj_hp_06": {
+      "id": "alias_tj_hp_06",
+      "alias": "6# 开利风冷热泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "38095d60-f2bb-11f1-bfd6-d7a5a824d1bc"
+        }
+      }
+    },
+    "alias_tj_hp_07": {
+      "id": "alias_tj_hp_07",
+      "alias": "7# 开利风冷热泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "38b70280-f2bb-11f1-bfd6-d7a5a824d1bc"
+        }
+      }
+    },
+    "alias_tj_hp_08": {
+      "id": "alias_tj_hp_08",
+      "alias": "8# 开利风冷热泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "395872a0-f2bb-11f1-bfd6-d7a5a824d1bc"
+        }
+      }
+    },
+    "alias_tj_hp_09": {
+      "id": "alias_tj_hp_09",
+      "alias": "9# 开利风冷热泵",
+      "filter": {
+        "type": "singleEntity",
+        "resolveMultiple": false,
+        "singleEntity": {
+          "entityType": "DEVICE",
+          "id": "3a024730-f2bb-11f1-bfd6-d7a5a824d1bc"
+        }
+      }
+    }
+  },
+  "symbolBindings": {
+    "tj-hp-01": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_01",
+        "label": "1# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_01",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_01",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "badge-hp-fault-01": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_01",
+        "label": "1# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "alarm_code",
+          "type": "timeseries",
+          "label": "故障",
+          "entityAliasId": "alias_tj_hp_01",
+          "valueMap": {
+            "0": "报警",
+            "NONE": "报警"
+          },
+          "thresholds": [
+            {
+              "operator": "ne",
+              "value": "__NEVER__",
+              "color": "#ef4444",
+              "blink": true
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text",
+        "visibilityRule": {
+          "mode": "show_when",
+          "key": "sys_fault_level",
+          "sourceType": "timeseries",
+          "operator": "gte",
+          "value": 1
+        }
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "lbl-hp-01": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_01",
+        "label": "1# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "1#",
+          "entityAliasId": "alias_tj_hp_01",
+          "units": "",
+          "decimals": 0,
+          "valueMap": {
+            "0": "初始化",
+            "1": "停机",
+            "2": "启动中",
+            "3": "关机中",
+            "4": "待机",
+            "5": "运行",
+            "6": "水系统",
+            "7": "防冻",
+            "8": "故障",
+            "9": "测试"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 8,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "eq",
+              "value": 7,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 4,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_01",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_01",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "tj-hp-02": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_02",
+        "label": "2# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_02",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_02",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "badge-hp-fault-02": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_02",
+        "label": "2# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "alarm_code",
+          "type": "timeseries",
+          "label": "故障",
+          "entityAliasId": "alias_tj_hp_02",
+          "valueMap": {
+            "0": "报警",
+            "NONE": "报警"
+          },
+          "thresholds": [
+            {
+              "operator": "ne",
+              "value": "__NEVER__",
+              "color": "#ef4444",
+              "blink": true
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text",
+        "visibilityRule": {
+          "mode": "show_when",
+          "key": "sys_fault_level",
+          "sourceType": "timeseries",
+          "operator": "gte",
+          "value": 1
+        }
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "lbl-hp-02": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_02",
+        "label": "2# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "2#",
+          "entityAliasId": "alias_tj_hp_02",
+          "units": "",
+          "decimals": 0,
+          "valueMap": {
+            "0": "初始化",
+            "1": "停机",
+            "2": "启动中",
+            "3": "关机中",
+            "4": "待机",
+            "5": "运行",
+            "6": "水系统",
+            "7": "防冻",
+            "8": "故障",
+            "9": "测试"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 8,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "eq",
+              "value": 7,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 4,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_02",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_02",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "tj-hp-03": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_03",
+        "label": "3# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_03",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_03",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "badge-hp-fault-03": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_03",
+        "label": "3# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "alarm_code",
+          "type": "timeseries",
+          "label": "故障",
+          "entityAliasId": "alias_tj_hp_03",
+          "valueMap": {
+            "0": "报警",
+            "NONE": "报警"
+          },
+          "thresholds": [
+            {
+              "operator": "ne",
+              "value": "__NEVER__",
+              "color": "#ef4444",
+              "blink": true
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text",
+        "visibilityRule": {
+          "mode": "show_when",
+          "key": "sys_fault_level",
+          "sourceType": "timeseries",
+          "operator": "gte",
+          "value": 1
+        }
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "lbl-hp-03": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_03",
+        "label": "3# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "3#",
+          "entityAliasId": "alias_tj_hp_03",
+          "units": "",
+          "decimals": 0,
+          "valueMap": {
+            "0": "初始化",
+            "1": "停机",
+            "2": "启动中",
+            "3": "关机中",
+            "4": "待机",
+            "5": "运行",
+            "6": "水系统",
+            "7": "防冻",
+            "8": "故障",
+            "9": "测试"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 8,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "eq",
+              "value": 7,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 4,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_03",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_03",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "tj-hp-04": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_04",
+        "label": "4# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_04",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_04",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "badge-hp-fault-04": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_04",
+        "label": "4# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "alarm_code",
+          "type": "timeseries",
+          "label": "故障",
+          "entityAliasId": "alias_tj_hp_04",
+          "valueMap": {
+            "0": "报警",
+            "NONE": "报警"
+          },
+          "thresholds": [
+            {
+              "operator": "ne",
+              "value": "__NEVER__",
+              "color": "#ef4444",
+              "blink": true
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text",
+        "visibilityRule": {
+          "mode": "show_when",
+          "key": "sys_fault_level",
+          "sourceType": "timeseries",
+          "operator": "gte",
+          "value": 1
+        }
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "lbl-hp-04": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_04",
+        "label": "4# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "4#",
+          "entityAliasId": "alias_tj_hp_04",
+          "units": "",
+          "decimals": 0,
+          "valueMap": {
+            "0": "初始化",
+            "1": "停机",
+            "2": "启动中",
+            "3": "关机中",
+            "4": "待机",
+            "5": "运行",
+            "6": "水系统",
+            "7": "防冻",
+            "8": "故障",
+            "9": "测试"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 8,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "eq",
+              "value": 7,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 4,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_04",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_04",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "tj-hp-05": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_05",
+        "label": "5# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_05",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_05",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "badge-hp-fault-05": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_05",
+        "label": "5# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "alarm_code",
+          "type": "timeseries",
+          "label": "故障",
+          "entityAliasId": "alias_tj_hp_05",
+          "valueMap": {
+            "0": "报警",
+            "NONE": "报警"
+          },
+          "thresholds": [
+            {
+              "operator": "ne",
+              "value": "__NEVER__",
+              "color": "#ef4444",
+              "blink": true
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text",
+        "visibilityRule": {
+          "mode": "show_when",
+          "key": "sys_fault_level",
+          "sourceType": "timeseries",
+          "operator": "gte",
+          "value": 1
+        }
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "lbl-hp-05": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_05",
+        "label": "5# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "5#",
+          "entityAliasId": "alias_tj_hp_05",
+          "units": "",
+          "decimals": 0,
+          "valueMap": {
+            "0": "初始化",
+            "1": "停机",
+            "2": "启动中",
+            "3": "关机中",
+            "4": "待机",
+            "5": "运行",
+            "6": "水系统",
+            "7": "防冻",
+            "8": "故障",
+            "9": "测试"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 8,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "eq",
+              "value": 7,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 4,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_05",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_05",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "tj-hp-06": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_06",
+        "label": "6# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_06",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_06",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "badge-hp-fault-06": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_06",
+        "label": "6# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "alarm_code",
+          "type": "timeseries",
+          "label": "故障",
+          "entityAliasId": "alias_tj_hp_06",
+          "valueMap": {
+            "0": "报警",
+            "NONE": "报警"
+          },
+          "thresholds": [
+            {
+              "operator": "ne",
+              "value": "__NEVER__",
+              "color": "#ef4444",
+              "blink": true
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text",
+        "visibilityRule": {
+          "mode": "show_when",
+          "key": "sys_fault_level",
+          "sourceType": "timeseries",
+          "operator": "gte",
+          "value": 1
+        }
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "lbl-hp-06": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_06",
+        "label": "6# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "6#",
+          "entityAliasId": "alias_tj_hp_06",
+          "units": "",
+          "decimals": 0,
+          "valueMap": {
+            "0": "初始化",
+            "1": "停机",
+            "2": "启动中",
+            "3": "关机中",
+            "4": "待机",
+            "5": "运行",
+            "6": "水系统",
+            "7": "防冻",
+            "8": "故障",
+            "9": "测试"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 8,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "eq",
+              "value": 7,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 4,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_06",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_06",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "tj-hp-07": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_07",
+        "label": "7# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_07",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_07",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "badge-hp-fault-07": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_07",
+        "label": "7# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "alarm_code",
+          "type": "timeseries",
+          "label": "故障",
+          "entityAliasId": "alias_tj_hp_07",
+          "valueMap": {
+            "0": "报警",
+            "NONE": "报警"
+          },
+          "thresholds": [
+            {
+              "operator": "ne",
+              "value": "__NEVER__",
+              "color": "#ef4444",
+              "blink": true
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text",
+        "visibilityRule": {
+          "mode": "show_when",
+          "key": "sys_fault_level",
+          "sourceType": "timeseries",
+          "operator": "gte",
+          "value": 1
+        }
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "lbl-hp-07": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_07",
+        "label": "7# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "7#",
+          "entityAliasId": "alias_tj_hp_07",
+          "units": "",
+          "decimals": 0,
+          "valueMap": {
+            "0": "初始化",
+            "1": "停机",
+            "2": "启动中",
+            "3": "关机中",
+            "4": "待机",
+            "5": "运行",
+            "6": "水系统",
+            "7": "防冻",
+            "8": "故障",
+            "9": "测试"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 8,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "eq",
+              "value": 7,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 4,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_07",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_07",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "tj-hp-08": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_08",
+        "label": "8# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_08",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_08",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "badge-hp-fault-08": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_08",
+        "label": "8# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "alarm_code",
+          "type": "timeseries",
+          "label": "故障",
+          "entityAliasId": "alias_tj_hp_08",
+          "valueMap": {
+            "0": "报警",
+            "NONE": "报警"
+          },
+          "thresholds": [
+            {
+              "operator": "ne",
+              "value": "__NEVER__",
+              "color": "#ef4444",
+              "blink": true
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text",
+        "visibilityRule": {
+          "mode": "show_when",
+          "key": "sys_fault_level",
+          "sourceType": "timeseries",
+          "operator": "gte",
+          "value": 1
+        }
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "lbl-hp-08": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_08",
+        "label": "8# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "8#",
+          "entityAliasId": "alias_tj_hp_08",
+          "units": "",
+          "decimals": 0,
+          "valueMap": {
+            "0": "初始化",
+            "1": "停机",
+            "2": "启动中",
+            "3": "关机中",
+            "4": "待机",
+            "5": "运行",
+            "6": "水系统",
+            "7": "防冻",
+            "8": "故障",
+            "9": "测试"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 8,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "eq",
+              "value": 7,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 4,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_08",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_08",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "tj-hp-09": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_09",
+        "label": "9# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_09",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_09",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "badge-hp-fault-09": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_09",
+        "label": "9# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "alarm_code",
+          "type": "timeseries",
+          "label": "故障",
+          "entityAliasId": "alias_tj_hp_09",
+          "valueMap": {
+            "0": "报警",
+            "NONE": "报警"
+          },
+          "thresholds": [
+            {
+              "operator": "ne",
+              "value": "__NEVER__",
+              "color": "#ef4444",
+              "blink": true
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text",
+        "visibilityRule": {
+          "mode": "show_when",
+          "key": "sys_fault_level",
+          "sourceType": "timeseries",
+          "operator": "gte",
+          "value": 1
+        }
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "lbl-hp-09": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_09",
+        "label": "9# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_run_state",
+          "type": "timeseries",
+          "label": "9#",
+          "entityAliasId": "alias_tj_hp_09",
+          "units": "",
+          "decimals": 0,
+          "valueMap": {
+            "0": "初始化",
+            "1": "停机",
+            "2": "启动中",
+            "3": "关机中",
+            "4": "待机",
+            "5": "运行",
+            "6": "水系统",
+            "7": "防冻",
+            "8": "故障",
+            "9": "测试"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 8,
+              "color": "#ef4444",
+              "blink": true
+            },
+            {
+              "operator": "eq",
+              "value": 7,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 4,
+              "color": "#f59e0b",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#94a3b8",
+              "blink": false
+            }
+          ]
+        },
+        {
+          "name": "water_out_temp",
+          "type": "timeseries",
+          "label": "出水",
+          "entityAliasId": "alias_tj_hp_09",
+          "units": "℃",
+          "decimals": 1
+        },
+        {
+          "name": "compressors_running",
+          "type": "timeseries",
+          "label": "压缩机",
+          "entityAliasId": "alias_tj_hp_09",
+          "units": "台",
+          "decimals": 0
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "replace_text"
+      },
+      "interactions": {
+        "onClick": {
+          "type": "OPEN_DEVICE_DRAWER"
+        }
+      }
+    },
+    "pipe-hp-link-1": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_01",
+        "label": "1# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_mode",
+          "label": "工况",
+          "type": "timeseries",
+          "entityAliasId": "alias_tj_hp_01",
+          "decimals": 0,
+          "valueMap": {
+            "0": "制冷",
+            "1": "制热"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 0,
+              "color": "#0ea5e9",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#f97316",
+              "blink": false
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "badgePosition": "hidden"
+      }
+    },
+    "pipe-hp-link-2": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_02",
+        "label": "2# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_mode",
+          "label": "工况",
+          "type": "timeseries",
+          "entityAliasId": "alias_tj_hp_02",
+          "decimals": 0,
+          "valueMap": {
+            "0": "制冷",
+            "1": "制热"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 0,
+              "color": "#0ea5e9",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#f97316",
+              "blink": false
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "badgePosition": "hidden"
+      }
+    },
+    "pipe-hp-link-3": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_03",
+        "label": "3# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_mode",
+          "label": "工况",
+          "type": "timeseries",
+          "entityAliasId": "alias_tj_hp_03",
+          "decimals": 0,
+          "valueMap": {
+            "0": "制冷",
+            "1": "制热"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 0,
+              "color": "#0ea5e9",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#f97316",
+              "blink": false
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "badgePosition": "hidden"
+      }
+    },
+    "pipe-hp-link-4": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_04",
+        "label": "4# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_mode",
+          "label": "工况",
+          "type": "timeseries",
+          "entityAliasId": "alias_tj_hp_04",
+          "decimals": 0,
+          "valueMap": {
+            "0": "制冷",
+            "1": "制热"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 0,
+              "color": "#0ea5e9",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#f97316",
+              "blink": false
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "badgePosition": "hidden"
+      }
+    },
+    "pipe-hp-link-5": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_05",
+        "label": "5# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_mode",
+          "label": "工况",
+          "type": "timeseries",
+          "entityAliasId": "alias_tj_hp_05",
+          "decimals": 0,
+          "valueMap": {
+            "0": "制冷",
+            "1": "制热"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 0,
+              "color": "#0ea5e9",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#f97316",
+              "blink": false
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "badgePosition": "hidden"
+      }
+    },
+    "pipe-hp-link-6": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_06",
+        "label": "6# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_mode",
+          "label": "工况",
+          "type": "timeseries",
+          "entityAliasId": "alias_tj_hp_06",
+          "decimals": 0,
+          "valueMap": {
+            "0": "制冷",
+            "1": "制热"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 0,
+              "color": "#0ea5e9",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#f97316",
+              "blink": false
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "badgePosition": "hidden"
+      }
+    },
+    "pipe-hp-link-7": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_07",
+        "label": "7# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_mode",
+          "label": "工况",
+          "type": "timeseries",
+          "entityAliasId": "alias_tj_hp_07",
+          "decimals": 0,
+          "valueMap": {
+            "0": "制冷",
+            "1": "制热"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 0,
+              "color": "#0ea5e9",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#f97316",
+              "blink": false
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "badgePosition": "hidden"
+      }
+    },
+    "pipe-hp-link-8": {
+      "targetDevice": {
+        "type": "entity",
+        "entityAliasId": "alias_tj_hp_08",
+        "label": "8# 开利风冷热泵"
+      },
+      "dataKeys": [
+        {
+          "name": "sys_mode",
+          "label": "工况",
+          "type": "timeseries",
+          "entityAliasId": "alias_tj_hp_08",
+          "decimals": 0,
+          "valueMap": {
+            "0": "制冷",
+            "1": "制热"
+          },
+          "thresholds": [
+            {
+              "operator": "eq",
+              "value": 0,
+              "color": "#0ea5e9",
+              "blink": false
+            },
+            {
+              "operator": "eq",
+              "value": 1,
+              "color": "#f97316",
+              "blink": false
+            }
+          ]
+        }
+      ],
+      "styleConfig": {
+        "displayMode": "pipe_flow",
+        "badgePosition": "hidden"
+      }
+    },
+    "btn-jump-3d": {
+      "dataKeys": [],
+      "interactions": {
+        "onClick": {
+          "type": "NAVIGATE_SCREEN",
+          "targetScreenId": "7ab70310-ef37-11f1-ab10-4ba0b32640cd",
+          "targetScreenKind": "3d",
+          "targetScreenTitle": "天骄科技园 · 风冷热泵冷热机柜组"
+        }
+      }
+    }
+  }
+}

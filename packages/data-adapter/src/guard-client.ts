@@ -31,11 +31,16 @@ function joinUrl(apiBase: string, path: string): string {
 export class GuardClient {
   private state: GuardAuthState;
   private refreshing: Promise<void> | null = null;
+  private sessionListener?: (state: GuardAuthState) => void;
 
   constructor(state: GuardAuthState) {
     this.state = { ...state, apiBase: state.apiBase || "/api" };
     // 密码只用于当次显式登录，不留在客户端状态里做静默重登。
     delete this.state.password;
+  }
+
+  setSessionListener(listener?: (state: GuardAuthState) => void): void {
+    this.sessionListener = listener;
   }
 
   getState(): GuardAuthState {
@@ -78,6 +83,7 @@ export class GuardClient {
       customerId?: { id?: string } | string;
     }>("GET", "/api/auth/user");
     this.applyAuthUser(user);
+    this.sessionListener?.(this.getState());
   }
 
   /** 用刷新令牌换新的访问令牌。失败时清空票据并抛错，不会用密码静默重登。 */
@@ -97,6 +103,7 @@ export class GuardClient {
         );
         this.state.token = data.token;
         this.state.refreshToken = data.refreshToken;
+        this.sessionListener?.(this.getState());
       } catch (error) {
         this.clearSecrets();
         if (error instanceof GuardHttpError) throw error;

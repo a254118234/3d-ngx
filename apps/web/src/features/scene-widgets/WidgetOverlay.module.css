@@ -3363,3 +3363,164 @@
   font-weight: 400;
   color: var(--widget-muted, var(--ngx-color-muted));
 }
+
+/* ─────────────── KPI 矩阵 / 故障诊断（2026-12-04） ─────────────── */
+
+/*
+ * 2×2 还是 1×4 不写死：卡宽在模板里有 20.4%（约 390px）与 42%（约 800px）
+ * 两种，同一种排版在两边必然有一边难看。auto-fit + minmax 让它自己决定 ——
+ * 390px 时落到 2×2，800px 时自然排成 1×4。
+ */
+.kpiLayout {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  flex: 1;
+}
+
+.kpiBadge {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #2ec7f0) 45%, transparent);
+  background: color-mix(in srgb, var(--ngx-hud-accent, #2ec7f0) 12%, transparent);
+  color: var(--ngx-hud-corner, #5ce0ff);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.kpiBadgeWarn {
+  border-color: color-mix(in srgb, var(--ngx-hud-danger, #f87171) 55%, transparent);
+  background: color-mix(in srgb, var(--ngx-hud-danger, #f87171) 16%, transparent);
+  color: var(--ngx-hud-danger, #f87171);
+}
+
+.kpiGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+}
+
+.kpiCell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--ngx-hud-glass-border, rgba(148, 163, 184, 0.28));
+  background: var(--ngx-hud-glass-bg, rgba(15, 23, 42, 0.55));
+  min-width: 0;
+  overflow: hidden;
+}
+
+.kpiCellLabel {
+  font-size: 10.5px;
+  color: var(--ngx-hud-muted, #94a3b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kpiCellValue {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  min-width: 0;
+}
+
+.kpiCellNumber {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kpiCellUnit {
+  font-size: 10.5px;
+  color: var(--ngx-hud-muted, #94a3b8);
+  flex-shrink: 0;
+}
+
+.kpiFootnote {
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--ngx-hud-muted, #94a3b8);
+  opacity: 0.85;
+}
+
+.faultLayout {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.faultRow {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--ngx-hud-danger, #ef4444) 70%, transparent);
+  background: color-mix(in srgb, var(--ngx-hud-danger, #ef4444) 13%, transparent);
+}
+
+.faultHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.faultCode {
+  color: #fca5a5;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.faultMeta {
+  flex-shrink: 0;
+  font-size: 9.5px;
+  color: var(--ngx-hud-muted, #94a3b8);
+}
+
+.faultAnalysis,
+.faultSolution {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ngx-hud-text, #e2e8f0);
+}
+
+.faultSolution {
+  color: #93c5fd;
+}
+
+.faultEmpty {
+  margin: auto 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ngx-hud-success, #4ade80);
+}
+
+.faultMore {
+  font-size: 10px;
+  color: var(--ngx-hud-muted, #94a3b8);
+}

@@ -31,7 +31,17 @@ let commandProvider: DeviceCommandProvider | null = null;
 let mock: MockDataProvider | null = null;
 let kind: DataProviderKind = "mock";
 let guardClient: GuardClient | null = null;
+let connectingClient: GuardClient | null = null;
 let guardStatus: GuardConnectionStatus = { connected: false, kind: "mock" };
+let inflightRestore: Promise<GuardConnectionStatus> | null = null;
+
+export function getPendingGuardRestore(): Promise<GuardConnectionStatus> | null {
+  return inflightRestore;
+}
+
+export function getActiveOrConnectingGuardClient(): GuardClient | null {
+  return getConnectedGuardClient() ?? connectingClient;
+}
 
 const disconnectedPlatformProvider: DeviceDataProvider & DeviceCommandProvider = {
   async getDevices() {
@@ -84,6 +94,21 @@ function attachDisconnectedPlatform(status: GuardConnectionStatus): void {
 function persistConnectedSession(settings: { apiBase: string; username: string; refreshToken?: string }): void {
   persistGuardProfile({ apiBase: settings.apiBase || "/api", username: settings.username }, browserLocalStorage());
   writeRefreshToken(settings.refreshToken, browserSessionStorage());
+}
+
+function syncEngineSessionStorage(state: { token?: string; refreshToken?: string }): void {
+  const ss = browserSessionStorage();
+  if (!ss || !state.token) return;
+  try {
+    const raw = ss.getItem("3dngx_session");
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    parsed.token = state.token;
+    if (state.refreshToken) parsed.refreshToken = state.refreshToken;
+    ss.setItem("3dngx_session", JSON.stringify(parsed));
+  } catch {
+    /* ignore */
+  }
 }
 
 export function initProviders(): {
@@ -153,7 +178,19 @@ export async function connectGuard(settings: GuardConnectionSettings): Promise<G
     refreshToken: settings.refreshToken,
   });
   const state = client.getState();
-  const devices = await provider.getDevices();
+  persistConnectedSession({
+    apiBase: state.apiBase,
+    username: state.username,
+    refreshToken: state.refreshToken,
+  });
+  syncEngineSessionStorage(state);
+  connectingClient = client;
+  let devices: Awaited<ReturnType<typeof provider.getDevices>>;
+  try {
+    devices = await provider.getDevices();
+  } finally {
+    connectingClient = null;
+  }
   dataProvider = provider;
   commandProvider = provider;
   mock = null;
@@ -167,10 +204,14 @@ export async function connectGuard(settings: GuardConnectionSettings): Promise<G
     authority: state.authority,
     deviceCount: devices.length,
   };
-  persistConnectedSession({
-    apiBase: state.apiBase,
-    username: state.username,
-    refreshToken: state.refreshToken,
+  client.setSessionListener((nextState) => {
+    persistConnectedSession({
+      apiBase: nextState.apiBase,
+      username: nextState.username,
+      refreshToken: nextState.refreshToken,
+    });
+    syncEngineSessionStorage(nextState);
+    notifyProviderChanged();
   });
   notifyProviderChanged();
   return { ...guardStatus };
@@ -195,31 +236,39 @@ export async function disconnectGuard(): Promise<void> {
 }
 
 export async function restoreGuardConnection(): Promise<GuardConnectionStatus> {
+  if (inflightRestore) return inflightRestore;
   const adopted = adoptGuardSession(browserLocalStorage(), browserSessionStorage());
   if (!adopted.profile?.username || (!adopted.refreshToken && !adopted.accessToken)) {
     initProviders();
     return getGuardStatus();
   }
+  inflightRestore = (async () => {
+    try {
+      return await connectGuard({
+        apiBase: adopted.profile!.apiBase || "/api",
+        username: adopted.profile!.username,
+        token: adopted.accessToken,
+        refreshToken: adopted.refreshToken,
+      });
+    } catch (error) {
+      clearRefreshToken(browserSessionStorage());
+      const detail = error instanceof Error && error.message ? error.message : PLATFORM_CONNECTION_FAILED_MESSAGE;
+      const message = detail.includes("演示数据") ? PLATFORM_CONNECTION_FAILED_MESSAGE : `${PLATFORM_CONNECTION_FAILED_MESSAGE}（${detail}）`;
+      attachDisconnectedPlatform({
+        connected: false,
+        kind: "guard",
+        apiBase: adopted.profile!.apiBase,
+        username: adopted.profile!.username,
+        message,
+      });
+      notifyProviderChanged();
+      return { ...guardStatus };
+    }
+  })();
   try {
-    return await connectGuard({
-      apiBase: adopted.profile.apiBase || "/api",
-      username: adopted.profile.username,
-      token: adopted.accessToken,
-      refreshToken: adopted.refreshToken,
-    });
-  } catch (error) {
-    clearRefreshToken(browserSessionStorage());
-    const detail = error instanceof Error && error.message ? error.message : PLATFORM_CONNECTION_FAILED_MESSAGE;
-    const message = detail.includes("演示数据") ? PLATFORM_CONNECTION_FAILED_MESSAGE : `${PLATFORM_CONNECTION_FAILED_MESSAGE}（${detail}）`;
-    attachDisconnectedPlatform({
-      connected: false,
-      kind: "guard",
-      apiBase: adopted.profile.apiBase,
-      username: adopted.profile.username,
-      message,
-    });
-    notifyProviderChanged();
-    return { ...guardStatus };
+    return await inflightRestore;
+  } finally {
+    inflightRestore = null;
   }
 }
 
@@ -273,5 +322,7 @@ export function resetProvidersForTests(): void {
   mock = null;
   kind = "mock";
   guardClient = null;
+  connectingClient = null;
   guardStatus = { connected: false, kind: "mock" };
+  inflightRestore = null;
 }

@@ -2,10 +2,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { applyDocumentTheme, readStoredTheme } from "@idt/config";
 import { App } from "./app/App";
+import { installGlobalAssetUrlBridge } from "./config/asset-base";
 import "@idt/config/theme.css";
 import "antd/dist/reset.css";
 import "./styles/global.css";
 
+installGlobalAssetUrlBridge();
 applyDocumentTheme(readStoredTheme(), { persist: false });
 
 const root = document.getElementById("root");

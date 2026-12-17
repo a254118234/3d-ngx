@@ -8,6 +8,7 @@ import {
   type SceneWidget,
   type SceneWidgetLayout,
   type SceneWidgetSlot,
+  type SceneWidgetKpiBadge,
 } from "@idt/data-adapter";
 import { SYS_RUN_STATE_KEY, bindingRunningState, formatMetricNumber, formatTelemetryText, mappingKeys, readLatest, sysRunStateKind } from "../../utils/device-plates";
 import { displayNameOf } from "../../utils/display-name";
@@ -822,6 +823,20 @@ export function widgetScopeDeviceIds(
   widget: Pick<SceneWidget, "scope">,
   scopeDeviceIds?: Record<string, string[]>,
 ): string[] | undefined {
+  /*
+   * `devices` 白名单**不需要异步解析**（2026-12-04）。
+   *
+   * <p>`site` / `topology` 要去平台查「这个范围里有哪些设备」，
+   * 结果由 `WidgetOverlay` 存进 `scopeDeviceIds`，所以首帧一定是空的。
+   * 而 `devices` 的 id 就写在卡片配置里 —— 如果也去等缓存，
+   * 会出现「卡片已经渲染、却拿不到设备」的一帧，
+   * 而这一帧足以让 `widgetHasResolvableValue` 把卡判成无值而隐藏。
+   *
+   * <p>直接返回配置值，与缓存无关。
+   */
+  if (widget.scope?.kind === "devices" && widget.scope.deviceIds?.length) {
+    return widget.scope.deviceIds;
+  }
   const key = widgetScopeKey(widget.scope);
   if (!key) return undefined;
   return scopeDeviceIds?.[key];
@@ -931,7 +946,34 @@ export function readRatioRingGroups(
   slots.forEach((slot, index) => {
     const groupIndex = ratioGroupIndex(slot, index);
     const role = ratioSlotRole(slot, index);
-    const reading = readSlotValue(slot, bindings, latest, devices, assetAttrs, assetError);
+    /*
+     * 带 `aggregate` 的槽按范围聚合取数（2026-12-04）。
+     *
+     * <p>原来这里只有 `readSlotValue`，它要求具体 `deviceId`。
+     * 于是「群控平均负载率 0~100%」这种「对范围内多台求平均」的需求
+     * 根本无法表达 —— 卡片会掉进下面的「运行台数/总台数」兜底，
+     * 数字变成「0 台运行」，含义完全变了且看不出来。
+     *
+     * <p>与 `MetricCardBody` 的聚合槽走**同一个函数**（`readScopedAggregate`），
+     * 两处口径必须一致：同一屏上「总功率」与「平均负载率」若一个求和一个取了单台，
+     * 看起来就像其中一个是错的。
+     */
+    const reading = slot.aggregate
+      ? (() => {
+          const ids = Array.isArray(scopeDeviceIds)
+            ? scopeDeviceIds
+            : widgetScopeDeviceIds(widget, scopeDeviceIds) ?? [];
+          return (
+            readScopedAggregate(slot, ids, latest) ?? {
+              label: slot.label || slot.key,
+              text: "",
+              unit: slot.unit,
+              bound: true,
+              missing: true,
+            }
+          );
+        })()
+      : readSlotValue(slot, bindings, latest, devices, assetAttrs, assetError);
     const group = ensure(groupIndex, slot.label);
     if (role === "used") group.used = reading;
     else group.total = reading;
@@ -951,6 +993,12 @@ export function readRatioRingGroups(
       return { ...group, resolved, ratio };
     });
   if (pointGroups.some((group) => group.resolved)) return pointGroups;
+  /*
+   * 配了 aggregate 槽的卡**不能**落到下面「运行台数 / 总台数」兜底（2026-12-04）：
+   * 它的语义是「一个测量值对量程」，不是「几台在跑」。
+   * 没数时就该报「值未上报」，而不是画一个 0% 的环。
+   */
+  if (slots.some((slot) => slot.aggregate)) return pointGroups;
   if (!widgetScopeIsBound(widget.scope)) return pointGroups;
   const ids = Array.isArray(scopeDeviceIds) ? scopeDeviceIds : widgetScopeDeviceIds(widget, scopeDeviceIds);
   if (!ids) return [];
@@ -1226,12 +1274,39 @@ export function collectWidgetPerDeviceKeys(
   layout: Pick<SceneWidgetLayout, "widgets"> | null | undefined,
 ): string[] {
   const out: string[] = [];
+  const push = (key: string | undefined) => {
+    if (!key) return;
+    if (!out.includes(key)) out.push(key);
+  };
   for (const widget of layout?.widgets ?? []) {
     for (const slot of widget.slots ?? []) {
       const key = slot.telemetryKey;
       if (!key || slot.deviceId || slot.assetId) continue;
-      if (!out.includes(key)) out.push(key);
+      push(key);
     }
+    /*
+     * kpi-matrix / fault-diagnostic（2026-12-04）的键也属于「逐台读同一列」。
+     *
+     * <p>不要把这两个卡当成旧的 slots 卡：它们的键写在 `kpi.cells` /
+     * `fault.codeKey` 里，没有对应的 slot，漏掉就等于演示数据不会造这些键，
+     * 下次接真设备时也少一份「这张卡到底读什么」的清单。
+     */
+    for (const cell of widget.kpi?.cells ?? []) {
+      push(cell.key);
+      if (cell.pair) {
+        push(cell.pair[0]);
+        push(cell.pair[1]);
+      }
+    }
+    if (widget.kpi?.badge?.derive === "mode") {
+      push("sys_mode");
+      push("sys_setpoint");
+    }
+    if (widget.kpi?.badge?.derive || widget.kpi?.badge?.watchKey) {
+      push(SYS_RUN_STATE_KEY);
+    }
+    if (widget.kpi?.badge?.watchKey) push(widget.kpi.badge.watchKey);
+    if (widget.type === "fault-diagnostic") push(widget.fault?.codeKey ?? "alarm_code");
   }
   return out;
 }
@@ -1294,6 +1369,21 @@ export function widgetHasResolvableValue(
      * 以为是卡片坏了，而不是「当前安全」。卡片体自己处理空态。
      */
     return true;
+  }
+  /*
+   * KPI 矩阵 / 故障诊断（2026-12-04）：口径与 summary-card 一致 ——
+   * 只要 scope 已绑定且解析出了设备就显示，设备没上报由卡片自己说。
+   *
+   * <p>故障诊断在**字典已配**时无条件显示：它最没数的那个状态
+   * （全部正常）恰恰是最该被看见的好消息，藏起来就成了「没有消息 = 出事了？」。
+   */
+  if (widget.type === "kpi-matrix") {
+    if (!widget.kpi?.cells.length) return false;
+    if (!widgetScopeIsBound(widget.scope)) return false;
+    return Boolean(widgetScopeDeviceIds(widget, input.scopeDeviceIds)?.length);
+  }
+  if (widget.type === "fault-diagnostic") {
+    return Boolean(widget.fault && Object.keys(widget.fault.catalog ?? {}).length > 0);
   }
   if (widget.type === "selection-card") {
     /*
@@ -1876,4 +1966,305 @@ export function buildTrendSeries(args: {
       bound,
     };
   });
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * kpi-matrix / fault-diagnostic 的取值（2026-12-04）
+ *
+ * 这两类卡是迁移 3d-api 的四张暖通专用卡时抽出来的，取值逻辑放在这里
+ * （纯函数、可单测），渲染在 `WidgetCards.tsx`。放在一起的理由和
+ * `readGaugeRings` / `readMetricBreakdown` 一样：同一份判据要同时给
+ * 渲染层、待绑定清单、AI 上下文用，各写一份必然分叉。
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+export type KpiCellReading = {
+  label: string;
+  /** 已格式化，可直接显示 */
+  text: string;
+  unit?: string;
+  numeric?: number;
+  /** 超阈值 → 渲染层染红 */
+  warn: boolean;
+  missing: boolean;
+  accentColor?: string;
+};
+
+export type KpiMatrixReading = {
+  cells: KpiCellReading[];
+  badge?: { text: string; warn: boolean };
+  footnote?: string;
+  /** 所有格子都没有值 —— 渲染层据此显示「未上报」而不是一排「—」 */
+  allMissing: boolean;
+};
+
+/**
+ * 从多台设备上取同一个键的所有数值。
+ *
+ * <p>缺的设备**跳过**而不是补 0：9 台机组里 3 台没上报时，
+ * 「平均水温」应当在 6 台上算，而不是被 3 个 0 拉低到没法看。
+ * 这与 `mergeHistoryAggregate` 的「缺桶不补 0」是同一条原则。
+ */
+function kpiValues(
+  deviceIds: string[],
+  key: string,
+  latest: Record<string, TelemetryRecord> | Map<string, TelemetryRecord>,
+): number[] {
+  const out: number[] = [];
+  for (const deviceId of deviceIds) {
+    const row = readLatest(latest, deviceId, [key]);
+    if (!row) continue;
+    const numeric =
+      typeof row.value === "number" && Number.isFinite(row.value)
+        ? row.value
+        : Number.isFinite(Number(row.value))
+          ? Number(row.value)
+          : undefined;
+    if (numeric != null) out.push(numeric);
+  }
+  return out;
+}
+
+function applyKpiAggregate(
+  values: number[],
+  aggregate: "sum" | "avg" | "max" | "min" | "first" | undefined,
+): number | undefined {
+  if (!values.length) return undefined;
+  switch (aggregate) {
+    case "avg":
+      return values.reduce((a, b) => a + b, 0) / values.length;
+    case "max":
+      return Math.max(...values);
+    case "min":
+      return Math.min(...values);
+    case "first":
+      return values[0];
+    case "sum":
+      return values.reduce((a, b) => a + b, 0);
+    default:
+      /*
+       * 缺省 avg（不是 sum）：这几张卡读的是温度/压力/浓度/裕度，
+       * 九台机组的水温相加没有物理意义。要 sum 的显式写。
+       */
+      return values.reduce((a, b) => a + b, 0) / values.length;
+  }
+}
+
+function formatKpiNumber(value: number, precision: number | undefined): string {
+  if (precision != null) return formatMetricNumber(value, precision);
+  return formatMetricNumber(value);
+}
+
+function cellWarn(numeric: number | undefined, cell: { warnBelow?: number; warnAbove?: number }): boolean {
+  if (numeric == null) return false;
+  if (cell.warnBelow != null && numeric < cell.warnBelow) return true;
+  if (cell.warnAbove != null && numeric > cell.warnAbove) return true;
+  return false;
+}
+
+/**
+ * 读 KPI 矩阵。
+ *
+ * @param scopeDeviceIds 由 `WidgetOverlay` 解析好的 `{ scopeKey: deviceIds }`
+ */
+export function readKpiMatrix(
+  widget: SceneWidget,
+  latest: Record<string, TelemetryRecord> | Map<string, TelemetryRecord>,
+  scopeDeviceIds?: Record<string, string[]>,
+): KpiMatrixReading | null {
+  const matrix = widget.kpi;
+  if (!matrix || !matrix.cells.length) return null;
+
+  const deviceIds = widgetScopeDeviceIds(widget, scopeDeviceIds) ?? [];
+
+  const cells: KpiCellReading[] = matrix.cells.map((cell) => {
+    /* 固定文案优先：它不依赖任何设备，设备全掉线也照样显示 */
+    if (cell.text) {
+      return {
+        label: cell.label,
+        text: cell.text,
+        unit: cell.unit,
+        warn: false,
+        missing: false,
+        accentColor: cell.accentColor,
+      };
+    }
+
+    /* 双值并列：进/出水均温 → "7.1 / 12.3 °C" */
+    if (cell.pair) {
+      const [aKey, bKey] = cell.pair;
+      const a = applyKpiAggregate(kpiValues(deviceIds, aKey, latest), cell.aggregate);
+      const b = applyKpiAggregate(kpiValues(deviceIds, bKey, latest), cell.aggregate);
+      const missing = a == null && b == null;
+      const text =
+        missing
+          ? "—"
+          : `${a != null ? formatKpiNumber(a, cell.precision) : "—"} / ${
+              b != null ? formatKpiNumber(b, cell.precision) : "—"
+            }`;
+      return {
+        label: cell.label,
+        text,
+        unit: missing ? undefined : cell.unit,
+        numeric: a,
+        warn: cellWarn(a, cell) || cellWarn(b, cell),
+        missing,
+        accentColor: cell.accentColor,
+      };
+    }
+
+    const numeric = applyKpiAggregate(
+      kpiValues(deviceIds, cell.key ?? "", latest),
+      cell.aggregate,
+    );
+    return {
+      label: cell.label,
+      text: numeric == null ? "—" : formatKpiNumber(numeric, cell.precision),
+      unit: numeric == null ? undefined : cell.unit,
+      numeric,
+      warn: cellWarn(numeric, cell),
+      missing: numeric == null,
+      accentColor: cell.accentColor,
+    };
+  });
+
+  const badge = readKpiBadge(matrix.badge, deviceIds, latest);
+
+  return {
+    cells,
+    badge,
+    footnote: matrix.footnote,
+    allMissing: cells.every((cell) => cell.missing),
+  };
+}
+
+/** sys_mode 的手册约定：0=制冷，1=制热。其余值不猜，显示「未知」。 */
+function kpiModeText(value: number | undefined): string {
+  if (value === 1) return "制热";
+  if (value === 0) return "制冷";
+  return "模式未知";
+}
+
+function readKpiBadge(
+  badge: SceneWidgetKpiBadge | undefined,
+  deviceIds: string[],
+  latest: Record<string, TelemetryRecord> | Map<string, TelemetryRecord>,
+): { text: string; warn: boolean } | undefined {
+  if (!badge) return undefined;
+
+  /* 运行台数：sys_run_state ∈ {2,5,6,7} 算运行（与 3D 染色同一套判据） */
+  const runStates = kpiValues(deviceIds, SYS_RUN_STATE_KEY, latest);
+  const runningCount = runStates.filter((value) => sysRunStateKind(value) === "running").length;
+  const faultCount = runStates.filter((value) => sysRunStateKind(value) === "fault").length;
+
+  if (badge.derive === "mode") {
+    const modeValue = applyKpiAggregate(kpiValues(deviceIds, "sys_mode", latest), "first");
+    const setpoint = applyKpiAggregate(kpiValues(deviceIds, "sys_setpoint", latest), "first");
+    const unit = badge.deriveUnit ?? "°C";
+    const parts = [kpiModeText(modeValue)];
+    if (runStates.length) parts.push(`${runningCount}/${runStates.length}台运行`);
+    if (setpoint != null) parts.push(`${formatMetricNumber(setpoint, 1)}${unit}`);
+    return { text: parts.join(" · "), warn: faultCount > 0 };
+  }
+
+  if (badge.derive === "run") {
+    if (!runStates.length) return badge.text ? { text: badge.text, warn: false } : undefined;
+    return { text: `${runningCount}/${runStates.length}台运行`, warn: faultCount > 0 };
+  }
+
+  /* 静态文本 + 可选阈值。没填阈值就恒用 text。 */
+  if (!badge.text && !badge.warnText) return undefined;
+  const watched = badge.watchKey
+    ? applyKpiAggregate(
+        kpiValues(deviceIds, badge.watchKey, latest),
+        badge.watchAggregate ?? "avg",
+      )
+    : undefined;
+  const warn =
+    watched != null &&
+    ((badge.warnBelow != null && watched < badge.warnBelow) ||
+      (badge.warnAbove != null && watched > badge.warnAbove));
+  return { text: (warn ? badge.warnText ?? badge.text : badge.text) ?? "", warn };
+}
+
+export type FaultRowReading = {
+  code: string;
+  deviceName: string;
+  title: string;
+  desc?: string;
+  analysis?: string;
+  solution?: string;
+  resetReg?: string;
+};
+
+export type FaultDiagnosticReading = {
+  rows: FaultRowReading[];
+  /** 命中字典的故障总数（可能多于 rows.length，受 maxItems 限制） */
+  total: number;
+  emptyText: string;
+  /** 字典是否已配置 —— 空字典时提示要配，而不是说「无故障」 */
+  catalogSize: number;
+};
+
+/**
+ * 读故障诊断。
+ *
+ * <p>判据：逐台读 `codeKey`（缺省 `alarm_code`），非空且能在字典里找到的
+ * 才算一条。**不在字典里的码也计入 total 但不展开** —— 它们是真的故障，
+ * 只是还没写进手册，静默丢掉会让「明明有报警诊断却说无故障」。
+ */
+export function readFaultDiagnostic(
+  widget: SceneWidget,
+  latest: Record<string, TelemetryRecord> | Map<string, TelemetryRecord>,
+  devices?: Device[] | null,
+  scopeDeviceIds?: Record<string, string[]>,
+): FaultDiagnosticReading {
+  const fault = widget.fault;
+  const catalog = fault?.catalog ?? {};
+  const catalogSize = Object.keys(catalog).length;
+  const emptyText = fault?.emptyText ?? "● 无手册保护锁死故障";
+  const codeKey = fault?.codeKey ?? "alarm_code";
+  const maxItems = fault?.maxItems && fault.maxItems > 0 ? fault.maxItems : 3;
+
+  if (!catalogSize) {
+    return { rows: [], total: 0, emptyText: "未配置报警码字典", catalogSize: 0 };
+  }
+
+  const deviceIds = widgetScopeDeviceIds(widget, scopeDeviceIds) ?? [];
+  const rows: FaultRowReading[] = [];
+  let total = 0;
+  /** 同一台设备的同一个码只记一次（遥测是快照，不重复报） */
+  const seen = new Set<string>();
+
+  for (const deviceId of deviceIds) {
+    const row = readLatest(latest, deviceId, [codeKey]);
+    if (!row) continue;
+    const raw = String(row.value ?? "").trim().toUpperCase();
+    if (!raw) continue;
+    /* 有些网关把「无故障」上报成 0 / NONE / OK，这些不是故障码 */
+    if (raw === "0" || raw === "NONE" || raw === "OK" || raw === "NO_ALARM") continue;
+    const key = `${deviceId}:${raw}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    total += 1;
+    const entry = catalog[raw];
+    if (!entry) continue;
+    if (rows.length >= maxItems) continue;
+    rows.push({
+      code: raw,
+      deviceName: deviceNameOf(deviceId, devices),
+      title: entry.title ?? entry.desc ?? raw,
+      desc: entry.desc,
+      analysis: entry.analysis,
+      resetReg: entry.modbusResetReg,
+      solution: entry.solution,
+    });
+  }
+
+  return { rows, total, emptyText, catalogSize };
+}
+
+/** 设备显示名：优先 label，其次 name，最后 id 片段。 */
+function deviceNameOf(deviceId: string, devices?: Device[] | null): string {
+  const hit = devices?.find((device) => device.id === deviceId);
+  return hit?.label || hit?.name || deviceId.slice(0, 8);
 }

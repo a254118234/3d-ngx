@@ -1,0 +1,1178 @@
+{
+  "app": "industrial-config-editor",
+  "version": 1,
+  "savedAt": "2026-09-04T04:04:34.489Z",
+  "devices": [
+    {
+      "id": "device-1788493549077-0-0",
+      "name": "浅色暖通 · 暖通风柜设备 01",
+      "src": "/sites/equipment/hvac/equip-5f713464.png",
+      "x": 370.6748145003146,
+      "y": 222.28140899934306,
+      "w": 1088.8185533724177,
+      "h": 465.2622252161655,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788493563530-1-0",
+      "name": "浅色暖通 · 设备图元 45",
+      "src": "/sites/equipment/hvac/hvac-045-53c92791.png",
+      "x": 215.06333282534123,
+      "y": 509.76958230710426,
+      "w": 207.90702575556753,
+      "h": 150.0619258477685,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788493572922-2-0",
+      "name": "浅色暖通 · 设备图元 46",
+      "src": "/sites/equipment/hvac/hvac-046-a21630f7.png",
+      "x": 1399.4054058320635,
+      "y": 306.13078087885356,
+      "w": 218.7731727108728,
+      "h": 130.90525908109603,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788493591918-3-0",
+      "name": "浅色暖通 · 暖通风柜设备 04",
+      "src": "/sites/equipment/hvac/equip-227e3140.png",
+      "x": 1243.685494961457,
+      "y": 345.06734117930546,
+      "w": 178.07835089739848,
+      "h": 145.05383503910775,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788493654459-4-0",
+      "name": "浅色暖通 · 设备图元 52",
+      "src": "/sites/equipment/hvac/hvac-052-fc97a20c.png",
+      "x": 1168.0527573557733,
+      "y": 345.30258308546206,
+      "w": 96.28150630779864,
+      "h": 152.5971043368884,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788493664501-5-0",
+      "name": "浅色暖通 · 设备图元 51",
+      "src": "/sites/equipment/hvac/hvac-051-61d59f70.png",
+      "x": 1096.3783085173945,
+      "y": 366.3392112503928,
+      "w": 74.70114251308917,
+      "h": 157.93955845624566,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788493679093-6-0",
+      "name": "浅色暖通 · 设备图元 50",
+      "src": "/sites/equipment/hvac/hvac-050-f4984810.png",
+      "x": 972.43925634101,
+      "y": 384.4473118183697,
+      "w": 91.86992233019124,
+      "h": 162.17282021091688,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788493690640-7-0",
+      "name": "浅色暖通 · 设备图元 48",
+      "src": "/sites/equipment/hvac/hvac-048-221d5d19.png",
+      "x": 855.8170543016018,
+      "y": 400.8432793023092,
+      "w": 94.10149614216674,
+      "h": 175.22347557506907,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788493702624-8-0",
+      "name": "浅色暖通 · 设备图元 40",
+      "src": "/sites/equipment/hvac/hvac-040-0a07a3c3.png",
+      "x": 761.6065055167602,
+      "y": 422.83353253267813,
+      "w": 76.02334467900965,
+      "h": 167.64757116511248,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788493716078-9-0",
+      "name": "浅色暖通 · 暖通风柜设备 10",
+      "src": "/sites/equipment/hvac/equip-9fc10611.png",
+      "x": 412.4110230906024,
+      "y": 488.3512233020685,
+      "w": 218.38022432660776,
+      "h": 170.9859550183152,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788493947511-10-0",
+      "name": "浅色暖通 · 暖通风柜设备 11",
+      "src": "/sites/equipment/hvac/equip-b53b5ad7.png",
+      "x": 458.4729589502807,
+      "y": 455.6447151541219,
+      "w": 565.3574573435792,
+      "h": 310.6253757109324,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788493964364-11-0",
+      "name": "浅色暖通 · 暖通风柜设备 12",
+      "src": "/sites/equipment/hvac/equip-9927ecd6.png",
+      "x": 956.3842052075531,
+      "y": 418.56543972589134,
+      "w": 365.7836935849399,
+      "h": 421.80161566540477,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788493981941-12-0",
+      "name": "浅色暖通 · 暖通风柜设备 13",
+      "src": "/sites/equipment/hvac/equip-9dac5af5.png",
+      "x": 1105.426607439087,
+      "y": 578.7164664933719,
+      "w": 30.77323393614074,
+      "h": 43.522145138256185,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788493991749-13-0",
+      "name": "浅色暖通 · 暖通风柜设备 14",
+      "src": "/sites/equipment/hvac/equip-7861a3bd.png",
+      "x": 1138.9839927367236,
+      "y": 565.3250427829071,
+      "w": 38.408729009590346,
+      "h": 71.65325916074839,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788494030671-14-0",
+      "name": "浅色暖通 · 暖通风柜设备 15",
+      "src": "/sites/equipment/hvac/equip-367e22d1.png",
+      "x": 805.4403252650436,
+      "y": 600.5153871290951,
+      "w": 41.586190734117274,
+      "h": 67.34007535118482,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-1788494048535-15-0",
+      "name": "1# 浅色暖通 · 暖通风柜设备 16",
+      "src": "/sites/equipment/hvac/equip-c3c67934.png",
+      "x": 610.0842852331817,
+      "y": 683.9334240987731,
+      "w": 30,
+      "h": 42.75122431221938,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-copy-1788494059161-gw39z",
+      "name": "2# 浅色暖通 · 暖通风柜设备 16",
+      "src": "/sites/equipment/hvac/equip-c3c67934.png",
+      "x": 949.5899004675567,
+      "y": 402.54017458705437,
+      "w": 30,
+      "h": 42.75122431221938,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    },
+    {
+      "id": "device-copy-1788494064033-v7lw8",
+      "name": "3# 浅色暖通 · 暖通风柜设备 16",
+      "src": "/sites/equipment/hvac/equip-c3c67934.png",
+      "x": 1064.6011309363066,
+      "y": 384.74241457728874,
+      "w": 30,
+      "h": 42.75122431221938,
+      "rotation": 0,
+      "contentBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    }
+  ],
+  "pipes": [
+    {
+      "id": "pipe-1788494487954",
+      "points": [
+        {
+          "x": 1060.0224609375,
+          "y": 449.9550476074219
+        },
+        {
+          "x": 1057.3033447265625,
+          "y": 556.6741333007812
+        },
+        {
+          "x": 1257.674072265625,
+          "y": 733.6742553710938
+        },
+        {
+          "x": 965,
+          "y": 796
+        }
+      ],
+      "kind": "steam",
+      "style": "classic",
+      "color": "#ff584a",
+      "glow": "#ffaaa2",
+      "innerColor": "#eb0000",
+      "innerOpacity": 1,
+      "width": 8,
+      "opacity": 0.1,
+      "speed": 0.86,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.62,
+      "arrowSpacing": 32,
+      "flowLength": 16,
+      "flowDensity": 36,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "innerWidth": 3
+    },
+    {
+      "id": "pipe-copy-1788494567617-nla17",
+      "points": [
+        {
+          "x": 1075.9326171875,
+          "y": 496.8764343261719
+        },
+        {
+          "x": 1073.8876953125,
+          "y": 553.7079467773438
+        },
+        {
+          "x": 1317.4044189453125,
+          "y": 764.4158935546875
+        },
+        {
+          "x": 996.415771484375,
+          "y": 828.7640991210938
+        }
+      ],
+      "kind": "steam",
+      "style": "classic",
+      "color": "#ff584a",
+      "glow": "#ffaaa2",
+      "innerColor": "#eb0000",
+      "innerOpacity": 1,
+      "width": 8,
+      "opacity": 0.1,
+      "speed": 0.86,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.62,
+      "arrowSpacing": 32,
+      "flowLength": 16,
+      "flowDensity": 36,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "innerWidth": 3
+    },
+    {
+      "id": "pipe-1788494609003",
+      "points": [
+        {
+          "x": 960.4606323242188,
+          "y": 536.3594970703125
+        },
+        {
+          "x": 957.8089599609375,
+          "y": 599.516845703125
+        },
+        {
+          "x": 1018.7977294921875,
+          "y": 665.6516723632812
+        },
+        {
+          "x": 470,
+          "y": 754
+        }
+      ],
+      "kind": "steam",
+      "style": "classic",
+      "color": "#4d61ff",
+      "glow": "#c6ccff",
+      "innerColor": "#00ff11",
+      "innerOpacity": 1,
+      "width": 3,
+      "opacity": 0.15,
+      "speed": 0.86,
+      "flowDirection": "forward",
+      "flowState": "running",
+      "speedRamp": 0,
+      "fillRatio": 0.62,
+      "arrowSpacing": 32,
+      "flowLength": 16,
+      "flowDensity": 36,
+      "fadeStart": 0,
+      "fadeEnd": 0,
+      "lineCap": "round",
+      "segmentColor": "#79ff45",
+      "segmentSplit": 50,
+      "unifiedSpeed": true,
+      "valvePosition": 55,
+      "rotation": 0,
+      "scale": 1,
+      "animated": true,
+      "manual": true,
+      "innerWidth": 5.5
+    }
+  ],
+  "effects": [
+    {
+      "id": "effect-1788494078383-ziluz",
+      "kind": "ductAir",
+      "x": 127.415771484375,
+      "y": 434.83148193359375,
+      "w": 1541.7977294921875,
+      "h": 140.22470092773438,
+      "speed": 0.5,
+      "color": "#00b3ff",
+      "opacity": 1,
+      "density": 12,
+      "amplitude": 23,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": -11,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": true
+    },
+    {
+      "id": "effect-1788494139513-yst6t",
+      "kind": "airflow",
+      "x": 1338.87646484375,
+      "y": 352.58428955078125,
+      "w": 307.4156494140625,
+      "h": 92.35955810546875,
+      "speed": 1.4,
+      "color": "#35bfff",
+      "opacity": 0.82,
+      "density": 7,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": -15,
+      "shapePoints": [
+        {
+          "x": 0.3534153101870468,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 0.8962052984776724,
+          "y": 0.9931594380030835
+        },
+        {
+          "x": 0.28632851041876617,
+          "y": 0.7288349399973096
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-copy-1788494167353-ls00w",
+      "kind": "airflow",
+      "x": 121.07867431640625,
+      "y": 561.3034057617188,
+      "w": 307.4156494140625,
+      "h": 92.35955810546875,
+      "speed": 1.4,
+      "color": "#35bfff",
+      "opacity": 0.82,
+      "density": 7,
+      "amplitude": 10,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": -15,
+      "shapePoints": [
+        {
+          "x": 0.3534153101870468,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 0.8962052984776724,
+          "y": 0.9931594380030835
+        },
+        {
+          "x": 0.340361779030975,
+          "y": 0.6893666672779674
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1788494193004-n55cv",
+      "kind": "steam",
+      "x": 663.370849609375,
+      "y": 284.4943542480469,
+      "w": 84.2696533203125,
+      "h": 177.9775390625,
+      "speed": 0.8,
+      "color": "#05ff22",
+      "opacity": 0.82,
+      "density": 6,
+      "amplitude": 12,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": -180,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-copy-1788494209793-znth9",
+      "kind": "steam",
+      "x": 581.5281372070312,
+      "y": 305.7977294921875,
+      "w": 84.2696533203125,
+      "h": 177.9775390625,
+      "speed": 0.8,
+      "color": "#05ff22",
+      "opacity": 0.82,
+      "density": 6,
+      "amplitude": 12,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": -180,
+      "shapePoints": [
+        {
+          "x": 0.10080076832040004,
+          "y": 0.05909085920910403
+        },
+        {
+          "x": 0.7248010754167892,
+          "y": 0
+        },
+        {
+          "x": 0.868800310572952,
+          "y": 0.6651514548776674
+        },
+        {
+          "x": 0.3728005307552688,
+          "y": 0.7901514548776674
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1788494232456-9xfx7",
+      "kind": "fan",
+      "x": 1348.2359008789062,
+      "y": 391.01123046875,
+      "w": 46,
+      "h": 68.08990478515625,
+      "speed": 1.2,
+      "color": "#00f597",
+      "opacity": 0.82,
+      "density": 5,
+      "amplitude": 8,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": -14,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-copy-1788494256522-wqkh7",
+      "kind": "fan",
+      "x": 1285.8539428710938,
+      "y": 431.8651428222656,
+      "w": 30,
+      "h": 68.08990478515625,
+      "speed": 1.2,
+      "color": "#00f597",
+      "opacity": 0.82,
+      "density": 5,
+      "amplitude": 8,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": -14,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-copy-1788494275697-gv302",
+      "kind": "fan",
+      "x": 548.10107421875,
+      "y": 530.6965942382812,
+      "w": 38,
+      "h": 68.08990478515625,
+      "speed": 1.2,
+      "color": "#00f597",
+      "opacity": 0.82,
+      "density": 5,
+      "amplitude": 8,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": -14,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-copy-1788494281170-vlbps",
+      "kind": "fan",
+      "x": 450.3033752441406,
+      "y": 592.044921875,
+      "w": 30,
+      "h": 68.08990478515625,
+      "speed": 1.2,
+      "color": "#00f597",
+      "opacity": 0.82,
+      "density": 5,
+      "amplitude": 8,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": -14,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1788494302093-j9twd",
+      "kind": "condenserHeat",
+      "x": 978.8764038085938,
+      "y": 391.01123046875,
+      "w": 82.92132568359375,
+      "h": 151.6854248046875,
+      "speed": 1.05,
+      "color": "#ff8654",
+      "opacity": 0.82,
+      "density": 7,
+      "amplitude": 15,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 0.8292691723656191,
+          "y": 0.23555556986239415
+        },
+        {
+          "x": 0.6504063424906685,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 0.7422221989736095
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1788494370331-swca1",
+      "kind": "coilTemp",
+      "x": 846.5393371582031,
+      "y": 461.03936767578125,
+      "w": 84,
+      "h": 75,
+      "speed": 0.85,
+      "color": "#45cfff",
+      "opacity": 0.82,
+      "density": 6,
+      "amplitude": 12,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 10,
+      "shapePoints": [
+        {
+          "x": 0.1093090604549088,
+          "y": 0
+        },
+        {
+          "x": 0.781567073272961,
+          "y": 0.010840770265454013
+        },
+        {
+          "x": 0.8995102754627792,
+          "y": 1
+        },
+        {
+          "x": 0.19334707276123486,
+          "y": 0.8298180085055946
+        }
+      ],
+      "removeTranslucentBackground": false
+    },
+    {
+      "id": "effect-1788494403772-feegm",
+      "kind": "spray",
+      "x": 1135.9552001953125,
+      "y": 441.572998046875,
+      "w": 136.8538818359375,
+      "h": 52.58428955078125,
+      "speed": 1.1,
+      "color": "#14c4ff",
+      "opacity": 1,
+      "density": 8,
+      "amplitude": 14,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 0.7635462092378337,
+          "y": 0.12820573832237817
+        },
+        {
+          "x": 0.7586198284374284,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": true
+    },
+    {
+      "id": "effect-copy-1788494425569-y5tc6",
+      "kind": "spray",
+      "x": 1132.3148193359375,
+      "y": 419.7303161621094,
+      "w": 136.8538818359375,
+      "h": 52.58428955078125,
+      "speed": 1.1,
+      "color": "#14c4ff",
+      "opacity": 1,
+      "density": 8,
+      "amplitude": 14,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 0.7635462092378337,
+          "y": 0.12820573832237817
+        },
+        {
+          "x": 0.7586198284374284,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": true
+    },
+    {
+      "id": "effect-copy-1788494429017-f3kby",
+      "kind": "spray",
+      "x": 1107.775390625,
+      "y": 408.67413330078125,
+      "w": 136.8538818359375,
+      "h": 52.58428955078125,
+      "speed": 1.1,
+      "color": "#14c4ff",
+      "opacity": 1,
+      "density": 8,
+      "amplitude": 14,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 0.7635462092378337,
+          "y": 0.12820573832237817
+        },
+        {
+          "x": 0.7586198284374284,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": true
+    },
+    {
+      "id": "effect-copy-1788494432768-zm3pu",
+      "kind": "spray",
+      "x": 1098.0675048828125,
+      "y": 395.595458984375,
+      "w": 136.8538818359375,
+      "h": 52.58428955078125,
+      "speed": 1.1,
+      "color": "#14c4ff",
+      "opacity": 1,
+      "density": 8,
+      "amplitude": 14,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": 0,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 0.7635462092378337,
+          "y": 0.12820573832237817
+        },
+        {
+          "x": 0.7586198284374284,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": true
+    },
+    {
+      "id": "effect-1788494444715-go3r5",
+      "kind": "hvacAir",
+      "x": 658.6515502929688,
+      "y": 452.35955810546875,
+      "w": 354.6068115234375,
+      "h": 115.95501708984375,
+      "speed": 1.2,
+      "color": "#64dfff",
+      "opacity": 0.82,
+      "density": 8,
+      "amplitude": 13,
+      "liquidLevel": 65,
+      "effectDirection": "up",
+      "loop": true,
+      "rotation": -11,
+      "shapePoints": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "removeTranslucentBackground": false
+    }
+  ],
+  "texts": [],
+  "layerOrder": [
+    {
+      "kind": "device",
+      "id": "device-1788493549077-0-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788493563530-1-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788493572922-2-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788493964364-11-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788493591918-3-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788493654459-4-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788493664501-5-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788493679093-6-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788493690640-7-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788493702624-8-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788493716078-9-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788493947511-10-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788493981941-12-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788493991749-13-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788494030671-14-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-1788494048535-15-0"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1788494059161-gw39z"
+    },
+    {
+      "kind": "device",
+      "id": "device-copy-1788494064033-v7lw8"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1788494078383-ziluz"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1788494139513-yst6t"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-copy-1788494167353-ls00w"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1788494193004-n55cv"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-copy-1788494209793-znth9"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1788494232456-9xfx7"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-copy-1788494256522-wqkh7"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-copy-1788494275697-gv302"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-copy-1788494281170-vlbps"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1788494302093-j9twd"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1788494370331-swca1"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1788494403772-feegm"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-copy-1788494425569-y5tc6"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-copy-1788494429017-f3kby"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-copy-1788494432768-zm3pu"
+    },
+    {
+      "kind": "effect",
+      "id": "effect-1788494444715-go3r5"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1788494487954"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-copy-1788494567617-nla17"
+    },
+    {
+      "kind": "pipe",
+      "id": "pipe-1788494609003"
+    }
+  ],
+  "backgroundSrc": "/sites/ui-assets/backgrounds/hvac-bg-04-afb11848.png",
+  "canvasSize": {
+    "width": 1920,
+    "height": 1080
+  }
+}

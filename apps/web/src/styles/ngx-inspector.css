@@ -1,0 +1,299 @@
+/* ────────────────────────────────────────────────────────────────
+   ngx-inspector.css — 3d-ngx 全局统一的右侧大抽屉、大号清晰表单控件标准样式
+   对齐 ThingsBoard 右侧抽屉比例：宽敞易读、44px 表单高度、14px 清晰字号
+   ──────────────────────────────────────────────────────────────── */
+
+:root {
+  --ngx-insp-bg: #0c1626;
+  --ngx-insp-border: #233856;
+  --ngx-insp-card-bg: linear-gradient(180deg, rgba(18, 34, 56, 0.96) 0%, rgba(12, 24, 41, 0.96) 100%);
+  --ngx-insp-card-border: #243b59;
+  --ngx-insp-ctl-bg: linear-gradient(180deg, #101f35 0%, #0b1526 100%);
+  --ngx-insp-ctl-border: #2d4666;
+  --ngx-insp-ctl-hover-border: #4c73a3;
+  --ngx-insp-focus: #38bdf8;
+  --ngx-insp-focus-ring: rgba(56, 189, 248, 0.24);
+  --ngx-insp-label: #c5d6ec;
+  --ngx-insp-text: #f1f5f9;
+  --ngx-insp-heading: #ffffff;
+}
+
+.anticon {
+  font-size: 1.28em;
+  vertical-align: -0.18em;
+}
+
+/* 右侧停靠式配置大抽屉容器（对齐 TB 宽屏抽屉） */
+.ngx-insp-panel {
+  width: 480px;
+  flex: 0 0 480px;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--ngx-insp-bg);
+  border-left: 1px solid var(--ngx-insp-border);
+  padding: 0 18px 28px;
+  color: var(--ngx-insp-text);
+}
+
+.ngx-insp-header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--ngx-insp-bg);
+  border-bottom: 1px solid var(--ngx-insp-border);
+  margin-bottom: 14px;
+}
+
+.ngx-insp-header-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #ffffff;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ngx-insp-badge {
+  flex-shrink: 0;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  background: rgba(14, 165, 233, 0.16);
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #bae6fd;
+}
+
+.ngx-insp-close-btn {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  border: 1px solid #2d4666;
+  background: #16253b;
+  color: #dbe7f7;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ngx-insp-close-btn:hover {
+  border-color: rgba(56, 189, 248, 0.6);
+  background: #1e3350;
+  color: #ffffff;
+}
+
+/* 三段式胶囊选项卡（样式 / 数据 / 动作） */
+.ngx-insp-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 5px;
+  border-radius: 11px;
+  border: 1px solid #263d5b;
+  background: #091322;
+  margin-bottom: 16px;
+}
+
+.ngx-insp-tab {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: #a4b8d4;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ngx-insp-tab:hover:not(.is-active) {
+  background: #14253d;
+  color: #ffffff;
+}
+
+.ngx-insp-tab.is-active {
+  background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(14, 165, 233, 0.35);
+}
+
+/* 深海玻璃卡片容器 */
+.ngx-insp-card {
+  margin-bottom: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--ngx-insp-card-border);
+  background: var(--ngx-insp-card-bg);
+  padding: 16px;
+  box-shadow: 0 8px 22px rgba(2, 6, 23, 0.36);
+}
+
+.ngx-insp-card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ngx-insp-heading);
+}
+
+/* 标准字段标签 */
+.ngx-insp-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ngx-insp-label);
+}
+
+/* 标准 38px 输入框与下拉（严格对齐 03 面板规范） */
+.ngx-insp-input,
+.ngx-insp-select {
+  height: 38px;
+  width: 100%;
+  border-radius: 9px;
+  border: 1px solid var(--ngx-insp-ctl-border);
+  background: var(--ngx-insp-ctl-bg);
+  padding: 0 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ngx-insp-text);
+  box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.45);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ngx-insp-input::placeholder {
+  color: #647d9e;
+}
+
+.ngx-insp-input:hover,
+.ngx-insp-select:hover {
+  border-color: var(--ngx-insp-ctl-hover-border);
+}
+
+.ngx-insp-input:focus,
+.ngx-insp-select:focus {
+  border-color: var(--ngx-insp-focus);
+  box-shadow: 0 0 0 2px var(--ngx-insp-focus-ring);
+}
+
+.ngx-insp-input-sm {
+  height: 38px;
+  width: 100%;
+  border-radius: 9px;
+  border: 1px solid var(--ngx-insp-ctl-border);
+  background: #0c1728;
+  padding: 0 12px;
+  font-size: 13.5px;
+  color: var(--ngx-insp-text);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ngx-insp-input-sm:focus {
+  border-color: var(--ngx-insp-focus);
+  box-shadow: 0 0 0 2px var(--ngx-insp-focus-ring);
+}
+
+.ngx-insp-color {
+  height: 38px;
+  width: 100%;
+  cursor: pointer;
+  border-radius: 9px;
+  border: 1px solid var(--ngx-insp-ctl-border);
+  background: #0b1525;
+  padding: 4px;
+}
+
+/* NgxSelect 跨路由无 Tailwind 独立保障样式 */
+.ngx-ui-select-wrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.ngx-ui-select-trigger {
+  display: flex;
+  width: 100%;
+  cursor: pointer;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid #2d4666;
+  background: linear-gradient(180deg, #112036 0%, #0b1526 100%);
+  color: #f1f5f9;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.05), 0 2px 8px rgba(2, 6, 23, 0.32);
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.ngx-ui-select-trigger.is-sm {
+  height: 38px;
+  padding: 0 12px;
+  font-size: 13.5px;
+  border-radius: 9px;
+}
+
+.ngx-ui-select-trigger:hover:not(:disabled) {
+  border-color: #4c73a3;
+  background: linear-gradient(180deg, #152742 0%, #0e1b30 100%);
+}
+
+.ngx-ui-select-trigger.is-open {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.24);
+}
+
+.ngx-ui-select-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.ngx-ui-select-menu {
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid #34537a;
+  background: rgba(11, 22, 40, 0.98);
+  padding: 8px;
+  color: #f1f5f9;
+  box-shadow: 0 24px 56px rgba(2, 6, 23, 0.88), 0 0 0 1px rgba(56, 189, 248, 0.14);
+  backdrop-filter: blur(16px);
+}
+
+@keyframes ngxSlideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.ngx-right-drawer-anim {
+  animation: ngxSlideInRight 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
