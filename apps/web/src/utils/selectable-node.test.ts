@@ -63,7 +63,7 @@ describe("visibleDevicePlates and drawer open", () => {
     expect(visibleDevicePlates(plates, "pump-2").map((p) => p.node)).toEqual(["pump-2"]);
   });
 
-  it("签收悬停不再显示铭牌：多传参数也不会生效（2026-11-25 客户要求）", () => {
+  it("签收悬停不再显示铭牌：多传参数也不会生效（2026-11-25 项目要求）", () => {
     /*
      * 用 `as never` 模拟「旧代码/第三方仍按三参调用」——
      * 第三参被忽略，铭牌只跟着选中走。

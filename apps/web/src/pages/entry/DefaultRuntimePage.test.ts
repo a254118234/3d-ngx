@@ -43,13 +43,13 @@ describe("DefaultRuntimePage scene & site extraction", () => {
       },
       {
         id: { id: "site-1" },
-        type: "场站",
+        type: "项目空间",
         name: "三相园区·平台演示中心",
         label: "生产园区",
       },
       {
         id: { id: "site-2" },
-        type: "场站",
+        type: "项目空间",
         name: "办公园区·平台演示中心",
         label: "办公园区",
       },

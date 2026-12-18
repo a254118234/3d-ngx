@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from "vitest";
 import { activeTune, confirmedTune, report, phases } from "./AiActivity";
 import { SiteAiCard } from "./SiteAiCard";
 
-describe("三维场站 AI 智控",()=>{
+describe("三维项目空间 AI 智控",()=>{
   it("调节必须同站、自动、未超时且在途，不能拿人工或历史动作点亮调控",()=>{
     const now=123456;
     const event={siteId:"a",controlMode:"AUTO",source:"AI",manualOverride:false,receiptState:"transitioning",tsMs:now-1000};

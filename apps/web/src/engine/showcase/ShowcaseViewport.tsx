@@ -54,6 +54,8 @@ interface LabelRenderItem {
   isCampus: boolean;
   isKey?: boolean;
   isSelected?: boolean;
+  isFault?: boolean;
+  isAlarm?: boolean;
   dotColor?: string;
   metaText?: string;
 }
@@ -150,8 +152,27 @@ function evaluateVisualStatus(
       faultCode: "",
     };
   }
+  const hasUnitSw = tele.unit_switch !== undefined && tele.unit_switch !== null && String(tele.unit_switch).trim() !== "";
+  const rawCodeUpper = String(tele.alarm_code ?? "").trim().toUpperCase();
+  if (
+    hasUnitSw &&
+    Number(tele.unit_switch) === 0 &&
+    !(tele.running === true || tele.running === "true" || Number(tele.running) === 1) &&
+    !(tele.alarm_lock === true || tele.alarm_lock === "true" || Number(tele.alarm_lock) === 1) &&
+    Number(tele.sys_run_state ?? tele.unit_status) !== 8 &&
+    (!rawCodeUpper || rawCodeUpper === "NONE" || rawCodeUpper === "0" || rawCodeUpper.startsWith("PLC_FLT_") || rawCodeUpper.startsWith("CARRIER_"))
+  ) {
+    return {
+      isFault: false,
+      isAlarm: false,
+      isMaint: false,
+      isRun: false,
+      statusKey: "idle",
+      faultCode: "",
+    };
+  }
   const rt = typeof tele.runtime_status === "string" ? tele.runtime_status.trim().toLowerCase() : "";
-  const rawCode = tele.alarm_code && tele.alarm_code !== "NONE" ? String(tele.alarm_code) : "";
+  const rawCode = tele.alarm_code && tele.alarm_code !== "NONE" && tele.alarm_code !== "0" ? String(tele.alarm_code) : "";
   const sysSt = Number(tele.sys_run_state ?? tele.unit_status);
   const faultLvl = Number(tele.sys_fault_level ?? tele.system_fault ?? 0);
   if (["idle", "running", "fault", "alarm", "maint", "standby"].includes(rt)) {
@@ -955,7 +976,7 @@ export function ShowcaseViewport({
         const ctx = hud.getContext("2d");
         if (ctx) {
           ctx.clearRect(0, 0, w, h);
-          const allBldgs = renderer.getActiveBuildings();
+          const allBldgs = !lr.labelsVisible ? renderer.getActiveBuildings() : [];
           for (const rawB of allBldgs) {
             const eb = resolveEffectiveBuilding(rawB);
             if (!eb || eb.isCampusBldg) continue;
@@ -1120,12 +1141,16 @@ export function ShowcaseViewport({
               if (!pt || pt.sx < safeMinX || pt.sx > safeMaxX || pt.sy < safeMinY || pt.sy > safeMaxY) continue;
               const outTemp = st.tele?.outlet_water_temp_c ?? st.tele?.water_out_temp;
               const loadPct = st.tele?.load_rate;
+              const faultChip = st.isFault
+                ? `${st.isAlarm ? "报警" : "故障"}${st.faultCode ? ` · ${st.faultCode}` : ""}`
+                : undefined;
               const metaText =
-                outTemp !== undefined && outTemp !== null
+                faultChip ??
+                (outTemp !== undefined && outTemp !== null
                   ? `${Number(outTemp).toFixed(1)}℃`
                   : loadPct !== undefined && loadPct !== null
                     ? `${Number(loadPct).toFixed(0)}%`
-                    : undefined;
+                    : undefined);
               nextLabels.push({
                 key: b.nodeName,
                 x: pt.sx,
@@ -1133,6 +1158,8 @@ export function ShowcaseViewport({
                 shortLbl: b.shortName || b.name || b.nodeName,
                 isCampus: false,
                 isSelected,
+                isFault: Boolean(st.isFault && !st.isAlarm),
+                isAlarm: Boolean(st.isFault && st.isAlarm),
                 dotColor: STATUS_BADGE_META[st.statusKey]?.color || "#4ade80",
                 metaText,
               });
@@ -1594,7 +1621,7 @@ export function ShowcaseViewport({
             className={
               item.isCampus
                 ? `${styles.lblTag} ${styles.lblTagCampus} ${item.isKey ? styles.lblTagCampusKey : ""} ${item.isSelected ? styles.lblTagCampusSelected : ""}`
-                : `${styles.lblTag} ${item.isSelected ? styles.lblTagSelected : ""}`
+                : `${styles.lblTag} ${item.isFault ? styles.lblTagFault : item.isAlarm ? styles.lblTagAlarm : ""} ${item.isSelected ? styles.lblTagSelected : ""}`
             }
             style={{ left: `${item.x.toFixed(1)}px`, top: `${item.y.toFixed(1)}px` }}
             onClick={(ev) => {

@@ -114,7 +114,7 @@ describe("配置、日志与成员授权", () => {
     });
   };
 
-  it("没有明确场站、系统管理员、只读场景不能提交配置或盲查全租户", async () => {
+  it("没有明确项目空间、系统管理员、只读场景不能提交配置或盲查全企业", async () => {
     await render("control", { siteId: undefined });
     await render("policy", { siteId: "bad" });
     await render("push", { siteId: undefined });
@@ -167,7 +167,7 @@ describe("配置、日志与成员授权", () => {
     await click("确认保存并回读");
     expect(node.textContent).toContain("回读结果不一致");
   });
-  it("报表按场站读写，未改的回调地址不出现在输入框和写入参数中", async () => {
+  it("报表按项目空间读写，未改的回调地址不出现在输入框和写入参数中", async () => {
     await render("push");
     expect(calls[0]).toContain("siteId=" + siteId);
     expect(node.querySelector<HTMLInputElement>('[type="password"]')!.value).toBe("");
@@ -199,15 +199,15 @@ describe("配置、日志与成员授权", () => {
     expect(node.textContent).not.toContain("工况拦截");
     expect(writes).toEqual([]);
   });
-  it("场站权限未通过，不查询受控指令或受限主管的成员列表", async () => {
+  it("项目空间权限未通过，不查询受控指令或受限主管的成员列表", async () => {
     restricted = true;
     flow = { ...flow, authority: "CUSTOMER_USER" };
     await render("control", { role: "manager" });
     await render("members", { role: "manager" });
     expect(calls.some(c => c.includes("trajectories") || c.includes("control-map"))).toBe(false);
-    expect(node.textContent).toContain("指定场站");
+    expect(node.textContent).toContain("指定项目空间");
   });
-  it("显示场站角色并锁定已由场站决定的角色，远控变更须确认并回读", async () => {
+  it("显示项目空间角色并锁定已由项目空间决定的角色，远控变更须确认并回读", async () => {
     bySite = { [siteId]: "operator" };
     await render("members");
     expect(node.textContent).toContain("机房甲");
@@ -222,7 +222,7 @@ describe("配置、日志与成员授权", () => {
     expect(node.textContent).toContain("已回读确认");
     expect(button("撤销远控")).toBeDefined();
   });
-  it("变更前重新核对，另一人已修改则取消提交；场站清单为空不能推断全域可见", async () => {
+  it("变更前重新核对，另一人已修改则取消提交；项目空间清单为空不能推断全域可见", async () => {
     await render("members");
     await click("授权远控");
     member.energyRole = "viewer";
@@ -230,6 +230,6 @@ describe("配置、日志与成员授权", () => {
     expect(node.textContent).toContain("未提交");
     expect(writes).toEqual([]);
     await render("sites");
-    expect(node.textContent).toContain("未取得可见场站清单");
+    expect(node.textContent).toContain("未取得可见项目空间清单");
   });
 });

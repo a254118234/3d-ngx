@@ -78,7 +78,7 @@ describe("assessRequirements", () => {
     const md = [
       "# 某场景 · 现场资料与需求",
       "",
-      "## 1. 项目与场站",
+      "## 1. 项目与项目空间",
       "",
       "- 项目名称：",
       "",
@@ -86,15 +86,15 @@ describe("assessRequirements", () => {
       "",
       "| 大屏位置 | 展示内容 | 数据来源 | 统计项 |",
       "| --- | --- | --- | --- |",
-      "| 左翼第一块 | 场站用电量 | 场站能耗 | 用量·电 |",
+      "| 左翼第一块 | 项目空间用电量 | 项目空间能耗 | 用量·电 |",
       "",
     ].join("\n");
     const out = assessRequirements(md);
     const stats = out.sections.find((s) => s.title.includes("统计口径"));
-    const site = out.sections.find((s) => s.title.includes("项目与场站"));
+    const site = out.sections.find((s) => s.title.includes("项目与项目空间"));
     expect(stats?.filled).toBe(true);
     expect(site?.filled).toBe(false);
-    expect(out.missing).toContain("项目与场站");
+    expect(out.missing).toContain("项目与项目空间");
     expect(out.missing).not.toContain("要统计什么（统计口径）");
   });
 

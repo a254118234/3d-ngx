@@ -18,6 +18,14 @@ describe("巡检数据分析的采集依据", () => {
       total: 9, recent: 6, asOfTs: snapshot.asOfTs, powerTs: now - 2000,
     });
   });
+  it("旧场景别名解析后以 requestedId 保留范围身份，仍接受服务端 canonical UUID", () => {
+    const alias = "asset-park-001";
+    expect(inspectCoverage(
+      { id: alias, type: "site" },
+      { ...snapshot, scope: { ...site, requestedId: alias, includeDescendants: true } },
+      now,
+    )).toMatchObject({ total: 9, recent: 6 });
+  });
   it.each([
     { value: null, ts: null, freshness: "UNREPORTED" },
     { value: 12, ts: now - 2000, freshness: "FRESH" },
@@ -38,7 +46,7 @@ describe("巡检数据分析的采集依据", () => {
     { ...snapshot.scope, id: plant.id },
     { ...snapshot.scope, type: "asset" },
     { ...snapshot.scope, includeDescendants: false },
-  ])("拒绝其他场站、层级和未包含下级的摘要 %j", scope => {
+  ])("拒绝其他项目空间、层级和未包含下级的摘要 %j", scope => {
     expect(inspectCoverage(site, { ...snapshot, scope }, now)).toBeNull();
   });
   it.each([-120001, 5001])("拒绝超出时间窗的快照，偏移 %i 毫秒", offset => {

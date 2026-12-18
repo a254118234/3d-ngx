@@ -26,7 +26,7 @@ export function EntryChrome(props: {
         <Link className={styles.brand} to={brandTo} data-testid="app-logo">
           {chrome.showPlatformSettings
             ? "智慧能源管理平台 · 组态大屏工坊"
-            : "智慧能源管理平台 · 场站组态大屏"}
+            : "智慧能源管理平台 · 项目空间组态大屏"}
         </Link>
         <div className={styles.crumb}>{props.crumbs}</div>
         <div className={styles.spacer} />

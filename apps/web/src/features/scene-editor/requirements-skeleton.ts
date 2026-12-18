@@ -36,7 +36,7 @@ export function buildRequirementsSkeleton(name: string): string {
 
 /** 骨架里各节的标题 —— 测试与「检查用户填了没有」都从这里取，不另抄一份。 */
 export const REQUIREMENTS_SECTIONS = [
-  "项目与场站",
+  "项目与项目空间",
   "系统构成",
   "每类设备上报的指标",
   "要统计什么",

@@ -29,3 +29,4 @@ tmp_shots/
 reports/
 fixtures/synthetic/
 .live-inspector/
+.ssh-local/

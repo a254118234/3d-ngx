@@ -77,7 +77,7 @@ export function extractAuthorizedRuntimeScreens(rows: RawAssetRow[]): RuntimeScr
 export function extractSiteLabels(rows: RawAssetRow[]): string[] {
   const names: string[] = [];
   for (const row of rows) {
-    if ((row.type ?? "").trim() !== "场站") continue;
+    if ((row.type ?? "").trim() !== "项目空间") continue;
     const display = String(row.label || row.name || "").trim();
     if (display && !names.includes(display)) {
       names.push(display);
@@ -165,17 +165,22 @@ export function DefaultRuntimePage() {
             }
           }
         } else {
+          // CUSTOMER_USER 的 customerId 可能因旧会话缺失。此时仍必须使用
+          // ThingsBoard 的用户范围资产接口，不能退回 tenant/assets，否则会被
+          // 正确的租户权限拦截为 403。
+          const userScopedAssets = role === "customer";
+          const assetEndpoint = userScopedAssets ? "/api/user/assets" : "/api/tenant/assets";
           const [topoResp, hmiResp] = await Promise.all([
             client
               .requestJson<{ data?: RawAssetRow[] }>(
                 "GET",
-                "/api/tenant/assets?pageSize=100&page=0&type=topology",
+                `${assetEndpoint}?pageSize=100&page=0&type=topology`,
               )
               .catch(() => ({ data: [] as RawAssetRow[] })),
             client
               .requestJson<{ data?: RawAssetRow[] }>(
                 "GET",
-                "/api/tenant/assets?pageSize=100&page=0&type=hmi_project",
+                `${assetEndpoint}?pageSize=100&page=0&type=hmi_project`,
               )
               .catch(() => ({ data: [] as RawAssetRow[] })),
           ]);
@@ -217,10 +222,10 @@ export function DefaultRuntimePage() {
 
   if (loading) {
     return (
-      <EntryChrome crumbs={<b>场站组态大屏</b>} brandTo={routes.runtime}>
+      <EntryChrome crumbs={<b>项目空间组态大屏</b>} brandTo={routes.runtime}>
         <div className={styles.empty}>
           <div className={styles.card}>
-            <h1>正在加载场站组态大屏…</h1>
+            <h1>正在加载项目空间组态大屏…</h1>
             <p>正在同步所属企业的三维数字孪生与二维工艺组态授权资源，请稍候。</p>
           </div>
         </div>
@@ -361,7 +366,7 @@ export function DefaultRuntimePage() {
       crumbs={
         <span>
           {customerTitle ? `${customerTitle} · ` : ""}
-          <b>场站组态大屏</b>
+          <b>项目空间组态大屏</b>
         </span>
       }
       brandTo={routes.runtime}
@@ -371,7 +376,7 @@ export function DefaultRuntimePage() {
           <h1>当前企业暂未发布组态监控大屏</h1>
           <p style={{ lineHeight: 1.65 }}>
             {siteNames.length > 0
-              ? `已关联场站「${siteNames.join("、")}」，但尚未发布对应的 3D 数字孪生或 2D 工艺组态画面。`
+              ? `已关联项目空间「${siteNames.join("、")}」，但尚未发布对应的 3D 数字孪生或 2D 工艺组态画面。`
               : "当前账号名下尚未发布 3D 数字孪生或 2D 工艺组态画面。"}
             请联系平台运维管理员在《组态大屏工坊》完成场景模型与设备测点绑定发布后，即可在此实时查看。
           </p>

@@ -222,7 +222,7 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
 
   const siteOptions = useMemo<NgxSelectOption[]>(
     () => [
-      { value: "", label: "选择场站..." },
+      { value: "", label: "选择项目空间..." },
       ...sites.map((s) => ({
         value: s.id.id,
         label: s.label || s.name,
@@ -311,7 +311,7 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
     binding.siteName ||
     sites.find((s) => s.id.id === binding.siteId)?.label ||
     sites.find((s) => s.id.id === binding.siteId)?.name ||
-    "未选场站";
+    "未选项目空间";
   const currentGroupLabel = binding.groupName || "全站";
 
   const startEdit = (item: TbEntityAlias) => {
@@ -492,7 +492,7 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
                   size="sm"
                   value={binding.siteId}
                   options={siteOptions}
-                  placeholder="选择场站..."
+                  placeholder="选择项目空间..."
                   onChange={(val) => {
                     const picked = sites.find((s) => s.id.id === val);
                     selectSite(val, picked?.label || picked?.name || "");

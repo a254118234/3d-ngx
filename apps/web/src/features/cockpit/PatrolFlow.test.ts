@@ -63,7 +63,7 @@ describe("巡检记录分流回放", () => {
     expect(container.querySelector("progress")).toBeNull();
   });
 
-  it("只读总览只取当前场站记录并按设备归并，重播没有额外请求", async () => {
+  it("只读总览只取当前项目空间记录并按设备归并，重播没有额外请求", async () => {
     const requests: URL[] = [];
     const methods: string[] = [];
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -83,14 +83,14 @@ describe("巡检记录分流回放", () => {
       if (u.pathname.endsWith("/alarm-events")) return reply({
         tab: "all", totalElements: 2, hasNext: false, data: [
           { id: "alarm-1", originatorId: "b", cleared: false, type: "水温异常" },
-          { id: "alarm-2", originatorId: "other", cleared: false, type: "其他客户" },
+          { id: "alarm-2", originatorId: "other", cleared: false, type: "其他项目" },
         ],
       });
       return reply({});
     });
     await act(async () => root.render(createElement(CockpitAiPanel, { l2Key: "prescriptions", role: "tenant",
       sceneReadonly: true, allowEnergyControl: true, siteId: "site", customerId: "c" })));
-    expect(container.textContent).not.toContain("发起客户巡检");
+    expect(container.textContent).not.toContain("发起项目巡检");
     expect(container.textContent).toContain("21.0 度 / 12.34 元");
     expect(container.textContent).toContain("7.15 ℃");
     expect(container.textContent).toContain("暂无建议依据");
@@ -104,12 +104,12 @@ describe("巡检记录分流回放", () => {
     await click("看结果");
     expect(container.querySelectorAll("button[data-kind=alert]")).toHaveLength(1);
     expect(container.querySelectorAll("button[data-kind=advice]")).toHaveLength(1);
-    expect(container.textContent).not.toContain("其他客户");
+    expect(container.textContent).not.toContain("其他项目");
     await click("重播");
     expect(methods).toEqual(["GET", "GET", "GET"]);
   });
 
-  it("只允许按所选客户巡检，护栏返回拒绝时即使 HTTP 成功也显示原因", async () => {
+  it("只允许按所选项目巡检，护栏返回拒绝时即使 HTTP 成功也显示原因", async () => {
     const mutations: string[] = [];
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = new URL(String(input), "https://example.invalid").pathname;

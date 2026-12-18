@@ -133,7 +133,7 @@ export function resolveDataSourceEntities(
 
   /* kind === "scope" */
   if (!source.scope) {
-    problems.push("kind=scope 但没有填 scope（场站或场景拓扑）");
+    problems.push("kind=scope 但没有填 scope（项目空间或场景拓扑）");
     return { entityIds: [], problems };
   }
   const scope = source.scope;
@@ -232,7 +232,7 @@ export function validateSceneDataSources(sources: SceneDataSource[] | undefined)
     if (source.kind === "scope") {
       if (!source.scope) problems.push(`${label}：类型是「范围」但没选范围`);
       else if (source.scope.kind === "site" && !source.scope.siteId) {
-        problems.push(`${label}：范围是场站但没选场站`);
+        problems.push(`${label}：范围是项目空间但没选项目空间`);
       } else if (source.scope.kind === "topology" && !source.scope.topologyId) {
         problems.push(`${label}：范围是场景拓扑但没选拓扑`);
       }

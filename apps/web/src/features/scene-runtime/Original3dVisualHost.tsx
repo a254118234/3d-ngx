@@ -53,7 +53,7 @@ function roleDisplayLabel(effRole: string, energyRole: EnergyBusinessRole): stri
   if (effRole !== "CUSTOMER_USER") return "企业管理员";
   if (energyRole === "manager") return "项目能源主管";
   if (energyRole === "viewer") return "只读观察员";
-  return "场站值班员";
+  return "项目空间值班员";
 }
 
 function syncEngineSessionToSessionStorage(params: {
@@ -166,6 +166,7 @@ export function Original3dVisualHost({
   const [liveMode, setLiveMode] = useState<"login" | "console" | "runtime" | "studio">(mode);
   const [sceneTitle, setSceneTitle] = useState<string>("");
   const [patrol, setPatrol] = useState<PatrolSlot | null>(null);
+  const [patrolReplaySeq, setPatrolReplaySeq] = useState(0);
   const [sceneMeta, setSceneMeta] = useState<CockpitSceneMeta | null>(null);
   const [internalCockpitMenu, setInternalCockpitMenu] = useState<CockpitMenuKey>("home");
   const [liveCustomerId, setLiveCustomerId] = useState<string | undefined>(
@@ -178,6 +179,16 @@ export function Original3dVisualHost({
   useEffect(() => {
     setLiveMode(mode);
   }, [mode]);
+  useEffect(() => {
+    const onPatrolReplay = (event: Event) => {
+      const detail = (event as CustomEvent<{ siteId?: string; sceneId?: string }>).detail;
+      if (detail?.siteId && patrol?.site && detail.siteId !== patrol.site) return;
+      if (detail?.sceneId && patrol?.scene && detail.sceneId !== patrol.scene) return;
+      setPatrolReplaySeq((value) => value + 1);
+    };
+    window.addEventListener("ngx-patrol-replay", onPatrolReplay);
+    return () => window.removeEventListener("ngx-patrol-replay", onPatrolReplay);
+  }, [patrol?.site, patrol?.scene]);
   const [readyStats, setReadyStats] = useState<{
     sceneId: string;
     widgetCount: number;
@@ -228,7 +239,7 @@ export function Original3dVisualHost({
     }
   }, []);
 
-  const engineRev = "20261217v79";
+  const engineRev = "20261218v97";
   const effectiveMenu = cockpitMenu ?? internalCockpitMenu;
 
   const sendSceneCommand = useCallback((cmd: string, extra?: Record<string, unknown>) => {
@@ -615,6 +626,7 @@ export function Original3dVisualHost({
       {showCockpitHud && patrol && sceneMeta?.sceneId === patrol.scene && patrol.element.isConnected ? (
         <SiteAiCard key={JSON.stringify([patrol.scene,patrol.site,patrol.client,patrol.scopeType])} slot={patrol}
           active={effectiveMenu === "home"}
+          onReplay={() => setPatrolReplaySeq((value) => value + 1)}
           readOnly={Boolean(patrol.locked || sceneMeta.sceneReadonly || sceneMeta.siteId !== patrol.site ||
             (authority === "CUSTOMER_USER" || role === "customer" ? !roleProfile?.allowEnergyControl || roleProfile.energyRole === "viewer" :
               authority !== "TENANT_ADMIN" && authority !== "SYS_ADMIN" && role !== "tenant"))} />
@@ -632,6 +644,7 @@ export function Original3dVisualHost({
           onSceneCommand={sendSceneCommand}
           onNavigate={handleHostNavigate}
           onLogout={handleLogout}
+          patrolReplaySeq={patrolReplaySeq}
         />
       ) : null}
       <div

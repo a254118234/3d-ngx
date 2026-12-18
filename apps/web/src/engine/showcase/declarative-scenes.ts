@@ -12,7 +12,7 @@ export interface ShowcaseSceneSpec {
   id: string;
   kind: "sx5h-campus" | "sx5h-basement" | "tianjiao-chiller" | "generic-plant" | "generic-campus";
   name: string;
-  modelType: "glb";
+  modelType: "glb" | "splat";
   modelUrl: string;
   floorSliceEnabled?: boolean;
   camera: { position: [number, number, number]; target: [number, number, number]; fov: number; space?: "model" | "norm" };
@@ -9387,12 +9387,16 @@ export function resolveDeclarativeShowcaseScene(input: {
     return SX5H_REAL_CAMPUS_SCENE_SPEC;
   }
 
-  const url = input.fallbackModelUrl || input.glbUrl || "/models/tianjiao.glb";
+  const url =
+    tid === "7ee58990-ef85-11f1-ab10-4ba0b32640cd"
+      ? "/models/demo_sx5h_campus_gsplat.splat"
+      : input.fallbackModelUrl || input.glbUrl || "/models/tianjiao.glb";
+  const isSplatUrl = /\.splat($|\?)/i.test(url);
   return {
-    id: tid || "scene-custom-glb",
+    id: tid || (isSplatUrl ? "scene-demo-portalcam-gsplat" : "scene-custom-glb"),
     kind: input.packId === "campus-daynight-v1" ? "generic-campus" : "generic-plant",
-    name: input.sceneName || "三维数字孪生场景",
-    modelType: "glb",
+    name: input.sceneName || (tid === "7ee58990-ef85-11f1-ab10-4ba0b32640cd" ? "平台演示中心 · 高斯泼溅实景总览" : "三维数字孪生场景"),
+    modelType: isSplatUrl ? "splat" : "glb",
     modelUrl: url,
     floorSliceEnabled: input.packId === "campus-daynight-v1",
     camera: { position: [2.25, 1.95, 3.55], target: [0, -0.08, 0], fov: 40, space: "norm" },

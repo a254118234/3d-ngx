@@ -20,7 +20,8 @@ const count=(n:unknown):n is number=>typeof n==="number" && Number.isSafeInteger
 export function inspectCoverage(scope:AnalysisScope,raw:unknown,now:number):Coverage|null {
   const result=record(raw), target=record(result.scope), counts=record(result.counts);
   const {asOfTs}=result;
-  if (!scope.id || target.id!==scope.id || target.type!==scope.type || target.includeDescendants!==true ||
+  const scopeMatches = target.id === scope.id || target.requestedId === scope.id;
+  if (!scope.id || !scopeMatches || target.type!==scope.type || target.includeDescendants!==true ||
       !count(asOfTs) || !asOfTs || asOfTs>now+5000 || now-asOfTs>120000 || counts.complete!==true) return null;
   const {total,reporting,unconnected,stale}=counts;
   if (!count(total)||!count(reporting)||!count(stale)||!count(unconnected)||

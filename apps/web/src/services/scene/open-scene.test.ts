@@ -44,7 +44,7 @@ describe("resolveOpenScene", () => {
   });
 
   it("lets a tenant open a scene that belongs to a customer under that tenant", () => {
-    const customerScene = doc("cust-1", "topo-a", "客户场站");
+    const customerScene = doc("cust-1", "topo-a", "项目空间");
     const opened = resolveOpenScene({
       access: { role: "tenant" },
       local: customerScene,

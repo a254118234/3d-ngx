@@ -124,7 +124,7 @@ export function buildStatsVocabulary(): AiStatsVocabulary {
   return {
     dataSource: [
       { value: "telemetry", label: "设备实时测点", note: "读单台或按范围逐台的遥测（温度/功率/开度等）" },
-      { value: "energy", label: "场站能耗统计", note: "读场站级汇总（用量/成本/碳排/折标煤），不受单台设备限制" },
+      { value: "energy", label: "项目空间能耗统计", note: "读项目空间级汇总（用量/成本/碳排/折标煤），不受单台设备限制" },
     ],
     energyMetric: [
       { value: "usage", label: "用量", note: "按品种统计消耗量，需同时给 energyKind" },
@@ -135,8 +135,8 @@ export function buildStatsVocabulary(): AiStatsVocabulary {
       { value: "ranking", label: "排名", note: "按设备/分项排序，适合 bar-compare" },
     ],
     energyKindNote:
-      "统计品种码由平台按场站实际品种返回（常见 elec 电 / heat 热 / water 水 / gas 气 / steam 汽）。"
-      + "不校验取值，但填了场站没有的品种会显示「该场站没有 X 品种数据」。",
+      "统计品种码由平台按项目空间实际品种返回（常见 elec 电 / heat 热 / water 水 / gas 气 / steam 汽）。"
+      + "不校验取值，但填了项目空间没有的品种会显示「该项目空间没有 X 品种数据」。",
     defaultsByType: [
       { type: "metric-card", dataSource: "energy", energyMetric: "usage" },
       { type: "trend-chart", dataSource: "energy", energyMetric: "trend" },
@@ -493,7 +493,7 @@ function defaultDataSourceOf(type: string): "telemetry" | "energy" {
 /** 范围的可读描述 —— 模型看得懂「整场站」才好判断统计范围。 */
 function describeScope(scope: SceneWidget["scope"]): string {
   if (!scope) return "未指定";
-  if (scope.kind === "site") return `场站：${scope.siteName ?? scope.siteId ?? "全部"}`;
+  if (scope.kind === "site") return `项目空间：${scope.siteName ?? scope.siteId ?? "全部"}`;
   if (scope.kind === "topology") return `拓扑：${scope.topologyName ?? scope.topologyId ?? "当前场景"}`;
   if (scope.kind === "devices") return `指定设备：${scope.deviceIds?.length ?? 0} 台`;
   return String(scope.kind);

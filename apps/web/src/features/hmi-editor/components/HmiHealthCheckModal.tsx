@@ -180,7 +180,7 @@ export function HmiHealthCheckModal({
       healthyForClosedLoop: completenessPct >= 95 && outOfBoundsCount === 0,
       summaryNote:
         totalDevices === 0
-          ? "尚未选定场站设备范围"
+          ? "尚未选定项目空间设备范围"
           : reportingDevices === 0
             ? "网关暂未上报实时遥测，当前仅允许「只监测」态"
             : meterImbalancePct === null
@@ -299,7 +299,7 @@ export function HmiHealthCheckModal({
               <strong className="text-[17px] font-semibold text-white">大屏一键联调与数据质量体检</strong>
               {binding.siteId ? (
                 <span className="ml-2.5 rounded-full border border-sky-400/25 bg-sky-500/12 px-3 py-0.5 text-[12.5px] font-medium text-sky-200">
-                  {binding.siteName || "当前场站"} · {binding.groupName || "全站"}
+                  {binding.siteName || "当前项目空间"} · {binding.groupName || "全站"}
                 </span>
               ) : null}
             </div>

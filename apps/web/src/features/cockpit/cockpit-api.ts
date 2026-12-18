@@ -32,6 +32,64 @@ export interface CockpitTeamMemberRow {
   siteRoles: Record<string, string>;
 }
 
+const PLATFORM_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * scope-summary 只接受 Guard 实体 UUID。大屏旧草稿里仍可能带有
+ * `asset-park-001` 这类本地别名，因此在发请求前必须先解析，不把别名
+ * 直接透传给后端造成 400。
+ */
+export function isCockpitScopeUuid(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const normalized = value.trim().toLowerCase();
+  return PLATFORM_UUID_RE.test(normalized) && normalized !== "00000000-0000-0000-0000-000000000000";
+}
+
+function visibleAssetId(asset: {
+  id?: { id?: string } | string;
+}): string {
+  return typeof asset.id === "string" ? asset.id.trim() : String(asset.id?.id || "").trim();
+}
+
+function matchesVisibleScope(
+  requestedId: string,
+  asset: { id?: { id?: string } | string; name?: string; label?: string },
+): boolean {
+  const requested = requestedId.trim().toLowerCase();
+  const id = visibleAssetId(asset).toLowerCase();
+  if (id === requested) return true;
+  const names = [asset.name, asset.label]
+    .filter((value): value is string => typeof value === "string")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  return names.some((name) => name === requested || name === `mig-${requested}` || name.replace(/^mig-/i, "") === requested);
+}
+
+/** 将旧场景草稿中的业务别名解析成当前账号可见的真实资产 UUID。 */
+async function resolveVisibleScopeUuid(scopeId: string, customerId?: string | null): Promise<{
+  id?: string;
+  error?: string;
+  status?: number;
+}> {
+  const qs = customerId ? `?customerId=${encodeURIComponent(customerId)}` : "";
+  const visible = await cockpitRequest<{
+    assets?: Array<{ id?: { id?: string } | string; name?: string; label?: string }>;
+  }>("GET", `/api/energy/visible-sites${qs}`);
+  if (!visible.ok) {
+    return {
+      error: `无法解析场景范围“${scopeId}”：${visible.error || `HTTP ${visible.status}`}`,
+      status: visible.status || 400,
+    };
+  }
+  const hit = (visible.data?.assets ?? []).find((asset) => matchesVisibleScope(scopeId, asset));
+  const id = hit ? visibleAssetId(hit) : "";
+  if (isCockpitScopeUuid(id)) return { id };
+  return {
+    error: `场景范围“${scopeId}”不是授权资产 UUID，请先重新选择项目空间或资产`,
+    status: 400,
+  };
+}
+
 function readSameOriginFallbackJwt(): string | null {
   if (typeof window === "undefined") return null;
   try {
@@ -136,7 +194,7 @@ export async function fetchCockpitSites(customerId?: string | null): Promise<{
   const rawAssets = Array.isArray(res.data?.assets) ? res.data.assets : [];
   const sites: CockpitSiteItem[] = [];
   for (const a of rawAssets) {
-    if (a?.energyIsSite === false && a?.type && a.type !== "场站") continue;
+    if (a?.energyIsSite === false && a?.type && a.type !== "项目空间") continue;
     const id = typeof a?.id === "string" ? a.id : a?.id?.id || "";
     if (!id) continue;
     const name = String(a?.name || a?.label || id).trim();
@@ -149,16 +207,61 @@ export async function fetchCockpitSites(customerId?: string | null): Promise<{
   return { restricted: Boolean(res.data?.restricted), sites };
 }
 
-export function fetchScopeSummary(siteId?: string, customerId?: string | null, scopeType: "site" | "asset" = "site") {
+export async function fetchScopeSummary(
+  siteId?: string,
+  customerId?: string | null,
+  scopeType: "site" | "asset" = "site",
+): Promise<CockpitApiResult<Record<string, unknown>>> {
+  const requestedSiteId = siteId?.trim();
+  let resolvedSiteId = requestedSiteId;
+  if (resolvedSiteId && !isCockpitScopeUuid(resolvedSiteId)) {
+    const resolved = await resolveVisibleScopeUuid(resolvedSiteId, customerId);
+    if (!resolved.id) {
+      return {
+        ok: false,
+        status: resolved.status || 400,
+        data: null,
+        error: resolved.error || "场景范围不是有效的授权资产 UUID",
+      };
+    }
+    resolvedSiteId = resolved.id;
+  }
   const qs = new URLSearchParams();
-  if (siteId) {
+  if (resolvedSiteId) {
     qs.set("scopeType", scopeType);
-    qs.set("scopeId", siteId);
+    qs.set("scopeId", resolvedSiteId);
     qs.set("includeDescendants", "true");
   }
   if (customerId) qs.set("customerId", customerId);
   const q = qs.toString();
-  return cockpitRequest<Record<string, unknown>>("GET", `/api/energy/scope-summary${q ? `?${q}` : ""}`);
+  const response = await cockpitRequest<Record<string, unknown>>(
+    "GET",
+    `/api/energy/scope-summary${q ? `?${q}` : ""}`,
+  );
+  // Keep the server's canonical UUID in scope.id for all subsequent API calls,
+  // while retaining the original scene alias for response identity checks.
+  if (
+    response.ok &&
+    requestedSiteId &&
+    resolvedSiteId &&
+    requestedSiteId !== resolvedSiteId &&
+    response.data &&
+    typeof response.data.scope === "object" &&
+    response.data.scope !== null &&
+    !Array.isArray(response.data.scope)
+  ) {
+    return {
+      ...response,
+      data: {
+        ...response.data,
+        scope: {
+          ...(response.data.scope as Record<string, unknown>),
+          requestedId: requestedSiteId,
+        },
+      },
+    };
+  }
+  return response;
 }
 
 export function fetchComprehensiveEnergy(
@@ -293,6 +396,15 @@ export function sendControlledTune(params: {
   });
 }
 
+export function fetchTrendPatrolEvidence(siteId: string, customerId?: string | null) {
+  const qs = new URLSearchParams({ siteId });
+  if (customerId) qs.set("customerId", customerId);
+  return cockpitRequest<import("./patrol-evidence").TrendPatrolEvidence>(
+    "GET",
+    `/api/energy/ai-patrol/trend-evidence?${qs.toString()}`,
+  );
+}
+
 export function fetchAiPatrolOverview(siteId?: string, customerId?: string | null) {
   const qs = new URLSearchParams();
   if (siteId) qs.set("siteId", siteId);
@@ -328,6 +440,31 @@ export function saveAiPatrolConfig(payload: Record<string, unknown>) {
   return cockpitRequest<Record<string, unknown>>("POST", "/api/energy/ai-patrol/config", payload);
 }
 
+export function fetchProjectRemoteSwitchConfig(params: { siteId?: string; customerId?: string | null }) {
+  const qs = new URLSearchParams();
+  if (params.siteId) qs.set("siteId", params.siteId);
+  if (params.customerId) qs.set("customerId", params.customerId);
+  const q = qs.toString();
+  return cockpitRequest<Record<string, unknown>>(
+    "GET",
+    `/api/energy/control/project-switch-config${q ? `?${q}` : ""}`,
+  );
+}
+
+export function saveProjectRemoteSwitchConfig(payload: {
+  customerId?: string;
+  siteId?: string;
+  allowRemoteSwitch: boolean;
+  applyToAllSites?: boolean;
+  reason?: string;
+}) {
+  return cockpitRequest<Record<string, unknown>>(
+    "POST",
+    "/api/energy/control/project-switch-config",
+    payload,
+  );
+}
+
 export function actOnAiPrescription(
   prescriptionId: string,
   action: "execute" | "verify" | "dismiss",
@@ -358,7 +495,7 @@ export function fetchFeature15mHealth(siteId?: string, hours = 24) {
       ok: false,
       status: 400,
       data: null,
-      error: "当前场景未绑定场站",
+      error: "当前场景未绑定项目空间",
     });
   }
   const qs = new URLSearchParams({ siteId, hours: String(hours) });
@@ -497,7 +634,7 @@ export function fetchPlatformAuditLogs(pageSize = 30) {
 export async function fetchTenantCustomers(): Promise<CockpitCustomerOption[]> {
   const res = await cockpitRequest<{
     data?: Array<{ id?: { id?: string } | string; title?: string; name?: string }>;
-  }>("GET", "/api/customers?pageSize=100&page=0");
+  }>("GET", "/api/user/customers?pageSize=100&page=0");
   const rows = Array.isArray(res.data?.data) ? res.data.data : [];
   return rows
     .map((c) => ({
@@ -685,7 +822,7 @@ export async function saveCockpitPlatformTitle(params: {
   const clean = params.platformTitle.trim();
   const cleanSiteId = String(params.siteId || "").trim();
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(cleanSiteId)) {
-    return { ok: false, status: 400, data: null, error: "请先选择有效场站" };
+    return { ok: false, status: 400, data: null, error: "请先选择有效项目空间" };
   }
   const result = await cockpitRequest<Record<string, unknown>>(
     "POST",
@@ -703,7 +840,7 @@ export function fetchSiteMode(siteId: string) {
 export function switchSiteMode(siteId: string, sceneId: string, enabled: boolean) {
   return cockpitRequest("POST", "/api/energy/control/mode/site", {
     siteId, sceneId, mode: enabled ? "AUTO" : "MONITOR_ONLY",
-    reason: enabled ? "驾驶舱开启场站智控" : "驾驶舱关闭智控，回到仅监测",
+    reason: enabled ? "驾驶舱开启项目空间智控" : "驾驶舱关闭智控，回到仅监测",
   });
 }
 

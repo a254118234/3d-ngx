@@ -323,7 +323,7 @@ export function TopBar({
             to={backPath}
             data-testid="hmi-top-back-customer-scenes"
             className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-slate-700/85 bg-slate-900/85 px-2.5 py-1 text-[12px] font-medium text-sky-300 no-underline transition hover:border-sky-400/55 hover:text-sky-200"
-            title={isTenant ? "返回项目大屏列表" : "返回场站组态大屏"}
+            title={isTenant ? "返回项目大屏列表" : "返回项目空间组态大屏"}
           >
             <EnergyGlyph name="dashboard-kpi" size={17} />
             返回
@@ -333,7 +333,7 @@ export function TopBar({
             href={withBasePath(backPath)}
             data-testid="hmi-top-back-customer-scenes"
             className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-slate-700/85 bg-slate-900/85 px-2.5 py-1 text-[12px] font-medium text-sky-300 no-underline transition hover:border-sky-400/55 hover:text-sky-200"
-            title={isTenant ? "返回项目大屏列表" : "返回场站组态大屏"}
+            title={isTenant ? "返回项目大屏列表" : "返回项目空间组态大屏"}
           >
             <EnergyGlyph name="dashboard-kpi" size={17} />
             返回

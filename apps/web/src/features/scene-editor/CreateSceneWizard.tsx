@@ -228,15 +228,18 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
           api.list().catch(async () => {
             const client = getConnectedGuardClient();
             if (!client) return { sites: [] as TopologySite[] };
+            const state = client.getState();
             const assetUrl = customerId
               ? `/api/customer/${encodeURIComponent(customerId)}/assets?pageSize=50&page=0`
-              : "/api/tenant/assets?pageSize=50&page=0";
+              : state.authority === "CUSTOMER_USER"
+                ? "/api/user/assets?pageSize=50&page=0"
+                : "/api/tenant/assets?pageSize=50&page=0";
             const assetPage = await client
               .requestJson<{ data?: Array<{ id?: { id?: string } | string; name?: string; label?: string }> }>("GET", assetUrl)
               .catch(() => null);
             const fallbackSites: TopologySite[] = (assetPage?.data ?? []).slice(0, 10).map((a) => ({
               id: (typeof a.id === "string" ? a.id : a.id?.id) || "site-default",
-              name: a.label || a.name || "默认场站",
+              name: a.label || a.name || "默认项目空间",
             }));
             return { sites: fallbackSites.length ? fallbackSites : [{ id: "site-default", name: "默认冷热源站" }] };
           }),
@@ -254,7 +257,7 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
         if (!siteId && listResult.sites[0]) setSiteId(listResult.sites[0].id);
         if (!viewType && viewResult.options[0]) setViewType(viewResult.options[0].code);
       } catch (error) {
-        if (!cancelled) setLoadError(error instanceof Error ? error.message : "读取场站列表失败");
+        if (!cancelled) setLoadError(error instanceof Error ? error.message : "读取项目空间列表失败");
       }
     })();
     return () => {
@@ -519,7 +522,7 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
       if (feedback.type === "warning") {
         message.warning(feedback.text);
       } else if (autoBoundDevices > 0) {
-        message.success(`${feedback.text}（已按设备一级类型智能预绑定 ${autoBoundDevices} 台场站设备）`);
+        message.success(`${feedback.text}（已按设备一级类型智能预绑定 ${autoBoundDevices} 台项目空间设备）`);
       } else {
         message.success(feedback.text);
       }
@@ -636,9 +639,9 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
         {connected ? (
           <>
             {loadError ? <Typography.Paragraph type="danger">{loadError}</Typography.Paragraph> : null}
-            <Form.Item label="场站" required>
+            <Form.Item label="项目空间" required>
               <Select
-                placeholder="选择场站"
+                placeholder="选择项目空间"
                 value={siteId}
                 onChange={setSiteId}
                 options={sites.map((item) => ({ value: item.id, label: item.name }))}

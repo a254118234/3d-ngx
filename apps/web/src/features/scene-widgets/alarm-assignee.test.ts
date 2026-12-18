@@ -22,7 +22,7 @@ const AUTH_USER = {
   id: { id: "u-self" },
   tenantId: { id: "t-1" },
   email: "tenant@126.com",
-  firstName: "租户",
+  firstName: "企业",
   lastName: "管理员",
   authority: "TENANT_ADMIN",
 };
@@ -34,7 +34,7 @@ describe("listAlarmAssignees", () => {
       if (path.startsWith("/api/userInfos/all")) {
         return {
           data: [
-            { id: { id: "u-tenant" }, email: "tenant@126.com", firstName: "租户", lastName: "管理员", authority: "TENANT_ADMIN", customerId: { id: "13814000-1dd2-11b2-8080-808080808080" } },
+            { id: { id: "u-tenant" }, email: "tenant@126.com", firstName: "企业", lastName: "管理员", authority: "TENANT_ADMIN", customerId: { id: "13814000-1dd2-11b2-8080-808080808080" } },
             { id: { id: "u-cust" }, email: "demo@126.com", firstName: "值班", lastName: "小王", authority: "CUSTOMER_USER", customerId: { id: "7ce48900-d2bd-11f1-b794-31725d9e3862" } },
           ],
         };
@@ -51,7 +51,7 @@ describe("listAlarmAssignees", () => {
     expect(called.some((p) => p.includes("/api/tenant/"))).toBe(false);
   });
 
-  it("★ 租户级用户的占位 customerId 归一成 null（否则界面会显示一串 uuid）", async () => {
+  it("★ 企业级用户的占位 customerId 归一成 null（否则界面会显示一串 uuid）", async () => {
     const { provider } = makeProvider((path) => {
       if (path === "/api/auth/user") return AUTH_USER;
       return {
@@ -65,7 +65,7 @@ describe("listAlarmAssignees", () => {
     expect(result.users.every((u) => u.customerId === null)).toBe(true);
   });
 
-  it("★ 客户用户的 customerId 保留 —— 派单要靠它区分是谁的人", async () => {
+  it("★ 项目用户的 customerId 保留 —— 派单要靠它区分是谁的人", async () => {
     const { provider } = makeProvider((path) => {
       if (path === "/api/auth/user") return AUTH_USER;
       return {
@@ -78,7 +78,7 @@ describe("listAlarmAssignees", () => {
     expect(result.users[0]?.customerId).toBe("7ce48900-d2bd-11f1-b794-31725d9e3862");
   });
 
-  it("★ 租户管理员排在前面（派单时先看到能兜底的人）", async () => {
+  it("★ 企业管理员排在前面（派单时先看到能兜底的人）", async () => {
     const { provider } = makeProvider((path) => {
       if (path === "/api/auth/user") return AUTH_USER;
       return {

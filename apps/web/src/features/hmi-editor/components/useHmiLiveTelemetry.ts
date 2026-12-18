@@ -33,7 +33,20 @@ import {
 const WS_OPEN_HEAL_MS = 20_000;
 const WS_CLOSED_POLL_MS = 5_000;
 
-const DEFAULT_STATUS_KEYS = ["sys_run_state", "sys_fault_level", "alarm_code"];
+const DEFAULT_STATUS_KEYS = ["sys_run_state", "sys_fault_level", "alarm_code", "unit_switch", "running"];
+
+export function isStoppedPlcStandbyBucket(
+  bucket: Record<string, string | number | boolean> | undefined,
+): boolean {
+  if (!bucket) return false;
+  const sw = bucket.unit_switch;
+  if (sw === undefined || sw === null || String(sw).trim() === "" || Number(sw) !== 0) return false;
+  if (bucket.running === true || bucket.running === "true" || Number(bucket.running) === 1) return false;
+  if (bucket.alarm_lock === true || bucket.alarm_lock === "true" || Number(bucket.alarm_lock) === 1) return false;
+  if (Number(bucket.sys_run_state) === 8) return false;
+  const ac = String(bucket.alarm_code ?? "").trim().toUpperCase();
+  return !ac || ac === "0" || ac === "NONE" || ac.startsWith("PLC_FLT_") || ac.startsWith("CARRIER_");
+}
 
 const CARRIER_TELEMETRY_KEY_ALIASES: Record<string, readonly string[]> = {
   outlet_water_temp_c: ["water_out_temp"],
@@ -71,6 +84,8 @@ function addTsKeyWithCarrierAliases(targetSet: Set<string>, key: string) {
   } else if (key === "alarm_active") {
     targetSet.add("sys_fault_level");
     targetSet.add("alarm_code");
+    targetSet.add("unit_switch");
+    targetSet.add("running");
   }
 }
 
@@ -79,6 +94,7 @@ export function readEntityMetricWithCarrierFallback(
   key: string,
 ): string | number | boolean | undefined {
   if (!bucket || !key) return undefined;
+  if (key === "alarm_active" && isStoppedPlcStandbyBucket(bucket)) return 0;
   if (bucket[key] !== undefined) return bucket[key];
   for (const alt of CARRIER_TELEMETRY_KEY_ALIASES[key] ?? []) {
     if (bucket[alt] !== undefined) return bucket[alt];
@@ -756,8 +772,9 @@ export function evaluateScadaSymbolState(
     };
   }
 
-  const faultVal = Number(entityData?.sys_fault_level ?? 0);
-  const alarmCode = String(entityData?.alarm_code ?? "").trim();
+  const stoppedStandby = isStoppedPlcStandbyBucket(entityData);
+  const faultVal = stoppedStandby ? 0 : Number(entityData?.sys_fault_level ?? 0);
+  const alarmCode = stoppedStandby ? "" : String(entityData?.alarm_code ?? "").trim();
   const runRaw =
     readBehaviorValue(sym.behavior?.runningState, entityData) ?? entityData?.sys_run_state;
   const runNum = runRaw !== undefined ? Number(runRaw) : NaN;

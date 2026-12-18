@@ -39,6 +39,15 @@ function inferBuiltinPublicModelUrl(objectKey: string, rawName: string, explicit
   if (hay.includes("tianjiao") || hay.includes("sx5h-chiller") || hay.includes("chiller-unit")) {
     return "/models/tianjiao.glb";
   }
+  if (hay.includes("demo_portalcam_exterior_gsplat") || hay.includes("demo-portalcam-gsplat")) {
+    return "/models/demo_portalcam_exterior_gsplat.splat";
+  }
+  if (hay.includes("demo_portalcam_gsplat")) {
+    return "/models/demo_portalcam_gsplat.splat";
+  }
+  if (hay.includes("demo_sx5h_campus_gsplat")) {
+    return "/models/demo_sx5h_campus_gsplat.splat";
+  }
   if (hay.includes("chiller_module.ply")) {
     return "/models/chiller_module.ply";
   }

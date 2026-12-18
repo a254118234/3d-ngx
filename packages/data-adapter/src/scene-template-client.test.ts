@@ -159,7 +159,7 @@ describe("scene template client / 模板库页面契约", () => {
  * 所以新增 `scene-template-options`（只读、含客户权限、不含 objectKey）
  * 和 `scene-template-options/{id}/model`（服务端按 id 拼 key）。
  */
-describe("scene template client · 客户可用接口", () => {
+describe("scene template client · 项目可用接口", () => {
   const makeApi = (over: {
     json?: (method: string, path: string) => unknown;
     bytes?: (path: string) => unknown;
@@ -175,7 +175,7 @@ describe("scene template client · 客户可用接口", () => {
     return { api: new SceneTemplateApi({ requestJson, requestBytes } as unknown as GuardClient), requestJson, requestBytes };
   };
 
-  it("★ options 走客户可用的路径，而不是租户专用的 scene-templates", async () => {
+  it("★ options 走项目可用的路径，而不是企业专用的 scene-templates", async () => {
     const { api, requestJson } = makeApi({
       json: () => ({ data: [{ id: "tpl-1", label: "冷热站标准版", hasModel: true }], total: 1 }),
     });

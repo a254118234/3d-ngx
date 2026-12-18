@@ -11,13 +11,24 @@ describe("listPlatformCustomers", () => {
       ],
       hasNext: false,
     });
-    const client = { requestJson } as unknown as GuardClient;
+    const client = { requestJson, getState: () => ({ authority: "TENANT_ADMIN" }) } as unknown as GuardClient;
     const rows = await listPlatformCustomers(client);
     expect(requestJson).toHaveBeenCalledWith("GET", "/api/customers?pageSize=100&page=0");
     expect(rows).toEqual([
       { id: "c-1", name: "天骄科技园" },
       { id: "c-2", name: "某市热力" },
     ]);
+  });
+
+  it("uses the user-scoped list for customer users", async () => {
+    const requestJson = vi.fn().mockResolvedValue({
+      data: [{ id: { id: "c-1" }, title: "当前项目" }],
+      hasNext: false,
+    });
+    const client = { requestJson, getState: () => ({ authority: "CUSTOMER_USER" }) } as unknown as GuardClient;
+    await expect(listPlatformCustomers(client)).resolves.toEqual([{ id: "c-1", name: "当前项目" }]);
+    expect(requestJson).toHaveBeenCalledWith("GET", "/api/user/customers?pageSize=100&page=0");
+    expect(requestJson).not.toHaveBeenCalledWith("GET", "/api/tenant/customers?pageSize=100&page=0");
   });
 });
 

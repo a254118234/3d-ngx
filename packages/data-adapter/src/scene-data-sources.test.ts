@@ -140,9 +140,9 @@ describe("resolveDataSourceEntities / 三种解析方式", () => {
     expect(bare.problems[0]).toContain("范围内暂无设备");
   });
 
-  it("场站范围用 site:<id> 作键", () => {
+  it("项目空间范围用 site:<id> 作键", () => {
     const result = resolveDataSourceEntities(
-      { id: "site", name: "场站", kind: "scope", scope: { kind: "site", siteId: "s1" } },
+      { id: "site", name: "项目空间", kind: "scope", scope: { kind: "site", siteId: "s1" } },
       { scopeDeviceIds: { "site:s1": ["d9"] } },
     );
     expect(result.entityIds).toEqual(["d9"]);

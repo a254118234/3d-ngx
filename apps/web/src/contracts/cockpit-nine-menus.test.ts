@@ -188,7 +188,7 @@ describe("可视化大屏单顶栏、底部场景实例胶囊坞与九大深度�
     expect(getCockpitMenuAccess("viewer", "log", false)).toBe("readonly");
   });
 
-  it("单顶栏标题下方零场站下拉框，底部场景实例胶囊坞与右上角工作台菜单联动正常", async () => {
+  it("单顶栏标题下方零项目空间下拉框，底部场景实例胶囊坞与右上角工作台菜单联动正常", async () => {
     const onSceneCommand = vi.fn();
     const onNavigate = vi.fn();
     await mount(
@@ -242,7 +242,7 @@ describe("可视化大屏单顶栏、底部场景实例胶囊坞与九大深度�
     expect(dropdown?.textContent).toContain("2D 工艺组态");
   });
 
-  it("租户管理员可切换全部九大深度菜单（含 SVG 图表、零 JSON 裸吐 <pre>、精确 ids[] 告警确认）", async () => {
+  it("企业管理员可切换全部九大深度菜单（含 SVG 图表、零 JSON 裸吐 <pre>、精确 ids[] 告警确认）", async () => {
     await mount(
       createElement(CockpitBigScreenHud, {
         sceneTitle: "测试智慧能源大屏",
@@ -305,7 +305,7 @@ describe("可视化大屏单顶栏、底部场景实例胶囊坞与九大深度�
     }
   });
 
-  it("客户观察员隐藏参数配置与用户管理，直达受限菜单渲染 403 拦截，且客户主管不显示 AI 处方驳回/核验", async () => {
+  it("项目观察员隐藏参数配置与用户管理，直达受限菜单渲染 403 拦截，且项目主管不显示 AI 处方驳回/核验", async () => {
     await mount(
       createElement(CockpitBigScreenHud, {
         role: "customer",
@@ -500,7 +500,7 @@ describe("可视化大屏单顶栏、底部场景实例胶囊坞与九大深度�
       (container.querySelector("[data-testid=\"cockpit-menu-config\"]") as HTMLButtonElement).click();
     });
     const policyTabBtn = Array.from(container.querySelectorAll("button")).find(
-      (b) => b.textContent?.includes("场站策略与电价"),
+      (b) => b.textContent?.includes("项目空间策略与电价"),
     );
     expect(policyTabBtn).toBeDefined();
     await act(async () => {
@@ -553,13 +553,13 @@ describe("可视化大屏单顶栏、底部场景实例胶囊坞与九大深度�
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes("scopeType=asset&scopeId=" + other))).toBe(true);
   });
 
-  it("未绑定楼栋不能使用首个可见场站的记录", async () => {
+  it("未绑定楼栋不能使用首个可见项目空间的记录", async () => {
     fetchMock.mockClear();
     await mount(createElement(CockpitBigScreenHud, {
       role:"tenant", authority:"TENANT_ADMIN", activeMenu:"alarm",
       sceneMeta: {sceneId:"campus",scopeType:"asset",scopeLabel:"待绑楼栋",siteId:"",title:"园区"},
     }));
-    expect(container.textContent).toContain("未绑定有效场站");
+    expect(container.textContent).toContain("未绑定有效项目空间");
     expect(fetchMock.mock.calls.some(([u]) => /alarm-events|site-devices|scope-summary|patrol/.test(String(u)))).toBe(false);
   });
 

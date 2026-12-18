@@ -16,11 +16,11 @@ function localDoc(customerId: string, topologyId: string, name: string): SceneDo
 describe("list scenes by customer", () => {
   it("keeps only this customer's topologies and does not reuse an unscoped local scene list", () => {
     const cards = [
-      { id: "topo-a", name: "场站总览", customerId: "cust-1", siteName: "天骄科技园", rootNames: ["整站"], packVersion: "1.0.0", sceneInstance: true },
-      { id: "topo-b", name: "别的客户总览", customerId: "cust-2", siteName: "医院", sceneInstance: true },
+      { id: "topo-a", name: "项目空间总览", customerId: "cust-1", siteName: "天骄科技园", rootNames: ["整站"], packVersion: "1.0.0", sceneInstance: true },
+      { id: "topo-b", name: "别的项目总览", customerId: "cust-2", siteName: "医院", sceneInstance: true },
     ];
     const local = [
-      localDoc("cust-1", "topo-a", "场站总览草稿"),
+      localDoc("cust-1", "topo-a", "项目空间总览草稿"),
       localDoc("cust-1", "topo-room", "冷冻机房"),
       localDoc("cust-2", "topo-b", "不该出现"),
     ];
@@ -33,9 +33,9 @@ describe("list scenes by customer", () => {
 
   it("drops unmarked 2D topologies from the platform list, but keeps an already attached local 3D draft", () => {
     const cards = [
-      { id: "topo-2d", name: "场站物理图", customerId: "cust-1" },
+      { id: "topo-2d", name: "项目空间物理图", customerId: "cust-1" },
       { id: "topo-2d-false", name: "逻辑图", customerId: "cust-1", sceneInstance: false },
-      { id: "topo-3d", name: "场站总览", customerId: "cust-1", sceneInstance: true, packVersion: "1.0.0" },
+      { id: "topo-3d", name: "项目空间总览", customerId: "cust-1", sceneInstance: true, packVersion: "1.0.0" },
     ];
     const local = [localDoc("cust-1", "topo-2d", "已挂靠的三维草稿")];
     const rows = mergeCustomerSceneRows(cards, local, "cust-1", true);
@@ -50,9 +50,9 @@ describe("list scenes by customer", () => {
 
   it("does not stamp 未落库 on a persisted published platform row even if a local cache exists", () => {
     const cards = [
-      { id: "topo-3d", name: "场站总览", customerId: "cust-1", sceneInstance: true, publishState: "published" },
+      { id: "topo-3d", name: "项目空间总览", customerId: "cust-1", sceneInstance: true, publishState: "published" },
     ];
-    const local = [localDoc("cust-1", "topo-3d", "场站总览草稿")];
+    const local = [localDoc("cust-1", "topo-3d", "项目空间总览草稿")];
     const rows = mergeCustomerSceneRows(cards, local, "cust-1", true);
     expect(rows[0]?.mark.kind).toBe("published");
     expect(rows[0]?.mark.label).toBe("已发布");
@@ -79,13 +79,13 @@ describe("list scenes by customer", () => {
       defaultHint: "还没有指定默认场景",
       countHint: "0 个可管理的三维场景",
     });
-    expect(customerCardHints({ count: 3, defaultName: "场站总览" })).toEqual({
-      defaultHint: "默认场景：场站总览",
+    expect(customerCardHints({ count: 3, defaultName: "项目空间总览" })).toEqual({
+      defaultHint: "默认场景：项目空间总览",
       countHint: "3 个可管理的三维场景",
     });
     expect(defaultSceneBanner({})).toBe("还没有指定默认场景");
-    expect(defaultSceneBanner({ defaultId: "topo-a", defaultName: "场站总览" })).toBe("默认场景：场站总览");
+    expect(defaultSceneBanner({ defaultId: "topo-a", defaultName: "项目空间总览" })).toBe("默认场景：项目空间总览");
     expect(defaultSceneBanner({ defaultId: "topo-a" })).toBe("还没有指定默认场景");
-    expect(defaultSceneBanner({ defaultId: "topo-a", defaultName: "场站总览" })).not.toContain("默认场景指针");
+    expect(defaultSceneBanner({ defaultId: "topo-a", defaultName: "项目空间总览" })).not.toContain("默认场景指针");
   });
 });

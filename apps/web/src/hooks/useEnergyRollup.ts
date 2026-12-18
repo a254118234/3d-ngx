@@ -180,7 +180,7 @@ export function useEnergyRollup(
       const siteId = knownSiteId ?? (await resolveSiteId(topologyId));
       if (mySeq !== seq.current) return;
       if (!siteId) {
-        setState({ loading: false, error: "该场景没有关联场站", items: [] });
+        setState({ loading: false, error: "该场景没有关联项目空间", items: [] });
         return;
       }
 

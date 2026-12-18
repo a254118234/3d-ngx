@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { fetchSiteMode, sendControlledSwitch, sendControlledTune } from "./cockpit-api";
 import { useCockpitFlow } from "./CockpitFlow";
 import { isUuid, siteCapability, type OpsRow } from "./OpsEvidence";
+import { isCarrierUnit } from "./plant-inventory";
 import styles from "./CockpitBigScreenHud.module.css";
 import ops from "./OpsPanels.module.css";
 
@@ -25,10 +26,12 @@ export function OpsControls({ deviceId, siteId, sceneId, name, specs, mode, enab
   const inRange = Boolean(spec && target.trim() && Number.isFinite(value) && value >= Number(spec.safeMin) &&
     value <= Number(spec.safeMax) && Math.abs(value - Math.round(value * 100) / 100) < 1e-8);
   const capability = siteCapability(mode, siteId);
+  const remoteSwitchAllowed = mode?.allowRemoteSwitch !== false;
   const preview = enabled && isUuid(deviceId) && capability.preview;
   const send = preview && recent && capability.send;
   const token = (action: Action) => JSON.stringify([deviceId, action, key, target, reason.trim()]);
-  const allowed = (action: Action, dryRun: boolean) => !busy && preview && (action !== "TUNE" || inRange) &&
+  const allowed = (action: Action, dryRun: boolean) => !busy && preview &&
+    (action === "TUNE" ? inRange : remoteSwitchAllowed) &&
     (dryRun || (send && !!reason.trim() && result?.preview === token(action)));
 
   const run = async (action: Action, dryRun: boolean) => {
@@ -45,7 +48,11 @@ export function OpsControls({ deviceId, siteId, sceneId, name, specs, mode, enab
       if (generation.current !== seq) return;
       const gate = siteCapability(check.data, siteId);
       if (!check.ok || !gate.preview || (!dryRun && !gate.send)) {
-        setResult({ text: "场站权限或模式已变化，未提交指令。请刷新工况后重试。" });
+        setResult({ text: "项目空间权限或模式已变化，未提交指令。请刷新工况后重试。" });
+        return;
+      }
+      if (action !== "TUNE" && check.data?.allowRemoteSwitch === false) {
+        setResult({ text: "当前项目已在「项目配置」关闭远程启停总开关（ALLOW_REMOTE_SWITCH=OFF），禁止远程启停设备。" });
         return;
       }
       const common = { deviceId, sceneId, dryRun, reason: reason.trim() || "运行监控预演" };
@@ -82,10 +89,12 @@ export function OpsControls({ deviceId, siteId, sceneId, name, specs, mode, enab
   );
 
   return <div className={ops.stack}>
-    <div className={ops.note}>{!enabled ? "当前范围只读。仅在设备直属场站且获授权后可操作。" :
-      !capability.valid ? "未核实场站权限，操作已锁定" : mode?.eStopActive ? "急停锁定" :
-      !preview ? "当前场站未授予控制权" : !recent ? "缺少近期测点，仅可预演" :
+    <div className={ops.note}>{!enabled ? "当前范围只读。仅在设备直属项目空间且获授权后可操作。" :
+      !capability.valid ? "未核实项目空间权限，操作已锁定" : mode?.eStopActive ? "急停锁定" :
+      !preview ? "当前项目空间未授予控制权" : !recent ? "缺少近期测点，仅可预演" :
       !send ? "当前模式仅可预演" : "填写操作原因并预演，核对目标后再实发。"}</div>
+    {!remoteSwitchAllowed && <div className={ops.note}>当前项目已在「项目配置」关闭远程启停总开关（ALLOW_REMOTE_SWITCH=OFF），启机与停机已锁定（参数微调仍可执行）。</div>}
+    {isCarrierUnit(deviceId) && <div className={ops.note}>天骄 1#~5#（一系统）与 6#~9#（二系统）开利热泵采用主从群控，单台备机随目标供水温自动加减载（无单机独立 PLC 启停位）。</div>}
     {result && <div className={styles.noticeBanner} role="status">{result.text}
       {result.commandId && <div className={ops.actions}>
         <span>指令号 {result.commandId}</span>

@@ -209,7 +209,7 @@ export function resolveSemanticAlias(
       state: "ZERO",
       ok: false,
       matchedIds: [],
-      diagnosticText: `别名「${alias.label}」未命中当前场站范围内的实体（0 台）`,
+      diagnosticText: `别名「${alias.label}」未命中当前项目空间范围内的实体（0 台）`,
     };
   }
   if (ids.length === 1) {

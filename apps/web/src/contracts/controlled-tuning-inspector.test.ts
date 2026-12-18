@@ -53,6 +53,11 @@ describe("2D/3D 运行态右侧设备检查器 · 五道工控护栏 7 项受控
     expect(dp.maxStepDelta).toBe(25.0);
     expect(dp.readbackTolerance).toBe(5.0);
     expect(dp.rpcMethod).toBe("setDifferentialPressureSetpoint");
+
+    const valve = DEFAULT_CONTROL_TUNING_SPECS.find((s) => s.key === "valve_setpoint_pct")!;
+    expect(valve.safeMin).toBe(5.0);
+    expect(valve.safeMax).toBe(100.0);
+    expect(valve.rpcMethod).toBe("setValveOpening");
   });
 
   it("前端五道护栏预检准确拦截越界与超步幅冲击，并放行合规渐进微调", () => {
@@ -97,7 +102,7 @@ describe("2D/3D 运行态右侧设备检查器 · 五道工控护栏 7 项受控
       { freq_setpoint: 46.5 },
     );
     expect(pumpRec.primaryKey).toBe("pump_freq_setpoint");
-    expect(pumpRec.applicable.map((s) => s.key)).toContain("dp_setpoint");
+    expect(pumpRec.applicable.map((s) => s.key)).toEqual(["pump_freq_setpoint"]);
     expect(resolveLiveValueForTuningSpec({ freq_setpoint: 46.5 }, pumpRec.applicable[0])).toBe(46.5);
 
     const towerRec = recommendTuningSpecsForDevice(
@@ -147,6 +152,7 @@ describe("2D/3D 运行态右侧设备检查器 · 五道工控护栏 7 项受控
     expect(hostCode).toContain("executeControlledTune");
     expect(hostCode).toContain("setCondenserWaterSetpoint");
     expect(hostCode).toContain("setDifferentialPressureSetpoint");
+    expect(hostCode).toContain('setValveOpening: "valve_setpoint_pct"');
     expect(hostCode).not.toContain("executeTbDeviceRpc");
     expect(hostCode).not.toContain("window.confirm");
     expect(hostCode).not.toContain("<select");

@@ -141,7 +141,7 @@ export async function listRealtimeDevicesFrom(
     try {
       const { ids, truncated } = await listSiteDeviceIds(client, siteId, query?.nameFilter);
       if (truncated) {
-        console.warn("按场站扫描设备达到平台上限，结果可能不全", siteId);
+        console.warn("按项目空间扫描设备达到平台上限，结果可能不全", siteId);
       }
       allowed = new Set(ids);
     } catch (error) {

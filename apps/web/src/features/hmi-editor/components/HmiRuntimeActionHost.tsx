@@ -172,6 +172,7 @@ const RPC_METHOD_TO_TUNING_KEY: Record<string, string> = {
   setPumpFrequency: "pump_freq_setpoint",
   setDifferentialPressureSetpoint: "dp_setpoint",
   setAcTemperature: "ac_temp_setpoint",
+  setValveOpening: "valve_setpoint_pct",
   setStandbyEcoMode: "standby_eco_mode",
 };
 
@@ -360,7 +361,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
           mode: nextMode,
         });
         setControlModeState(updated);
-        showToast(`场站控制权已切换为「${SITE_CONTROL_MODE_META[nextMode].label}」`);
+        showToast(`项目空间控制权已切换为「${SITE_CONTROL_MODE_META[nextMode].label}」`);
       } catch (err) {
         setControlModeState((prev) => ({ ...prev, mode: nextMode, updatedAtMs: Date.now() }));
         showToast(
@@ -387,7 +388,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
         setControlModeState(updated);
         showToast(
           nextActive
-            ? "已触发场站一键硬急停 (E_STOP)，全部自动与远程控制已硬锁死！"
+            ? "已触发项目空间一键硬急停 (E_STOP)，全部自动与远程控制已硬锁死！"
             : "已解除硬急停并退回「只监测」安全态",
           nextActive,
         );
@@ -424,7 +425,11 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
         return;
       }
       if (controlModeState.estopActive) {
-        showToast("场站处于 E_STOP 硬急停锁定态，已阻断远程启停下发", true);
+        showToast("项目空间处于 E_STOP 硬急停锁定态，已阻断远程启停下发", true);
+        return;
+      }
+      if (controlModeState.allowRemoteSwitch === false) {
+        showToast("当前项目已在「项目配置」关闭远程启停总开关（ALLOW_REMOTE_SWITCH=OFF），禁止远程启停", true);
         return;
       }
       if (
@@ -572,7 +577,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
         return;
       }
       if (!opts.dryRun && controlModeState.estopActive) {
-        showToast("场站处于 E_STOP 硬急停锁定态，已阻断远程参数微调下发", true);
+        showToast("项目空间处于 E_STOP 硬急停锁定态，已阻断远程参数微调下发", true);
         return;
       }
       if (
@@ -1192,6 +1197,13 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
     );
   }, [drawer, effectiveSequencePlant]);
 
+  const drawerSupportsPowerSwitch = useMemo(() => {
+    if (!drawer || drawer.entityType !== "DEVICE") return false;
+    const sig = `${drawer.entityLabel} ${drawer.objectLabel} ${drawer.deviceType || ""}`;
+    if (/电表|电能表|热量表|流量计|传感器|温湿度|气象|蝶阀|电动阀|网关|meter|sensor|valve|gateway/i.test(sig)) return false;
+    return /冷机|冷水机|热泵|水泵|循环泵|冷却塔|锅炉|空调箱|风机|HVAC_|chiller|heat.?pump|pump|cooling.?tower|boiler|ahu/i.test(sig);
+  }, [drawer]);
+
   const drawerRecommendation = useMemo(() => {
     if (!drawer || drawer.entityType !== "DEVICE") {
       return { applicable: [] as TuningParameterSpec[], primaryKey: null };
@@ -1542,7 +1554,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                     EMC 省电诊断账本 · 24h 沙箱与控制轨迹
                   </strong>
                   <span className="ml-2 text-[11.5px] text-[#8ea8cb]">
-                    {effectiveSequencePlant?.siteName || siteId || "当前场站"}
+                    {effectiveSequencePlant?.siteName || siteId || "当前项目空间"}
                   </span>
                 </div>
               </div>
@@ -1586,7 +1598,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                 <div className="space-y-3">
                   <div className={NGX_CARD_CLS}>
                     <div className="mb-2.5 flex items-center justify-between">
-                      <strong className="text-[13px] text-white">场站四态控制权与一键硬急停 (E_STOP)</strong>
+                      <strong className="text-[13px] text-white">项目空间四态控制权与一键硬急停 (E_STOP)</strong>
                       <span className="rounded-[6px] bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300">
                         {controlModeState.estopActive
                           ? "E_STOP 硬急停已锁"
@@ -1695,7 +1707,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                       </div>
                     </div>
                   ) : (
-                    <div className="text-[12px] text-[#8ea8cb]">正在同步当前场站 15min 滑窗需量数据…</div>
+                    <div className="text-[12px] text-[#8ea8cb]">正在同步当前项目空间 15min 滑窗需量数据…</div>
                   )}
                 </div>
               ) : emcDrawerTab === "health" ? (
@@ -1770,7 +1782,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                       {effectiveSequencePlant?.decision.reason || "后台每 15 分钟静默对比策略理论电费与现场实际电费并累计可审计账本"}
                     </div>
                     <div className="mt-2 text-[11.5px] text-[#8ea8cb]">
-                      负荷口径：{effectiveSequencePlant?.loadSourceLabel || "场站实测功率/软表"}（严禁按 0.92 固定比例虚构节电量）
+                      负荷口径：{effectiveSequencePlant?.loadSourceLabel || "项目空间实测功率/软表"}（严禁按 0.92 固定比例虚构节电量）
                     </div>
                   </div>
 
@@ -2613,7 +2625,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
           ) : null}
 
           {/* 4. 受控联锁启停卡片 */}
-          {drawer.entityType === "DEVICE" && !isReadonlyProfile ? (
+          {drawer.entityType === "DEVICE" && drawerSupportsPowerSwitch && !isReadonlyProfile ? (
             <div className={NGX_CARD_CLS}>
               <div className="mb-2.5 flex items-center justify-between">
                 <span className="text-[13px] font-semibold text-[#eaf2fd]">
@@ -2686,7 +2698,8 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
-                    disabled={busy || controlModeState.estopActive}
+                    disabled={busy || controlModeState.estopActive || controlModeState.allowRemoteSwitch === false}
+                    title={controlModeState.allowRemoteSwitch === false ? "项目配置已关闭远程启停总开关" : undefined}
                     onClick={() => setPendingSwitchConfirm("START")}
                     className="inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-[#16a34a] text-[12.5px] font-semibold text-white hover:bg-[#15803d] disabled:opacity-50"
                   >
@@ -2694,7 +2707,8 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                   </button>
                   <button
                     type="button"
-                    disabled={busy || controlModeState.estopActive}
+                    disabled={busy || controlModeState.estopActive || controlModeState.allowRemoteSwitch === false}
+                    title={controlModeState.allowRemoteSwitch === false ? "项目配置已关闭远程启停总开关" : undefined}
                     onClick={() => setPendingSwitchConfirm("STOP")}
                     className="inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-[#dc2626] text-[12.5px] font-semibold text-white hover:bg-[#b91c1c] disabled:opacity-50"
                   >
@@ -2721,7 +2735,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
           {drawer.entityType === "DEVICE" && isReadonlyProfile ? (
             <div className="rounded-[10px] border border-[#243b59] bg-[#0e1a2c] px-3.5 py-3 text-[12px] leading-relaxed text-[#94a3b8]">
               {!accountCanControl
-                ? "当前账号为「只读观察」权限，仅展示实时监测与告警台账；如需受控启停或参数微调，请由项目能源主管授予「运行值班 / 场站管理」角色。"
+                ? "当前账号为「只读观察」权限，仅展示实时监测与告警台账；如需受控启停或参数微调，请由项目能源主管授予「运行值班 / 项目空间管理」角色。"
                 : "当前处于只读汇报保护模式，仅展示实时监测与告警台账。"}
             </div>
           ) : null}

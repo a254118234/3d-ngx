@@ -46,7 +46,7 @@ describe("值班交接按设备与范围取证", () => {
     expect(shiftCount(report.active, report.alertsComplete)).toBe("≥2");
     expect(shiftCount(report.pending, report.adviceComplete)).toBe("待核对");
   });
-  it("资产缺少自身授权时不复用父场站", () => {
+  it("资产缺少自身授权时不复用父项目空间", () => {
     const report=buildShiftReport({ id:"room", type:"asset" }, sample(), now);
     expect(report.entries).toEqual([]);
     expect(report.latest).toBeUndefined();

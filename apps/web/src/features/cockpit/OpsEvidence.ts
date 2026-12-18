@@ -27,7 +27,7 @@ export function matchesDevice(row: OpsRow, device?: OpsRow) {
 const powerKeys = ["active_power_kw", "power_total", "system_power_kw", "power_kw", "load_power_kw"];
 const outKeys = ["outlet_water_temp_c", "water_out_temp", "supply_temp_c"];
 const inKeys = ["inlet_water_temp_c", "water_in_temp", "return_temp_c"];
-const keys = ["sys_run_state", "running", "sys_fault_level", "alarm_active", "alarm_code",
+const keys = ["sys_run_state", "running", "sys_fault_level", "alarm_active", "alarm_code", "alarm_lock",
   ...Array.from({ length: 5 }, (_, i) => "alarm_code_" + (i + 1)),
   ...powerKeys, ...outKeys, ...inKeys, "ambient_temp_c", "ambient_temp", "pump_freq",
   "sys_setpoint", "compressors_running", "unit_switch", "sys_switch", "load_rate",
@@ -84,10 +84,17 @@ export function deviceEvidence(device: OpsRow, points: OpsRow | undefined, now: 
   }
   const run = String(values.get("sys_run_state") ?? "").toUpperCase();
   const running = String(values.get("running") ?? "").toUpperCase();
-  const fault = (get(["sys_fault_level"]) ?? 0) >= 2 || /^(?:FAULT|ERROR|[89]|\d{2,}|4)$/.test(run)
-    || /^(?:true|1)$/i.test(String(values.get("alarm_active")));
-  const warning = get(["sys_fault_level"]) === 1 || [...values.keys()].some(key =>
-    key.startsWith("alarm_code") && (get([key]) ?? 0) > 0);
+  const unitSw = get(["unit_switch"]);
+  const alarmCodeStr = String(values.get("alarm_code") ?? "").trim().toUpperCase();
+  const alarmLocked = /^(?:true|1)$/i.test(String(values.get("alarm_lock") ?? ""));
+  const stoppedPlcStandby = unitSw === 0 && !/^(?:1|TRUE)$/.test(running) && !alarmLocked &&
+    !/^(?:FAULT|ERROR|[89]|4)$/.test(run) &&
+    (!alarmCodeStr || alarmCodeStr === "NONE" || alarmCodeStr === "0" ||
+      alarmCodeStr.startsWith("PLC_FLT_") || alarmCodeStr.startsWith("CARRIER_"));
+  const fault = !stoppedPlcStandby && ((get(["sys_fault_level"]) ?? 0) >= 2 || /^(?:FAULT|ERROR|[89]|\d{2,}|4)$/.test(run)
+    || /^(?:true|1)$/i.test(String(values.get("alarm_active"))));
+  const warning = !stoppedPlcStandby && (get(["sys_fault_level"]) === 1 || [...values.keys()].some(key =>
+    key.startsWith("alarm_code") && (get([key]) ?? 0) > 0));
   const state = fault ? "故障" : warning ? "告警" :
     /^(?:[23567]|RUNNING|RUN)$/.test(run) ? "运行中" : /^(?:[01]|STOPPED|IDLE)$/.test(run) ? "已停机" :
     !run && /^(?:1|TRUE)$/.test(running) ? "运行中" : !run && /^(?:0|FALSE)$/.test(running) ? "已停机" :

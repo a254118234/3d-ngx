@@ -21,7 +21,7 @@ export interface PatrolSlot {
 const uid = (s?: string | null) => !!s && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(s);
 const stageNames: Record<string,Phase> = {INSPECTING:"inspect", ANALYZING:"analyze", THINKING:"think"};
 type Batch = {items:PatrolItem[]; note:string; source?:AnalysisSource};
-const empty: Batch = {items:[],note:"正在读取场站记录…"};
+const empty: Batch = {items:[],note:"正在读取项目空间记录…"};
 
 function formatScheduleDisplay(cfg: Row | null): string {
   if (typeof cfg?.scheduleLabel === "string" && cfg.scheduleLabel.trim()) return cfg.scheduleLabel.trim();
@@ -37,7 +37,7 @@ function formatScheduleDisplay(cfg: Row | null): string {
   return "每 2 小时";
 }
 
-export function SiteAiCard({slot,readOnly,active}: {slot:PatrolSlot;readOnly:boolean;active:boolean}) {
+export function SiteAiCard({slot,readOnly,active,onReplay}: {slot:PatrolSlot;readOnly:boolean;active:boolean;onReplay?:()=>void}) {
   const {site, scene, client, element, scopeType} = slot;
   const customer = uid(client) ? client : undefined;
   const [batch,setBatch] = useState<Batch>(empty);
@@ -70,7 +70,7 @@ export function SiteAiCard({slot,readOnly,active}: {slot:PatrolSlot;readOnly:boo
   const playing=useRef(false);
   playing.current=!!play;
   const reload=useCallback(async()=>{
-    if(!uid(site)){setBatch({items:[],note:"此区域尚未绑定独立场站"});return;}
+    if(!uid(site)){setBatch({items:[],note:"此区域尚未绑定独立项目空间"});return;}
     const n=++request.current;
     const [o,d,a]=await Promise.all([fetchAiPatrolOverview(site,customer),fetchSiteDevices(site,customer),
       fetchAlarmEvents({tab:"active",customerId:customer,pageSize:200})]);
@@ -125,6 +125,9 @@ export function SiteAiCard({slot,readOnly,active}: {slot:PatrolSlot;readOnly:boo
         const all=p.ok && p.data?.readOnly===true && Array.isArray(p.data.activePatrolStages) ? p.data.activePatrolStages : [];
         const task=all.find(x=>x.siteId===site || x.siteId===resolvedSiteId);
         const stage=stageNames[String(task?.phase)] || null;
+        window.dispatchEvent(new CustomEvent("ngx-patrol-phase", {
+          detail: { siteId: site, phase: stage },
+        }));
         let commands:Row[]=[];
         if(result?.configuredMode==="AUTO" && result.effectiveMode==="AUTO" &&
            result.edgeHeartbeatFresh===true && result.eStopActive===false) {
@@ -167,6 +170,12 @@ export function SiteAiCard({slot,readOnly,active}: {slot:PatrolSlot;readOnly:boo
   const playRecords = async()=>{
     const n=++generation.current;
     if(play){setPlayback(null);return;}
+    // The floating scene card and the AI menu use separate React subtrees. Notify
+    // the parent HUD so the left-side PatrolFlow replays from the same click.
+    window.dispatchEvent(new CustomEvent("ngx-patrol-replay", {
+      detail: { siteId: site, sceneId: scene },
+    }));
+    onReplay?.();
     setNotice("");setTune(undefined);setStep(0);setBatch(empty);setPlayback("inspect");
     const data=await reload();
     if(n!==generation.current)return;
@@ -195,7 +204,7 @@ export function SiteAiCard({slot,readOnly,active}: {slot:PatrolSlot;readOnly:boo
     try{
       const res=await triggerSiteAiPatrolRun(site,resolvedCustomer);
       if(!res.ok || res.data?.ok!==true){
-        setNotice(String(res.error || res.data?.blockedReason || "手动巡检触发失败，请核查场站绑定"));
+        setNotice(String(res.error || res.data?.blockedReason || "手动巡检触发失败，请核查项目空间绑定"));
         return;
       }
       ok = true;
@@ -210,7 +219,7 @@ export function SiteAiCard({slot,readOnly,active}: {slot:PatrolSlot;readOnly:boo
   const finished=stage || play ? undefined : playback==="done" ? "playback" :
     running && tune?.receiptState==="confirmed" ? "tune" : undefined;
   const current=stage || play || (running && !finished?"running":null);
-  const unavailable=!uid(site)?"本区域尚未绑定独立场站":!known?"控制状态待核实":mode?.eStopActive?"急停锁定":
+  const unavailable=!uid(site)?"本区域尚未绑定独立项目空间":!known?"控制状态待核实":mode?.eStopActive?"急停锁定":
     configured && !hasBackendCfg && !running?"网关心跳超时 · 已暂停智控":readOnly?"只读监测":
     configured?`自动巡检运行中 · ${scheduleLabel}`:String(mode?.blockedReason || "自动已关闭 · 可点击手动巡检");
   const text=notice || unavailable;
@@ -230,7 +239,7 @@ export function SiteAiCard({slot,readOnly,active}: {slot:PatrolSlot;readOnly:boo
           </div>
           <button type="button" className="sa-manual-btn" data-ai-patrol-manual="1"
             disabled={!canManual} onClick={()=>void triggerManualPatrol()}
-            title={readOnly?"只读角色或总览只读态不可触发手动巡检":"立即对当前场站手动触发一次 AI 巡检"}>
+            title={readOnly?"只读角色或总览只读态不可触发手动巡检":"立即对当前项目空间手动触发一次 AI 巡检"}>
             {manualPending?"巡检中…":"手动巡检"}
           </button>
         </div>
@@ -247,7 +256,7 @@ export function SiteAiCard({slot,readOnly,active}: {slot:PatrolSlot;readOnly:boo
         <span role="status" title={text || batch.note}>{manualPending?"正在触发手动巡检…":stage?"实时任务":play?"巡检诊断中":text || "智控已开启"}</span>
         <div className="sa-links">
           <button type="button" data-ai-patrol-run-once="1" disabled={!!stage || manualPending || !uid(site)}
-            onClick={playRecords} aria-label={play?"停止回放":"巡检回放"} title="核对本场站现有告警和巡检建议，不控制设备"><EnergyIcon name="inspect" size={15}/>{play?"停止":"回放"}</button>
+            onClick={playRecords} aria-label={play?"停止回放":"巡检回放"} title="核对本项目空间现有告警和巡检建议，不控制设备"><EnergyIcon name="inspect" size={15}/>{play?"停止":"回放"}</button>
           <button type="button" data-open-ai-drawer="1" aria-label="打开 AI 对话" title="AI 对话"><EnergyIcon name="chat" size={16}/></button>
           <button type="button" data-open-cockpit-menu="ai">巡检明细 ↗</button>
         </div>

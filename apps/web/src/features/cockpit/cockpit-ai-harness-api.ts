@@ -269,8 +269,8 @@ const DEFAULT_PLUGINS: AiHarnessPluginItem[] = [
     pluginId: "topology-telemetry",
     displayName: "通用拓扑与设备遥测",
     tools: [
-      { name: "get_site_topology_and_kpi", title: "读取场站拓扑与实时总览 KPI", mutatingOrProposal: false },
-      { name: "query_equipment_fleet_telemetry", title: "查询场站设备机群实时遥测", mutatingOrProposal: false },
+      { name: "get_site_topology_and_kpi", title: "读取项目空间拓扑与实时总览 KPI", mutatingOrProposal: false },
+      { name: "query_equipment_fleet_telemetry", title: "查询项目空间设备机群实时遥测", mutatingOrProposal: false },
     ],
   },
   {
@@ -285,7 +285,7 @@ const DEFAULT_PLUGINS: AiHarnessPluginItem[] = [
     pluginId: "forecast-billing",
     displayName: "气象预测与分时账单",
     tools: [
-      { name: "get_tou_policy_and_weather_forecast", title: "读取场站分时电价、需量红线与未来气象预测", mutatingOrProposal: false },
+      { name: "get_tou_policy_and_weather_forecast", title: "读取项目空间分时电价、需量红线与未来气象预测", mutatingOrProposal: false },
       { name: "query_energy_billing_ledger", title: "查询项目月度电费与供热账单台账", mutatingOrProposal: false },
     ],
   },
@@ -312,8 +312,8 @@ const CLIENT_SKILL_TOOLS: ClientToolDefinition[] = [
     pluginId: "topology-telemetry",
     pluginName: "通用拓扑与设备遥测",
     name: "get_site_topology_and_kpi",
-    title: "读取场站拓扑与实时总览 KPI",
-    description: "读取当前场站实时进线总有功电功率、冷热源机群电功率与供冷/制热量、主机群本征 COP、全站综合 SCOP、在运设备台数及智控四态模式。",
+    title: "读取项目空间拓扑与实时总览 KPI",
+    description: "读取当前项目空间实时进线总有功电功率、冷热源机群电功率与供冷/制热量、主机群本征 COP、全站综合 SCOP、在运设备台数及智控四态模式。",
     parameters: {
       type: "object",
       properties: {
@@ -325,8 +325,8 @@ const CLIENT_SKILL_TOOLS: ClientToolDefinition[] = [
     pluginId: "topology-telemetry",
     pluginName: "通用拓扑与设备遥测",
     name: "query_equipment_fleet_telemetry",
-    title: "查询场站设备机群实时遥测",
-    description: "查询场站内各台模块机/冷机、循环水泵、热量表与总进线电表的实时运行状态、功率、出水/回水温度与频率；传入 keyword 时自动生成三维场景聚焦定位动作。",
+    title: "查询项目空间设备机群实时遥测",
+    description: "查询项目空间内各台模块机/冷机、循环水泵、热量表与总进线电表的实时运行状态、功率、出水/回水温度与频率；传入 keyword 时自动生成三维场景聚焦定位动作。",
     parameters: {
       type: "object",
       properties: {
@@ -365,8 +365,8 @@ const CLIENT_SKILL_TOOLS: ClientToolDefinition[] = [
     pluginId: "forecast-billing",
     pluginName: "气象预测与分时账单",
     name: "get_tou_policy_and_weather_forecast",
-    title: "读取场站分时电价、需量红线与策略边界",
-    description: "读取当前场站分时电价策略、合同最大需量红线 (kW)、热惯性滑行窗口与防冻/露点保护边界。",
+    title: "读取项目空间分时电价、需量红线与策略边界",
+    description: "读取当前项目空间分时电价策略、合同最大需量红线 (kW)、热惯性滑行窗口与防冻/露点保护边界。",
     parameters: {
       type: "object",
       properties: {
@@ -1324,7 +1324,7 @@ async function runClientLiveTelemetryTurn(params: {
   const ctxRow: AiHarnessContextProcessRow = {
     id: `ctx-${t0}`,
     kind: "context",
-    title: `场站实时上下文已挂载 · 控制态 ${ctrlMode} · 激活 4 个业务技能插件`,
+    title: `项目空间实时上下文已挂载 · 控制态 ${ctrlMode} · 激活 4 个业务技能插件`,
     snapshot: {
       siteId: params.siteId || "auto",
       controlMode: ctrlMode,
@@ -1409,7 +1409,7 @@ async function runClientLiveTelemetryTurn(params: {
     const r1Id = `think-1-${t0}`;
     const r1Start = Date.now();
     const r1Text =
-      "收到场站诊断请求。首先并行调用 `get_site_topology_and_kpi`、`query_equipment_fleet_telemetry` 与 `get_patrol_findings_and_data_health` 读取进线实时总有功电功率、冷热源机群本征 COP、全站综合 SCOP、各单机运行工况与六阶自动化巡检台账，确保每项结论均有现场实测依据。";
+      "收到项目空间诊断请求。首先并行调用 `get_site_topology_and_kpi`、`query_equipment_fleet_telemetry` 与 `get_patrol_findings_and_data_health` 读取进线实时总有功电功率、冷热源机群本征 COP、全站综合 SCOP、各单机运行工况与六阶自动化巡检台账，确保每项结论均有现场实测依据。";
     await paceAutoregressiveDelta(
       r1Text,
       6,
@@ -1498,8 +1498,8 @@ async function runClientLiveTelemetryTurn(params: {
   }
 
   const md =
-    `### 场站实测机理诊断与智控归因\n\n` +
-    `1. **全站与冷热源能效拆解**：实时总有功电功率 **${inletKw.toFixed(1)} kW**，冷热源主机群本征 **COP ${hostCop.toFixed(2)}**，计入循环水泵及输配辅机后的全站综合 **SCOP ${sysScop.toFixed(2)}**，当前场站控制态为 \`${ctrlMode}\`。\n` +
+    `### 项目空间实测机理诊断与智控归因\n\n` +
+    `1. **全站与冷热源能效拆解**：实时总有功电功率 **${inletKw.toFixed(1)} kW**，冷热源主机群本征 **COP ${hostCop.toFixed(2)}**，计入循环水泵及输配辅机后的全站综合 **SCOP ${sysScop.toFixed(2)}**，当前项目空间控制态为 \`${ctrlMode}\`。\n` +
     `2. **六阶巡检与影子节费核验**：当前共有 **${findingCnt} 项**巡检诊断条目，近 24h Shadow 影子账本累计可核验理论节费 **¥${savedYuan.toFixed(2)}**。\n` +
     (prescriptions.length > 0
       ? `3. **受控智能调控处方**：已为 **${prescriptions[0]!.deviceName}** 完成五道安全护栏干跑预演（\`${prescriptions[0]!.currentValue}℃ → ${prescriptions[0]!.targetValue}℃\`），请在下方常驻处方审批卡确认下发或一键三维定位设备。`

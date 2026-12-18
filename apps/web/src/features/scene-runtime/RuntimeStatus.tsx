@@ -56,7 +56,7 @@ export function RuntimeStatus(props: {
 
   const weatherTitle =
     props.place === null
-      ? `${placeSourceLabel(props.placeSource)}：给场站或组织填 address 属性后显示`
+      ? `${placeSourceLabel(props.placeSource)}：给项目空间或组织填 address 属性后显示`
       : `${props.place}（${placeSourceLabel(props.placeSource)}）`;
 
   return (

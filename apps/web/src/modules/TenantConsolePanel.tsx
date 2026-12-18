@@ -297,7 +297,7 @@ export function TenantConsolePanel({
         template_id: wizTemplateId,
         title: wizTitle.trim(),
         site_id: wizSite?.id ?? "",
-        site_name: wizSite?.name ?? "默认场站",
+        site_name: wizSite?.name ?? "默认项目空间",
         root_asset_id: chosenReg?.id ?? wizSite?.id ?? "",
         region: chosenReg?.regionLabel ?? "全区总览",
         active_scene_id: wizSceneId || sceneCatalog[0]?.id || "scene-sx5h-campus",
@@ -678,7 +678,7 @@ export function TenantConsolePanel({
                   >
                     <option value="qweather">qweather · 和风天气</option>
                     <option value="open_meteo">Open-Meteo</option>
-                    <option value="sensor_only">sensor_only · 仅场站气象站 + 本地天文</option>
+                    <option value="sensor_only">sensor_only · 仅项目空间气象站 + 本地天文</option>
                   </select>
                 </div>
 
@@ -789,7 +789,7 @@ export function TenantConsolePanel({
               </select>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>场站</div>
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>项目空间</div>
               <select
                 value={wizSite?.id ?? ""}
                 onChange={(e) => {
