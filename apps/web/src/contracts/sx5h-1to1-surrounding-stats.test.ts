@@ -148,7 +148,7 @@ describe("通用工业园区 3D 场景母本沉淀、ThingsBoard 同构 $stateEn
     expect(engineHtml).toContain(`twin-api-bridge-v3.js?_v=${hostRevMatch![1]}`);
   });
 
-  it("3. 新建工业园区客户场景底部动态子资产切换（零医院楼栋泄露）、跨行业槽位改绑与 ASHRAE 湿球温度方程准确无误", () => {
+  it("3. 新建工业园区项目场景底部动态子资产切换（零医院楼栋泄露）、跨行业槽位改绑与 ASHRAE 湿球温度方程准确无误", () => {
     const scopeStart = engineHtml.indexOf("const SX5H_BOTTOM_BUILDING_TABS = [");
     const fnStart = engineHtml.indexOf("const ASSET_STD_KEY_CATALOG = [");
     const wbStart = engineHtml.indexOf("function computeWetBulbStull3d(");

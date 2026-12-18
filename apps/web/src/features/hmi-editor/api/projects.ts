@@ -299,7 +299,9 @@ export async function listHmiProjects(auth: AuthHeadersConfig): Promise<HmiProje
   for (let page = 0; page < 10; page += 1) {
     const listUrl = custEndpointUuid
       ? `/api/customer/${encodeURIComponent(custEndpointUuid)}/assets?pageSize=100&page=${page}&type=${HMI_PROJECT_ASSET_TYPE}`
-      : `/api/tenant/assets?pageSize=100&page=${page}&type=${HMI_PROJECT_ASSET_TYPE}`;
+      : auth.role === "CUSTOMER_USER"
+        ? `/api/user/assets?pageSize=100&page=${page}&type=${HMI_PROJECT_ASSET_TYPE}`
+        : `/api/tenant/assets?pageSize=100&page=${page}&type=${HMI_PROJECT_ASSET_TYPE}`;
     const res = await call<TbAssetPage>(
       listUrl,
       { method: "GET" },

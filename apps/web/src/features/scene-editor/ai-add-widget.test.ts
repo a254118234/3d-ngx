@@ -49,7 +49,7 @@ describe("add-widget 会规范化 AI 给的 widget", () => {
         id: "spt",
         type: "trend-chart",
         x: 1, y: 30, w: 18.6, h: 24,
-        title: "场站用电趋势",
+        title: "项目空间用电趋势",
         dataSource: "energy", energyMetric: "trend", energyKind: "elec",
         slots: [{ slotKey: "series-0", telemetryKey: "energy", aggregate: "sum" }],
       },

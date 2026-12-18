@@ -19,7 +19,7 @@ import styles from "./BindingConfigDrawer.module.css";
 const ZONES: WidgetStageZone[] = ["title", "caption", "left", "right", "bottom"];
 const VALUE_TYPES: ScreenTemplateValueType[] = ["number", "number-series", "scope"];
 const SOURCES: Array<{ value: ScreenTemplateSourceKind; label: string }> = [
-  { value: "site", label: "场站" },
+  { value: "site", label: "项目空间" },
   { value: "scene-topology", label: "本场景拓扑" },
   { value: "device-point", label: "实时设备加测点" },
 ];

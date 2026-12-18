@@ -78,7 +78,7 @@ export function AnalysisGraph({items,live,onInspect,onDone,close,source}:{
   const [kind,action]=first ? categories[first.kind] : ["等待记录","待核实"];
   const recordType=live ? "上次记录" : "巡检记录";
   const stages = [
-    ["统计分析",total ? "已分组" : "待采集",total ? recordType+"共 "+total+" 台，按设备去重，优先列出未解除告警。" : "等待当前场站的设备和巡检记录。"],
+    ["统计分析",total ? "已分组" : "待采集",total ? recordType+"共 "+total+" 台，按设备去重，优先列出未解除告警。" : "等待当前项目空间的设备和巡检记录。"],
     ["知识图谱",total ? "仅设备关联" : "待关联",total ? "按设备编号关联告警和建议。水路和服务区域待核实。" : "先核对设备、测点与所属系统的关系。"],
     ["机器学习预测","待接入","缺少经校验的历史样本或模型版本时暂停预测。"],
     ["多目标自动寻优","待验证","先满足供能和设备限制，再比较电费、需量和启停次数。"],
@@ -110,7 +110,7 @@ export function AnalysisGraph({items,live,onInspect,onDone,close,source}:{
         <b>{name}</b><span>{state}</span><p>{description}</p>
         {i===3 && <p className="sa-candidate">SAC 候选策略 · 待接入，仅做离线对照</p>}
       </li>)}
-    </ol> : !first ? <div className="sa-await">等待本场站的设备与巡检记录</div> : <>
+    </ol> : !first ? <div className="sa-await">等待本项目空间的设备与巡检记录</div> : <>
       <div className="sa-route">{["分类统计","关联设备","核对建议"].map((title,i)=>
         <span key={title} data-lit={i===part}>{i===2?action:title}</span>)}</div>
       <div className="sa-graph" key={first.id} data-part={part}>

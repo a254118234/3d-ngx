@@ -92,7 +92,7 @@ describe("scene widget layout", () => {
     let layout = parseSceneWidgetLayout({ widgets: [] });
     expect(layout.widgets).toHaveLength(0);
 
-    const title = placeNewWidget(layout, "title", { title: "场站总览" });
+    const title = placeNewWidget(layout, "title", { title: "项目空间总览" });
     layout = { schemaVersion: "1.0.0", widgets: [title] };
     const caption = placeNewWidget(layout, "caption", { title: "次级说明" });
     layout = { schemaVersion: "1.0.0", widgets: [...layout.widgets, caption] };
@@ -354,7 +354,7 @@ describe("parseSceneWidgetControl", () => {
     expect(layout.widgets[0].controls).toHaveLength(1);
   });
 
-  it("★ 模板化时去掉 controls —— deviceId 是实例配置，带过去会指向别的客户的网关", () => {
+  it("★ 模板化时去掉 controls —— deviceId 是实例配置，带过去会指向别的项目的网关", () => {
     const layout = parseSceneWidgetLayout({
       widgets: [{
         id: "ctrl", type: "control-bar", x: 4, y: 4, w: 20, h: 12,

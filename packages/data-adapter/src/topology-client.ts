@@ -197,11 +197,11 @@ export interface TopologyGraph {
 }
 
 const VIEW_FALLBACK: TopologyViewOption[] = [
-  { code: "physical", label: "物理结构", scopeLabel: "", allLabel: "覆盖整个场站" },
-  { code: "item", label: "用电分项", scopeLabel: "具体分项", allLabel: "该场站下全部用电分项" },
-  { code: "area", label: "用能区域", scopeLabel: "具体分区", allLabel: "该场站下全部用能区域" },
-  { code: "usage", label: "用能性质", scopeLabel: "具体用能性质", allLabel: "该场站下全部用能性质" },
-  { code: "space", label: "空间位置", scopeLabel: "具体空间位置", allLabel: "该场站下全部空间位置" },
+  { code: "physical", label: "物理结构", scopeLabel: "", allLabel: "覆盖整个项目空间" },
+  { code: "item", label: "用电分项", scopeLabel: "具体分项", allLabel: "该项目空间下全部用电分项" },
+  { code: "area", label: "用能区域", scopeLabel: "具体分区", allLabel: "该项目空间下全部用能区域" },
+  { code: "usage", label: "用能性质", scopeLabel: "具体用能性质", allLabel: "该项目空间下全部用能性质" },
+  { code: "space", label: "空间位置", scopeLabel: "具体空间位置", allLabel: "该项目空间下全部空间位置" },
 ];
 
 function asRecord(value: unknown): Record<string, unknown> {

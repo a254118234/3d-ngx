@@ -77,7 +77,7 @@ export const COCKPIT_L2_TABS: Record<CockpitMenuKey, readonly CockpitL2TabSpec[]
   ],
   config: [
     { key: "whitelist", label: "控制白名单(7项)" },
-    { key: "policy", label: "场站策略与电价" },
+    { key: "policy", label: "项目空间策略与电价" },
     { key: "push", label: "报表自动推送" },
     { key: "main", label: "主站物模型与档案" },
   ],
@@ -90,7 +90,7 @@ export const COCKPIT_L2_TABS: Record<CockpitMenuKey, readonly CockpitL2TabSpec[]
   user: [
     { key: "members", label: "成员与远控授权" },
     { key: "matrix", label: "四角色权限矩阵" },
-    { key: "sites", label: "可见场站范围" },
+    { key: "sites", label: "可见项目空间范围" },
   ],
 };
 
@@ -162,7 +162,7 @@ export function formatCockpitRoleLabel(role: EnergyBusinessRole): string {
     case "manager":
       return "项目能源主管";
     case "operator":
-      return "场站值班员";
+      return "项目空间值班员";
     default:
       return "只读观察员";
   }

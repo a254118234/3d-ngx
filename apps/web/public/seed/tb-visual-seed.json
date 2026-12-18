@@ -29304,15 +29304,19 @@
             {
               "id": "scene-industrial-park-campus",
               "assetId": "7ce48910-d2bd-11f1-b794-31725d9e3862",
-              "name": "平台演示中心 · 多能源三维园区总览",
-              "modelType": "glb",
-              "splatUrl": "",
-              "modelUrl": "/models/sx5h_real_campus.glb",
+              "name": "平台演示中心 · PortalCam 高斯实验场景",
+              "kind": "gsplat-space",
+              "modelType": "splat",
+              "splatUrl": "/models/demo_portalcam_exterior_gsplat.splat",
+              "modelUrl": "/models/demo_portalcam_exterior_gsplat.splat",
+              "thumbnailUrl": "/models/demo_portalcam_exterior_gsplat_thumb.jpg",
               "dynamicChildSwitcher": true,
               "rootTabLabel": "全园总览",
               "campusEnv": {
                 "geoSkyEnabled": true,
-                "weatherSite": "sxwy",
+                "weatherRenderer": "gsplat",
+                "weatherPresentation": "gaussian-splat",
+                "weatherSite": "demo-center",
                 "weatherProvider": "qweather",
                 "qweatherEnabled": true,
                 "loaderSpec": {
@@ -31082,7 +31086,866 @@
           "stylePack": "hvac-hud-v1@1.0.0",
           "roots": [
             "7ce48910-d2bd-11f1-b794-31725d9e3862"
+          ],
+          "glb": {
+            "objectKey": "topology/tenant-001/inst-demo-portalcam-gsplat/demo_portalcam_exterior_gsplat.splat",
+            "fileName": "demo_portalcam_exterior_gsplat.splat",
+            "url": "/models/demo_portalcam_exterior_gsplat.splat"
+          }
+        }
+      }
+    },
+    "7ee58990-ef85-11f1-ab10-4ba0b32640cd": {
+      "id": "7ee58990-ef85-11f1-ab10-4ba0b32640cd",
+      "legacy_id": "inst-demo-portalcam-gsplat",
+      "tenant_id": "tenant-001",
+      "customer_id": "customer-003",
+      "title": "平台演示中心 · 高斯泼溅实景总览",
+      "kind": "instance",
+      "readonly": false,
+      "source_template_id": "tpl-sx5h-campus",
+      "revision": 1,
+      "updated_time": 1797494400000,
+      "configuration": {
+        "schemaVersion": "2.0.0",
+        "meta": {
+          "id": "7ee58990-ef85-11f1-ab10-4ba0b32640cd",
+          "name": "平台演示中心 · 高斯泼溅实景总览",
+          "kind": "instance",
+          "assetPolicy": "3dgs-campus",
+          "hudLayout": "hospital-redesigned",
+          "matchHospitalHudDimensions": true,
+          "readonly": false,
+          "revision": 1,
+          "sourceTemplateId": "tpl-sx5h-campus",
+          "thumbnailUrl": "/models/demo_portalcam_exterior_gsplat_thumb.jpg",
+          "description": "基于 SX5H 大楼园区三维高斯泼溅（3D Gaussian Splatting）实景主屏，顶栏九大菜单与四周统计卡片（能效节能、运行监控、近7日能耗、用电监测、AI 巡检）对齐医院全院区总览统计维度。",
+          "tags": [
+            "demo-center",
+            "3dgs",
+            "portalcam",
+            "hospital-hud-parity",
+            "gaussian-weather"
           ]
+        },
+        "siteAttrs": {
+          "cockpitPlatformTitle": "平台演示中心 · 高斯泼溅实景总控平台",
+          "rootTabLabel": "全园总览",
+          "buildingAreaM2": 66000,
+          "benchmarkEuiKwhM2": 85.0,
+          "guideEuiKwhM2": 70.0,
+          "contractDemandKw": 2500.0,
+          "ratedCoolingKw": 3200.0,
+          "ratedHeatingKw": 2800.0,
+          "euiStandardBasis": "GB/T 2589-2020 综合能耗计算通则 · 综合园区定额基准"
+        },
+        "scope": {
+          "siteId": "7ce48910-d2bd-11f1-b794-31725d9e3862",
+          "guardSiteId": "7ce48910-d2bd-11f1-b794-31725d9e3862",
+          "siteName": "平台演示中心 · 综合能源总园",
+          "rootAssetId": "7ce48910-d2bd-11f1-b794-31725d9e3862",
+          "regionLabel": "平台演示中心",
+          "groupKind": "area",
+          "includeDescendants": true,
+          "childSiteIds": [
+            "865ed5d0-d2bd-11f1-b794-31725d9e3862",
+            "7e5d6d60-d2bd-11f1-b794-31725d9e3862",
+            "7f1f3160-d9fd-11f1-837e-e1c373a05dd9"
+          ]
+        },
+        "interfaces": [
+          {
+            "role": "heat_pump_units",
+            "name": "风冷热泵主机群",
+            "deviceTypes": [
+              "HVAC_HEAT_PUMP"
+            ],
+            "multi": true,
+            "required": false,
+            "blocksCard": false,
+            "description": "支持任意台数风冷热泵模块自动汇总冷热量、电功率、进出水温差、冷媒压力与综合 COP"
+          },
+          {
+            "role": "circulation_pumps",
+            "name": "循环水泵组",
+            "deviceTypes": [
+              "HVAC_PUMP"
+            ],
+            "multi": true,
+            "required": false,
+            "blocksCard": false,
+            "description": "提供冷冻/热水循环泵运行功率、频率与电机绕组温度"
+          },
+          {
+            "role": "plc_controllers",
+            "name": "群控PLC控制柜",
+            "deviceTypes": [
+              "PLC_CONTROLLER"
+            ],
+            "multi": true,
+            "required": false,
+            "blocksCard": false,
+            "description": "提供冷热站群控主站与水力联锁 PLC 在线从站数与通讯运行状态"
+          },
+          {
+            "role": "terminal_fans",
+            "name": "末端新风/排风机组",
+            "deviceTypes": [
+              "HVAC_FAN"
+            ],
+            "multi": true,
+            "required": false,
+            "blocksCard": false,
+            "description": "提供末端空调箱风阀开度与运行功率"
+          },
+          {
+            "role": "inlet_meter",
+            "name": "冷热站总进线电表",
+            "deviceTypes": [
+              "SMART_METER",
+              "SMART_METER"
+            ],
+            "multi": false,
+            "required": false,
+            "blocksCard": false,
+            "description": "提供冷热站总有功功率、累计电量与三相供电对称度（手册要求不平衡度 < 2%）"
+          },
+          {
+            "role": "env_sensor",
+            "name": "室外环境气象站",
+            "deviceTypes": [
+              "ENV_SENSOR"
+            ],
+            "multi": false,
+            "required": false,
+            "blocksCard": false,
+            "description": "提供室外环境干球温度（包络与防冻判据）及太阳辐照度"
+          }
+        ],
+        "runtime": {
+          "layout": {
+            "mode": "grid",
+            "cols": 24,
+            "rowHeight": 32,
+            "width": 1920,
+            "height": 1080
+          },
+          "dataMode": "real",
+          "activeSceneId": "scene-demo-portalcam-gsplat"
+        },
+        "dataSources": {
+          "realBindings": [
+            {
+              "id": "ds-demo-3p-meter",
+              "entityType": "DEVICE",
+              "entityId": "291d2af0-d693-11f1-9295-1bafc3e17d70",
+              "keys": [
+                "running",
+                "active_power_kw",
+                "load_power_kw",
+                "power_total",
+                "power_factor",
+                "frequency_hz",
+                "voltage_unbalance_pct",
+                "realtime_demand_kw",
+                "active_energy_kwh"
+              ],
+              "alias": "生产园区三相总进线表",
+              "role": "inlet_meter"
+            },
+            {
+              "id": "ds-demo-env-ahu",
+              "entityType": "DEVICE",
+              "entityId": "299d3060-d693-11f1-9295-1bafc3e17d70",
+              "keys": [
+                "temperature",
+                "humidity",
+                "ambient_temp_c",
+                "ambient_temp"
+              ],
+              "alias": "园区环境温湿度监测终端",
+              "role": "env_sensor"
+            }
+          ]
+        },
+        "entityAliases": {
+          "$stateEntity": {
+            "id": "$stateEntity",
+            "alias": "当前园区状态资产 ($stateEntity)",
+            "filter": {
+              "type": "stateEntity",
+              "resolveMultiple": false,
+              "stateEntityParamName": null,
+              "defaultStateEntity": {
+                "entityType": "ASSET",
+                "id": "7ce48910-d2bd-11f1-b794-31725d9e3862"
+              }
+            }
+          },
+          "campus_child_buildings": {
+            "id": "campus_child_buildings",
+            "alias": "平台演示中心下属子园区 (Contains)",
+            "filter": {
+              "type": "relationsQuery",
+              "resolveMultiple": true,
+              "rootStateEntity": false,
+              "rootEntity": {
+                "entityType": "ASSET",
+                "id": "7ce48910-d2bd-11f1-b794-31725d9e3862"
+              },
+              "direction": "FROM",
+              "maxLevel": 1,
+              "fetchLastLevelOnly": false,
+              "filters": [
+                {
+                  "relationType": "Contains",
+                  "entityTypes": [
+                    "ASSET"
+                  ]
+                }
+              ]
+            }
+          },
+          "alias_elec_3p_main": {
+            "id": "alias_elec_3p_main",
+            "alias": "电 · 生产园区三相总进线表 (PowerMeter-3P-SIM)",
+            "filter": {
+              "type": "singleEntity",
+              "resolveMultiple": false,
+              "singleEntity": {
+                "entityType": "DEVICE",
+                "id": "291d2af0-d693-11f1-9295-1bafc3e17d70"
+              }
+            }
+          },
+          "alias_elec_1p_office": {
+            "id": "alias_elec_1p_office",
+            "alias": "电 · 办公园区单相总配电表 (PowerMeter-1P-SIM)",
+            "filter": {
+              "type": "singleEntity",
+              "resolveMultiple": false,
+              "singleEntity": {
+                "entityType": "DEVICE",
+                "id": "9d5a0cd0-d69d-11f1-bf28-1bafc3e17d70"
+              }
+            }
+          },
+          "alias_heat_main": {
+            "id": "alias_heat_main",
+            "alias": "热 · 供热主管超声波热力表 (HeatMeter-SIM)",
+            "filter": {
+              "type": "singleEntity",
+              "resolveMultiple": false,
+              "singleEntity": {
+                "entityType": "DEVICE",
+                "id": "2986e940-d693-11f1-9295-1bafc3e17d70"
+              }
+            }
+          },
+          "alias_steam_main": {
+            "id": "alias_steam_main",
+            "alias": "汽 · 车间分汽缸涡街蒸汽表 (SteamMeter-SIM)",
+            "filter": {
+              "type": "singleEntity",
+              "resolveMultiple": false,
+              "singleEntity": {
+                "entityType": "DEVICE",
+                "id": "296dbbf0-d693-11f1-9295-1bafc3e17d70"
+              }
+            }
+          },
+          "alias_gas_main": {
+            "id": "alias_gas_main",
+            "alias": "气 · 锅炉调压间罗茨燃气表 (GasMeter-SIM)",
+            "filter": {
+              "type": "singleEntity",
+              "resolveMultiple": false,
+              "singleEntity": {
+                "entityType": "DEVICE",
+                "id": "29561540-d693-11f1-9295-1bafc3e17d70"
+              }
+            }
+          },
+          "alias_water_main": {
+            "id": "alias_water_main",
+            "alias": "水 · 园区市政总进水电磁水表 (WaterMeter-SIM)",
+            "filter": {
+              "type": "singleEntity",
+              "resolveMultiple": false,
+              "singleEntity": {
+                "entityType": "DEVICE",
+                "id": "293f58f0-d693-11f1-9295-1bafc3e17d70"
+              }
+            }
+          },
+          "alias_env_ahu": {
+            "id": "alias_env_ahu",
+            "alias": "环 · 园区环境温湿度监测终端 (AHU-SIM)",
+            "filter": {
+              "type": "singleEntity",
+              "resolveMultiple": false,
+              "singleEntity": {
+                "entityType": "DEVICE",
+                "id": "299d3060-d693-11f1-9295-1bafc3e17d70"
+              }
+            }
+          }
+        },
+        "widgets": [
+          {
+            "id": "w-campus-energy-kpi",
+            "type": "hospital-energy-overview-card",
+            "title": "节能率",
+            "slot": "left",
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 7,
+              "zIndex": 2
+            },
+            "dataSourceIds": [],
+            "roleBindings": [
+              "inlet_meter"
+            ],
+            "props": {
+              "includeDescendants": true,
+              "footnote": "演示中心总园实测汇总 · 无分项表区域不作估算"
+            },
+            "targetEntityAliasId": "$stateEntity",
+            "dataKeys": [
+              {
+                "slotKey": "saving_rate_pct",
+                "name": "saving_rate_pct",
+                "type": "timeseries",
+                "label": "节能率",
+                "units": "%",
+                "decimals": 1,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "saving_verified_kwh",
+                "name": "saving_verified_kwh",
+                "type": "timeseries",
+                "label": "累计节电量",
+                "units": "kWh",
+                "decimals": 1,
+                "entityAliasId": "$stateEntity"
+              }
+            ]
+          },
+          {
+            "id": "w-campus-zone-breakdown",
+            "type": "hospital-zone-breakdown-card",
+            "title": "运行参数",
+            "slot": "left",
+            "layout": {
+              "x": 0,
+              "y": 7,
+              "w": 6,
+              "h": 7,
+              "zIndex": 2
+            },
+            "dataSourceIds": [],
+            "roleBindings": [
+              "inlet_meter",
+              "env_sensor"
+            ],
+            "props": {
+              "zones": [
+                {
+                  "id": "demo-3p-prod",
+                  "label": "三相生产园区",
+                  "sub": "三相总进线 · 供热与蒸汽管网",
+                  "meterStatus": "METERED_SUB",
+                  "focusNode": "三相生产园区"
+                },
+                {
+                  "id": "demo-1p-office",
+                  "label": "单相办公园区",
+                  "sub": "实景高斯泼溅办公区 · 燃气与给水",
+                  "meterStatus": "METERED_SUB",
+                  "focusNode": "单相办公园区"
+                },
+                {
+                  "id": "demo-pq-zone",
+                  "label": "质量示范园区",
+                  "sub": "电能质量监测与精密示范空间",
+                  "meterStatus": "METERED_SUB",
+                  "focusNode": "质量示范园区"
+                },
+                {
+                  "id": "demo-multi-park",
+                  "label": "多能源三维园区总览",
+                  "sub": "切换至园区室外多能源三维全景",
+                  "meterStatus": "METERED_ROOT",
+                  "targetDashboardId": "7ee58900-ef85-11f1-ab10-4ba0b32640cd"
+                }
+              ]
+            },
+            "targetEntityAliasId": "$stateEntity",
+            "dataKeys": [
+              {
+                "slotKey": "sys_active_power_kw",
+                "name": "sys_active_power_kw",
+                "type": "timeseries",
+                "label": "系统总瞬时功率",
+                "units": "kW",
+                "decimals": 1,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "sys_cooling_kw",
+                "name": "sys_cooling_kw",
+                "type": "timeseries",
+                "label": "瞬时总冷量",
+                "units": "kW",
+                "decimals": 1,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "sys_heating_kw",
+                "name": "sys_heating_kw",
+                "type": "timeseries",
+                "label": "瞬时总热量",
+                "units": "kW",
+                "decimals": 1,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "env_temp_c",
+                "name": "env_temp_c",
+                "type": "timeseries",
+                "label": "温度",
+                "units": "℃",
+                "decimals": 1,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "env_rh_pct",
+                "name": "env_rh_pct",
+                "type": "timeseries",
+                "label": "相对湿度",
+                "units": "%",
+                "decimals": 1,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "env_wet_bulb_c",
+                "name": "env_wet_bulb_c",
+                "type": "timeseries",
+                "label": "湿球温度",
+                "units": "℃",
+                "decimals": 1,
+                "entityAliasId": "$stateEntity"
+              }
+            ]
+          },
+          {
+            "id": "w-campus-energy-trend",
+            "type": "hospital-energy-trend-card",
+            "title": "近7日能耗统计",
+            "slot": "left",
+            "layout": {
+              "x": 0,
+              "y": 14,
+              "w": 6,
+              "h": 6,
+              "zIndex": 2
+            },
+            "dataSourceIds": [],
+            "roleBindings": [
+              "inlet_meter"
+            ],
+            "props": {
+              "windowDays": 7,
+              "granularity": "day"
+            },
+            "targetEntityAliasId": "$stateEntity",
+            "dataKeys": [
+              {
+                "slotKey": "elec_today_kwh",
+                "name": "elec_today_kwh",
+                "type": "timeseries",
+                "label": "今日采集小计",
+                "units": "kWh",
+                "decimals": 2,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "elec_trend_7d_json",
+                "name": "elec_trend_7d_json",
+                "type": "timeseries",
+                "label": "近7日能耗序列",
+                "units": "kWh",
+                "decimals": 2,
+                "entityAliasId": "$stateEntity"
+              }
+            ]
+          },
+          {
+            "id": "w-campus-assurance-posture",
+            "type": "hospital-assurance-posture-card",
+            "title": "能效SCOP",
+            "slot": "right",
+            "layout": {
+              "x": 18,
+              "y": 0,
+              "w": 6,
+              "h": 7,
+              "zIndex": 2
+            },
+            "dataSourceIds": [],
+            "roleBindings": [
+              "inlet_meter",
+              "env_sensor"
+            ],
+            "props": {
+              "totalDevicesExpected": 36,
+              "buildingProtectedCount": 20
+            },
+            "targetEntityAliasId": "$stateEntity",
+            "dataKeys": [
+              {
+                "slotKey": "sys_scop",
+                "name": "sys_scop",
+                "type": "timeseries",
+                "label": "当前系统综合能效",
+                "units": "",
+                "decimals": 2,
+                "entityAliasId": "$stateEntity"
+              }
+            ]
+          },
+          {
+            "id": "w-campus-safety-brief",
+            "type": "hospital-safety-brief-card",
+            "title": "用电监测",
+            "slot": "right",
+            "layout": {
+              "x": 18,
+              "y": 7,
+              "w": 6,
+              "h": 6,
+              "zIndex": 2
+            },
+            "dataSourceIds": [],
+            "roleBindings": [
+              "inlet_meter",
+              "env_sensor",
+              "heat_pump_units",
+              "circulation_pumps"
+            ],
+            "props": {
+              "maxItems": 4,
+              "readonly": true
+            },
+            "targetEntityAliasId": "$stateEntity",
+            "dataKeys": [
+              {
+                "slotKey": "elec_today_kwh",
+                "name": "elec_today_kwh",
+                "type": "timeseries",
+                "label": "今日采集小计",
+                "units": "kWh",
+                "decimals": 2,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "elec_yesterday_same_kwh",
+                "name": "elec_yesterday_same_kwh",
+                "type": "timeseries",
+                "label": "昨日同期",
+                "units": "kWh",
+                "decimals": 2,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "elec_day_delta_pct",
+                "name": "elec_day_delta_pct",
+                "type": "timeseries",
+                "label": "日同比",
+                "units": "%",
+                "decimals": 2,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "elec_month_kwh",
+                "name": "elec_month_kwh",
+                "type": "timeseries",
+                "label": "本月采集小计",
+                "units": "kWh",
+                "decimals": 2,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "elec_last_month_same_kwh",
+                "name": "elec_last_month_same_kwh",
+                "type": "timeseries",
+                "label": "上月同期",
+                "units": "kWh",
+                "decimals": 2,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "elec_month_delta_pct",
+                "name": "elec_month_delta_pct",
+                "type": "timeseries",
+                "label": "月同比",
+                "units": "%",
+                "decimals": 2,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "elec_year_kwh",
+                "name": "elec_year_kwh",
+                "type": "timeseries",
+                "label": "本年采集小计",
+                "units": "kWh",
+                "decimals": 2,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "elec_last_year_same_kwh",
+                "name": "elec_last_year_same_kwh",
+                "type": "timeseries",
+                "label": "去年同期",
+                "units": "kWh",
+                "decimals": 2,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "elec_year_delta_pct",
+                "name": "elec_year_delta_pct",
+                "type": "timeseries",
+                "label": "年同比",
+                "units": "%",
+                "decimals": 2,
+                "entityAliasId": "$stateEntity"
+              }
+            ]
+          },
+          {
+            "id": "w-campus-key-patrol",
+            "type": "hospital-patrol-nav-card",
+            "title": "园区能耗对标",
+            "slot": "right",
+            "layout": {
+              "x": 18,
+              "y": 13,
+              "w": 6,
+              "h": 7,
+              "zIndex": 2
+            },
+            "dataSourceIds": [],
+            "roleBindings": [],
+            "props": {
+              "readonly": false,
+              "patrolTargets": [
+                {
+                  "id": "p-3p",
+                  "label": "三相生产园区",
+                  "tag": "3.8万m² · 生产核心",
+                  "action": "focus_bldg",
+                  "nodeName": "三相生产园区"
+                },
+                {
+                  "id": "p-1p",
+                  "label": "单相办公园区",
+                  "tag": "1.6万m² · 高斯实景",
+                  "action": "focus_bldg",
+                  "nodeName": "单相办公园区"
+                },
+                {
+                  "id": "p-pq",
+                  "label": "质量示范园区",
+                  "tag": "1.2万m² · 质量示范",
+                  "action": "focus_bldg",
+                  "nodeName": "质量示范园区"
+                },
+                {
+                  "id": "p-park3d",
+                  "label": "多能源园区总览",
+                  "tag": "室外三维 · 场景联动",
+                  "action": "scene_jump",
+                  "targetDashboardId": "7ee58900-ef85-11f1-ab10-4ba0b32640cd"
+                }
+              ]
+            },
+            "targetEntityAliasId": "$stateEntity",
+            "dataKeys": [
+              {
+                "slotKey": "actual_eui_kwh_m2",
+                "name": "actual_eui_kwh_m2",
+                "type": "timeseries",
+                "label": "实测",
+                "units": "kWh/m²",
+                "decimals": 1,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "benchmarkEuiKwhM2",
+                "name": "benchmarkEuiKwhM2",
+                "type": "attribute",
+                "label": "基准线",
+                "units": "kWh/m²",
+                "decimals": 1,
+                "entityAliasId": "$stateEntity"
+              },
+              {
+                "slotKey": "buildingAreaM2",
+                "name": "buildingAreaM2",
+                "type": "attribute",
+                "label": "面积",
+                "units": "m²",
+                "decimals": 0,
+                "entityAliasId": "$stateEntity"
+              }
+            ]
+          }
+        ],
+        "objectBindings": [
+          {
+            "nodeName": "三相生产园区",
+            "shortName": "三相生产园区",
+            "assetId": "865ed5d0-d2bd-11f1-b794-31725d9e3862",
+            "buildingAreaM2": 38000,
+            "benchmarkEuiKwhM2": 95.0,
+            "guideEuiKwhM2": 78.0
+          },
+          {
+            "nodeName": "单相办公园区",
+            "shortName": "单相办公园区",
+            "assetId": "7e5d6d60-d2bd-11f1-b794-31725d9e3862",
+            "buildingAreaM2": 16000,
+            "benchmarkEuiKwhM2": 70.0,
+            "guideEuiKwhM2": 58.0
+          },
+          {
+            "nodeName": "质量示范园区",
+            "shortName": "质量示范园区",
+            "assetId": "7f1f3160-d9fd-11f1-837e-e1c373a05dd9",
+            "buildingAreaM2": 12000,
+            "benchmarkEuiKwhM2": 85.0,
+            "guideEuiKwhM2": 70.0
+          }
+        ],
+        "scene3d": {
+          "lruMaxScenes": 3,
+          "activeSceneId": "scene-demo-portalcam-gsplat",
+          "scenes": [
+            {
+              "id": "scene-demo-portalcam-gsplat",
+              "name": "平台演示中心 · PortalCam 高斯实验场景",
+              "kind": "gsplat-space",
+              "modelType": "splat",
+              "splatUrl": "/models/demo_portalcam_exterior_gsplat.splat",
+              "modelUrl": "/models/demo_portalcam_exterior_gsplat.splat",
+              "thumbnailUrl": "/models/demo_portalcam_exterior_gsplat_thumb.jpg",
+              "showStageGrid": false,
+              "dynamicChildSwitcher": true,
+              "rootTabLabel": "全园总览",
+              "campusEnv": {
+                "geoSkyEnabled": true,
+                "weatherRenderer": "gsplat",
+                "weatherPresentation": "gaussian-splat",
+                "weatherSite": "demo-center",
+                "weatherProvider": "qweather",
+                "qweatherEnabled": true,
+                "weatherNote": "天气数据、自动刷新、手动切换和告警语义沿用医院总览，天气视觉层使用高斯泼溅粒子。"
+              },
+              "camera": {
+                "pos": [
+                  0.0,
+                  2.5,
+                  8.0
+                ],
+                "target": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "fov": 40,
+                "space": "norm"
+              },
+              "viewPresets": [
+                {
+                  "id": "overview",
+                  "label": "园区总览",
+                  "pos": [
+                    0.0,
+                    2.5,
+                    8.0
+                  ],
+                  "target": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "fov": 40,
+                  "space": "norm"
+                },
+                {
+                  "id": "corridor",
+                  "label": "纵深漫游",
+                  "pos": [
+                    -0.95,
+                    0.14,
+                    0.55
+                  ],
+                  "target": [
+                    0.45,
+                    -0.05,
+                    -1.45
+                  ],
+                  "fov": 50,
+                  "space": "norm"
+                },
+                {
+                  "id": "eastzone",
+                  "label": "东区工位",
+                  "pos": [
+                    0.65,
+                    0.16,
+                    -0.65
+                  ],
+                  "target": [
+                    -1.15,
+                    -0.05,
+                    0.45
+                  ],
+                  "fov": 50,
+                  "space": "norm"
+                },
+                {
+                  "id": "bird",
+                  "label": "园区俯视",
+                  "pos": [
+                    0.0,
+                    5.4,
+                    8.2
+                  ],
+                  "target": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "fov": 45,
+                  "space": "norm"
+                }
+              ],
+              "overlays": []
+            }
+          ]
+        },
+        "ngxTopologyMeta": {
+          "sourceTemplateId": "tpl-sx5h-campus",
+          "sourceTemplateRevision": 2,
+          "glb": {
+            "objectKey": "topology/tenant-001/inst-demo-portalcam-gsplat/demo_portalcam_exterior_gsplat.splat",
+            "fileName": "demo_portalcam_exterior_gsplat.splat",
+            "url": "/models/demo_portalcam_exterior_gsplat.splat"
+          }
         }
       }
     }
@@ -32591,6 +33454,79 @@
       "docRef": "风冷热泵手册 §18 VF301~VW336",
       "modbusResetReg": "40057",
       "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "CARRIER_ALM_L2",
+        "PLC_FLT_2"
+      ],
+      "code": "CARRIER_ALM_L2",
+      "category": "综合保护报警",
+      "severity": "MAJOR",
+      "desc": "开利热泵外机综合保护报警（PLC 采集故障等级=2）",
+      "analysis": "现场西门子 S7-200 SMART PLC 的 MBUS_MSG 指令仅采集了开利 30003~30005+100×address 三个字（开关、模式、故障等级=2），未将 30044~30063 具体 ASCII 故障码采入 PLC。若机组在开机状态下触发，常见原因为靶式水流开关未闭合(SW753)、高压保护(SW754/RP856)、板换防冻(WT787)或从机通讯中断(CM001~016)；若外机开关为关机(unit_switch=0)，则属备机断电或水路关断静态信号，非运行故障。",
+      "solution": "1. 若外机处于关机备机态(unit_switch=0)，无需排障；2. 若开机运行中触发，先核查循环水泵流量与支路蝶阀开度(排查 SW753)，再查看机组现场线控器具体报警号(30044)，排除后执行 40057 远程故障复位。",
+      "docRef": "开利 30RB/RQ 手册 §17 30005+100a & 西门子 S7-200 SMART 手册 §9.3",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "CARRIER_WARN_L1",
+        "PLC_FLT_1"
+      ],
+      "code": "CARRIER_WARN_L1",
+      "category": "运行警告",
+      "severity": "MINOR",
+      "desc": "开利热泵外机一般运行警告（PLC 采集故障等级=1）",
+      "analysis": "西门子 PLC 采集到开利外机 30005+100×address 故障等级=1（轻微警告或降频限载运行，尚未保护停机），常见于风机/压缩机驱动过温降频(VW334~VW336)或维护提示(AC883)。",
+      "solution": "机组可继续运行；建议巡检风侧翅片散热、电控箱防尘滤网及进出水温差，必要时现场查看线控器详细警告码。",
+      "docRef": "开利 30RB/RQ 手册 §17 30005+100a / §18 VW334",
+      "modbusResetReg": "40057",
+      "modelAssetId": "asset-model-vhs-hp"
+    },
+    {
+      "codes": [
+        "VFD_FAULT",
+        "F07801",
+        "F30001",
+        "F30002",
+        "F30003",
+        "F30004",
+        "F07900"
+      ],
+      "code": "VFD_FAULT",
+      "category": "变频驱动故障",
+      "severity": "MAJOR",
+      "desc": "西门子 G120C 水泵变频器综合保护故障",
+      "analysis": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "solution": "查看变频控制柜 G120C BOP-2 面板显示的 Fxxxxx 故障码，核查 380V 进线电压、阀门开度及水泵叶轮机械状态，排除后点击平台或柜面执行水泵故障复位(V1010.4/V1010.5)。",
+      "docRef": "西门子 SINAMICS G120C 参数手册 故障与报警章节",
+      "modbusResetReg": "V1010.4/V1010.5",
+      "modelAssetId": "asset-model-g120c"
+    },
+    {
+      "codes": [
+        "MBUS_ERR_1",
+        "MBUS_ERR_3",
+        "MBUS_ERR_4",
+        "MBUS_ERR_6",
+        "MBUS_ERR_8",
+        "MBUS_ERR_101",
+        "MBUS_ERR_102",
+        "MBUS_ERR_104",
+        "MBUS_ERR_105",
+        "MBUS_ERR_106"
+      ],
+      "code": "MBUS_ERR_3",
+      "category": "PLC通讯故障",
+      "severity": "MINOR",
+      "desc": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "analysis": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "solution": "确认从站已供电且 SW4 拨码地址匹配 9600-8-N-1，检查 RS485 A/B 屏蔽双绞线单端接地及 MBUS_MSG 串行轮询触发逻辑。",
+      "docRef": "西门子 S7-200 SMART 系统手册 §9.3.2.4 (p.503~505)",
+      "modbusResetReg": "自动恢复",
+      "modelAssetId": "asset-model-s7-200-smart"
     }
   ],
   "alarmCatalog": {
@@ -33999,6 +34935,478 @@
       "solution": "清除风机护网树叶或覆冰，检查风机变频模块散热片并等待延时解锁后复位",
       "docRef": "风冷热泵手册 §18 VF301~VW336",
       "modbusResetReg": "40057"
+    },
+    "CARRIER_ALM_L2": {
+      "code": "CARRIER_ALM_L2",
+      "codes": [
+        "CARRIER_ALM_L2",
+        "PLC_FLT_2"
+      ],
+      "targetRole": "heat_pump_units",
+      "category": "综合保护报警",
+      "severity": "MAJOR",
+      "title": "开利热泵外机综合保护报警（PLC 采集故障等级=2）",
+      "desc": "开利热泵外机综合保护报警（PLC 采集故障等级=2）",
+      "cause": "现场西门子 S7-200 SMART PLC 的 MBUS_MSG 指令仅采集了开利 30003~30005+100×address 三个字（开关、模式、故障等级=2），未将 30044~30063 具体 ASCII 故障码采入 PLC。若机组在开机状态下触发，常见原因为靶式水流开关未闭合(SW753)、高压保护(SW754/RP856)、板换防冻(WT787)或从机通讯中断(CM001~016)；若外机开关为关机(unit_switch=0)，则属备机断电或水路关断静态信号，非运行故障。",
+      "analysis": "现场西门子 S7-200 SMART PLC 的 MBUS_MSG 指令仅采集了开利 30003~30005+100×address 三个字（开关、模式、故障等级=2），未将 30044~30063 具体 ASCII 故障码采入 PLC。若机组在开机状态下触发，常见原因为靶式水流开关未闭合(SW753)、高压保护(SW754/RP856)、板换防冻(WT787)或从机通讯中断(CM001~016)；若外机开关为关机(unit_switch=0)，则属备机断电或水路关断静态信号，非运行故障。",
+      "solution": "1. 若外机处于关机备机态(unit_switch=0)，无需排障；2. 若开机运行中触发，先核查循环水泵流量与支路蝶阀开度(排查 SW753)，再查看机组现场线控器具体报警号(30044)，排除后执行 40057 远程故障复位。",
+      "docRef": "开利 30RB/RQ 手册 §17 30005+100a & 西门子 S7-200 SMART 手册 §9.3",
+      "modbusResetReg": "40057"
+    },
+    "PLC_FLT_2": {
+      "code": "PLC_FLT_2",
+      "codes": [
+        "CARRIER_ALM_L2",
+        "PLC_FLT_2"
+      ],
+      "targetRole": "heat_pump_units",
+      "category": "综合保护报警",
+      "severity": "MAJOR",
+      "title": "开利热泵外机综合保护报警（PLC 采集故障等级=2）",
+      "desc": "开利热泵外机综合保护报警（PLC 采集故障等级=2）",
+      "cause": "现场西门子 S7-200 SMART PLC 的 MBUS_MSG 指令仅采集了开利 30003~30005+100×address 三个字（开关、模式、故障等级=2），未将 30044~30063 具体 ASCII 故障码采入 PLC。若机组在开机状态下触发，常见原因为靶式水流开关未闭合(SW753)、高压保护(SW754/RP856)、板换防冻(WT787)或从机通讯中断(CM001~016)；若外机开关为关机(unit_switch=0)，则属备机断电或水路关断静态信号，非运行故障。",
+      "analysis": "现场西门子 S7-200 SMART PLC 的 MBUS_MSG 指令仅采集了开利 30003~30005+100×address 三个字（开关、模式、故障等级=2），未将 30044~30063 具体 ASCII 故障码采入 PLC。若机组在开机状态下触发，常见原因为靶式水流开关未闭合(SW753)、高压保护(SW754/RP856)、板换防冻(WT787)或从机通讯中断(CM001~016)；若外机开关为关机(unit_switch=0)，则属备机断电或水路关断静态信号，非运行故障。",
+      "solution": "1. 若外机处于关机备机态(unit_switch=0)，无需排障；2. 若开机运行中触发，先核查循环水泵流量与支路蝶阀开度(排查 SW753)，再查看机组现场线控器具体报警号(30044)，排除后执行 40057 远程故障复位。",
+      "docRef": "开利 30RB/RQ 手册 §17 30005+100a & 西门子 S7-200 SMART 手册 §9.3",
+      "modbusResetReg": "40057"
+    },
+    "CARRIER_WARN_L1": {
+      "code": "CARRIER_WARN_L1",
+      "codes": [
+        "CARRIER_WARN_L1",
+        "PLC_FLT_1"
+      ],
+      "targetRole": "heat_pump_units",
+      "category": "运行警告",
+      "severity": "MINOR",
+      "title": "开利热泵外机一般运行警告（PLC 采集故障等级=1）",
+      "desc": "开利热泵外机一般运行警告（PLC 采集故障等级=1）",
+      "cause": "西门子 PLC 采集到开利外机 30005+100×address 故障等级=1（轻微警告或降频限载运行，尚未保护停机），常见于风机/压缩机驱动过温降频(VW334~VW336)或维护提示(AC883)。",
+      "analysis": "西门子 PLC 采集到开利外机 30005+100×address 故障等级=1（轻微警告或降频限载运行，尚未保护停机），常见于风机/压缩机驱动过温降频(VW334~VW336)或维护提示(AC883)。",
+      "solution": "机组可继续运行；建议巡检风侧翅片散热、电控箱防尘滤网及进出水温差，必要时现场查看线控器详细警告码。",
+      "docRef": "开利 30RB/RQ 手册 §17 30005+100a / §18 VW334",
+      "modbusResetReg": "40057"
+    },
+    "PLC_FLT_1": {
+      "code": "PLC_FLT_1",
+      "codes": [
+        "CARRIER_WARN_L1",
+        "PLC_FLT_1"
+      ],
+      "targetRole": "heat_pump_units",
+      "category": "运行警告",
+      "severity": "MINOR",
+      "title": "开利热泵外机一般运行警告（PLC 采集故障等级=1）",
+      "desc": "开利热泵外机一般运行警告（PLC 采集故障等级=1）",
+      "cause": "西门子 PLC 采集到开利外机 30005+100×address 故障等级=1（轻微警告或降频限载运行，尚未保护停机），常见于风机/压缩机驱动过温降频(VW334~VW336)或维护提示(AC883)。",
+      "analysis": "西门子 PLC 采集到开利外机 30005+100×address 故障等级=1（轻微警告或降频限载运行，尚未保护停机），常见于风机/压缩机驱动过温降频(VW334~VW336)或维护提示(AC883)。",
+      "solution": "机组可继续运行；建议巡检风侧翅片散热、电控箱防尘滤网及进出水温差，必要时现场查看线控器详细警告码。",
+      "docRef": "开利 30RB/RQ 手册 §17 30005+100a / §18 VW334",
+      "modbusResetReg": "40057"
+    },
+    "VFD_FAULT": {
+      "code": "VFD_FAULT",
+      "codes": [
+        "VFD_FAULT",
+        "F07801",
+        "F30001",
+        "F30002",
+        "F30003",
+        "F30004",
+        "F07900"
+      ],
+      "targetRole": "circulation_pumps",
+      "category": "变频驱动故障",
+      "severity": "MAJOR",
+      "title": "西门子 G120C 水泵变频器综合保护故障",
+      "desc": "西门子 G120C 水泵变频器综合保护故障",
+      "cause": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "analysis": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "solution": "查看变频控制柜 G120C BOP-2 面板显示的 Fxxxxx 故障码，核查 380V 进线电压、阀门开度及水泵叶轮机械状态，排除后点击平台或柜面执行水泵故障复位(V1010.4/V1010.5)。",
+      "docRef": "西门子 SINAMICS G120C 参数手册 故障与报警章节",
+      "modbusResetReg": "V1010.4/V1010.5"
+    },
+    "F07801": {
+      "code": "F07801",
+      "codes": [
+        "VFD_FAULT",
+        "F07801",
+        "F30001",
+        "F30002",
+        "F30003",
+        "F30004",
+        "F07900"
+      ],
+      "targetRole": "circulation_pumps",
+      "category": "变频驱动故障",
+      "severity": "MAJOR",
+      "title": "西门子 G120C 水泵变频器综合保护故障",
+      "desc": "西门子 G120C 水泵变频器综合保护故障",
+      "cause": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "analysis": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "solution": "查看变频控制柜 G120C BOP-2 面板显示的 Fxxxxx 故障码，核查 380V 进线电压、阀门开度及水泵叶轮机械状态，排除后点击平台或柜面执行水泵故障复位(V1010.4/V1010.5)。",
+      "docRef": "西门子 SINAMICS G120C 参数手册 故障与报警章节",
+      "modbusResetReg": "V1010.4/V1010.5"
+    },
+    "F30001": {
+      "code": "F30001",
+      "codes": [
+        "VFD_FAULT",
+        "F07801",
+        "F30001",
+        "F30002",
+        "F30003",
+        "F30004",
+        "F07900"
+      ],
+      "targetRole": "circulation_pumps",
+      "category": "变频驱动故障",
+      "severity": "MAJOR",
+      "title": "西门子 G120C 水泵变频器综合保护故障",
+      "desc": "西门子 G120C 水泵变频器综合保护故障",
+      "cause": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "analysis": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "solution": "查看变频控制柜 G120C BOP-2 面板显示的 Fxxxxx 故障码，核查 380V 进线电压、阀门开度及水泵叶轮机械状态，排除后点击平台或柜面执行水泵故障复位(V1010.4/V1010.5)。",
+      "docRef": "西门子 SINAMICS G120C 参数手册 故障与报警章节",
+      "modbusResetReg": "V1010.4/V1010.5"
+    },
+    "F30002": {
+      "code": "F30002",
+      "codes": [
+        "VFD_FAULT",
+        "F07801",
+        "F30001",
+        "F30002",
+        "F30003",
+        "F30004",
+        "F07900"
+      ],
+      "targetRole": "circulation_pumps",
+      "category": "变频驱动故障",
+      "severity": "MAJOR",
+      "title": "西门子 G120C 水泵变频器综合保护故障",
+      "desc": "西门子 G120C 水泵变频器综合保护故障",
+      "cause": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "analysis": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "solution": "查看变频控制柜 G120C BOP-2 面板显示的 Fxxxxx 故障码，核查 380V 进线电压、阀门开度及水泵叶轮机械状态，排除后点击平台或柜面执行水泵故障复位(V1010.4/V1010.5)。",
+      "docRef": "西门子 SINAMICS G120C 参数手册 故障与报警章节",
+      "modbusResetReg": "V1010.4/V1010.5"
+    },
+    "F30003": {
+      "code": "F30003",
+      "codes": [
+        "VFD_FAULT",
+        "F07801",
+        "F30001",
+        "F30002",
+        "F30003",
+        "F30004",
+        "F07900"
+      ],
+      "targetRole": "circulation_pumps",
+      "category": "变频驱动故障",
+      "severity": "MAJOR",
+      "title": "西门子 G120C 水泵变频器综合保护故障",
+      "desc": "西门子 G120C 水泵变频器综合保护故障",
+      "cause": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "analysis": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "solution": "查看变频控制柜 G120C BOP-2 面板显示的 Fxxxxx 故障码，核查 380V 进线电压、阀门开度及水泵叶轮机械状态，排除后点击平台或柜面执行水泵故障复位(V1010.4/V1010.5)。",
+      "docRef": "西门子 SINAMICS G120C 参数手册 故障与报警章节",
+      "modbusResetReg": "V1010.4/V1010.5"
+    },
+    "F30004": {
+      "code": "F30004",
+      "codes": [
+        "VFD_FAULT",
+        "F07801",
+        "F30001",
+        "F30002",
+        "F30003",
+        "F30004",
+        "F07900"
+      ],
+      "targetRole": "circulation_pumps",
+      "category": "变频驱动故障",
+      "severity": "MAJOR",
+      "title": "西门子 G120C 水泵变频器综合保护故障",
+      "desc": "西门子 G120C 水泵变频器综合保护故障",
+      "cause": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "analysis": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "solution": "查看变频控制柜 G120C BOP-2 面板显示的 Fxxxxx 故障码，核查 380V 进线电压、阀门开度及水泵叶轮机械状态，排除后点击平台或柜面执行水泵故障复位(V1010.4/V1010.5)。",
+      "docRef": "西门子 SINAMICS G120C 参数手册 故障与报警章节",
+      "modbusResetReg": "V1010.4/V1010.5"
+    },
+    "F07900": {
+      "code": "F07900",
+      "codes": [
+        "VFD_FAULT",
+        "F07801",
+        "F30001",
+        "F30002",
+        "F30003",
+        "F30004",
+        "F07900"
+      ],
+      "targetRole": "circulation_pumps",
+      "category": "变频驱动故障",
+      "severity": "MAJOR",
+      "title": "西门子 G120C 水泵变频器综合保护故障",
+      "desc": "西门子 G120C 水泵变频器综合保护故障",
+      "cause": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "analysis": "西门子 S7-200 SMART PLC 监测到循环水泵变频器故障反馈位(VB1100 bit2/bit5=1)，常见为电机输出过流(F07801/F30001)、直流母线过欠压(F30002/F30003)或散热器过温/叶轮堵转(F30004/F07900)。",
+      "solution": "查看变频控制柜 G120C BOP-2 面板显示的 Fxxxxx 故障码，核查 380V 进线电压、阀门开度及水泵叶轮机械状态，排除后点击平台或柜面执行水泵故障复位(V1010.4/V1010.5)。",
+      "docRef": "西门子 SINAMICS G120C 参数手册 故障与报警章节",
+      "modbusResetReg": "V1010.4/V1010.5"
+    },
+    "MBUS_ERR_1": {
+      "code": "MBUS_ERR_1",
+      "codes": [
+        "MBUS_ERR_1",
+        "MBUS_ERR_3",
+        "MBUS_ERR_4",
+        "MBUS_ERR_6",
+        "MBUS_ERR_8",
+        "MBUS_ERR_101",
+        "MBUS_ERR_102",
+        "MBUS_ERR_104",
+        "MBUS_ERR_105",
+        "MBUS_ERR_106"
+      ],
+      "targetRole": "heat_pump_units",
+      "category": "PLC通讯故障",
+      "severity": "MINOR",
+      "title": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "desc": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "cause": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "analysis": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "solution": "确认从站已供电且 SW4 拨码地址匹配 9600-8-N-1，检查 RS485 A/B 屏蔽双绞线单端接地及 MBUS_MSG 串行轮询触发逻辑。",
+      "docRef": "西门子 S7-200 SMART 系统手册 §9.3.2.4 (p.503~505)",
+      "modbusResetReg": "自动恢复"
+    },
+    "MBUS_ERR_3": {
+      "code": "MBUS_ERR_3",
+      "codes": [
+        "MBUS_ERR_1",
+        "MBUS_ERR_3",
+        "MBUS_ERR_4",
+        "MBUS_ERR_6",
+        "MBUS_ERR_8",
+        "MBUS_ERR_101",
+        "MBUS_ERR_102",
+        "MBUS_ERR_104",
+        "MBUS_ERR_105",
+        "MBUS_ERR_106"
+      ],
+      "targetRole": "heat_pump_units",
+      "category": "PLC通讯故障",
+      "severity": "MINOR",
+      "title": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "desc": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "cause": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "analysis": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "solution": "确认从站已供电且 SW4 拨码地址匹配 9600-8-N-1，检查 RS485 A/B 屏蔽双绞线单端接地及 MBUS_MSG 串行轮询触发逻辑。",
+      "docRef": "西门子 S7-200 SMART 系统手册 §9.3.2.4 (p.503~505)",
+      "modbusResetReg": "自动恢复"
+    },
+    "MBUS_ERR_4": {
+      "code": "MBUS_ERR_4",
+      "codes": [
+        "MBUS_ERR_1",
+        "MBUS_ERR_3",
+        "MBUS_ERR_4",
+        "MBUS_ERR_6",
+        "MBUS_ERR_8",
+        "MBUS_ERR_101",
+        "MBUS_ERR_102",
+        "MBUS_ERR_104",
+        "MBUS_ERR_105",
+        "MBUS_ERR_106"
+      ],
+      "targetRole": "heat_pump_units",
+      "category": "PLC通讯故障",
+      "severity": "MINOR",
+      "title": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "desc": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "cause": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "analysis": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "solution": "确认从站已供电且 SW4 拨码地址匹配 9600-8-N-1，检查 RS485 A/B 屏蔽双绞线单端接地及 MBUS_MSG 串行轮询触发逻辑。",
+      "docRef": "西门子 S7-200 SMART 系统手册 §9.3.2.4 (p.503~505)",
+      "modbusResetReg": "自动恢复"
+    },
+    "MBUS_ERR_6": {
+      "code": "MBUS_ERR_6",
+      "codes": [
+        "MBUS_ERR_1",
+        "MBUS_ERR_3",
+        "MBUS_ERR_4",
+        "MBUS_ERR_6",
+        "MBUS_ERR_8",
+        "MBUS_ERR_101",
+        "MBUS_ERR_102",
+        "MBUS_ERR_104",
+        "MBUS_ERR_105",
+        "MBUS_ERR_106"
+      ],
+      "targetRole": "heat_pump_units",
+      "category": "PLC通讯故障",
+      "severity": "MINOR",
+      "title": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "desc": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "cause": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "analysis": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "solution": "确认从站已供电且 SW4 拨码地址匹配 9600-8-N-1，检查 RS485 A/B 屏蔽双绞线单端接地及 MBUS_MSG 串行轮询触发逻辑。",
+      "docRef": "西门子 S7-200 SMART 系统手册 §9.3.2.4 (p.503~505)",
+      "modbusResetReg": "自动恢复"
+    },
+    "MBUS_ERR_8": {
+      "code": "MBUS_ERR_8",
+      "codes": [
+        "MBUS_ERR_1",
+        "MBUS_ERR_3",
+        "MBUS_ERR_4",
+        "MBUS_ERR_6",
+        "MBUS_ERR_8",
+        "MBUS_ERR_101",
+        "MBUS_ERR_102",
+        "MBUS_ERR_104",
+        "MBUS_ERR_105",
+        "MBUS_ERR_106"
+      ],
+      "targetRole": "heat_pump_units",
+      "category": "PLC通讯故障",
+      "severity": "MINOR",
+      "title": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "desc": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "cause": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "analysis": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "solution": "确认从站已供电且 SW4 拨码地址匹配 9600-8-N-1，检查 RS485 A/B 屏蔽双绞线单端接地及 MBUS_MSG 串行轮询触发逻辑。",
+      "docRef": "西门子 S7-200 SMART 系统手册 §9.3.2.4 (p.503~505)",
+      "modbusResetReg": "自动恢复"
+    },
+    "MBUS_ERR_101": {
+      "code": "MBUS_ERR_101",
+      "codes": [
+        "MBUS_ERR_1",
+        "MBUS_ERR_3",
+        "MBUS_ERR_4",
+        "MBUS_ERR_6",
+        "MBUS_ERR_8",
+        "MBUS_ERR_101",
+        "MBUS_ERR_102",
+        "MBUS_ERR_104",
+        "MBUS_ERR_105",
+        "MBUS_ERR_106"
+      ],
+      "targetRole": "heat_pump_units",
+      "category": "PLC通讯故障",
+      "severity": "MINOR",
+      "title": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "desc": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "cause": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "analysis": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "solution": "确认从站已供电且 SW4 拨码地址匹配 9600-8-N-1，检查 RS485 A/B 屏蔽双绞线单端接地及 MBUS_MSG 串行轮询触发逻辑。",
+      "docRef": "西门子 S7-200 SMART 系统手册 §9.3.2.4 (p.503~505)",
+      "modbusResetReg": "自动恢复"
+    },
+    "MBUS_ERR_102": {
+      "code": "MBUS_ERR_102",
+      "codes": [
+        "MBUS_ERR_1",
+        "MBUS_ERR_3",
+        "MBUS_ERR_4",
+        "MBUS_ERR_6",
+        "MBUS_ERR_8",
+        "MBUS_ERR_101",
+        "MBUS_ERR_102",
+        "MBUS_ERR_104",
+        "MBUS_ERR_105",
+        "MBUS_ERR_106"
+      ],
+      "targetRole": "heat_pump_units",
+      "category": "PLC通讯故障",
+      "severity": "MINOR",
+      "title": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "desc": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "cause": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "analysis": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "solution": "确认从站已供电且 SW4 拨码地址匹配 9600-8-N-1，检查 RS485 A/B 屏蔽双绞线单端接地及 MBUS_MSG 串行轮询触发逻辑。",
+      "docRef": "西门子 S7-200 SMART 系统手册 §9.3.2.4 (p.503~505)",
+      "modbusResetReg": "自动恢复"
+    },
+    "MBUS_ERR_104": {
+      "code": "MBUS_ERR_104",
+      "codes": [
+        "MBUS_ERR_1",
+        "MBUS_ERR_3",
+        "MBUS_ERR_4",
+        "MBUS_ERR_6",
+        "MBUS_ERR_8",
+        "MBUS_ERR_101",
+        "MBUS_ERR_102",
+        "MBUS_ERR_104",
+        "MBUS_ERR_105",
+        "MBUS_ERR_106"
+      ],
+      "targetRole": "heat_pump_units",
+      "category": "PLC通讯故障",
+      "severity": "MINOR",
+      "title": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "desc": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "cause": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "analysis": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "solution": "确认从站已供电且 SW4 拨码地址匹配 9600-8-N-1，检查 RS485 A/B 屏蔽双绞线单端接地及 MBUS_MSG 串行轮询触发逻辑。",
+      "docRef": "西门子 S7-200 SMART 系统手册 §9.3.2.4 (p.503~505)",
+      "modbusResetReg": "自动恢复"
+    },
+    "MBUS_ERR_105": {
+      "code": "MBUS_ERR_105",
+      "codes": [
+        "MBUS_ERR_1",
+        "MBUS_ERR_3",
+        "MBUS_ERR_4",
+        "MBUS_ERR_6",
+        "MBUS_ERR_8",
+        "MBUS_ERR_101",
+        "MBUS_ERR_102",
+        "MBUS_ERR_104",
+        "MBUS_ERR_105",
+        "MBUS_ERR_106"
+      ],
+      "targetRole": "heat_pump_units",
+      "category": "PLC通讯故障",
+      "severity": "MINOR",
+      "title": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "desc": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "cause": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "analysis": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "solution": "确认从站已供电且 SW4 拨码地址匹配 9600-8-N-1，检查 RS485 A/B 屏蔽双绞线单端接地及 MBUS_MSG 串行轮询触发逻辑。",
+      "docRef": "西门子 S7-200 SMART 系统手册 §9.3.2.4 (p.503~505)",
+      "modbusResetReg": "自动恢复"
+    },
+    "MBUS_ERR_106": {
+      "code": "MBUS_ERR_106",
+      "codes": [
+        "MBUS_ERR_1",
+        "MBUS_ERR_3",
+        "MBUS_ERR_4",
+        "MBUS_ERR_6",
+        "MBUS_ERR_8",
+        "MBUS_ERR_101",
+        "MBUS_ERR_102",
+        "MBUS_ERR_104",
+        "MBUS_ERR_105",
+        "MBUS_ERR_106"
+      ],
+      "targetRole": "heat_pump_units",
+      "category": "PLC通讯故障",
+      "severity": "MINOR",
+      "title": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "desc": "西门子 S7-200 SMART Modbus RTU 主站轮询错误",
+      "cause": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "analysis": "依据《S7-200 SMART 系统手册》§9.3.2.4：3/105=从站接收超时无应答(从站断电或地址不符)；1/8=奇偶或CRC电磁干扰校验错误；6=多条 MBUS_MSG 同时激活忙冲突；101/102=请求功能码或寄存器地址越界。",
+      "solution": "确认从站已供电且 SW4 拨码地址匹配 9600-8-N-1，检查 RS485 A/B 屏蔽双绞线单端接地及 MBUS_MSG 串行轮询触发逻辑。",
+      "docRef": "西门子 S7-200 SMART 系统手册 §9.3.2.4 (p.503~505)",
+      "modbusResetReg": "自动恢复"
     }
   },
   "standardKeys": [

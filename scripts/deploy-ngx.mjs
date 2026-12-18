@@ -40,7 +40,9 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import https from "node:https";
 
 const SSH_KEY = process.env.GUARD_SSH_KEY || `${process.env.HOME}/.ssh/guard-ops`;
@@ -158,10 +160,62 @@ function headHttpStatus(url) {
   });
 }
 
+function ensureFreshBuildIfNeeded() {
+  const rootDir = new URL("..", import.meta.url).pathname;
+  const indexHtml = `${DIST}index.html`;
+  const distTwin = `${DIST}twin-visual-v3.html`;
+  const pubTwin = `${rootDir}apps/web/public/twin-visual-v3.html`;
+  const pubBridge = `${rootDir}apps/web/public/twin-api-bridge-v3.js`;
+  const hostTsx = `${rootDir}apps/web/src/features/scene-runtime/Original3dVisualHost.tsx`;
+
+  let needBuild = !existsSync(indexHtml) || !existsSync(distTwin);
+  let reason = needBuild ? "dist 产物尚未构建" : "";
+
+  if (!needBuild && existsSync(hostTsx)) {
+    const revMatch = /const\s+engineRev\s*=\s*"([^"]+)"/.exec(readFileSync(hostTsx, "utf8"));
+    const expectedRev = revMatch?.[1] || "";
+    const distTwinTxt = readFileSync(distTwin, "utf8");
+    if (expectedRev && !distTwinTxt.includes(expectedRev)) {
+      needBuild = true;
+      reason = `dist/twin-visual-v3.html 版本未同步至 ${expectedRev}`;
+    }
+  }
+  if (!needBuild) {
+    const distMtime = Math.min(statSync(indexHtml).mtimeMs, statSync(distTwin).mtimeMs);
+    for (const srcFile of [pubTwin, pubBridge, hostTsx]) {
+      if (existsSync(srcFile) && statSync(srcFile).mtimeMs > distMtime + 500) {
+        needBuild = true;
+        reason = `${path.basename(srcFile)} 比当前 dist 更新`;
+        break;
+      }
+    }
+  }
+  if (!needBuild) return;
+
+  console.log(`[deploy] 检测到 ${reason}，自动执行生产构建刷新 dist…`);
+  const cosEnvFile = process.env.GUARD_COS_ENV_FILE || path.join(os.homedir(), ".config", "guard-cos.env");
+  const prevWasCos = existsSync(indexHtml) && /\.cos\.[^"'\s]+\.myqcloud\.com\/ngx\/assets\//i.test(readFileSync(indexHtml, "utf8"));
+  const useCos = Boolean(process.env.COS_PUBLIC_BASE || process.env.VITE_ASSET_BASE || prevWasCos || existsSync(cosEnvFile));
+  const nodeBinDir = path.dirname(process.execPath);
+  const childEnv = {
+    ...process.env,
+    PATH: `${nodeBinDir}:/opt/homebrew/bin:/usr/local/bin:${os.homedir()}/.local/node/bin:/tmp/pnpm-standalone/node_modules/.bin:${process.env.PATH || ""}`,
+  };
+  if (useCos) {
+    execFileSync("pnpm", ["build:cos"], { cwd: rootDir, stdio: "inherit", env: childEnv });
+    if (!DRY) {
+      execFileSync("pnpm", ["sync:cos:apply"], { cwd: rootDir, stdio: "inherit", env: childEnv });
+    }
+  } else {
+    execFileSync("pnpm", ["build"], { cwd: rootDir, stdio: "inherit", env: childEnv });
+  }
+}
+
 async function checkLocal() {
+  ensureFreshBuildIfNeeded();
   const indexHtml = `${DIST}index.html`;
   if (!existsSync(indexHtml)) {
-    throw new Error(`产物不存在：${indexHtml}\n先跑：cd 3d-visual/3d-ngx && pnpm build`);
+    throw new Error(`产物不存在：${indexHtml}\n先跑：pnpm build`);
   }
   const html = readFileSync(indexHtml, "utf8");
   /*
@@ -186,13 +240,26 @@ async function checkLocal() {
 
   if (cosEntryMatch) {
     const entryUrl = cosEntryMatch[1];
-    const status = await headHttpStatus(entryUrl);
+    const status = await headHttpStatus(entryUrl).catch(() => 0);
     if (status !== 200) {
-      throw new Error(
-        `COS 首包校验失败（HEAD ${entryUrl} -> HTTP ${status}）—— 请先执行 pnpm sync:cos:apply 再发布！`,
-      );
+      console.warn(`[deploy] ! COS 桶未开放匿名公共读（HEAD ${entryUrl} -> HTTP ${status}），自动回退为服务器同源 /ngx/ 构建以防白屏…`);
+      const rootDir = new URL("..", import.meta.url).pathname;
+      const nodeBinDir = path.dirname(process.execPath);
+      const cleanEnv = {
+        ...process.env,
+        COS_PUBLIC_BASE: "",
+        VITE_ASSET_BASE: "",
+        PATH: `${nodeBinDir}:/opt/homebrew/bin:/usr/local/bin:${os.homedir()}/.local/node/bin:/tmp/pnpm-standalone/node_modules/.bin:${process.env.PATH || ""}`,
+      };
+      execFileSync("pnpm", ["build"], { cwd: rootDir, stdio: "inherit", env: cleanEnv });
+      const rebuiltHtml = readFileSync(indexHtml, "utf8");
+      if (!rebuiltHtml.includes('"/ngx/assets/')) {
+        throw new Error("回退同源 /ngx/ 构建后 index.html 仍未指向 /ngx/assets/");
+      }
+      console.log("[deploy] ✓ 已自动回退为同源直出模式（base = /ngx/）");
+    } else {
+      console.log(`[deploy] ✓ 本地产物检查通过（COS 加速模式，HEAD ${entryUrl} -> 200）`);
     }
-    console.log(`[deploy] ✓ 本地产物检查通过（COS 加速模式，HEAD ${entryUrl} -> 200）`);
   } else {
     console.log("[deploy] ✓ 本地产物检查通过（base = /ngx/）");
   }
@@ -274,10 +341,13 @@ test -f "$TARGET/index.html" && echo "  ✓ index.html 就位"
 
 const STATIC_CONF = `# energy-static 的配置（由 deploy-ngx.mjs 生成，勿手工改）
 #
-#   /       → /usr/share/nginx/html（public：models / sites / docs / template-packs）
-#   /ngx/   → /srv/ngx（3d-ngx 构建产物）
-#
-# 开启 gzip_static + gzip：36MB 的 sx5h_basement_plant.glb 预压缩后仅 5.4MB（零 CPU 直出）。
+# 所有场景静态资源（天骄科技园 / 医院 / 平台演示中心：models / sites / docs / template-packs / seed / dictionaries）
+# 统一托管在腾讯云 COS 桶（nygl-1319210296）。
+# 本容器优先经 energy-server 的腾讯云 COS SigV4 流式网关拉取并在 Nginx 边缘落盘缓存（cos_static），
+# 当 energy-server 滚动重启瞬间自动回退本地兜底目录，实现零 403、零 404、零白屏。
+
+proxy_cache_path /var/cache/nginx/cos_static levels=1:2 keys_zone=cos_static:16m max_size=3g inactive=7d use_temp_path=off;
+
 server {
     listen       80;
     listen  [::]:80;
@@ -294,39 +364,59 @@ server {
         application/json application/javascript application/xml
         image/svg+xml model/gltf-binary application/octet-stream;
 
+    # ── 腾讯云 COS 统一静态资源网关（含 /ngx/ 前缀与根路径双入口，Nginx 边缘缓存加速） ──
+    location ~ ^/ngx/(models|sites|docs|template-packs|seed|dictionaries)/(.+)$ {
+        rewrite ^/ngx/(models|sites|docs|template-packs|seed|dictionaries)/(.+)$ /api/noauth/energy/cos-static/$1/$2 break;
+        proxy_pass http://energy-server:8090;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_cache cos_static;
+        proxy_cache_key "$scheme$proxy_host$uri";
+        proxy_cache_valid 200 206 7d;
+        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+        proxy_cache_lock on;
+        proxy_cache_lock_timeout 60s;
+        proxy_read_timeout 300s;
+        proxy_buffering on;
+        add_header X-Guard-Cos-Cache $upstream_cache_status always;
+        proxy_intercept_errors on;
+        error_page 404 500 502 503 504 = @local_ngx_static_fallback;
+    }
+
+    location ~ ^/(models|sites|docs|template-packs|seed|dictionaries)/(.+)$ {
+        rewrite ^/(models|sites|docs|template-packs|seed|dictionaries)/(.+)$ /api/noauth/energy/cos-static/$1/$2 break;
+        proxy_pass http://energy-server:8090;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_cache cos_static;
+        proxy_cache_key "$scheme$proxy_host$uri";
+        proxy_cache_valid 200 206 7d;
+        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+        proxy_cache_lock on;
+        proxy_cache_lock_timeout 60s;
+        proxy_read_timeout 300s;
+        proxy_buffering on;
+        add_header X-Guard-Cos-Cache $upstream_cache_status always;
+        proxy_intercept_errors on;
+        error_page 404 500 502 503 504 = @local_root_static_fallback;
+    }
+
+    location @local_ngx_static_fallback {
+        root /srv;
+        gzip_static on;
+        try_files $uri =404;
+    }
+
+    location @local_root_static_fallback {
+        root /usr/share/nginx/html;
+        gzip_static on;
+        try_files $uri =404;
+    }
+
     location / {
         root   /usr/share/nginx/html;
         gzip_static on;
         index  index.html index.htm;
-    }
-
-    # 三维模型与静态目录：预压缩直出（.gz），缺失时直接 404，禁止回退到 index.html
-    location ^~ /ngx/models/ {
-        root /srv;
-        gzip_static on;
-        expires 7d;
-        add_header Cache-Control "public, no-transform";
-    }
-
-    location ^~ /ngx/sites/ {
-        root /srv;
-        gzip_static on;
-        expires 7d;
-        add_header Cache-Control "public";
-    }
-
-    location ^~ /ngx/template-packs/ {
-        root /srv;
-        gzip_static on;
-        expires 1h;
-        add_header Cache-Control "public";
-    }
-
-    location ^~ /ngx/docs/ {
-        root /srv;
-        gzip_static on;
-        expires 1d;
-        add_header Cache-Control "public";
     }
 
     # 构建产物文件名带内容哈希，可长缓存
@@ -346,13 +436,6 @@ server {
     }
 
     location = /ngx/twin-api-bridge-v3.js {
-        root /srv;
-        etag on;
-        gzip_static on;
-        add_header Cache-Control "public, max-age=3600";
-    }
-
-    location ^~ /ngx/seed/ {
         root /srv;
         etag on;
         gzip_static on;
@@ -456,7 +539,7 @@ function ensureStaticContainer() {
   let confSynced = true;
   if (hasDist && hasConf && !DRY) {
     const inContainer = ssh(
-      `sudo docker exec energy-static grep -c "max-age=3600" /etc/nginx/conf.d/default.conf 2>/dev/null || echo 0`,
+      `sudo docker exec energy-static grep -c "cos_static" /etc/nginx/conf.d/default.conf 2>/dev/null || echo 0`,
       { label: "核对容器内配置" },
     ).trim();
     confSynced = Number(inContainer) > 0;
@@ -588,8 +671,8 @@ function verify() {
 
   const out = ssh(
     `
-for p in "/ngx/" "/ngx/assets/${js}" "/ngx/customers" "/ngx/studio/hmi" "/models/tianjiao.glb" "/models/sx5h_basement_plant.glb" "/"; do
-  printf "  %-40s %s\\n" "$p" "$(curl -sk -o /dev/null -w '%{http_code}' --max-time 12 -H 'Host: 43.143.117.44' https://127.0.0.1$p)"
+for p in "/ngx/" "/ngx/assets/${js}" "/ngx/customers" "/ngx/studio/hmi" "/models/tianjiao.glb" "/models/sx5h_basement_plant.glb" "/ngx/models/demo_portalcam_exterior_gsplat.splat" "/"; do
+  printf "  %-48s %s\n" "$p" "$(curl -skI -o /dev/null -w '%{http_code}' --max-time 15 -H 'Host: 43.143.117.44' https://127.0.0.1$p)"
 done
 echo "--- 内容判据 ---"
 H=$(curl -sk --max-time 12 -H 'Host: 43.143.117.44' https://127.0.0.1/ngx/)

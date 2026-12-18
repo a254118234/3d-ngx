@@ -85,7 +85,7 @@ export async function resolveWeatherPlace(
 export function placeSourceLabel(source: PlaceSource | null): string {
   switch (source) {
     case "site":
-      return "来源：场站行政区划";
+      return "来源：项目空间行政区划";
     case "organization":
       return "来源：组织行政区划";
     case "scene":

@@ -189,7 +189,7 @@ export class AssetApi {
         if (!hasNext || chunk.length === 0) break;
         if (page === MAX_PAGES - 1) {
           truncated = true;
-          console.warn("[asset-client] 客户资产分页触到上限，结果可能不全", customerId);
+          console.warn("[asset-client] 项目资产分页触到上限，结果可能不全", customerId);
         }
       }
     } catch (error) {

@@ -64,6 +64,34 @@
   z-index: 9;
 }
 
+.lblTagFault {
+  border-color: #fca5a5;
+  background: rgba(185, 28, 28, 0.92);
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.52), 0 4px 12px rgba(0, 0, 0, 0.45);
+  z-index: 11;
+}
+
+.lblTagFault .eqMeta {
+  color: #fecaca;
+  font-weight: 700;
+  border-left-color: rgba(254, 202, 202, 0.45);
+}
+
+.lblTagAlarm {
+  border-color: #fdba74;
+  background: rgba(194, 65, 12, 0.9);
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(249, 115, 22, 0.45), 0 4px 12px rgba(0, 0, 0, 0.45);
+  z-index: 10;
+}
+
+.lblTagAlarm .eqMeta {
+  color: #ffedd5;
+  font-weight: 700;
+  border-left-color: rgba(254, 215, 170, 0.45);
+}
+
 /* Authentic 3d-api borderless floating campus typography + glowing anchor dot (.lbl3d-tag.campus-bl) */
 .lblTagCampus {
   background: transparent;

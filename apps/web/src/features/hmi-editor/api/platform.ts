@@ -993,6 +993,7 @@ export async function listJumpableScreens(auth: AuthHeadersConfig): Promise<Jump
   if (!auth.token && out.length === 0) {
     const builtins: JumpableScreenOption[] = [
       { id: "7ee58900-ef85-11f1-ab10-4ba0b32640cd", title: "平台演示中心 · 多能源三维园区总览", screenKind: "3d" },
+      { id: "7ee58990-ef85-11f1-ab10-4ba0b32640cd", title: "平台演示中心 · 高斯泼溅实景总览", screenKind: "3d" },
       { id: "7ab70310-ef37-11f1-ab10-4ba0b32640cd", title: "天骄科技园 · 9台开利风冷热泵群三维孪生", screenKind: "3d" },
       { id: "hmi-tianjiao-heatpump-2d", title: "天骄科技园 · 风冷热泵冷热机柜组（二维组态）", screenKind: "2d" },
       { id: "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd", title: "医院 · 全院区三维总览", screenKind: "3d" },
@@ -1203,7 +1204,7 @@ export const DEFAULT_CONTROL_TUNING_SPECS: readonly TuningParameterSpec[] = [
     key: "valve_setpoint_pct",
     label: "电动调节蝶阀目标开度",
     unit: "%",
-    safeMin: 0.0,
+    safeMin: 5.0,
     safeMax: 100.0,
     maxStepDelta: 25.0,
     readbackTolerance: 2.5,
@@ -1423,11 +1424,11 @@ export function recommendTuningSpecsForDevice(
     return { applicable: list, primaryKey: list[0]?.key ?? null };
   }
   if (/(泵|风机|变频|pump|fan|vfd)/i.test(sig)) {
-    const list = pick(["pump_freq_setpoint", "dp_setpoint", "standby_eco_mode"]);
+    const list = pick(["pump_freq_setpoint"]);
     return { applicable: list, primaryKey: list[0]?.key ?? null };
   }
   if (/(旁通阀|调节阀|电动阀|蝶阀|valve)/i.test(sig)) {
-    const list = pick(["valve_setpoint_pct", "dp_setpoint", "standby_eco_mode"]);
+    const list = pick(["valve_setpoint_pct"]);
     return { applicable: list, primaryKey: list[0]?.key ?? null };
   }
   if (/(压差|分集水器|dp|header)/i.test(sig)) {
@@ -1957,12 +1958,22 @@ export function deriveLocalHvacSequencePlant(input: {
     }
 
     const alarmCode = String(kv.alarm_code ?? kv.fault_code ?? "").trim();
+    const alarmUpper = alarmCode.toUpperCase();
     const faultLvl = Number(kv.sys_fault_level ?? kv.fault_level ?? 0);
     const rtStatus = String(kv.runtime_status ?? "").toLowerCase();
+    const hasUnitSw = kv.unit_switch !== undefined && kv.unit_switch !== null && String(kv.unit_switch).trim() !== "";
+    const stoppedPlcStandby =
+      hasUnitSw &&
+      Number(kv.unit_switch) === 0 &&
+      !(kv.running === true || kv.running === "true" || Number(kv.running) === 1) &&
+      !(kv.alarm_lock === true || kv.alarm_lock === "true" || Number(kv.alarm_lock) === 1) &&
+      Number(kv.sys_run_state) !== 8 &&
+      (!alarmUpper || ["0", "NONE", "NORMAL"].includes(alarmUpper) || alarmUpper.startsWith("PLC_FLT_") || alarmUpper.startsWith("CARRIER_"));
     const faulted =
-      faultLvl >= 2 ||
-      (alarmCode !== "" && !["0", "NONE", "NORMAL"].includes(alarmCode.toUpperCase())) ||
-      rtStatus.includes("fault");
+      !stoppedPlcStandby &&
+      (faultLvl >= 2 ||
+        (alarmCode !== "" && !["0", "NONE", "NORMAL"].includes(alarmUpper)) ||
+        rtStatus.includes("fault"));
 
     const runVal = kv.running ?? kv.sys_run_state;
     const elecRaw = Number(kv.power_total ?? kv.active_power_kw ?? kv.active_power ?? kv.power ?? NaN);
@@ -2419,6 +2430,7 @@ export interface SiteControlModeApiResponse {
   siteId: string;
   mode: SiteControlAuthorityModeApi;
   estopActive: boolean;
+  allowRemoteSwitch?: boolean;
   heartbeatAgeSec?: number | null;
   autoDegraded?: boolean;
   updatedAtMs?: number;
@@ -2472,6 +2484,7 @@ export async function fetchSiteControlMode(
     siteId: realSiteId || siteId || "local-plant",
     mode: "ADVISORY",
     estopActive: false,
+    allowRemoteSwitch: true,
     heartbeatAgeSec: null,
     autoDegraded: false,
     updatedAtMs: Date.now(),

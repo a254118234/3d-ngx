@@ -1332,16 +1332,58 @@
 .patrolWork {
   min-width: 0;
   display: grid;
-  grid-template-rows: repeat(2, minmax(234px, 1fr));
+  grid-template-rows: minmax(150px, .58fr) minmax(234px, 1.42fr) minmax(234px, 1.12fr);
   height: 100%;
-  max-height: 640px;
+  max-height: 820px;
   gap: 12px;
 }
+.patrolStreamCard {
+  min-width: 0;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #62baff56;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #0b315d, #061a36 68%, #07162e);
+  box-shadow: inset 0 1px 0 #afdeff1c, 0 12px 30px #00091d30;
+}
+.patrolStreamHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 13px 8px;
+  border-bottom: 1px solid #62baff2d;
+  background: linear-gradient(90deg, #1a568648, transparent 80%);
+}
+.patrolStreamHead h2 { margin: 2px 0 0; color: #f1f8ff; font-size: 14px; font-weight: 700; letter-spacing: .02em; }
+.patrolStreamKicker { color: #7dd3fc; font-size: 9px; letter-spacing: .14em; font-weight: 700; }
+.patrolStreamStatus { display: inline-flex; align-items: center; gap: 5px; color: #8ee5ff; font-size: 10px; white-space: nowrap; }
+.patrolStreamStatus i, .patrolStreamDot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: #54e5d1; box-shadow: 0 0 9px #42e7d1; }
+.patrolStreamStatus i { animation: patrolStreamPulse 1.4s ease-in-out infinite; }
+@keyframes patrolStreamPulse { 0%, 100% { opacity: .45; transform: scale(.75); } 50% { opacity: 1; transform: scale(1.15); } }
+.patrolStreamGrid { min-height: 0; flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: #62baff22; }
+.patrolStreamColumn { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #071d3bd9; }
+.patrolStreamIssue { background: linear-gradient(145deg, #261f2fdd, #071b36e8); }
+.patrolStreamColumnHead { display: flex; align-items: center; gap: 6px; padding: 7px 10px 4px; color: #bde9ff; font-size: 11px; }
+.patrolStreamIssue .patrolStreamColumnHead { color: #ffd09d; }
+.patrolStreamCount { margin-left: auto; min-width: 18px; padding: 1px 5px; border: 1px solid #62baff46; border-radius: 999px; color: #8ee5ff; text-align: center; font-size: 10px; }
+.patrolStreamIssue .patrolStreamCount { border-color: #ffbd8059; color: #ffc887; }
+.patrolStreamBody { min-height: 0; overflow: auto; padding: 1px 10px 7px; scrollbar-width: thin; }
+.patrolStreamBody p { position: relative; margin: 3px 0 0; padding: 3px 0 3px 10px; border-left: 1px solid #52c7ff5c; color: #d8efff; font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+.patrolStreamIssue .patrolStreamBody p { border-left-color: #ffb66c70; color: #ffe3bf; }
+.patrolStreamBody p::before { content: ""; position: absolute; left: -3px; top: .82em; width: 5px; height: 5px; border-radius: 50%; background: #55d8ff; box-shadow: 0 0 7px #55d8ff; }
+.patrolStreamIssue .patrolStreamBody p::before { background: #ffb56e; box-shadow: 0 0 7px #ff9f4b; }
+.patrolStreamBody p i { display: inline-block; margin-left: 3px; color: #9af4ff; font-style: normal; animation: patrolStreamCursor .8s steps(1) infinite; }
+.patrolStreamIssue .patrolStreamBody p i { color: #ffd09d; }
+@keyframes patrolStreamCursor { 50% { opacity: 0; } }
+.patrolStreamPlaceholder { display: block; padding: 8px 2px; color: #82a9ca; font-size: 10.5px; }
 .patrolMetrics { color: #bcdffb; font-size: 13px; }
 .patrolMetrics summary { cursor: pointer; padding: 5px 0 12px; }
 @media (max-width: 1030px) {
   .patrolLayout { grid-template-columns: minmax(0,1fr); }
-  .patrolWork { height: 580px; }
+  .patrolWork { height: 760px; max-height: none; }
 }
 
 /* Fit the complete site name inside the chamfered header. */

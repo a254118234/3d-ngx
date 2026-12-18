@@ -202,6 +202,7 @@ export interface CockpitBigScreenHudProps {
   onSceneCommand?: (cmd: string, extra?: Record<string, unknown>) => void;
   onNavigate?: (path: string) => void;
   onLogout?: () => void;
+  patrolReplaySeq?: number;
   is2dHmi?: boolean;
   hmiId?: string;
   onExit2d?: () => void;
@@ -219,6 +220,7 @@ export function CockpitBigScreenHud({
   onSceneCommand,
   onNavigate,
   onLogout,
+  patrolReplaySeq = 0,
   is2dHmi = false,
   hmiId,
   onExit2d,
@@ -635,7 +637,7 @@ export function CockpitBigScreenHud({
     sceneMeta?.weatherText,
   ]);
 
-  const wxCity = ws?.city || activeSiteObj?.label || "场站园区";
+  const wxCity = ws?.city || activeSiteObj?.label || "项目空间园区";
   const hasWxCoords =
     ws?.latitude !== null &&
     ws?.latitude !== undefined &&
@@ -677,7 +679,7 @@ export function CockpitBigScreenHud({
                     ? "返回上级场景"
                     : effectiveRole === "tenant"
                       ? "返回项目大屏列表"
-                      : "返回场站组态大屏列表"
+                      : "返回项目空间组态大屏列表"
               }
               onClick={() => {
                 if (is2dHmi && onExit2d) {
@@ -984,7 +986,7 @@ export function CockpitBigScreenHud({
                   </span>
                   <MenuCaption menu={m.key} label={m.enLabel} />
                   {m.key === "alarm" && alarmBadgeCount !== null && alarmBadgeCount > 0 ? (
-                    <span className={styles.countPill} title="当前场站直属设备未解除告警">{alarmBadgeCount}</span>
+                    <span className={styles.countPill} title="当前项目空间直属设备未解除告警">{alarmBadgeCount}</span>
                   ) : null}
                   {m.key === "ai" && aiBadgeCount > 0 ? (
                     <span title="按范围内设备匹配的待复核处方" className={`${styles.countPill} ${styles.countPillAi}`}>{aiBadgeCount}</span>
@@ -1034,7 +1036,7 @@ export function CockpitBigScreenHud({
               disabled={!validSite || !sceneMatches}
               aria-expanded={aiDrawerOpen && activeMenu === "home"}
               className={`${styles.aiDrawerToggleBtn} ${aiDrawerOpen && activeMenu === "home" ? styles.aiDrawerToggleBtnOn : ""}`}
-              title={panelControl ? "打开场站智控对话，未获授权时查看巡检记录" : "查看已有巡检记录"}
+              title={panelControl ? "打开项目空间智控对话，未获授权时查看巡检记录" : "查看已有巡检记录"}
               onClick={() => {
                 if (activeMenu === "home" && aiDrawerOpen) setAiDrawerOpen(false);
                 else void openCompanion();
@@ -1069,7 +1071,7 @@ export function CockpitBigScreenHud({
                     </strong>
                     {siteOptions.length > 1 || (!validSite && siteOptions.length > 0) ? (
                       <select
-                        aria-label="数据统计关联场站"
+                        aria-label="数据统计关联项目空间"
                         className={styles.dropdownSelect}
                         value={selectedSiteId}
                         onChange={(e) => {
@@ -1078,7 +1080,7 @@ export function CockpitBigScreenHud({
                           setUserMenuOpen(false);
                         }}
                       >
-                        {!validSite && <option value={selectedSiteId}>请选择分析场站</option>}
+                        {!validSite && <option value={selectedSiteId}>请选择分析项目空间</option>}
                         {siteOptions.map((s) => (
                           <option key={s.id} value={s.id}>
                             场站：{s.label}
@@ -1375,12 +1377,12 @@ export function CockpitBigScreenHud({
                 <div className={styles.subActions}>
                   {siteOptions.length > 1 || (!validSite && siteOptions.length > 0) ? (
                     <select
-                      aria-label="切换分析目标场站"
+                      aria-label="切换分析目标项目空间"
                       className={styles.inputField}
                       value={selectedSiteId}
                       onChange={(e) => setSelectedSiteId(e.target.value)}
                     >
-                      {!validSite && <option value={selectedSiteId}>请选择分析场站</option>}
+                      {!validSite && <option value={selectedSiteId}>请选择分析项目空间</option>}
                       {siteOptions.map((s) => (
                         <option key={s.id} value={s.id}>
                           场站：{s.label}
@@ -1395,7 +1397,7 @@ export function CockpitBigScreenHud({
               </div>
 
               {!validSite ? (
-                <div className={styles.noticeBanner} role="status">当前场景未绑定有效场站。请先完成资产绑定，或选择可见场站进行只读分析。</div>
+                <div className={styles.noticeBanner} role="status">当前场景未绑定有效项目空间。请先完成资产绑定，或选择可见项目空间进行只读分析。</div>
               ) : <>
               <ShiftBar active={activeMenu} report={badges?.scope === badgeScope ? badges.report : undefined}
                 label={activeSiteObj?.label || sceneMeta?.scopeLabel || selectedSiteId}
@@ -1430,6 +1432,7 @@ export function CockpitBigScreenHud({
                   customerId={effectiveCid}
                   onRefreshBadges={() => void refreshBadges()}
                   onFocus3dDevice={sceneMatches && onSceneCommand ? handleFocus3dDevice : undefined}
+                  patrolReplaySeq={patrolReplaySeq}
                 />
               ) : null}
 

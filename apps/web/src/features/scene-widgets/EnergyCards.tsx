@@ -130,7 +130,7 @@ function EnergyPending({ title, detail }: { title: string; detail?: string }) {
 
 function pendingReason(stats: SiteEnergyStats): ReactElement {
   if (stats.loading) {
-    return <EnergyPending title="正在统计" detail="读取场站能耗汇总…" />;
+    return <EnergyPending title="正在统计" detail="读取项目空间能耗汇总…" />;
   }
   if (stats.error) {
     return <EnergyPending title="统计不可用" detail={stats.error} />;
@@ -142,8 +142,8 @@ function pendingReason(stats: SiteEnergyStats): ReactElement {
      */
     return (
       <EnergyPending
-        title="该场站暂无能耗数据"
-        detail="设备尚未上报，或场站下没有计量点"
+        title="该项目空间暂无能耗数据"
+        detail="设备尚未上报，或项目空间下没有计量点"
       />
     );
   }
@@ -250,7 +250,7 @@ export function EnergyMetricBody({
         sideText: `${stats.kinds.length} 项能源品种`,
         hasData: stats.kinds.length > 0,
         emptyTitle: "暂无碳排数据",
-        emptyDetail: stats.error ?? "该场站下没有可计量的用能点",
+        emptyDetail: stats.error ?? "该项目空间下没有可计量的用能点",
       };
     }
 
@@ -263,7 +263,7 @@ export function EnergyMetricBody({
         sideText: `${formatMetricNumber(stats.kpi.co2)} tCO₂`,
         hasData: stats.kinds.length > 0,
         emptyTitle: "暂无综合能耗",
-        emptyDetail: stats.error ?? "该场站下没有可计量的用能点",
+        emptyDetail: stats.error ?? "该项目空间下没有可计量的用能点",
       };
     }
 
@@ -276,7 +276,7 @@ export function EnergyMetricBody({
         sideText: `${stats.kpi.deviceCount} 台`,
         hasData: stats.costAvailable,
         emptyTitle: "暂无成本数据",
-        emptyDetail: "该场站未配置用能单价",
+        emptyDetail: "该项目空间未配置用能单价",
       };
     }
 
@@ -295,7 +295,7 @@ export function EnergyMetricBody({
       sideText: kindRow ? `${formatMetricNumber(kindRow.pct)}%` : "无",
       hasData: kindRow != null,
       emptyTitle: `暂无${nameOfKind(stats.kinds, kind)}数据`,
-      emptyDetail: stats.error ?? `该场站下没有可计量的${nameOfKind(stats.kinds, kind)}表`,
+      emptyDetail: stats.error ?? `该项目空间下没有可计量的${nameOfKind(stats.kinds, kind)}表`,
     };
   }, [metric, kind, stats, widget.title]);
 
@@ -585,7 +585,7 @@ export function EnergyTrendBody({
     if (stats.kinds.length) {
       return (
         <EnergyPending
-          title={`该场站没有${kindName}计量`}
+          title={`该项目空间没有${kindName}计量`}
           detail={`范围内没有可读的${kindName}表，趋势无法统计`}
         />
       );

@@ -40,7 +40,7 @@ vi.mock("@idt/data-adapter", async (importOriginal) => {
 import { SCENE_OPEN_ERRORS } from "../services/scene/open-scene";
 import { setSceneLoadTimeoutForTests, useSceneStore } from "./scene.store";
 
-function doc(topologyId: string, name = "场站总览"): SceneDocument {
+function doc(topologyId: string, name = "项目空间总览"): SceneDocument {
   return {
     schemaVersion: "1.0.0",
     scene: { id: `local-${topologyId}`, name, createdAt: "t", updatedAt: "t" },

@@ -148,8 +148,8 @@ export function AiActivity({phase,items,auto,step,tune,reduced=false,empty,live=
           {current || live ? <div key={live?"live":step} className="sa-device" style={{"--sa-speed":live?"1.8s":total>20?".71s":"1.23s"} as CSSProperties}
             data-kind={current?.kind} data-live={live}
             {...clickable((current?.name || "")+" · 查看设备",onInspect && current ? ()=>onInspect(current.id) : undefined)}>
-            <b>{current?.name ?? "场站数据"}</b><span>{current ? types[current.kind] : "正在核对"}</span>
-          </div> : <span className="sa-collect">读取场站记录…</span>}
+            <b>{current?.name ?? "项目空间数据"}</b><span>{current ? types[current.kind] : "正在核对"}</span>
+          </div> : <span className="sa-collect">读取项目空间记录…</span>}
           <strong>{live ? "实时巡检" : Math.min(step+1,total)+" / "+total+" 台"}</strong>
           {current && <progress aria-label="已读设备" value={step+1} max={total}/>}
         </div>

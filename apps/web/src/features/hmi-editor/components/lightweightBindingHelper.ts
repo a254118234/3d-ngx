@@ -1254,8 +1254,8 @@ export function runHmiBindingHealthCheck(params: {
           severity: "error",
           category: "broken_entity",
           targetTab: "data",
-          summary: `所绑实体「${resolvedMain.label || resolvedMain.name}」不在当前锁定的场站/分组范围内`,
-          suggestion: "请重新绑定当前场站范围内的现场设备",
+          summary: `所绑实体「${resolvedMain.label || resolvedMain.name}」不在当前锁定的项目空间/分组范围内`,
+          suggestion: "请重新绑定当前项目空间范围内的现场设备",
         });
       }
     }

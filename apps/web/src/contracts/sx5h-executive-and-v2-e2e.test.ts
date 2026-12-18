@@ -135,7 +135,7 @@ describe("WP4.0 & WP5 · 医院院领导总览重构、机房模型瘦身与双�
       'id="twinAliasModal" class="modal-mask" style="display:none;z-index:98;justify-content:flex-end;',
     );
     expect(htmlText).not.toContain("点击左侧任意别名即可在右侧精准回显");
-    expect(htmlText).not.toContain("尚未绑定当前场站具体设备，点击在右侧下拉选择");
+    expect(htmlText).not.toContain("尚未绑定当前项目空间具体设备，点击在右侧下拉选择");
     expect(htmlText).toContain('id="objBindWysiwygCard"');
     expect(htmlText).toContain("data-pick-3d-slot");
     expect(htmlText).not.toContain("guard-server 后台来源");

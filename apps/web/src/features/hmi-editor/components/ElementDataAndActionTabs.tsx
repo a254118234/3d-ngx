@@ -265,7 +265,7 @@ const ACTION_CARDS: ReadonlyArray<{
   glyph: string;
 }> = [
   { kind: "drawer", title: "查看该设备详情", desc: "点击弹出实时参数、趋势与告警抽屉", glyph: "scada" },
-  { kind: "jump", title: "跳转到其他画面", desc: "切换至同场站三维实景或二维组态", glyph: "network-topology" },
+  { kind: "jump", title: "跳转到其他画面", desc: "切换至同项目空间三维实景或二维组态", glyph: "network-topology" },
   { kind: "switch", title: "远程开关机 / 调参", desc: "远程启停、复位故障或设定温度/频率", glyph: "power" },
 ];
 
@@ -292,8 +292,8 @@ const SETPOINT_PRESETS: ReadonlyArray<{
 }> = [
   { id: "cool", label: "冷冻水温 (5~15℃)", promptLabel: "冷冻水出水目标温度", promptUnit: "℃", promptMin: 5, promptMax: 15 },
   { id: "heat", label: "采暖水温 (35~55℃)", promptLabel: "采暖热水供水目标温度", promptUnit: "℃", promptMin: 35, promptMax: 55 },
-  { id: "freq", label: "水泵频率 (25~50赫兹)", promptLabel: "水泵目标运行频率", promptUnit: "赫兹", promptMin: 25, promptMax: 50 },
-  { id: "valve", label: "阀门开度 (0~100%)", promptLabel: "电动阀门目标开度", promptUnit: "%", promptMin: 0, promptMax: 100 },
+  { id: "freq", label: "水泵频率 (30~50赫兹)", promptLabel: "水泵目标运行频率", promptUnit: "赫兹", promptMin: 30, promptMax: 50 },
+  { id: "valve", label: "阀门开度 (5~100%)", promptLabel: "电动阀门目标开度", promptUnit: "%", promptMin: 5, promptMax: 100 },
 ];
 
 
@@ -1680,7 +1680,7 @@ export function ElementDataAndActionTabs({
         opts.push({
           value: `asset:${rootAst.id}`,
           label: rootAst.label || rootAst.name,
-          badge: "场站",
+          badge: "项目空间",
         });
       }
     }
@@ -1731,7 +1731,7 @@ export function ElementDataAndActionTabs({
         return {
           value: s.id,
           label: s.title,
-          badge: same ? `同场站 · ${dim}` : dim,
+          badge: same ? `同项目空间 · ${dim}` : dim,
         };
       }),
     ];
@@ -1739,7 +1739,7 @@ export function ElementDataAndActionTabs({
 
   const siteOptions = useMemo<NgxSelectOption[]>(
     () => [
-      { value: "", label: "选择场站..." },
+      { value: "", label: "选择项目空间..." },
       ...sites.map((s) => ({
         value: s.id.id,
         label: s.label || s.name,
@@ -1752,7 +1752,7 @@ export function ElementDataAndActionTabs({
     binding.siteName ||
     sites.find((s) => s.id.id === binding.siteId)?.label ||
     sites.find((s) => s.id.id === binding.siteId)?.name ||
-    "未选场站";
+    "未选项目空间";
   const currentGroupLabel = binding.groupName || "全站";
 
   const handleOneClickAutoMatch = () => {
@@ -2027,7 +2027,7 @@ export function ElementDataAndActionTabs({
           {binding.siteId ? (
             <div className="space-y-2 rounded-[10px] border border-[#243b59] bg-[#091322] p-3 text-[13px]">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#8ea8cb]">场站</span>
+                <span className="text-[#8ea8cb]">项目空间</span>
                 <strong className="truncate font-semibold text-white">{currentSiteLabel}</strong>
               </div>
               <div className="flex items-center justify-between gap-2">
@@ -2048,11 +2048,11 @@ export function ElementDataAndActionTabs({
             </div>
           ) : (
             <div className={NGX_LABEL_CLS}>
-              <span>场站</span>
+              <span>项目空间</span>
               <NgxSelect
                 value={binding.siteId}
                 options={siteOptions}
-                placeholder="选择场站..."
+                placeholder="选择项目空间..."
                 onChange={(val) => {
                   const hit = sites.find((s) => s.id.id === val);
                   selectSite(val, hit?.label || hit?.name || "");

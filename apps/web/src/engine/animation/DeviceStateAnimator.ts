@@ -43,6 +43,21 @@ export function resolveLed6State(binding: DeviceBinding, latest: Map<string, Tel
   const sysCode = sysRow ? Number(sysRow.value) : NaN;
   const alarmRow = readLatest(latest, did, ["alarm_active"]);
   const alarmActive = alarmRow ? isTruthyState(alarmRow.value) : false;
+  const unitSwRow = readLatest(latest, did, ["unit_switch"]);
+  const runRow = readLatest(latest, did, ["running"]);
+  const lockRow = readLatest(latest, did, ["alarm_lock"]);
+  const codeRow = readLatest(latest, did, ["alarm_code"]);
+  const codeUpper = codeRow ? String(codeRow.value ?? "").trim().toUpperCase() : "";
+  const stoppedPlcStandby =
+    unitSwRow !== null &&
+    unitSwRow !== undefined &&
+    String(unitSwRow.value ?? "").trim() !== "" &&
+    Number(unitSwRow.value) === 0 &&
+    !(runRow && isTruthyState(runRow.value)) &&
+    !(lockRow && isTruthyState(lockRow.value)) &&
+    sysCode !== 8 &&
+    (!codeUpper || codeUpper === "0" || codeUpper === "NONE" || codeUpper.startsWith("PLC_FLT_") || codeUpper.startsWith("CARRIER_"));
+  if (stoppedPlcStandby) return "idle";
 
   if (sysCode === 8 || faultLv >= 2) return "fault";
   if (faultLv === 1 || alarmActive) return "alarm";

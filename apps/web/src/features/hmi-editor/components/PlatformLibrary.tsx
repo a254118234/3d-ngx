@@ -555,7 +555,7 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
         {boundSiteId ? (
           <div className="mb-2.5 rounded-sgue border border-sky-400/35 bg-[#102036] px-2.5 py-2 text-[11.5px] text-sky-200">
             <div className="font-semibold text-white">
-              范围：{currentSite?.label || currentSite?.name || useHmiBindingStore.getState().binding.siteName || "已绑场站"}
+              范围：{currentSite?.label || currentSite?.name || useHmiBindingStore.getState().binding.siteName || "已绑项目空间"}
             </div>
             <div className="mt-0.5 text-[11px] text-sky-300">
               分组：{groups.find((g) => g.id === groupId)?.name || useHmiBindingStore.getState().binding.groupName || "全站范围"}
@@ -564,17 +564,17 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
         ) : (
           <>
             <div className="mb-2 block">
-              <span className="mb-1 block text-[11px] text-sgue-small">场站</span>
+              <span className="mb-1 block text-[11px] text-sgue-small">项目空间</span>
               <NgxSelect
                 size="sm"
                 value={siteId}
                 options={
                   sites.length === 0
-                    ? [{ value: "", label: "无可见场站" }]
+                    ? [{ value: "", label: "无可见项目空间" }]
                     : sites.map((site) => ({
                         value: site.id.id,
                         label: site.label || site.name,
-                        badge: "场站",
+                        badge: "项目空间",
                       }))
                 }
                 onChange={(val) => setSiteId(val)}
@@ -614,7 +614,7 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
         {subGroupProjects.length > 0 ? (
           <div className="mb-2 rounded-sgue border border-sgue-line-3 bg-[#182333] px-[9px] py-[7px]">
             <span className="mb-1 block text-[11px] text-sgue-small">
-              {groupId ? "子分组大屏" : "本场站的大屏"}
+              {groupId ? "子分组大屏" : "本项目空间的大屏"}
             </span>
             <ul className="space-y-1">
               {subGroupProjects.map((project) => (
@@ -671,7 +671,7 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
         <div className="mb-3 flex max-h-[42vh] flex-col gap-[5px] overflow-y-auto pr-0.5">
           {filteredDevices.length === 0 && !loading ? (
             <p className="py-3 text-center text-[11px] text-sgue-small">
-              {siteId ? "该场站下没有匹配的设备" : "先选一座场站"}
+              {siteId ? "该项目空间下没有匹配的设备" : "先选一座项目空间"}
             </p>
           ) : null}
           {filteredDevices.map((device) => (
@@ -709,8 +709,8 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
         <details className="rounded-sgue border border-sgue-line-3 bg-[#141f2f] px-[9px] py-[7px]">
           <summary className="cursor-pointer text-[11px] text-sgue-info">
             {currentSite
-              ? `该场站用能品种与位号（${kinds.length} 个品种）`
-              : "该场站用能品种与位号"}
+              ? `该项目空间用能品种与位号（${kinds.length} 个品种）`
+              : "该项目空间用能品种与位号"}
           </summary>
           <div className="mt-2 flex flex-col gap-2">
             {kinds.length === 0 ? (

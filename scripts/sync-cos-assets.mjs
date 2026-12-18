@@ -36,12 +36,26 @@ const CACHE_CONTROL_BRIDGE = "public, max-age=3600";
 const argv = process.argv.slice(2);
 const APPLY = argv.includes("--apply");
 const FORCE = argv.includes("--force");
+const ONLY_STATIC = argv.includes("--only-static");
 
 function loadCosEnv() {
-  const envFile = process.env.GUARD_COS_ENV_FILE || path.join(os.homedir(), ".config", "guard-cos.env");
+  const envCandidates = [
+    process.env.GUARD_COS_ENV_FILE,
+    path.join(os.homedir(), ".config", "guard-cos.env"),
+    "/Users/cuijinlong/.config/guard-cos.env",
+  ].filter(Boolean);
+  const envFile = envCandidates.find((p) => fs.existsSync(p)) || envCandidates[0];
   const vars = {};
-  if (fs.existsSync(envFile)) {
-    const lines = fs.readFileSync(envFile, "utf8").split(/\r?\n/);
+  let rawEnvContent = "";
+  try {
+    if (envFile && fs.existsSync(envFile)) {
+      rawEnvContent = fs.readFileSync(envFile, "utf8");
+    }
+  } catch {
+    rawEnvContent = "";
+  }
+  if (rawEnvContent) {
+    const lines = rawEnvContent.split(/\r?\n/);
     for (const raw of lines) {
       const line = raw.trim();
       if (!line || line.startsWith("#")) continue;
@@ -158,7 +172,7 @@ function cosRequest(cfg, { method, rawPathname = "/", queryParams = {}, headers 
         path: reqPath,
         headers: reqHeaders,
         agent: keepAliveAgent,
-        timeout: 60000,
+        timeout: 300000,
       },
       (res) => {
         const chunks = [];
@@ -186,6 +200,11 @@ function contentTypeFor(relPath) {
       return "model/gltf-binary";
     case ".gltf":
       return "model/gltf+json";
+    case ".splat":
+    case ".ksplat":
+    case ".sog":
+    case ".ply":
+      return "application/octet-stream";
     case ".webp":
       return "image/webp";
     case ".png":
@@ -271,10 +290,10 @@ function collectLocalFiles() {
   for (const prefix of STATIC_PREFIXES) {
     walk(path.join(PUBLIC_ROOT, prefix), prefix, CACHE_CONTROL_STATIC, `/${prefix}/*`);
   }
-  if (fs.existsSync(DIST_ASSETS_DIR)) {
+  if (!ONLY_STATIC && fs.existsSync(DIST_ASSETS_DIR)) {
     walk(DIST_ASSETS_DIR, "ngx/assets", CACHE_CONTROL_IMMUTABLE, "/ngx/assets/*");
   }
-  if (fs.existsSync(BRIDGE_FILE)) {
+  if (!ONLY_STATIC && fs.existsSync(BRIDGE_FILE)) {
     pushFile(BRIDGE_FILE, "ngx/twin-api-bridge-v3.js", CACHE_CONTROL_BRIDGE, "/ngx/twin-api-bridge-v3.js");
   }
   return items;
@@ -427,12 +446,14 @@ async function syncOneFile(cfg, item) {
   let lastErr;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
+      const md5B64 = crypto.createHash("md5").update(buf).digest("base64");
       const put = await cosRequest(cfg, {
         method: "PUT",
         rawPathname,
         headers: {
           "Content-Type": item.contentType,
           "Cache-Control": item.cacheControl,
+          "Content-MD5": md5B64,
         },
         body: buf,
       });

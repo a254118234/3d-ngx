@@ -5,6 +5,7 @@ import {
   actOnAlarmEvents,
   alarmEventTotal,
   fetchAiPatrolOverview,
+  fetchTrendPatrolEvidence,
   fetchAlarmAssignees,
   fetchAlarmDetail,
   fetchAlarmEvents,
@@ -35,6 +36,7 @@ import {
 } from "./cockpit-role";
 import { patrolSnapshot } from "./PatrolPlayback";
 import { PatrolFlow } from "./PatrolFlow";
+import { PatrolStreamSummary } from "./PatrolStreamSummary";
 import { useCockpitFlow } from "./CockpitFlow";
 import { fetchRollup, periodWindow } from "./energy-evidence";
 import { inspectCoverage } from "./analysis-evidence";
@@ -57,6 +59,7 @@ export interface CockpitSharedPanelProps {
   onRefreshBadges?: () => void;
   onFocus3dDevice?: (deviceId: string, deviceName?: string) => void;
   onOpen2d?: () => void;
+  patrolReplaySeq?: number;
 }
 
 function asArray(val: unknown): Record<string, unknown>[] {
@@ -79,6 +82,78 @@ function fmtTime(val: unknown): string {
   const n = typeof val === "number" ? val : Number(val);
   if (!Number.isFinite(n) || n <= 0) return typeof val === "string" && val ? val : "--";
   return new Date(n).toLocaleString("zh-CN", { hour12: false });
+}
+
+const BUILTIN_ALARM_FAULT_GUIDE: Record<string, { desc: string; analysis: string; solution: string; source: string }> = {
+  PLC_FLT_2: {
+    desc: "开利热泵外机综合保护报警（PLC 采集故障等级=2）",
+    analysis: "西门子 S7-200 SMART 仅采集开利 30005+100×address 故障等级字(=2)，未读取 30044 具体 ASCII 故障码；关机态(unit_switch=0)属备机断电或水路未导通常态信号，开机运行触发多为水流开关(SW753)、高压(SW754)或从机通讯(CM001~016)保护。",
+    solution: "关机备机态无需排障；开机运行触发时请核查循环水流量、支路蝶阀开度及机组线控器具体报警号，排除后执行 40057 故障复位。",
+    source: "开利 30RQ / 西门子 S7-200 SMART",
+  },
+  CARRIER_ALM_L2: {
+    desc: "开利热泵外机综合保护报警（PLC 采集故障等级=2）",
+    analysis: "PLC 采集到开机运行中的开利外机 30005+100×address 故障等级=2，常见为靶式水流开关断开(SW753)、冷凝高压(SW754)或出水防冻(TH702)保护。",
+    solution: "核查一次泵流量、电动蝶阀开度与现场机组 Pro-Dialog 控制器报警号，排除后执行 40057 故障复位。",
+    source: "开利 30RQ 运行维护手册 §17/§18",
+  },
+  PLC_FLT_1: {
+    desc: "开利热泵外机一般运行警告（PLC 采集故障等级=1）",
+    analysis: "PLC 采集到开利外机 30005+100×address 故障等级=1（轻微警告/限载运行，未停机）。",
+    solution: "巡检风侧翅片换热器、控制箱散热及进出水温差，现场核对线控器警告码。",
+    source: "开利 30RQ 运行维护手册 §17/§18",
+  },
+  CARRIER_WARN_L1: {
+    desc: "开利热泵外机一般运行警告（PLC 采集故障等级=1）",
+    analysis: "PLC 采集到开利外机 30005+100×address 故障等级=1（轻微警告/限载运行，未停机）。",
+    solution: "巡检风侧翅片换热器、控制箱散热及进出水温差，现场核对线控器警告码。",
+    source: "开利 30RQ 运行维护手册 §17/§18",
+  },
+  VFD_FAULT: {
+    desc: "西门子 SINAMICS G120C 水泵变频器综合故障",
+    analysis: "PLC 监测到循环水泵变频器故障反馈位触发，常见为电机过流(F07801)、直流母线过欠压(F30002/F30003)或过温/堵转(F30004/F07900)。",
+    solution: "查看变频柜 BOP-2 面板具体 F 故障号，核查三相供电与水泵叶轮阻力，排除后执行水泵故障复位。",
+    source: "西门子 G120C 参数手册",
+  },
+};
+
+function resolveAlarmFaultExplanation(
+  alarmDetail: Record<string, unknown> | null,
+  selectedAlarm: Record<string, unknown> | undefined,
+): { code: string; desc: string; analysis: string; solution: string; source: string } | null {
+  const fi = asObj(alarmDetail?.faultInfo ?? selectedAlarm?.faultInfo);
+  if (typeof fi.desc === "string" && fi.desc.trim()) {
+    return {
+      code: String(fi.code ?? alarmDetail?.faultCode ?? selectedAlarm?.faultCode ?? ""),
+      desc: fi.desc.trim(),
+      analysis: String(fi.analysis ?? ""),
+      solution: String(fi.solution ?? ""),
+      source: String(fi.source ?? "厂商型号故障码字典"),
+    };
+  }
+  const blob = [
+    alarmDetail?.faultCode,
+    selectedAlarm?.faultCode,
+    selectedAlarm?.type,
+    alarmDetail?.message,
+    selectedAlarm?.message,
+  ]
+    .map((v) => String(v ?? ""))
+    .join(" ");
+  const m = blob.match(/\b(PLC_FLT_\d+|CARRIER_(?:ALM|WARN)_L\d+|VFD_FAULT|MBUS_ERR_\d+)\b/i);
+  if (!m?.[1]) return null;
+  const code = m[1].toUpperCase();
+  if (code.startsWith("MBUS_ERR_")) {
+    return {
+      code,
+      desc: `西门子 S7-200 SMART Modbus RTU 主站轮询通讯异常 (${code})`,
+      analysis: "依据 S7-200 SMART 系统手册 §9.3.2.4：3/105=从站超时无响应，1/8=奇偶或CRC干扰，6=轮询忙冲突，101/102=寄存器地址越界。",
+      solution: "检查 RS485 A/B 屏蔽双绞线、从站供电与 9600-8-N-1 串口参数配置。",
+      source: "西门子 S7-200 SMART 系统手册 §9.3.2.4",
+    };
+  }
+  const hit = BUILTIN_ALARM_FAULT_GUIDE[code] ?? (code.startsWith("PLC_FLT_") ? BUILTIN_ALARM_FAULT_GUIDE.PLC_FLT_2 : null);
+  return hit ? { code, ...hit } : null;
 }
 
 /* ==================== 1. 首页（左右双翼悬浮 HUD 玻璃速览，中间留空 3D 实景） ==================== */
@@ -433,14 +508,14 @@ function MonitorWorkspace({
     (filter === "全部" || (filter === "异常" && row.abnormal) || (filter === "缺报或过期" && row.evidence.gap) ||
       (filter === "待核实" && row.evidence.state === "待核实") || row.evidence.state === filter));
   const current = display.find(row => row.id === selected) ?? display[0];
-  const error = !isUuid(siteId) ? "请先选择场站或机房" : !snapshot ? "正在读取设备与测点…" :
+  const error = !isUuid(siteId) ? "请先选择项目空间或机房" : !snapshot ? "正在读取设备与测点…" :
     !list ? "无法核实当前范围的设备清单，请检查授权后重试" : "";
   const recent = coverage && coverage.recent;
   const count = (n: number) => list ? n : "—";
   const stats = [
     unitsOnly ? ["机组近期上报", list ? units.filter(row => row.evidence.fresh).length + " / 9" : "—",
       "仅统计绑定的开利机组"] :
-      ["范围内近期上报", coverage ? recent + " / " + coverage.total : "—", scopeType === "asset" ? "本机房及下级" : "本场站及下级"],
+      ["范围内近期上报", coverage ? recent + " / " + coverage.total : "—", scopeType === "asset" ? "本机房及下级" : "本项目空间及下级"],
     tianjiao ? ["9 台机组功率", completePower ? fmtNum(unitPower.reduce((total, row) =>
       total + Number(row.evidence.power), 0)) + " kW" : "待核实",
       "有效 " + unitPower.length + " / 9 · 非关口功率"] :
@@ -449,8 +524,8 @@ function MonitorWorkspace({
     ["分类内运行中", count(rows.filter(r => r.evidence.state === "运行中").length), "仅统计有效运行信号"],
     ["分类内异常", count(rows.filter(r => r.abnormal).length), snapshot?.alarmsComplete ? "未解除告警或异常信号" : "告警清单未核全"],
     ["分类内缺报或过期", count(rows.filter(r => r.evidence.gap).length), "仅核对所查测点"],
-    ["场站控制模式", mode?.eStopActive ? "急停锁定" : siteModeNames[String(mode?.effectiveMode)] ?? "—",
-      sceneReadonly || scopeType === "asset" ? "当前范围只读" : mode?.canSwitch === true ? "已核对场站权限" : "未确认控制权限"],
+    ["项目空间控制模式", mode?.eStopActive ? "急停锁定" : siteModeNames[String(mode?.effectiveMode)] ?? "—",
+      sceneReadonly || scopeType === "asset" ? "当前范围只读" : mode?.canSwitch === true ? "已核对项目空间权限" : "未确认控制权限"],
   ];
   return <div className={styles.workspaceBody}>
     <div className={styles.metricGrid6}>{stats.map(([label, value, note]) => <div className={styles.kpiBox} key={label}>
@@ -549,7 +624,7 @@ function SiteAuthorityCard({ siteId, siteName, sceneId, writable }: {
       Object.hasOwn(siteModeNames, String(m.configuredMode)) && Object.hasOwn(siteModeNames, String(m.effectiveMode)) &&
       typeof m.eStopActive === "boolean" && typeof m.canSwitch === "boolean";
     setMode(valid ? m : null);
-    setReadError(valid ? "" : result.error || "无法确认当前场站智控状态，请稍后重试");
+    setReadError(valid ? "" : result.error || "无法确认当前项目空间智控状态，请稍后重试");
     return valid ? m : null;
   }, [siteId]);
 
@@ -597,7 +672,7 @@ function SiteAuthorityCard({ siteId, siteName, sceneId, writable }: {
       const confirmed = next && next.configuredMode === expected && next.effectiveMode === expected &&
         next.eStopActive === (action === "mode" ? locked : action === "stop") &&
         (expected !== "AUTO" || next.edgeHeartbeatFresh === true);
-      setNotice(!confirmed ? "未能确认目标状态，请核实场站反馈" :
+      setNotice(!confirmed ? "未能确认目标状态，请核实项目空间反馈" :
         action === "stop" ? "急停已锁定" : action === "release" ? "已解除急停，仍为仅监测" :
           configured ? "智控已关闭，已切回仅监测" : "已开启智控，调节仍须通过安全检查");
     } finally {
@@ -606,10 +681,10 @@ function SiteAuthorityCard({ siteId, siteName, sceneId, writable }: {
     }
   };
 
-  const status = !isControlSite(siteId) ? "请先选择场站" : !mode ? "状态待核实" :
+  const status = !isControlSite(siteId) ? "请先选择项目空间" : !mode ? "状态待核实" :
     locked ? "急停锁定" : configured && !running ? "智控暂停 · 仅监测" : siteModeNames[String(mode.effectiveMode)];
   return (
-    <HudPanel title="场站智控" subText={siteName} rightSlot={
+    <HudPanel title="项目空间智控" subText={siteName} rightSlot={
       <button type="button" className={`${styles.btn} ${styles.btnPrimary}`}
         disabled={busy || !canChange} onClick={() => void change("mode")}>
         {configured ? "关闭智控" : "开启智控"}
@@ -619,10 +694,10 @@ function SiteAuthorityCard({ siteId, siteName, sceneId, writable }: {
         <div className={styles.kpiBox} aria-live="polite">
           <strong className={locked ? styles.stErr : running ? styles.stOk : styles.stInfo}>{status}</strong>
           <div style={{ color: "#bdd6f4", marginTop: 6 }}>
-            {mode && (!authorized ? "仅可查看当前场站" : String(mode.blockedReason || (mode.edgeHeartbeatFresh === true ? "网关心跳正常" : "网关心跳待核实")))}
+            {mode && (!authorized ? "仅可查看当前项目空间" : String(mode.blockedReason || (mode.edgeHeartbeatFresh === true ? "网关心跳正常" : "网关心跳待核实")))}
           </div>
           {busy || readError || notice ? (
-            <div className={styles.noticeBanner}>{busy ? "正在核对场站反馈…" : readError || notice}</div>
+            <div className={styles.noticeBanner}>{busy ? "正在核对项目空间反馈…" : readError || notice}</div>
           ) : null}
         </div>
         <div style={{ fontSize: 13, lineHeight: 1.75, color: "#bdd6f4" }}>
@@ -661,9 +736,11 @@ function AiWorkspace({
   customerId,
   onRefreshBadges,
   onFocus3dDevice,
+  patrolReplaySeq = 0,
 }: CockpitSharedPanelProps) {
   const { scopeType, focus, go, canVisit, authority, sceneMatches } = useCockpitFlow();
   const [overview, setOverview] = useState<Record<string, unknown> | null>(null);
+  const [trendEvidence, setTrendEvidence] = useState<import("./patrol-evidence").TrendPatrolEvidence | null>(null);
   const [batch, setBatch] = useState<ReturnType<typeof patrolSnapshot>>();
   const [list, setList] = useState<ReturnType<typeof inventory>>(null);
   const [preview, setPreview] = useState("");
@@ -704,7 +781,13 @@ function AiWorkspace({
     const seq = ++request.current;
     setPreview("");
     setOverview(null);
+    setTrendEvidence(null);
     setBatch(undefined);
+    if (isUuid(siteId)) {
+      void fetchTrendPatrolEvidence(siteId, customerId).then((evidence) => {
+        if (request.current === seq) setTrendEvidence(evidence.ok ? evidence.data : null);
+      });
+    }
     void Promise.all([
       fetchAiPatrolOverview(siteId, customerId),
       siteId ? fetchSiteDevices(siteId, customerId) : null,
@@ -729,7 +812,7 @@ function AiWorkspace({
     if (l2Key !== "sandbox" || scopeType !== "site" || !isUuid(siteId)) return;
     let cancelled = false;
     setSandbox(null);
-    setSandboxNote("正在读取场站模拟结果…");
+    setSandboxNote("正在读取项目空间模拟结果…");
     const params = new URLSearchParams({ siteId, boundaryPreset: sandboxPreset, includeDemo: "false" });
     if (customerId) params.set("customerId", customerId);
     void cockpitRequest("GET", "/api/energy/hvac-sequence/sandbox?" + params).then(res => {
@@ -740,8 +823,8 @@ function AiWorkspace({
           rows.length === 24 && rows.every((r, i) => r?.hour === i && Number.isFinite(r.baselineElecKw) &&
             Number.isFinite(r.optimalElecKw))) {
         setSandbox(data);
-        setSandboxNote("场站模拟结果，仅供比较，不计入实测节费。");
-      } else setSandboxNote(res.error || "当前场站暂无可核实的 24 小时模拟结果");
+        setSandboxNote("项目空间模拟结果，仅供比较，不计入实测节费。");
+      } else setSandboxNote(res.error || "当前项目空间暂无可核实的 24 小时模拟结果");
     });
     return () => { cancelled = true; };
   }, [l2Key, siteId, customerId, scopeType, sandboxPreset]);
@@ -793,7 +876,7 @@ function AiWorkspace({
       setMode(check.ok ? check.data : null);
       if (!check.ok || !gate.preview || (!dryRun && !gate.send)) {
         setBusy(false);
-        setFeedback("控制权限或场站模式已变化，请重新核实");
+        setFeedback("控制权限或项目空间模式已变化，请重新核实");
         return;
       }
     }
@@ -840,8 +923,8 @@ function AiWorkspace({
     // Listing sessions can create a pinned live feed on the server.
     if (!canCtrl || !isUuid(siteId) || sceneMatches === false || !capability.valid || mode?.canSwitch !== true)
       return <div className={styles.noticeBanner}>
-      {canCtrl && isUuid(siteId) && !mode ? "正在核实场站授权…" :
-        "读取会话时可能创建巡检频道。请在已授权的场站使用智控对话。"}
+      {canCtrl && isUuid(siteId) && !mode ? "正在核实项目空间授权…" :
+        "读取会话时可能创建巡检频道。请在已授权的项目空间使用智控对话。"}
       {canVisit("ai") && <button type="button" className={styles.btn}
         onClick={() => go("ai", "prescriptions")}>查看巡检建议</button>}
     </div>;
@@ -979,7 +1062,7 @@ function AiWorkspace({
 
     return (
       <div className={styles.workspaceBody}>
-        <div className={ops.note}>{sandboxNote || "请选择场站进行模拟"}</div>
+        <div className={ops.note}>{sandboxNote || "请选择项目空间进行模拟"}</div>
         <div className={styles.triGrid}>
           <div className={styles.kpiBox}>
             <div className={styles.kpiLabel}>沙箱预估单日节电</div>
@@ -1059,7 +1142,7 @@ function AiWorkspace({
           onClick={() => void run()}>查询影子账本（空时补算）</button>}
         <span className={ops.note}>{busy ? "正在核对同站记录…" : feedback ||
           (canVerify ? "仅汇总近 24 小时有效的 15 分钟窗口，模拟收益不计入合同结算。" :
-            "查询可能生成新的评估记录，仅允许管理员在具体场站发起。")}</span>
+            "查询可能生成新的评估记录，仅允许管理员在具体项目空间发起。")}</span>
       </div>
       <div className={styles.triGrid}>
         <div className={styles.kpiBox}><div className={styles.kpiLabel}>影子预估节电</div>
@@ -1104,9 +1187,9 @@ function AiWorkspace({
           联调数据，非实测节费{!unitsOnly && " · 其他设备仅可查阅"}</span>
       </div>}
       <div className={styles.patrolLayout}>
-        <PatrolFlow key={String(request.current) + "/" + String(unitsOnly)} items={visibleItems}
-          scope={(siteName || "当前场站") + (unitsOnly ? " · 开利机组" : "")}
-          note={!siteId ? "请先选择场站" : !batch ? "正在读取本批巡检记录…" :
+        <PatrolFlow key={String(request.current) + "/" + String(unitsOnly) + "/" + String(patrolReplaySeq)} siteId={siteId} trendEvidence={trendEvidence} items={visibleItems}
+          scope={(siteName || "当前项目空间") + (unitsOnly ? " · 开利机组" : "")}
+          note={!siteId ? "请先选择项目空间" : !batch ? "正在读取本批巡检记录…" :
             unitsOnly && !visibleItems.length ? "暂未匹配到已授权的开利机组" : batch.note}
           onSelect={item => {
             if (item.kind === "alert" && canVisit("alarm")) go("alarm", "active", { deviceId: item.id });
@@ -1114,9 +1197,10 @@ function AiWorkspace({
             else if (canVisit("monitor")) go("monitor", "all", { deviceId: item.id });
           }} />
         <div className={styles.patrolWork}>
+        <PatrolStreamSummary items={visibleItems} prescriptions={prescriptions} loading={!overview} />
         <HudPanel
           title="巡检建议与采集问题"
-          subText={unitsOnly ? "仅绑定机组" : siteId ? "按场站设备匹配" : "项目范围"}
+          subText={unitsOnly ? "仅绑定机组" : siteId ? "按项目空间设备匹配" : "项目范围"}
           rightSlot={canVerify ? (
             <button
               type="button"
@@ -1143,7 +1227,7 @@ function AiWorkspace({
               {prescriptions.length === 0 ? (
                 <tr>
                   <td colSpan={5} style={{ textAlign: "center", padding: 24, color: "#9dc5f0" }}>
-                    {!overview ? "正在读取建议…" : siteId && !list ? "场站设备范围待核实" : overview.snapshotComplete === true ? "当前范围未匹配到巡检建议" : "暂无完整巡检记录"}
+                    {!overview ? "正在读取建议…" : siteId && !list ? "项目空间设备范围待核实" : overview.snapshotComplete === true ? "当前范围未匹配到巡检建议" : "暂无完整巡检记录"}
                   </td>
                 </tr>
               ) : (
@@ -1420,7 +1504,7 @@ function AlarmWorkspace({
     setAssigneeId("");
     setAssignees([]);
     setAckComment("");
-    if (!isUuid(siteId)) return fail("请先选择场站");
+    if (!isUuid(siteId)) return fail("请先选择项目空间");
     if ((deviceId && !isUuid(deviceId)) || (alarmId && !isUuid(alarmId))) return fail("设备或告警编号无效");
     const tab = l2Key === "history" ? "history" : "active";
     const match = (row: Record<string, unknown>) => !!row?.id && row.cleared === (tab === "history") &&
@@ -1467,7 +1551,7 @@ function AlarmWorkspace({
         rows = asArray(res.data?.data);
         if (size == null || (res.data?.page != null && res.data.page !== page) ||
             !rows.every(accepts) || (!rows.length && page * pageSize < size)) {
-          return fail(res.error || "无法核实当前场站的告警清单，请重试");
+          return fail(res.error || "无法核实当前项目空间的告警清单，请重试");
         }
         total = size;
       }
@@ -1549,7 +1633,7 @@ function AlarmWorkspace({
     return (
       <div className={styles.workspaceBody}>
         <HudPanel
-          title="场站遥测越限与离线告警规则库"
+          title="项目空间遥测越限与离线告警规则库"
           subText={canRule ? "可配置告警策略" : "只读查阅"}
           rightSlot={
             canRule ? (
@@ -1675,7 +1759,7 @@ function AlarmWorkspace({
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
             <OpsFocus label={String(selectedAlarm?.deviceName || "")} />
             {!alarmId && !deviceId && <span className={ops.note}>{scopeType === "asset" ?
-              "按机房授权设备匹配" : "仅场站直属设备，下级设备可从运行监控查看"}</span>}
+              "按机房授权设备匹配" : "仅项目空间直属设备，下级设备可从运行监控查看"}</span>}
             <button type="button" className={`${styles.btn} ${styles.btnSm}`} disabled={busy || !current || !page}
               onClick={() => { setPage(page - 1); setFeedback(""); }}>上一页</button>
             <span>{page + 1}{current?.total != null ? ` / ${Math.max(1, Math.ceil(current.total / pageSize))}` : ""}</span>
@@ -1689,7 +1773,7 @@ function AlarmWorkspace({
               <tr>
                 <th>级别</th>
                 <th>告警类型</th>
-                <th>关联设备 / 场站</th>
+                <th>关联设备 / 项目空间</th>
                 <th>触发时间</th>
                 <th>状态</th>
                 <th>快速处置</th>
@@ -1827,6 +1911,46 @@ function AlarmWorkspace({
                   </span>
                 </div>
               </div>
+
+              {(() => {
+                const faultGuide = resolveAlarmFaultExplanation(alarmDetail, selectedAlarm);
+                if (!faultGuide) return null;
+                return (
+                  <div
+                    data-testid="alarm-fault-code-guide"
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: 6,
+                      background: "rgba(127, 29, 29, 0.24)",
+                      border: "1px solid rgba(248, 113, 113, 0.44)",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 5,
+                      fontSize: 12,
+                      lineHeight: 1.55,
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                      <strong style={{ color: "#fecaca" }}>
+                        厂商故障码说明{faultGuide.code ? ` (${faultGuide.code})` : ""}：{faultGuide.desc}
+                      </strong>
+                      <span style={{ fontSize: 11, color: "#93c5fd", whiteSpace: "nowrap" }}>{faultGuide.source}</span>
+                    </div>
+                    {faultGuide.analysis ? (
+                      <div style={{ color: "#e2e8f0" }}>
+                        <strong style={{ color: "#fcd34d" }}>成因分析：</strong>
+                        {faultGuide.analysis}
+                      </div>
+                    ) : null}
+                    {faultGuide.solution ? (
+                      <div style={{ color: "#d1fae5" }}>
+                        <strong style={{ color: "#6ee7b7" }}>排查建议：</strong>
+                        {faultGuide.solution}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })()}
 
               <OpsLinks from="alarm" deviceId={String(selectedAlarm.originatorId || "")}
                 alarmId={String(selectedAlarm.id)} />

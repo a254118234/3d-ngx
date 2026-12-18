@@ -26,7 +26,7 @@ function ScopeBinder(props: {
   if (platform?.siteId) {
     options.push({
       value: `site:${platform.siteId}`,
-      label: platform.siteName ? `本场景场站（${platform.siteName}）` : "本场景场站",
+      label: platform.siteName ? `本场景项目空间（${platform.siteName}）` : "本场景项目空间",
       scope: { kind: "site", siteId: platform.siteId, siteName: platform.siteName },
     });
   }
@@ -47,7 +47,7 @@ function ScopeBinder(props: {
     if (site.id && !options.some((item) => item.value === `site:${site.id}`)) {
       options.push({
         value: `site:${site.id}`,
-        label: site.name ? `场站（${site.name}）` : `场站 ${site.id}`,
+        label: site.name ? `项目空间（${site.name}）` : `项目空间 ${site.id}`,
         scope: { kind: "site", siteId: site.id, siteName: site.name },
       });
     }
@@ -65,7 +65,7 @@ function ScopeBinder(props: {
             props.onChange(next?.scope);
           }}
         >
-          <option value="">{props.aggregate ? "选择场站或本场景拓扑" : "不限定，直接选设备"}</option>
+          <option value="">{props.aggregate ? "选择项目空间或本场景拓扑" : "不限定，直接选设备"}</option>
           {options.map((item) => (
             <option key={item.value} value={item.value}>
               {item.label}
@@ -79,7 +79,7 @@ function ScopeBinder(props: {
         <p className={styles.hint}>限定范围只缩小下面的设备列表，不会自动出数，还要再选实时设备和测点。</p>
       )}
       {props.scopeOptionsAvailable ? (
-        <p className={styles.hint}>平台目前只能按场站或本场景拓扑列出实时设备，分组名称可以查到，但还不能按分组汇总。</p>
+        <p className={styles.hint}>平台目前只能按项目空间或本场景拓扑列出实时设备，分组名称可以查到，但还不能按分组汇总。</p>
       ) : null}
     </>
   );

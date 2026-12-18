@@ -8,7 +8,7 @@ const siteId = "dbf514ce-f818-4c24-a071-715fd4df3933";
 const sceneId = "14eb8565-d679-4cd4-ab96-7713a82924c3";
 const route = "/api/energy/control/mode/site";
 
-describe("场站智控开关", () => {
+describe("项目空间智控开关", () => {
   let node: HTMLDivElement;
   let root: Root;
   let calls: string[];
@@ -53,7 +53,7 @@ describe("场站智控开关", () => {
   const button = (text: string) => [...node.querySelectorAll("button")].find(b => b.textContent?.includes(text))!;
   const click = async (text: string) => act(async () => button(text).click());
 
-  it("没有明确场站时不查全局状态，只读场景和观察员不发写请求", async () => {
+  it("没有明确项目空间时不查全局状态，只读场景和观察员不发写请求", async () => {
     await render({ siteId: undefined });
     await render({ siteId: "global" });
     expect(calls).toEqual([]);
@@ -90,7 +90,7 @@ describe("场站智控开关", () => {
     expect(writes).toMatchObject([{ mode: "MONITOR_ONLY" }]);
   });
 
-  it("拒绝错站回包，也不能凭租户前端角色覆盖后端本站只读标志", async () => {
+  it("拒绝错站回包，也不能凭企业前端角色覆盖后端本站只读标志", async () => {
     state.siteId = "other";
     await render();
     expect(button("开启智控").disabled).toBe(true);

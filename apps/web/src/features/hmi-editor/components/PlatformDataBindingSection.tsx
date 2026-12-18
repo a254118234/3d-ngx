@@ -349,7 +349,7 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
                     type="button"
                     onClick={handlePromoteToAlias}
                     className="inline-flex items-center gap-0.5 text-[10px] text-[#38bdf8] hover:underline"
-                    title="提取为图纸级 EntityAlias，便于模板跨场站复用"
+                    title="提取为图纸级 EntityAlias，便于模板跨项目空间复用"
                   >
                     <Plus size={10} />
                     转别名

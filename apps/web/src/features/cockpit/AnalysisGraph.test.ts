@@ -47,7 +47,7 @@ describe("关联分析",()=>{
   });
 });
 
-it("按需核对资料，场站切换丢弃旧请求，不能用上个园区的上报数",async()=>{
+it("按需核对资料，项目空间切换丢弃旧请求，不能用上个园区的上报数",async()=>{
   const rootElement=document.createElement("div"),root=createRoot(rootElement);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
   let release!:(v:unknown)=>void;

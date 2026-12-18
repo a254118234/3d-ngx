@@ -24,10 +24,10 @@ const TIANJIAO: SceneWidgetLayout = {
   widgets: [
     /* title 要带上 —— 报错文案用 title 指认卡片，没有的话只能看到 id */
     { id: "title", type: "title", title: "天骄科技园 · 冷热站监控", x: 20, y: 2, w: 60, h: 6.5 },
-    { id: "system-power", type: "metric-card", title: "场站用电量", x: 2.4, y: 12.6, w: 18.6, h: 22 },
+    { id: "system-power", type: "metric-card", title: "项目空间用电量", x: 2.4, y: 12.6, w: 18.6, h: 22 },
     { id: "plant-capacity", type: "metric-card", title: "碳排放核算", x: 79, y: 12.6, w: 18.6, h: 18 },
     { id: "unit-list", type: "device-list", title: "机组状态", x: 79, y: 31.5, w: 18.6, h: 29 },
-    { id: "power-trend", type: "trend-chart", title: "场站用电趋势", x: 2.4, y: 35.5, w: 18.6, h: 24 },
+    { id: "power-trend", type: "trend-chart", title: "项目空间用电趋势", x: 2.4, y: 35.5, w: 18.6, h: 24 },
     { id: "load-compare", type: "bar-compare", title: "用能分项占比", x: 2.4, y: 60.4, w: 18.6, h: 32.6 },
     { id: "alarm-ticker", type: "alarm-ticker", title: "告警", x: 79, y: 61.4, w: 18.6, h: 31.6 },
   ] as SceneWidgetLayout["widgets"],

@@ -10,7 +10,7 @@ function readerOf(map: Record<string, string | null>, fail: string[] = []): Addr
 }
 
 describe("resolveWeatherPlace", () => {
-  it("场站有地址就用场站（客户定案：场站优先）", async () => {
+  it("项目空间有地址就用项目空间（项目定案：项目空间优先）", async () => {
     const read = readerOf({
       "asset:site-1": "南京市江宁区",
       "customer:cust-1": "北京市朝阳区",
@@ -21,7 +21,7 @@ describe("resolveWeatherPlace", () => {
     });
   });
 
-  it("场站没填时回落到组织", async () => {
+  it("项目空间没填时回落到组织", async () => {
     const read = readerOf({ "customer:cust-1": "北京市朝阳区" });
     expect(await resolveWeatherPlace({ siteId: "site-1", customerId: "cust-1" }, read)).toEqual({
       place: "北京市朝阳区",
@@ -29,7 +29,7 @@ describe("resolveWeatherPlace", () => {
     });
   });
 
-  it("场站读失败不阻断组织（每一级独立容错）", async () => {
+  it("项目空间读失败不阻断组织（每一级独立容错）", async () => {
     const read = readerOf({ "customer:cust-1": "北京市朝阳区" }, ["asset:site-1"]);
     expect(await resolveWeatherPlace({ siteId: "site-1", customerId: "cust-1" }, read)).toEqual({
       place: "北京市朝阳区",
@@ -37,7 +37,7 @@ describe("resolveWeatherPlace", () => {
     });
   });
 
-  it("场站和组织都没有时用场景 weatherSite", async () => {
+  it("项目空间和组织都没有时用场景 weatherSite", async () => {
     const read = readerOf({});
     expect(
       await resolveWeatherPlace({ siteId: "site-1", customerId: "cust-1", scenePlace: "苏州市" }, read),
@@ -72,7 +72,7 @@ describe("resolveWeatherPlace", () => {
 
 describe("placeSourceLabel", () => {
   it("每种来源都有中文说明", () => {
-    expect(placeSourceLabel("site")).toContain("场站");
+    expect(placeSourceLabel("site")).toContain("项目空间");
     expect(placeSourceLabel("organization")).toContain("组织");
     expect(placeSourceLabel("scene")).toContain("场景");
     expect(placeSourceLabel(null)).toContain("未配置");

@@ -38,7 +38,7 @@ function groupFor(kind: PatrolItem["kind"], reason: string): Group {
 export function diagnosisLines(items: PatrolItem[], live: boolean): string[] {
   const lines = live ? ["实时巡检 · 正在诊断，本轮结果待返回。"] : [];
   if (!items.length) {
-    return live ? lines : ["巡检记录回放 · 暂无可核对的设备记录。", "请核对场站选择和记录加载情况。"];
+    return live ? lines : ["巡检记录回放 · 暂无可核对的设备记录。", "请核对项目空间选择和记录加载情况。"];
   }
   lines.push(live ? `已加载 ${items.length} 台设备的记录，仅供对照。` : `巡检记录回放 · 核对 ${items.length} 台设备。`);
 

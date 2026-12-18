@@ -592,7 +592,7 @@ describe("G1 · A2 协议契约（K1–K6 & D1）", () => {
     expect(alarmDataUrl).toContain('<circle fill="#ef4444"');
   });
 
-  it("[K6] 零场景硬编码源码与接口双重契约：Original3dVisualHost 与 platform 已登录分支无客户/场景硬编码泄露", async () => {
+  it("[K6] 零场景硬编码源码与接口双重契约：Original3dVisualHost 与 platform 已登录分支无项目/场景硬编码泄露", async () => {
     const hostPath = path.join(
       repoRoot,
       "apps/web/src/features/scene-runtime/Original3dVisualHost.tsx",
@@ -1392,8 +1392,8 @@ describe("G3 · A7 陌生行业 24 基准 + 200 变异泛化矩阵与五条不�
   });
 });
 
-describe("跨租户容错保存、客户只读路由重定向与实装种子回归契约", () => {
-  it("客户运行态路由隔离契约：访问全部 8 类管理/编辑路由一律重定向至 /runtime（绝不放行 allow）且永不展示草稿标", () => {
+describe("跨企业容错保存、项目只读路由重定向与实装种子回归契约", () => {
+  it("项目运行态路由隔离契约：访问全部 8 类管理/编辑路由一律重定向至 /runtime（绝不放行 allow）且永不展示草稿标", () => {
     const managementPaths = [
       "/customers",
       "/customers/cust-1/scenes",
@@ -1414,8 +1414,8 @@ describe("跨租户容错保存、客户只读路由重定向与实装种子回�
         role: "customer",
         customerId: "cust-1",
       });
-      expect(decision.type, `客户账号访问 ${mgmtPath} 严禁返回 allow`).not.toBe("allow");
-      expect(decision, `客户账号访问 ${mgmtPath} 必须重定向回 /runtime`).toEqual({
+      expect(decision.type, `项目账号访问 ${mgmtPath} 严禁返回 allow`).not.toBe("allow");
+      expect(decision, `项目账号访问 ${mgmtPath} 必须重定向回 /runtime`).toEqual({
         type: "redirect",
         to: "/runtime",
       });

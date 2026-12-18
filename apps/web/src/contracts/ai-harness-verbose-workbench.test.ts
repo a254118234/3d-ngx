@@ -181,7 +181,7 @@ describe("平台级可插拔 DeepSeek Energy AI Harness (Verbose 模式 + 五页
             data: {
               id: "ctx-tj-01",
               kind: "context",
-              title: "场站上下文已挂载 · 天骄科技园 · 控制态 ASSISTED · 激活 4 个业务技能插件",
+              title: "项目空间上下文已挂载 · 天骄科技园 · 控制态 ASSISTED · 激活 4 个业务技能插件",
               snapshot: { siteName: "天骄科技园", controlMode: "ASSISTED" },
               timestamp: 1765590001000,
             },
@@ -215,7 +215,7 @@ describe("平台级可插拔 DeepSeek Energy AI Harness (Verbose 模式 + 五页
               pluginId: "topology-telemetry",
               pluginName: "通用拓扑与设备遥测",
               toolName: "get_site_topology_and_kpi",
-              toolTitle: "读取场站拓扑与实时总览 KPI",
+              toolTitle: "读取项目空间拓扑与实时总览 KPI",
               status: "SUCCESS",
               summary: "天骄科技园 · 主机 7/9 运行 · 总电功率 202.4 kW · 供热 599.1 kW · SCOP 2.96",
               payload: { includeSubAssets: true },
@@ -271,7 +271,7 @@ describe("平台级可插拔 DeepSeek Energy AI Harness (Verbose 模式 + 五页
                 {
                   id: "ctx-tj-01",
                   kind: "context",
-                  title: "场站上下文已挂载 · 天骄科技园 · 控制态 ASSISTED · 激活 4 个业务技能插件",
+                  title: "项目空间上下文已挂载 · 天骄科技园 · 控制态 ASSISTED · 激活 4 个业务技能插件",
                   snapshot: { siteName: "天骄科技园", controlMode: "ASSISTED" },
                   timestamp: 1765590001000,
                 },
@@ -290,7 +290,7 @@ describe("平台级可插拔 DeepSeek Energy AI Harness (Verbose 模式 + 五页
                   pluginId: "topology-telemetry",
                   pluginName: "通用拓扑与设备遥测",
                   toolName: "get_site_topology_and_kpi",
-                  toolTitle: "读取场站拓扑与实时总览 KPI",
+                  toolTitle: "读取项目空间拓扑与实时总览 KPI",
                   status: "SUCCESS",
                   summary: "天骄科技园 · 主机 7/9 运行 · 总电功率 202.4 kW · 供热 599.1 kW · SCOP 2.96",
                   payload: { includeSubAssets: true },
@@ -359,7 +359,7 @@ describe("平台级可插拔 DeepSeek Energy AI Harness (Verbose 模式 + 五页
             {
               id: "ctx-tj-01",
               kind: "context",
-              title: "场站上下文已挂载 · 天骄科技园 · 控制态 ASSISTED · 激活 4 个业务技能插件",
+              title: "项目空间上下文已挂载 · 天骄科技园 · 控制态 ASSISTED · 激活 4 个业务技能插件",
               snapshot: { siteName: "天骄科技园", controlMode: "ASSISTED" },
               timestamp: 1765590001000,
             },
@@ -378,7 +378,7 @@ describe("平台级可插拔 DeepSeek Energy AI Harness (Verbose 模式 + 五页
               pluginId: "topology-telemetry",
               pluginName: "通用拓扑与设备遥测",
               toolName: "get_site_topology_and_kpi",
-              toolTitle: "读取场站拓扑与实时总览 KPI",
+              toolTitle: "读取项目空间拓扑与实时总览 KPI",
               status: "SUCCESS",
               summary: "天骄科技园 · 主机 7/9 运行 · 总电功率 202.4 kW · 供热 599.1 kW · SCOP 2.96",
               payload: { includeSubAssets: true },
@@ -1025,9 +1025,11 @@ describe("平台级可插拔 DeepSeek Energy AI Harness (Verbose 模式 + 五页
     const engineHtml = fs.readFileSync(engineHtmlPath, "utf8");
     const hostTsx = fs.readFileSync(hostTsxPath, "utf8");
 
-    // 1. 宿主与引擎版本号严格同步为 20261217v79
-    expect(hostTsx).toContain('const engineRev = "20261217v79";');
-    expect(engineHtml).toContain('twin-api-bridge-v3.js?_v=20261217v79');
+    // 1. 宿主与引擎版本号严格 1:1 同步（>= 20261217v80）
+    const revMatch = /const engineRev = "(2026\d+v(\d+))";/.exec(hostTsx);
+    expect(revMatch).not.toBeNull();
+    expect(Number(revMatch![2])).toBeGreaterThanOrEqual(80);
+    expect(engineHtml).toContain(`twin-api-bridge-v3.js?_v=${revMatch![1]}`);
 
     // 2. 两侧列宽自适应放大 clamp(382px, 24vw, 492px) 且全屏自适应高度，默认落入 widgets 去除设备名录，AI 巡检采用极简命名
     expect(engineHtml).toContain("--ngx-hud-col-w: clamp(382px, 24vw, 492px);");

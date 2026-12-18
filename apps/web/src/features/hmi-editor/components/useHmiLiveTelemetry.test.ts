@@ -400,7 +400,7 @@ describe("2D 系统可设计权限开关与全元素别名动态数据/动作评
     expect(isOutsideCanvasUiTarget(null)).toBe(false);
   });
 
-  it("adapts entity hierarchy (场站 -> 分项/分区域 -> 设备): hides group switcher on leaf groups and exposes child groups when present", () => {
+  it("adapts entity hierarchy (项目空间 -> 分项/分区域 -> 设备): hides group switcher on leaf groups and exposes child groups when present", () => {
     expect(resolveScopeDimensionLabelCn("item")).toBe("分项");
     expect(resolveScopeDimensionLabelCn("area")).toBe("分区域");
 
@@ -1841,7 +1841,7 @@ describe("2D 系统可设计权限开关与全元素别名动态数据/动作评
     expect(kpiSym.dataKeys?.length).toBe(2);
   });
 
-  it("saveHmiProject 与 loadHmiProjectMeta 对接 guard-server：生成防重名技术名、写入客户实体归属并在跨浏览器打开时完整恢复标题与范围", async () => {
+  it("saveHmiProject 与 loadHmiProjectMeta 对接 guard-server：生成防重名技术名、写入项目实体归属并在跨浏览器打开时完整恢复标题与范围", async () => {
     const calls: Array<{ url: string; method: string; body?: unknown }> = [];
     const origFetch = globalThis.fetch;
     const custUuid = "a1b2c3d4-ef35-11f1-ab10-4ba0b32640cd";

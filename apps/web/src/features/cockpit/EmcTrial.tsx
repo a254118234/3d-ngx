@@ -68,7 +68,7 @@ export function EmcTrial({ site, label, customer }: { site: string; label: strin
     if (!meter || !result) return;
     exportEvidence("合同节能试算", [
       ["状态", "同表日均折算 · 未作气象与服务量修正 · 未核验、未签认、未出账"],
-      ["导出时间（北京时间）", chinaTime(Date.now())], ["场站", label, site], ["项目编号", customer],
+      ["导出时间（北京时间）", chinaTime(Date.now())], ["项目空间", label, site], ["项目编号", customer],
       ["电表归属", meter.site], ["表计", meter.name, meter.id], ["合同或费率依据", reference],
       ["数据来源", "综合能耗 · 物理根表 · 北京时间起止日均含当日"],
       ["时段", "起始", "截止", "天数", "有效小时", "电量 kWh", "日均 kWh"],

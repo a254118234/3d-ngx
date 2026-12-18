@@ -147,7 +147,7 @@ export function EditorShell() {
       orgFull: orgName
         || (platform?.customerId ? `项目 id ${platform.customerId}` : "场景没有关联项目"),
       site: platform?.siteName || "—",
-      siteFull: platform?.siteName || "场景没有关联场站",
+      siteFull: platform?.siteName || "场景没有关联项目空间",
       group: platform?.topologyName || platform?.packId || "—",
       groupFull: platform?.topologyName
         || (platform?.packId ? `模板包 ${platform.packId}` : "场景没有关联分组"),
@@ -670,7 +670,7 @@ export function EditorShell() {
             {scopeLabels.org}
           </span>
           <span className={styles.scopeSep} aria-hidden="true">›</span>
-          <span className={styles.scopeCrumb} title={`场站 — ${scopeLabels.siteFull}`}>
+          <span className={styles.scopeCrumb} title={`项目空间 — ${scopeLabels.siteFull}`}>
             {scopeLabels.site}
           </span>
           <span className={styles.scopeSep} aria-hidden="true">›</span>

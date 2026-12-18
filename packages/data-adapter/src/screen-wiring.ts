@@ -373,7 +373,7 @@ export function reviewScreenWiring(input: {
         ? `已对接实时设备${binding.label || binding.deviceId}${binding.telemetryKey ? ` · ${binding.telemetryKey}` : ""}`
         : binding.topologyId
           ? `已对接本场景拓扑${binding.topologyName ? `（${binding.topologyName}）` : ""}`
-          : `已对接场站${binding.siteName ? `（${binding.siteName}）` : ""}`;
+          : `已对接项目空间${binding.siteName ? `（${binding.siteName}）` : ""}`;
       cards.push({
         id,
         title,

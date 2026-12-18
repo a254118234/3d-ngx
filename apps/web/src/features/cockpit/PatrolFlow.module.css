@@ -52,6 +52,37 @@
               radial-gradient(ellipse at 50% 47%,#0c4776aa,#051731f0 86%);
 }
 .funnel, .stream { width: 100%; height: 100%; position: absolute; inset: 0; pointer-events: none; }
+.stream::before {
+  content: ""; position: absolute; left: 9%; right: 9%; top: calc(50% - 52px); height: 104px;
+  border: 1px solid #83e9ff5c; border-radius: 12px;
+  background: radial-gradient(ellipse at center, #35c8ff2b 0%, #1888d414 45%, transparent 76%);
+  box-shadow: 0 0 28px #25caff26, inset 0 0 18px #3bdcff1c;
+}
+.stream::after {
+  content: "当前核对区"; position: absolute; left: 50%; top: calc(50% + 46px); transform: translateX(-50%);
+  padding: 2px 9px; border: 1px solid #78e8ff66; border-radius: 999px;
+  color: #baf5ff; background: #0b477a9c; box-shadow: 0 0 12px #25caff35;
+  font-size: 11px; letter-spacing: .08em; white-space: nowrap;
+}
+.pipelineHud {
+  position: absolute; z-index: 3; left: 13px; right: 13px; bottom: 12px; padding: 8px 11px 9px;
+  border: 1px solid #73dcff52; border-radius: 9px; background: #062b52c9;
+  box-shadow: inset 0 1px #d9faff24, 0 0 16px #16bfff1c; pointer-events: none;
+}
+.pipelineTitle, .pipelineSteps, .pipelineFeed { display: flex; align-items: center; }
+.pipelineTitle { justify-content: space-between; gap: 10px; color: #b8efff; font-size: 11px; letter-spacing: .08em; }
+.pipelineTitle b { color: #f4fbff; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+.pipelineSteps { gap: 6px; margin-top: 7px; }
+.pipelineSteps span { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; color: #83aeca; font-size: 10px; white-space: nowrap; }
+.pipelineSteps span[data-active="true"] { color: #f6fdff; text-shadow: 0 0 9px #49dcff; }
+.pipelineSteps span[data-done="true"] { color: #63e8c5; }
+.pipelineSteps i { display: grid; place-items: center; width: 17px; height: 17px; flex: 0 0 17px; border: 1px solid #5594ba; border-radius: 50%; font-style: normal; font-size: 10px; }
+.pipelineSteps span[data-active="true"] i { border-color: #a5f4ff; background: #148fc08c; box-shadow: 0 0 10px #39d6ffb3; animation: phasePulse 1.2s ease-in-out infinite; }
+.pipelineSteps span[data-done="true"] i { border-color: #4ce1b8; background: #0a806072; }
+.pipelineFeed { gap: 6px; margin-top: 6px; color: #b4cce4; font-size: 10px; }
+.pipelineFeed i { width: 5px; height: 5px; border-radius: 50%; background: #66edcf; box-shadow: 0 0 8px #4cf4ce; animation: feedPulse 1.1s ease-in-out infinite; }
+@keyframes phasePulse { 50% { transform: scale(1.14); } }
+@keyframes feedPulse { 50% { opacity: .35; transform: scale(.7); } }
 .stage::before {
   content: ""; position: absolute; left: 0; top: 50%; height: 2px; width: 100%;
   background: linear-gradient(90deg,transparent,#51d8ff 38%,white 50%,#51d8ff 62%,transparent);
@@ -76,10 +107,10 @@
   --exit-y: 0px;
   --end-y: 9px;
   position: absolute;
-  width: clamp(140px, 34cqw, 228px); height: 56px; padding: 6px 11px;
-  top: calc(50% - 28px); left: 50%; border: 1px solid #60b8ff;
-  background: #153f70; border-radius: 10px;
-  box-shadow: 0 6px 16px #030f28a8, inset 0 1px #92dfff21;
+  width: clamp(220px, 52cqw, 360px); height: 82px; padding: 10px 16px;
+  top: calc(50% - 41px); left: 50%; border: 2px solid #76d9ff;
+  background: linear-gradient(135deg, #16649a 0%, #0c3d70 58%, #082b56 100%); border-radius: 10px;
+  box-shadow: 0 8px 22px #020c20d9, 0 0 18px #31c9ff50, inset 0 1px #c0f5ff4d;
   color: #effaff; opacity: 0;
   animation-name: inspect;
   animation-duration: var(--duration); animation-delay: var(--offset);
@@ -89,29 +120,27 @@
 .ticket:nth-child(2n) { --entry-x: 13cqw; }
 .ticket:nth-child(3n) { --entry-x: -3cqw; }
 .ticket[data-kind="clear"] { --exit-x: 0px; --exit-y: 93px; --end-y: 158px; }
-.ticket b { font-size: 14px; }
-.ticket small { margin-top: 2px; font-size: 12px; color: #cfe5ff; }
+.ticket b { font-size: 16px; }
+.ticket small { margin-top: 4px; font-size: 13px; color: #e0f2ff; }
 .ticket span {
-  white-space: nowrap; flex-shrink: 0; font-size: 11px; border-radius: 8px;
-  background: var(--sink); color: var(--tone); padding: 1px 6px; font-weight: 650;
+  white-space: nowrap; flex-shrink: 0; font-size: 13px; border-radius: 8px;
+  background: var(--sink); color: var(--tone); padding: 3px 8px; font-weight: 700;
   animation-duration: calc(var(--duration) * .78); animation-delay: var(--offset);
   animation-name: verdict; animation-fill-mode: both; animation-timing-function: linear;
 }
 @keyframes verdict {
-  0%, 82% { opacity: 0; transform: scale(.7); }
-  91% { opacity: 1; transform: scale(1.07); }
-  98%, 100% { opacity: 1; transform: scale(1); }
+  0%, 36% { opacity: 0; transform: scale(.7); }
+  44% { opacity: 1; transform: scale(1.09); }
+  52%, 100% { opacity: 1; transform: scale(1); }
 }
 @keyframes inspect {
-  0% { opacity: 0; transform: translate3d(calc(-50% + var(--entry-x)), -188px,0) scale(.82); }
-  13% { opacity: .78; transform: translate3d(calc(-50% + var(--entry-x)), -134px,0) scale(.89); }
-  30% { opacity: .9; transform: translate3d(calc(-50% + var(--entry-x) * .7), -124px,0) scale(.91); }
-  44% { opacity: .95; transform: translate3d(calc(-50% + var(--entry-x) * .45), -70px,0) scale(.94); }
-  55% { opacity: 1; transform: translate3d(calc(-50% + var(--entry-x) * .3), -61px,0) scale(.97); }
-  66% { background-color: #153f70; opacity: 1; transform: translate3d(-50%,0,0); border-color: #82cfff; }
-  68% { box-shadow: 0 0 24px #43caff77; }
-  71% { opacity: 1; transform: translate3d(-50%,0,0) scale(1.02); border-color: var(--tone); }
-  80%, 92% { opacity: 1; transform: translate3d(calc(-50% + var(--exit-x)), var(--exit-y),0) scale(.84); border-color: var(--tone); background-color: var(--sink); }
+  0% { opacity: 0; transform: translate3d(calc(-50% + var(--entry-x)), -132px,0) scale(.82); }
+  8% { opacity: 1; transform: translate3d(calc(-50% + var(--entry-x)), -94px,0) scale(.89); }
+  18% { opacity: 1; transform: translate3d(calc(-50% + var(--entry-x) * .7), -42px,0) scale(.95); }
+  29% { opacity: 1; transform: translate3d(calc(-50% + var(--entry-x) * .45), -14px,0) scale(.99); }
+  30%, 78% { opacity: 1; transform: translate3d(-50%,0,0) scale(1.08); border-color: #b9f6ff; box-shadow: 0 0 34px #43caffb3, inset 0 1px #e2fbff88; }
+  80% { opacity: 1; transform: translate3d(-50%,0,0) scale(1.02); border-color: var(--tone); }
+  84%, 95% { opacity: 1; transform: translate3d(calc(-50% + var(--exit-x)), var(--exit-y),0) scale(.84); border-color: var(--tone); background: linear-gradient(135deg, var(--sink), #071c3b); }
   100% { opacity: 0; transform: translate3d(calc(-50% + var(--exit-x)), var(--end-y),0) scale(.64); border-color: var(--tone); background-color: var(--sink); }
 }
 .ticket small::before {
@@ -119,7 +148,7 @@
   position: absolute; left: 10px; right: 8px; overflow: hidden; text-overflow: ellipsis;
   background: #153f70; animation: maskResult var(--duration) linear var(--offset) both;
 }
-@keyframes maskResult { 0%, 64% { opacity: 1; } 68%, 100% { opacity: 0; } }
+@keyframes maskResult { 0%, 34% { opacity: 1; } 42%, 100% { opacity: 0; } }
 .stage[data-paused="true"] .ticket small::before { animation-play-state: paused; }
 .stage[data-paused="true"] :is(.ticket, .ticket span), .stage[data-paused="true"]::after { animation-play-state: paused; }
 .stage[data-done="true"]::after, .stage[data-done="true"]::before { display: none; }
@@ -161,9 +190,13 @@
 @container (max-width: 430px) {
   .head { padding: 10px; }
   .actions button { padding: 4px 7px; }
-  .ticket { --exit-x: 33.6cqw; padding-inline: 7px; width: 38cqw; }
+  .ticket { --exit-x: 33.6cqw; padding: 9px 11px; width: clamp(190px, 58cqw, 300px); height: 76px; top: calc(50% - 38px); }
   .ticket b { font-size: 12px; }
   .ticket small { font-size: 11px; }
+  .pipelineHud { left: 8px; right: 8px; bottom: 8px; padding: 7px; }
+  .pipelineSteps { gap: 3px; }
+  .pipelineSteps span { font-size: 9px; gap: 2px; }
+  .pipelineSteps i { width: 14px; height: 14px; flex-basis: 14px; font-size: 9px; }
   .counter { padding-inline: 9px; font-size: 12px; }
   .trays { grid-template-columns: 1fr 1fr; }
 }

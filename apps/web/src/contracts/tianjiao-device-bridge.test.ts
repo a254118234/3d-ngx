@@ -110,19 +110,19 @@ describe("天骄设备点击映射", () => {
     expect(attrs.modbus_slave_addr).toBeUndefined();
     expect(telemetry?.[id(3)] ?? {}).toEqual({});
   });
-  it("从含下级的场站清单恢复九台机组，舍弃失效的机组 UUID", async () => {
+  it("从含下级的项目空间清单恢复九台机组，舍弃失效的机组 UUID", async () => {
     const rows = Array.from({ length: 10 }, (_, i) => ({ id: id(20 + i), label: "冷冻水泵" + i, name: "pump" + i }));
     const { cfg, ctx } = await load([1, 2, 3, 4, 5, 6, 7, 8, 9], [{ nodeName: "3", entityId: id(47) }], rows);
     expect(ctx.roles.heat_pump_units).toHaveLength(9);
     expect(cfg.objectBindings.find(b => b.nodeName === "3")?.entityId).toBe(id(3));
   });
   it.each([{ forbidden: true }, { siteId: "other" }, { hasNext: true }, { truncated: true }])(
-    "无权限、场站不符或清单不完整时不回退客户设备和模板 %j", async (override) => {
+    "无权限、项目空间不符或清单不完整时不回退项目设备和模板 %j", async (override) => {
       const { ctx, cfg } = await load([1, 2, 3], [{ nodeName: "1", entityId: id(1) }], [], override);
       expect(ctx.devices).toEqual({});
       expect(cfg.objectBindings).toEqual([]);
     });
-  it("乱序九台按机号映射到模型节点，保留自定义设备与场站绑定", async () => {
+  it("乱序九台按机号映射到模型节点，保留自定义设备与项目空间绑定", async () => {
     const manual = { nodeName: "4", entityId: id(4), label: "现场四号" };
     const pump = { nodeName: "水泵", entityId: id(51) };
     const { cfg, ctx } = await load([9, 1, 8, 2, 7, 3, 6, 4, 5], [manual, pump]);
@@ -136,7 +136,7 @@ describe("天骄设备点击映射", () => {
     }
     expect(cfg.scene3d.scenes[0]!.overlays.map(o => o.entityId)).toEqual([id(2), id(9), id(52), id(55)]);
   });
-  it("缺号不补客户下其他设备，重复号不自动指定，旧别名不顺延", async () => {
+  it("缺号不补项目下其他设备，重复号不自动指定，旧别名不顺延", async () => {
     const other = { ...unit(3), id: id(33) };
     const { cfg, map } = await load([1, 3, 9], [{ nodeName: "9", entityId: "dev-chiller-009" }], [other]);
     expect(map).toEqual({ "dev-chiller-001": id(1), "dev-chiller-009": id(9) });
@@ -144,7 +144,7 @@ describe("天骄设备点击映射", () => {
     expect(cfg.objectBindings.find(b => b.nodeName === "9")?.entityId).toBe(id(9));
     expect(cfg.scene3d.scenes[0]!.overlays.map(o => o.entityId)).toEqual([id(9), id(52), id(55)]);
   });
-  it("同号时只保留明确指定的场站设备，不自动选择另一个", async () => {
+  it("同号时只保留明确指定的项目空间设备，不自动选择另一个", async () => {
     const existing = { nodeName: "3", hmiRole: "heat_pump_units", entityId: id(33) };
     const { cfg, ctx } = await load([3], [existing], [{ ...unit(3), id: id(33) }]);
     expect(cfg.objectBindings).toEqual([expect.objectContaining(existing)]);
@@ -227,6 +227,6 @@ describe("天骄设备点击映射", () => {
     expect(html).toContain("function openTianjiaoHoloHud(");
     expect(html).toContain("valve_setpoint_pct");
     expect(html).toContain("/api/energy/control/reset-alarm");
-    expect(html).toContain("西门子 S7-200 SMART 现场联调寄存器表");
+    expect(html).toContain("原厂说明书与故障码");
   });
 });

@@ -139,6 +139,18 @@ export function classifyRunStateFromTelemetry(
   ) {
     return normalizedFromServer as NormalizedRunState;
   }
+  const hasUnitSw = kv.unit_switch !== undefined && kv.unit_switch !== null && String(kv.unit_switch).trim() !== "";
+  const acUpper = String(kv.alarm_code ?? "").trim().toUpperCase();
+  const isStoppedPlcStandby =
+    hasUnitSw &&
+    Number(kv.unit_switch) === 0 &&
+    !(kv.running === true || kv.running === "true" || Number(kv.running) === 1) &&
+    !(kv.alarm_lock === true || kv.alarm_lock === "true" || Number(kv.alarm_lock) === 1) &&
+    Number(kv.sys_run_state) !== 8 &&
+    (!acUpper || acUpper === "0" || acUpper === "NONE" || acUpper.startsWith("PLC_FLT_") || acUpper.startsWith("CARRIER_"));
+  if (isStoppedPlcStandby) {
+    return "STOPPED";
+  }
   const faultLevel = Number(kv.sys_fault_level ?? 0);
   if (Number.isFinite(faultLevel) && faultLevel >= 2) {
     return "FAULT";

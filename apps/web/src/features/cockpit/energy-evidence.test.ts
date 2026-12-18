@@ -18,7 +18,7 @@ const range = verificationWindows(dates);
 const baseline = { ...range.baseline, granularity:"day", includeDescendants:true, breakdown:[{assetId:site}], devices:[meter] };
 const verify = { ...range.verify, devices:[{...meter, usage:60, hours:24}] };
 
-describe("场站实测与合同节能", () => {
+describe("项目空间实测与合同节能", () => {
   it("按北京时间计算闭合自然日，拒绝空日期、无效日期、重叠和未结束时段", () => {
     expect(chinaDate(0,Date.parse("2024-02-29T16:05Z"))).toBe("2024-03-01");
     expect(periodWindow("day", Date.parse("2024-02-29T16:05Z")).from).toBe(Date.parse("2024-02-29T16:00Z"));
@@ -54,7 +54,7 @@ describe("场站实测与合同节能", () => {
     expect(trial(pair!,0,0)?.delta).toBe(50);
     expect(evidenceCsv([["=SUM(1)", "ab\"cd", -1, null]])).toContain("\"'=SUM(1)\",\"ab\"\"cd\",-1,\"\"");
   });
-  it("处方只用同站同客户的已核验字段，避免前端用影子值或占位零分成", () => {
+  it("处方只用同站同项目的已核验字段，避免前端用影子值或占位零分成", () => {
     const r = {id:"r", siteId:site,customerId:customer,status:"verified",verifiedSavingYuan:-6,verifiedSavingKwh:-10};
     const snap = {readOnly:true,verifiedRecords:[r,{...r,siteId:"other"},{...r,customerId:"other"},{...r,status:"pending"}]};
     expect(verifiedRows(snap,site,customer)).toEqual([r]);

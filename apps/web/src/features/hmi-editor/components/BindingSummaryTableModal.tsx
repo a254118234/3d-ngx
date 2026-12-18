@@ -576,7 +576,7 @@ export function BindingSummaryTableModal({
                 <strong className="text-[17px] font-semibold text-white">绑定总表与联调体检</strong>
                 {binding.siteId ? (
                   <span className="truncate rounded-full border border-sky-400/25 bg-sky-500/12 px-2.5 py-0.5 text-[12px] font-medium text-sky-200">
-                    {binding.siteName || "当前场站"} · {binding.groupName || "全站"}（{devices.length}台设备）
+                    {binding.siteName || "当前项目空间"} · {binding.groupName || "全站"}（{devices.length}台设备）
                   </span>
                 ) : null}
                 {stats.errorCount > 0 || stats.warningCount > 0 ? (

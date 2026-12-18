@@ -88,7 +88,7 @@ export const PRESET_SCENE_WIDGET_LIBRARY: ReadonlyArray<PresetWidgetLibraryEntry
     title: "冬季乙二醇防冻与水泵联锁",
     subtitle: "GLYCOL ANTIFREEZE §8.6",
     docRef: "手册 §8.6 / WT787",
-    description: "联动场站 SERVER_SCOPE 乙二醇质量浓度属性、防冻安全裕度（≥10K）及立式离心循环泵变频频率。",
+    description: "联动项目空间 SERVER_SCOPE 乙二醇质量浓度属性、防冻安全裕度（≥10K）及立式离心循环泵变频频率。",
     defaultSize: { w: 20.2, h: 19.5 },
     preferredZone: "left",
     build: ({ siteId, leadHp, leadPump }) => ({
@@ -126,7 +126,7 @@ export const PRESET_SCENE_WIDGET_LIBRARY: ReadonlyArray<PresetWidgetLibraryEntry
     title: "院区冷热源总功率与干管水温",
     subtitle: "SUPPLY & RETURN",
     docRef: "手册 §17 30007/30008",
-    description: "按场站范围动态聚合热泵群总电功率（sum）以及干管供水均温、回水均温（avg），零设备 UUID 硬编码。",
+    description: "按项目空间范围动态聚合热泵群总电功率（sum）以及干管供水均温、回水均温（avg），零设备 UUID 硬编码。",
     defaultSize: { w: 20.2, h: 20.5 },
     preferredZone: "left",
     build: ({ siteScope, unitFilter }) => ({
@@ -280,7 +280,7 @@ export const PRESET_SCENE_WIDGET_LIBRARY: ReadonlyArray<PresetWidgetLibraryEntry
     widgetType: "summary-card",
     title: "全院冷热源设备运行态势",
     subtitle: "PLANT STATUS",
-    description: "自动统计当前场站下全部热泵模块机、循环水泵与计量表计的在线、运行、待机与故障台数。",
+    description: "自动统计当前项目空间下全部热泵模块机、循环水泵与计量表计的在线、运行、待机与故障台数。",
     defaultSize: { w: 20.2, h: 16.5 },
     preferredZone: "left",
     build: ({ siteScope }) => ({
@@ -368,7 +368,7 @@ export const PRESET_SCENE_WIDGET_LIBRARY: ReadonlyArray<PresetWidgetLibraryEntry
     widgetType: "trend-chart",
     title: "热泵群控实时总功率趋势",
     subtitle: "CLUSTER POWER TREND",
-    description: "按场站范围实时汇总全部运行热泵总电功率时间序列曲线，展示全院冷热负荷随时间演化。",
+    description: "按项目空间范围实时汇总全部运行热泵总电功率时间序列曲线，展示全院冷热负荷随时间演化。",
     defaultSize: { w: 25.6, h: 18.0 },
     preferredZone: "bottom",
     build: ({ siteScope, unitFilter }) => ({
@@ -382,9 +382,9 @@ export const PRESET_SCENE_WIDGET_LIBRARY: ReadonlyArray<PresetWidgetLibraryEntry
     category: "energy",
     categoryLabel: "能耗与碳排",
     widgetType: "metric-card",
-    title: "场站总进线负荷与室外环境",
+    title: "项目空间总进线负荷与室外环境",
     subtitle: "INLET & AMBIENT",
-    description: "融合总进线智能电表有功功率、室外气象干球温度与场站乙二醇防冻配比三项关键运行边界指标。",
+    description: "融合总进线智能电表有功功率、室外气象干球温度与项目空间乙二醇防冻配比三项关键运行边界指标。",
     defaultSize: { w: 20.2, h: 20.0 },
     preferredZone: "right",
     build: ({ siteId, leadMeter, leadEnv }) => ({
@@ -419,7 +419,7 @@ export const PRESET_SCENE_WIDGET_LIBRARY: ReadonlyArray<PresetWidgetLibraryEntry
     category: "energy",
     categoryLabel: "能耗与碳排",
     widgetType: "metric-card",
-    title: "场站综合用电量统计卡",
+    title: "项目空间综合用电量统计卡",
     subtitle: "ELECTRICITY USAGE",
     description: "对接 guard-energy 综合用能接口（/api/energy/comprehensive），展示当日/当月冷热源总用电量与同环比。",
     defaultSize: { w: 20.2, h: 19.0 },
@@ -436,9 +436,9 @@ export const PRESET_SCENE_WIDGET_LIBRARY: ReadonlyArray<PresetWidgetLibraryEntry
     category: "energy",
     categoryLabel: "能耗与碳排",
     widgetType: "metric-card",
-    title: "场站峰谷用能电费成本卡",
+    title: "项目空间峰谷用能电费成本卡",
     subtitle: "ENERGY COST",
-    description: "基于场站峰谷平电价与实时用电量核算冷热源运行电费支出，辅助削峰填谷经济调度。",
+    description: "基于项目空间峰谷平电价与实时用电量核算冷热源运行电费支出，辅助削峰填谷经济调度。",
     defaultSize: { w: 20.2, h: 19.0 },
     preferredZone: "right",
     build: ({ siteScope }) => ({
@@ -452,7 +452,7 @@ export const PRESET_SCENE_WIDGET_LIBRARY: ReadonlyArray<PresetWidgetLibraryEntry
     category: "energy",
     categoryLabel: "能耗与碳排",
     widgetType: "metric-card",
-    title: "场站碳排放与折标煤统计卡",
+    title: "项目空间碳排放与折标煤统计卡",
     subtitle: "CARBON & TCE",
     description: "实时折算院区冷热源二氧化碳排放当量（tCO₂）与标准煤消耗（tce），支撑绿色医院节能考核。",
     defaultSize: { w: 20.2, h: 19.0 },
@@ -695,7 +695,7 @@ export function PresetWidgetLibraryDrawer({
     const next = withWidgetLayout(base, [...base.widgets, placed], base.glassOpacity ?? 0.28);
     onChangeLayout(next);
     onFocusWidget?.(placed.id);
-    message.success(`已将微件「${entry.title}」加入当前大屏并自动绑定场站数据`);
+    message.success(`已将微件「${entry.title}」加入当前大屏并自动绑定项目空间数据`);
   };
 
   return (
@@ -710,7 +710,7 @@ export function PresetWidgetLibraryDrawer({
         <div style={{ fontSize: 12, color: "var(--ngx-color-muted, #64748b)", lineHeight: 1.55 }}>
           {browseOnly
             ? "汇集历次迭代沉淀的全部水力防冻、涡旋压缩机、变频驱动、模块机群控、综合能耗碳排与 Modbus 远程控台微件。进入任一场景的「进入设计」即可一键安装到画布四周。"
-            : `汇集历次迭代沉淀的全部水力防冻、涡旋压缩机、变频驱动、模块机群控、综合能耗碳排与 Modbus 远程控台微件。点击「一键上屏」将自动匹配当前场站（${ctx.siteName}）的实时设备与 SERVER_SCOPE 属性。`}
+            : `汇集历次迭代沉淀的全部水力防冻、涡旋压缩机、变频驱动、模块机群控、综合能耗碳排与 Modbus 远程控台微件。点击「一键上屏」将自动匹配当前项目空间（${ctx.siteName}）的实时设备与 SERVER_SCOPE 属性。`}
         </div>
 
         <Input.Search

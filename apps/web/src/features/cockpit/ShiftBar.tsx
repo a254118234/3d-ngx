@@ -90,7 +90,7 @@ export function ShiftBar({ active, report, label, backLabel, onBack, refresh, lo
       </div>}
     <dialog ref={dialog} className={css.dialog} aria-label="值班交接清单">
       <header>
-        <div><small>{scopeType === "asset" ? "资产范围" : "场站范围"} · {label}</small>
+        <div><small>{scopeType === "asset" ? "资产范围" : "项目空间范围"} · {label}</small>
           <h2>值班交接清单</h2></div>
         <button type="button" disabled={loading} onClick={refresh}>{loading ? "正在读取" : "刷新清单"}</button>
         <button type="button" disabled={!report || stale} onClick={() => report && download(report, label)}>导出全部 CSV</button>

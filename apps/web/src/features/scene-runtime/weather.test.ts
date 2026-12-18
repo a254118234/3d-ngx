@@ -225,7 +225,7 @@ describe("formatWeatherText", () => {
     expect(formatWeatherText(snapshot(null))).toBe("☀ 晴 6℃");
   });
 
-  it("有今日预报时追加最高/最低（客户 2026-11-24 要求）", () => {
+  it("有今日预报时追加最高/最低（项目 2026-11-24 要求）", () => {
     expect(formatWeatherText(snapshot({ maxC: 9.4, minC: 2.1, code: 3 }))).toBe(
       "☀ 晴 6℃ 今日 9°/2°",
     );

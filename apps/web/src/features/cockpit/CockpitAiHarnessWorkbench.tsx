@@ -367,7 +367,7 @@ export function CockpitAiHarnessWorkbench({
   const [thinkingEnabled, setThinkingEnabled] = useState<boolean>(true);
   const [workMode, setWorkMode] = useState<WorkDetailsMode>("verbose");
 
-  const [resolvedSiteName, setResolvedSiteName] = useState<string>(siteName || "当前场站");
+  const [resolvedSiteName, setResolvedSiteName] = useState<string>(siteName || "当前项目空间");
   const [sessions, setSessions] = useState<AiHarnessSessionItem[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string>("");
   const [turns, setTurns] = useState<AiHarnessTurnItem[]>([]);
@@ -482,7 +482,7 @@ export function CockpitAiHarnessWorkbench({
         setSessions([]);
         setTurns([]);
         setActiveSessionId("");
-        setBannerText("未能读取当前场站的 AI 会话，请核对站点和服务状态。");
+        setBannerText("未能读取当前项目空间的 AI 会话，请核对站点和服务状态。");
         return;
       }
       if (res.ok && res.data) {
@@ -757,7 +757,7 @@ export function CockpitAiHarnessWorkbench({
               const ctxRow: AiHarnessProcessRow = {
                 id: String(data.id || `ctx-${Date.now()}`),
                 kind: "context",
-                title: String(data.title || "场站上下文已挂载"),
+                title: String(data.title || "项目空间上下文已挂载"),
                 snapshot: (data.snapshot as Record<string, unknown>) || {},
                 timestamp: Number(data.timestamp || Date.now()),
               };
@@ -982,7 +982,7 @@ export function CockpitAiHarnessWorkbench({
   };
 
   const quickPrompts = useMemo(() => {
-    const label = resolvedSiteName || "当前场站";
+    const label = resolvedSiteName || "当前项目空间";
     return [
       `诊断${label}主机群各台模块机的实时负载率、供回水温差与本征 COP`,
       `为什么${label}主机群 COP 高于全站综合 SCOP？请拆解水泵与输配能耗占比`,
@@ -1074,7 +1074,7 @@ export function CockpitAiHarnessWorkbench({
             className={styles.triggerBtn}
             disabled={readOnly || busyAction || streaming}
             onClick={() => void handleRunNonHumanTrigger("CRON_PATROL")}
-            title="模拟定时自动化巡检触发一轮完整归因并写入场站主频道"
+            title="模拟定时自动化巡检触发一轮完整归因并写入项目空间主频道"
           >
             ⚡ 触发巡检归因
           </button>

@@ -30,7 +30,7 @@ describe("displayNameOf —— 显示层一律 label 优先", () => {
 });
 
 describe("shortTechnicalName —— 只在调试场景砍后缀", () => {
-  it("砍掉 ·场站后缀", () => {
+  it("砍掉 ·项目空间后缀", () => {
     expect(shortTechnicalName({ name: "PowerMeter-3P-CHINT·平台演示中心" })).toBe(
       "PowerMeter-3P-CHINT",
     );

@@ -159,7 +159,7 @@ describe("buildAiSceneContext", () => {
     expect(buildAiSceneContext({ layout: null }).widgetList).toEqual([]);
   });
 
-  it("场景名 / 场站 / 拓扑照常带上", () => {
+  it("场景名 / 项目空间 / 拓扑照常带上", () => {
     const doc = {
       scene: { name: "天骄科技园" },
       bindings: [],

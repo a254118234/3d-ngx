@@ -35,7 +35,7 @@ describe("按设备回放巡检记录", () => {
     expect(closed).not.toHaveProperty("prescriptionId");
   });
 
-  it("不分摊场站级策略，不凭设备名或其他设备的 ID 关联记录", () => {
+  it("不分摊项目空间级策略，不凭设备名或其他设备的 ID 关联记录", () => {
     const items = matchPatrolItems(devices, [{ ...alarm, originatorId: "outside", deviceId: "d1" }], [
       { siteId: "plant", deviceName: "一号机", status: "pending" },
       { ...advice, deviceId: "outside", deviceName: "二号机" },
@@ -43,7 +43,7 @@ describe("按设备回放巡检记录", () => {
     expect(items.map(i => i.kind)).toEqual(["clear", "clear"]);
   });
 
-  it("场站归属冲突时不展示其他范围的详情或待办链接", () => {
+  it("项目空间归属冲突时不展示其他范围的详情或待办链接", () => {
     const [item] = matchPatrolItems(devices, [{ ...alarm, siteId: "campus" }],
       [{ ...advice, siteId: "campus" }], true);
     expect(item?.kind).toBe("unknown");

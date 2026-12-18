@@ -33,7 +33,7 @@ async function waitUntil(check: () => void, timeoutMs = 4500): Promise<void> {
   throw lastErr;
 }
 
-describe("2D 新建大屏抽屉直通免二次上传 & 全场景返回客户列表契约", () => {
+describe("2D 新建大屏抽屉直通免二次上传 & 全场景返回项目列表契约", () => {
   let host: HTMLDivElement;
   let root: Root;
 
@@ -50,7 +50,7 @@ describe("2D 新建大屏抽屉直通免二次上传 & 全场景返回客户列�
         authority: "TENANT_ADMIN",
         tenant_id: "tenant-001",
         username: "tenant@126.com",
-        display_name: "租户管理员",
+        display_name: "企业管理员",
       }),
     );
     host = document.createElement("div");
@@ -194,7 +194,7 @@ describe("2D 新建大屏抽屉直通免二次上传 & 全场景返回客户列�
     expect(backCustScenesLink?.getAttribute("href")).toBe(`/customers/${custUuid}/scenes`);
   });
 
-  it("3D/2D 驾驶舱移除底部控制坞并在租户与客户顶部菜单栏统一提供单一「返回」按钮，且对客户角色严格隔离租户控制台", async () => {
+  it("3D/2D 驾驶舱移除底部控制坞并在企业与项目顶部菜单栏统一提供单一「返回」按钮，且对项目角色严格隔离企业控制台", async () => {
     const navCalls: string[] = [];
     const custUuid = "fd8adcb0-ef34-11f1-ab10-4ba0b32640cd";
 

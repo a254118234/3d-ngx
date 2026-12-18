@@ -82,6 +82,32 @@
     if (inheritedBase) window.__NGX_ASSET_BASE = inheritedBase;
   }
   window.__NGX_ASSET_URL = assetUrl;
+  const cosPresignMemo = new Map();
+  async function resolveCosDirectUrl(rawPath) {
+    const fallback = assetUrl(rawPath);
+    if (!rawPath || typeof rawPath !== "string") return fallback;
+    const clean = rawPath.split("?")[0].replace(/^\/+/, "").replace(/^ngx\/+/, "");
+    const norm = `/${clean}`;
+    if (!COS_STATIC_PREFIX_RE.test(norm)) return fallback;
+    const now = Date.now();
+    const hit = cosPresignMemo.get(norm);
+    if (hit && hit.exp > now) return hit.url;
+    try {
+      const resp = await nativeFetch(`/api/noauth/energy/cos-static-url?path=${encodeURIComponent(norm)}`, {
+        credentials: "same-origin",
+      });
+      if (resp && resp.ok) {
+        const data = await resp.json();
+        if (data && data.directCos && typeof data.url === "string" && data.url) {
+          cosPresignMemo.set(norm, { url: data.url, exp: now + 25 * 60 * 1000 });
+          return data.url;
+        }
+      }
+    } catch (_) {}
+    cosPresignMemo.set(norm, { url: fallback, exp: now + 60 * 1000 });
+    return fallback;
+  }
+  window.__NGX_RESOLVE_COS_URL = resolveCosDirectUrl;
   window.__NGX_APP_BASE = APP_BASE;
 
   const EMBED_MODE = urlParams.get("embedMode") || ""; // "console" | "runtime" | "studio" | "login" | ""
@@ -97,6 +123,7 @@
   const SX5H_HOSPITAL_ID = "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd";
   const SX5H_BASEMENT_ID = "7b24b900-ef37-11f1-ab10-4ba0b32640cd";
   const DEMO_MULTI_ENERGY_PARK_ID = "7ee58900-ef85-11f1-ab10-4ba0b32640cd";
+  const DEMO_PORTALCAM_GSPLAT_ID = "7ee58990-ef85-11f1-ab10-4ba0b32640cd";
   const DEMO_PARK_ROOT_ID = "7ce48910-d2bd-11f1-b794-31725d9e3862";
   const DEMO_PARK_CHILD_SITE_IDS = [
     "865ed5d0-d2bd-11f1-b794-31725d9e3862",
@@ -116,6 +143,8 @@
     "scene-sx5h-basement-plant": SX5H_BASEMENT_ID,
     "inst-demo-multi-energy-park": DEMO_MULTI_ENERGY_PARK_ID,
     "scene-demo-multi-energy-park": DEMO_MULTI_ENERGY_PARK_ID,
+    "inst-demo-portalcam-gsplat": DEMO_PORTALCAM_GSPLAT_ID,
+    "scene-demo-portalcam-gsplat": DEMO_PORTALCAM_GSPLAT_ID,
     "official_park_campus_3d": "tpl-industrial-park-campus",
     "tpl-official-park-campus-3d": "tpl-industrial-park-campus",
   };
@@ -246,7 +275,7 @@
   async function ensureSeedLoaded() {
     if (seedData) return seedData;
     if (!seedPromise) {
-      seedPromise = nativeFetch(assetUrl("/seed/tb-visual-seed.json"))
+      seedPromise = nativeFetch(`${assetUrl("/seed/tb-visual-seed.json")}?_v=20261218v91`)
         .then((r) => r.json())
         .then((j) => {
           seedData = j;
@@ -404,9 +433,9 @@
     }
 
     const [custRes, topoRes, hmiAssetRes] = await Promise.all([
-      tryGuardJson("/api/customers?pageSize=100&page=0").then((r) => r || tryGuardJson("/api/tenant/customers?pageSize=100&page=0")),
+      tryGuardJson("/api/user/customers?pageSize=100&page=0").then((r) => r || tryGuardJson("/api/customers?pageSize=100&page=0")),
       tryGuardJson("/api/energy/topologies?page=0&pageSize=100"),
-      tryGuardJson("/api/tenant/assets?type=hmi_project&pageSize=100&page=0"),
+      tryGuardJson("/api/user/assets?type=hmi_project&pageSize=100&page=0"),
     ]);
     const custRows = Array.isArray(custRes?.data) ? custRes.data : Array.isArray(custRes) ? custRes : [];
     const topoRows = Array.isArray(topoRes?.data) ? topoRes.data : Array.isArray(topoRes?.items) ? topoRes.items : [];
@@ -492,6 +521,7 @@
         liveCache.customerIdMap["customer-003"] = cid;
         liveCache.reverseCustomerMap[cid] = "customer-003";
         if (seed.dashboards[DEMO_MULTI_ENERGY_PARK_ID]) seed.dashboards[DEMO_MULTI_ENERGY_PARK_ID].customer_id = cid;
+        if (seed.dashboards[DEMO_PORTALCAM_GSPLAT_ID]) seed.dashboards[DEMO_PORTALCAM_GSPLAT_ID].customer_id = cid;
         if (!liveCache.customerDevices[cid]) {
           const [dPage, ...sPages] = await Promise.all([
             tryGuardJson(`/api/customer/${encodeURIComponent(cid)}/devices?pageSize=200&page=0`),
@@ -628,7 +658,15 @@
       };
       if (clonedCfg.scene3d?.scenes?.[0]) {
         const sc0 = clonedCfg.scene3d.scenes[0];
-        if (rt.glb?.url && typeof rt.glb.url === "string") {
+        if (rt.splatUrl && typeof rt.splatUrl === "string") {
+          sc0.modelType = "splat";
+          sc0.splatUrl = rt.splatUrl;
+          sc0.modelUrl = rt.splatUrl;
+        } else if (rt.glb?.url && typeof rt.glb.url === "string") {
+          if (/\.splat($|\?)/i.test(rt.glb.url)) {
+            sc0.modelType = "splat";
+            sc0.splatUrl = rt.glb.url;
+          }
           sc0.modelUrl = rt.glb.url;
         }
         if (isCampusTopo) {
@@ -1209,9 +1247,9 @@
         }
         const siteAssetEntry = {
           id: guardSiteId,
-          name: remoteScope.siteName || opts.siteName || "当前场站",
-          label: remoteScope.siteName || opts.siteName || "当前场站",
-          displayName: remoteScope.siteName || opts.siteName || "当前场站",
+          name: remoteScope.siteName || opts.siteName || "当前项目空间",
+          label: remoteScope.siteName || opts.siteName || "当前项目空间",
+          displayName: remoteScope.siteName || opts.siteName || "当前项目空间",
           type: "综合能源园区",
           entityType: "ASSET",
         };
@@ -3097,7 +3135,18 @@
     // 4. Customers, 3-Tier Customer Assets, Customer Devices & Default Scene
     if ((p === "/api/customers" || p === "/api/tenant/customers") && method === "GET") {
       await ensureLivePlatformTopologySynced(seed);
-      return jsonResponse({ data: liveCache.customers || [], totalElements: (liveCache.customers || []).length, hasNext: false });
+      const lsMap = loadJsonLS("3dvisual.projectRemoteSwitch.v1", {});
+      const rows = (liveCache.customers || []).map((c) => {
+        const cid = typeof c.id === "string" ? c.id : c.id?.id;
+        const seedId = c.seedId || "";
+        const aiAllow = c.additionalInfo && typeof c.additionalInfo.allowRemoteSwitch === "boolean"
+          ? c.additionalInfo.allowRemoteSwitch : undefined;
+        const allow = typeof lsMap[cid] === "boolean" ? lsMap[cid]
+          : typeof lsMap[seedId] === "boolean" ? lsMap[seedId]
+          : typeof aiAllow === "boolean" ? aiAllow : true;
+        return { ...c, allowRemoteSwitch: allow };
+      });
+      return jsonResponse({ data: rows, totalElements: rows.length, hasNext: false });
     }
 
     const custAssetsMatch = /^\/api\/customer\/([^/]+)\/assets$/.exec(p);
@@ -3812,7 +3861,7 @@
         key: "valve_setpoint_pct",
         label: "电动调节蝶阀目标开度",
         unit: "%",
-        safeMin: 0.0,
+        safeMin: 5.0,
         safeMax: 100.0,
         maxStepDelta: 25.0,
         readbackTolerance: 2.5,
@@ -4105,7 +4154,7 @@
       if (remote && remote.mode) return jsonResponse(remote);
       const sess = getSession() || {};
       if (sess.role === "CUSTOMER_USER" && !sess.allowEnergyControl) {
-        return jsonResponse({ message: "只读观察账号禁止切换场站控制权状态" }, 403);
+        return jsonResponse({ message: "只读观察账号禁止切换项目空间控制权状态" }, 403);
       }
       const sid = String(body.siteId || "default").trim();
       const prev = window.__BRIDGE_EMC_CONTROL_MODE__[sid] || { mode: "ADVISORY", estopActive: false };
@@ -4136,7 +4185,7 @@
       if (remote && typeof remote.estopActive === "boolean") return jsonResponse(remote);
       const sess = getSession() || {};
       if (sess.role === "CUSTOMER_USER" && !sess.allowEnergyControl) {
-        return jsonResponse({ message: "只读观察账号禁止操作场站急停开关" }, 403);
+        return jsonResponse({ message: "只读观察账号禁止操作项目空间急停开关" }, 403);
       }
       const sid = String(body.siteId || "default").trim();
       const active = body.active !== undefined ? Boolean(body.active) : Boolean(body.estopActive ?? true);
@@ -4296,7 +4345,7 @@
       if (remote && remote.ok) return jsonResponse(remote);
       const sess = getSession() || {};
       if (sess.role === "CUSTOMER_USER" && !sess.allowEnergyControl) {
-        return jsonResponse({ message: "只读观察账号禁止修改场站控制策略" }, 403);
+        return jsonResponse({ message: "只读观察账号禁止修改项目空间控制策略" }, 403);
       }
       const reqSid = String(body.siteId || "default").trim();
       const basePol = defaultSitePolicyBridge(reqSid);
@@ -4919,6 +4968,85 @@
       });
     }
 
+    if (p === "/api/energy/control/project-switch-config" && (method === "GET" || method === "POST")) {
+      await ensureLivePlatformTopologySynced(seed);
+      const lsKey = "3dvisual.projectRemoteSwitch.v1";
+      const lsMap = loadJsonLS(lsKey, {});
+      if (method === "GET") {
+        const rawCid = urlObj.searchParams.get("customerId") || "";
+        const rawSid = urlObj.searchParams.get("siteId") || "";
+        const effCid = rawCid ? resolveEffectiveCustomerId(rawCid) : "";
+        if ((effCid && UUID_STRICT_RE.test(effCid)) || (rawSid && UUID_STRICT_RE.test(rawSid))) {
+          const qs = new URLSearchParams();
+          if (effCid && UUID_STRICT_RE.test(effCid)) qs.set("customerId", effCid);
+          if (rawSid && UUID_STRICT_RE.test(rawSid)) qs.set("siteId", rawSid);
+          const remote = await tryGuardJson(`${p}?${qs.toString()}`);
+          if (remote && remote.ok === true && typeof remote.allowRemoteSwitch === "boolean") {
+            if (effCid) lsMap[effCid] = remote.allowRemoteSwitch;
+            if (rawCid) lsMap[rawCid] = remote.allowRemoteSwitch;
+            if (rawSid) lsMap[`site:${rawSid}`] = remote.allowRemoteSwitch;
+            saveJsonLS(lsKey, lsMap);
+            return jsonResponse(remote);
+          }
+        }
+        const seedAlias = rawCid ? resolveSeedCustomerAlias(rawCid) : "";
+        let allow = true;
+        if (rawSid && typeof lsMap[`site:${rawSid}`] === "boolean") allow = lsMap[`site:${rawSid}`];
+        else if (effCid && typeof lsMap[effCid] === "boolean") allow = lsMap[effCid];
+        else if (rawCid && typeof lsMap[rawCid] === "boolean") allow = lsMap[rawCid];
+        else if (seedAlias && typeof lsMap[seedAlias] === "boolean") allow = lsMap[seedAlias];
+        return jsonResponse({
+          ok: true,
+          customerId: effCid || rawCid || undefined,
+          siteId: rawSid || undefined,
+          allowRemoteSwitch: allow,
+          ALLOW_REMOTE_SWITCH: allow,
+          sourceScope: "customer",
+        });
+      }
+      if (method === "POST") {
+        const body = parseBody() || {};
+        const rawCid = String(body.customerId || "").trim();
+        const rawSid = String(body.siteId || "").trim();
+        const effCid = rawCid ? resolveEffectiveCustomerId(rawCid) : "";
+        const allow = body.allowRemoteSwitch !== false && body.ALLOW_REMOTE_SWITCH !== false;
+        if ((effCid && UUID_STRICT_RE.test(effCid)) || (rawSid && UUID_STRICT_RE.test(rawSid))) {
+          const remote = await tryGuardJson(p, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ...body,
+              customerId: effCid && UUID_STRICT_RE.test(effCid) ? effCid : undefined,
+              siteId: rawSid && UUID_STRICT_RE.test(rawSid) ? rawSid : undefined,
+              allowRemoteSwitch: allow,
+            }),
+          });
+          if (remote && remote.ok === true) {
+            if (effCid) lsMap[effCid] = remote.allowRemoteSwitch !== false;
+            if (rawCid) lsMap[rawCid] = remote.allowRemoteSwitch !== false;
+            if (rawSid) lsMap[`site:${rawSid}`] = remote.allowRemoteSwitch !== false;
+            saveJsonLS(lsKey, lsMap);
+            return jsonResponse(remote);
+          }
+        }
+        const seedAlias = rawCid ? resolveSeedCustomerAlias(rawCid) : "";
+        if (effCid) lsMap[effCid] = allow;
+        if (rawCid) lsMap[rawCid] = allow;
+        if (seedAlias) lsMap[seedAlias] = allow;
+        if (rawSid) lsMap[`site:${rawSid}`] = allow;
+        saveJsonLS(lsKey, lsMap);
+        return jsonResponse({
+          ok: true,
+          customerId: effCid || rawCid || undefined,
+          siteId: rawSid || undefined,
+          allowRemoteSwitch: allow,
+          ALLOW_REMOTE_SWITCH: allow,
+          sourceScope: rawCid ? "customer" : "site",
+          updatedAtMs: Date.now(),
+        });
+      }
+    }
+
     if (p === "/api/energy/control/switch" && method === "POST") {
       const body = parseBody() || {};
       const devId = String(body.deviceId || "").trim();
@@ -4939,6 +5067,22 @@
       }
       const targetState = String(body.targetState || "START").toUpperCase();
       const cmdId = `cmd-${Date.now().toString(36)}`;
+      const lsSwMap = loadJsonLS("3dvisual.projectRemoteSwitch.v1", {});
+      const devSeed = seed?.devices?.[devId];
+      const devCustKey = devSeed?.customer_id || "";
+      if (devCustKey && lsSwMap[devCustKey] === false) {
+        return jsonResponse({
+          ok: false,
+          commandId: cmdId,
+          deviceId: devId,
+          targetState,
+          receiptState: "rejected",
+          blockedCode: "remote_switch_disabled",
+          allowRemoteSwitch: false,
+          blockedReason: "当前项目已在「项目配置」关闭远程启停总开关（ALLOW_REMOTE_SWITCH=OFF），禁止下发远程启停指令",
+          issuedAtMs: Date.now(),
+        });
+      }
       const dashMap = window.__TB_SEED_TELEMETRY_BY_DASH || {};
       let kv = null;
       for (const bucket of Object.values(dashMap)) {
@@ -5329,7 +5473,7 @@
             title: rec.name || "二维工艺组态大屏",
             screenKind: "2d",
             customerId: effCid,
-            siteName: rec.binding?.siteName || "二维组态场站",
+            siteName: rec.binding?.siteName || "二维组态项目空间",
             groupName: rec.binding?.groupName || "",
             canvas: rec.canvas || { width: 1920, height: 1080 },
             boundElementCount: boundCnt,
@@ -5926,6 +6070,45 @@
       await buildRuntimeContextForDashboard(seed, did);
       const row = seed.dashboards[did];
       if (!row) return jsonResponse({ detail: `Topology ${did} not found` }, 404);
+      if (did === DEMO_PORTALCAM_GSPLAT_ID || did === DEMO_MULTI_ENERGY_PARK_ID) {
+        if (row.configuration) {
+          row.configuration.ngxTopologyMeta = {
+            ...(row.configuration.ngxTopologyMeta || {}),
+            glb: {
+              objectKey: "topology/tenant-001/inst-demo-portalcam-gsplat/demo_portalcam_exterior_gsplat.splat",
+              fileName: "demo_portalcam_exterior_gsplat.splat",
+              url: "/models/demo_portalcam_exterior_gsplat.splat",
+            },
+          };
+        }
+        const scene = row.configuration?.scene3d?.scenes?.[0];
+        if (scene) {
+          scene.modelType = "splat";
+          scene.splatUrl = "/models/demo_portalcam_exterior_gsplat.splat";
+          scene.modelUrl = "/models/demo_portalcam_exterior_gsplat.splat";
+          scene.thumbnailUrl = "/models/demo_portalcam_exterior_gsplat_thumb.jpg";
+          scene.name = "平台演示中心 · PortalCam 高斯实验场景";
+          scene.campusEnv = {
+            ...(scene.campusEnv || {}),
+            geoSkyEnabled: true,
+            weatherRenderer: "gsplat",
+            weatherPresentation: "gaussian-splat",
+            weatherSite: "demo-center",
+            weatherProvider: "qweather",
+            qweatherEnabled: true,
+          };
+          scene.camera = {
+            pos: [0.0, 2.5, 8.0],
+            target: [0.0, 0.0, 0.0],
+            fov: 40,
+            space: "norm",
+          };
+          scene.viewPresets = [
+            { id: "overview", label: "园区总览", pos: [0.0, 2.5, 8.0], target: [0.0, 0.0, 0.0], fov: 40, space: "norm" },
+            { id: "bird", label: "园区俯视", pos: [0.0, 5.4, 8.2], target: [0.0, 0.0, 0.0], fov: 40, space: "norm" },
+          ];
+        }
+      }
       return jsonResponse(row);
     }
 
@@ -6303,6 +6486,7 @@
         { id: "scene-sx5h-basement-plant", name: "医院 · 10号楼地下冷热源机房 (32设备+112管线)", modelType: "glb", modelUrl: assetUrl("/models/sx5h_basement_plant.glb"), builtin: true },
         { id: "scene-chiller-unit", name: "天骄科技园 · 开利 30RQ 风冷热泵机群 (9机组+双水泵+红蓝母管)", modelType: "glb", modelUrl: assetUrl("/models/tianjiao.glb"), builtin: true },
         { id: "scene-campus-overview", name: "园区冷热源通用建筑群总览 (shanxi_5th_hospital.glb)", modelType: "glb", modelUrl: assetUrl("/models/shanxi_5th_hospital.glb"), builtin: true },
+        { id: "scene-demo-portalcam-gsplat", name: "平台演示中心 · PortalCam 高斯泼溅实景总览 (demo_portalcam_exterior_gsplat.splat)", modelType: "splat", modelUrl: assetUrl("/models/demo_portalcam_exterior_gsplat.splat"), splatUrl: assetUrl("/models/demo_portalcam_exterior_gsplat.splat"), thumbnailUrl: assetUrl("/models/demo_portalcam_exterior_gsplat_thumb.jpg"), builtin: true },
         ...customCat,
       ]);
     }

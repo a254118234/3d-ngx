@@ -106,7 +106,7 @@ export function DataSourcePanel(props: DataSourcePanelProps) {
       } else if (draftScope === "site" && platform?.siteId) {
         base.scope = { kind: "site", siteId: platform.siteId, siteName: platform.siteName };
       } else {
-        message.error(draftScope === "site" ? "当前场景没有场站信息" : "当前场景没有拓扑信息");
+        message.error(draftScope === "site" ? "当前场景没有项目空间信息" : "当前场景没有拓扑信息");
         return;
       }
     }
@@ -209,7 +209,7 @@ export function DataSourcePanel(props: DataSourcePanelProps) {
                 onChange={(value) => setDraftScope(value)}
                 options={[
                   { value: "topology", label: `本场景拓扑${platform?.topologyName ? `（${platform.topologyName}）` : ""}` },
-                  { value: "site", label: `本场景场站${platform?.siteName ? `（${platform.siteName}）` : ""}` },
+                  { value: "site", label: `本场景项目空间${platform?.siteName ? `（${platform.siteName}）` : ""}` },
                 ]}
               />
             ) : null}

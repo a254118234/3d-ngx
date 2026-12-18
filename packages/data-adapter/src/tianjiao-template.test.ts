@@ -54,7 +54,7 @@ describe("天骄冷热站模板", () => {
     ]);
   });
 
-  it("★ 告警跑马灯在右翼最后一位（客户：「移到右侧第3个位置」）", () => {
+  it("★ 告警跑马灯在右翼最后一位（项目：「移到右侧第3个位置」）", () => {
     const right = template!.regions.filter((r) => r.zone === "right");
     const sorted = [...right].sort((a, b) => a.y - b.y);
     const ticker = sorted[sorted.length - 1]!;
@@ -64,7 +64,7 @@ describe("天骄冷热站模板", () => {
     expect(template!.regions.some((r) => r.id === "unit-summary")).toBe(false);
   });
 
-  it("★ 不再包含「选中机组」与「系统控制」—— 客户 2026-11-23 明确要求去掉", () => {
+  it("★ 不再包含「选中机组」与「系统控制」—— 项目 2026-11-23 明确要求去掉", () => {
     /*
      * 这是一条**回归锁**，不是描述现状。
      *

@@ -23,7 +23,7 @@ export function PatrolPlayback({ siteId, siteName, customerId, overview, selectR
       if (!cancelled) setBatch(prev => ({ items, note, version: prev.version + 1 }));
     }
     if (!siteId) {
-      show([], "请先选择场站");
+      show([], "请先选择项目空间");
       return;
     }
     if (!overview) return;
@@ -39,7 +39,7 @@ export function PatrolPlayback({ siteId, siteName, customerId, overview, selectR
     return () => { cancelled = true; };
   }, [siteId, customerId, overview]);
 
-  return <PatrolFlow key={batch.version} items={batch.items} scope={siteName || "当前场站"}
+  return <PatrolFlow key={batch.version} items={batch.items} scope={siteName || "当前项目空间"}
     note={batch.note} onSelect={item => {
       if (item.prescriptionId && Array.isArray(overview?.prescriptions) &&
           overview.prescriptions.some(p => p.id === item.prescriptionId)) selectRx(item.prescriptionId);
@@ -50,10 +50,10 @@ export function patrolSnapshot(siteId: string, overview: Record<string, unknown>
   devices: Awaited<ReturnType<typeof fetchSiteDevices>>, alarms: Awaited<ReturnType<typeof fetchAlarmEvents>>) {
   const d = devices.data;
   if (!devices.ok || !d || d.siteId !== siteId || d.forbidden || !Array.isArray(d.data)) {
-    return {items: [], note: "无法核实当前场站设备，请检查场站选择和设备权限" };
+    return {items: [], note: "无法核实当前项目空间设备，请检查项目空间选择和设备权限" };
   }
   if (!d.data.length) {
-    return {items: [], note: "当前场站尚无可核对的设备" };
+    return {items: [], note: "当前项目空间尚无可核对的设备" };
   }
   const a = alarms.ok ? alarms.data : null;
   const rows = Array.isArray(a?.data) ? a.data : [];

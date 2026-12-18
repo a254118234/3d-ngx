@@ -402,7 +402,7 @@ export function useSiteEnergyStats(
           ...EMPTY_STATS,
           loading: false,
           granularity: gran,
-          error: "该场景没有关联场站，无法统计能耗",
+          error: "该场景没有关联项目空间，无法统计能耗",
         });
         return;
       }

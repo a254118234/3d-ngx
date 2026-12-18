@@ -12,8 +12,8 @@ describe("describeAiFailure", () => {
   it("★ 服务端给了 error 就用它（那是照着「下一步做什么」写的）", () => {
     expect(describeAiFailure(401, "未授权：缺少平台登录凭据。请先登录 3D-NGX 再使用 AI 搭建。"))
       .toBe("未授权：缺少平台登录凭据。请先登录 3D-NGX 再使用 AI 搭建。");
-    expect(describeAiFailure(403, "只有租户管理员可以使用 AI 搭建（当前身份：CUSTOMER_USER）。"))
-      .toContain("只有租户管理员");
+    expect(describeAiFailure(403, "只有企业管理员可以使用 AI 搭建（当前身份：CUSTOMER_USER）。"))
+      .toContain("只有企业管理员");
   });
 
   it("★ 401 不能再被说成「后端未接通」", () => {

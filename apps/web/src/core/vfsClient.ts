@@ -575,10 +575,13 @@ export const studioApi = {
   },
 
   listTenantCustomers: async (auth: AuthHeadersConfig): Promise<TenantCustomerCard[]> => {
+    // `/api/customers` is tenant-admin only. Customer users must use the
+    // user-scoped list. `/api/tenant/customers` is a title lookup, not a page.
+    const customerListEndpoint = auth.role === "CUSTOMER_USER"
+      ? "/api/user/customers?pageSize=100&page=0"
+      : "/api/customers?pageSize=100&page=0";
     const [custPage, dashes] = await Promise.all([
-      safeApiJson<{ data?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>>("/api/customers?pageSize=100&page=0", auth).then(
-        async (res) => res ?? (await safeApiJson<{ data?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>>("/api/tenant/customers?pageSize=100&page=0", auth)),
-      ),
+      safeApiJson<{ data?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>>(customerListEndpoint, auth),
       studioApi.listDashboards(auth),
     ]);
     const rawRows = Array.isArray(custPage) ? custPage : (custPage?.data ?? []);

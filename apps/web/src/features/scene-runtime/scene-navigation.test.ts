@@ -6,7 +6,7 @@ const viewB = { yaw: 10, pitch: -8, distance: 6, pivot: [4, 5, 6] as [number, nu
 
 describe("scene breadcrumb navigation", () => {
   it("returns to the parent with the camera and selection saved when leaving", () => {
-    const started = startSceneNav("cust-1", { topologyId: "topo-overview", name: "场站总览" });
+    const started = startSceneNav("cust-1", { topologyId: "topo-overview", name: "项目空间总览" });
     const down = pushSceneNav(
       started,
       { view: viewA, selectedNode: "building-a" },
@@ -23,7 +23,7 @@ describe("scene breadcrumb navigation", () => {
   });
 
   it("returns one level and keeps the earlier ancestor views intact", () => {
-    const started = startSceneNav("cust-1", { topologyId: "topo-overview", name: "场站总览" });
+    const started = startSceneNav("cust-1", { topologyId: "topo-overview", name: "项目空间总览" });
     const mid = pushSceneNav(started, { view: viewA, selectedNode: "building-a" }, { topologyId: "topo-1f", name: "一层" });
     const deep = pushSceneNav(mid, { view: viewB, selectedNode: "room-1" }, { topologyId: "topo-room", name: "冷冻机房" });
     const back = returnToSceneNav(deep, "topo-1f");

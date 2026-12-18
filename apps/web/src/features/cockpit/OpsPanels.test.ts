@@ -149,7 +149,7 @@ describe("按授权设备贯通运行、建议、告警和控制反馈", () => {
     expect(node.textContent).not.toContain("开利 1 号");
   });
 
-  it("场站错配时不发遥测查询，资产按 asset 取汇总，观察员和只读总览无法操作", async () => {
+  it("项目空间错配时不发遥测查询，资产按 asset 取汇总，观察员和只读总览无法操作", async () => {
     providerSite = other;
     await render(CockpitMonitorPanel);
     expect(calls.some(c => c.path.endsWith("/find"))).toBe(false);
@@ -213,7 +213,7 @@ describe("按授权设备贯通运行、建议、告警和控制反馈", () => {
     expect(calls.find(c => c.path.endsWith("/ack"))?.body).toEqual({ ids: [alarmId] });
     alarm.originatorId = first;
     await click("刷新");
-    expect(node.textContent).toContain("无法核实当前场站");
+    expect(node.textContent).toContain("无法核实当前项目空间");
     expect(button("确认告警")).toBeUndefined();
     flow = { ...flow, focus: { deviceId: other } };
     const count = calls.length;
@@ -232,24 +232,24 @@ describe("按授权设备贯通运行、建议、告警和控制反馈", () => {
     expect(calls.some(c => c.body)).toBe(false);
   });
 
-  it("AI 仅展示本机建议，缺预演回执不放行，客户建议不会跨站", async () => {
+  it("AI 仅展示本机建议，缺预演回执不放行，项目建议不会跨站", async () => {
     const rx = { id: prescriptionId, deviceId: first, siteId, status: "pending", title: "本机建议",
       paramKey: "water", recommendedVal: 8, remoteControllable: true };
     flow = { ...flow, focus: { deviceId: first } };
     read = path => path.endsWith("/read-only") ? { readOnly: true, snapshotComplete: true, foundationIssues: [],
-      prescriptions: [rx, { ...rx, id: "2", siteId: other, title: "其他场站" },
+      prescriptions: [rx, { ...rx, id: "2", siteId: other, title: "其他项目空间" },
         { ...rx, id: "3", deviceId: second, title: "另一台设备" }] } :
       path.endsWith("/execute") ? { ok: true, prescriptionId, dryRun: true } : undefined;
     await render(CockpitAiPanel, { l2Key: "prescriptions" });
     expect(node.textContent).toContain("本机建议");
-    expect(node.textContent).not.toContain("其他场站");
+    expect(node.textContent).not.toContain("其他项目空间");
     expect(node.textContent).not.toContain("另一台设备");
     await click("预演");
     expect(node.textContent).toContain("未收到匹配的设备预演回执");
     expect(button("受控执行").disabled).toBe(true);
   });
 
-  it("总览不自动生成影子账本，不拿错误场站的沙箱结果或默认能效值", async () => {
+  it("总览不自动生成影子账本，不拿错误项目空间的沙箱结果或默认能效值", async () => {
     read = path => path.endsWith("sandbox") ? { ok: true, siteId: other, summary: { savingKwh: 1234 } } : undefined;
     await render(CockpitAiPanel, { l2Key: "shadow", sceneReadonly: true });
     await render(CockpitAiPanel, { l2Key: "sandbox", sceneReadonly: true });
@@ -262,7 +262,7 @@ describe("按授权设备贯通运行、建议、告警和控制反馈", () => {
     expect(calls.some(c => c.body || c.path.endsWith("shadow-ledger"))).toBe(false);
   });
 
-  it("资产、未绑定、跨站、无当前场站授权时均不加载会自动创建频道的会话列表", async () => {
+  it("资产、未绑定、跨站、无当前项目空间授权时均不加载会自动创建频道的会话列表", async () => {
     await render(CockpitAiPanel, { l2Key: "harness", siteId: undefined });
     flow = { ...flow, scopeType: "asset" };
     await render(CockpitAiPanel, { l2Key: "harness" });

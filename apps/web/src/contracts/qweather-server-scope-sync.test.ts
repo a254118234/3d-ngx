@@ -108,7 +108,7 @@ describe("医院总览和风天气专属域名兜底与服务端 SERVER_SCOPE �
     expect(data.weatherConfig.siteDefaultQweather).toBe(true);
   });
 
-  it("租户管理员在新浏览器（空 localStorage）自动从服务端 TENANT/SERVER_SCOPE 同步和风密钥并直连专属域名", async () => {
+  it("企业管理员在新浏览器（空 localStorage）自动从服务端 TENANT/SERVER_SCOPE 同步和风密钥并直连专属域名", async () => {
     const token = makeTestJwt({
       sub: "tenant@126.com",
       scopes: ["TENANT_ADMIN"],
@@ -226,7 +226,7 @@ describe("医院总览和风天气专属域名兜底与服务端 SERVER_SCOPE �
     expect(JSON.parse(customerMirrorPost?.body || "{}").qweather_api_key).toBe("qw-updated-key-2026");
   });
 
-  it("客户账号（院领导/值班员 CUSTOMER_USER）零 403 越权请求 TENANT，自动从 CUSTOMER/SERVER_SCOPE 同步和风密钥", async () => {
+  it("项目账号（院领导/值班员 CUSTOMER_USER）零 403 越权请求 TENANT，自动从 CUSTOMER/SERVER_SCOPE 同步和风密钥", async () => {
     const custToken = makeTestJwt({
       sub: "sx5h_leader@126.com",
       scopes: ["CUSTOMER_USER"],

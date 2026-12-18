@@ -53,22 +53,22 @@ export function checkedRollup(data: Row | null, site: string, range: WindowRange
   if (!site || !data || data.forbidden || data.error || data.ok === false || data.includeDescendants !== true ||
       data.from !== range.from || data.to !== range.to || data.granularity !== range.gran ||
       (data.siteId && data.siteId !== site) || !Array.isArray(data.devices)) {
-    throw Error("未能核对当前场站和统计时段，请检查授权或重新加载。");
+    throw Error("未能核对当前项目空间和统计时段，请检查授权或重新加载。");
   }
   const scope = new Set(rows(data.breakdown).map(r => r.assetId).filter(Boolean));
   if (!scope.has(site) || rows(data.devices).some(r => !scope.has(r.site))) {
-    throw Error("表计归属与场站范围不一致，已停止汇总。");
+    throw Error("表计归属与项目空间范围不一致，已停止汇总。");
   }
-  if ((data.coverage as Row | null)?.truncated) throw Error("场站记录未取全，已停止汇总。");
+  if ((data.coverage as Row | null)?.truncated) throw Error("项目空间记录未取全，已停止汇总。");
   return data;
 }
 
 export async function fetchRollup(siteId: string, range: WindowRange) {
-  if (!siteId || siteId === "all" || !(range.to > range.from)) throw Error("请选择具体场站和有效时段。");
+  if (!siteId || siteId === "all" || !(range.to > range.from)) throw Error("请选择具体项目空间和有效时段。");
   const qs = new URLSearchParams({ siteId, from: String(range.from), to: String(range.to),
     gran: range.gran, includeDescendants: "true", groupBy: "childAsset" });
   const result = await cockpitRequest("GET", "/api/energy/comprehensive?" + qs);
-  if (!result.ok) throw Error("场站计量读取失败，请检查权限或稍后重试。");
+  if (!result.ok) throw Error("项目空间计量读取失败，请检查权限或稍后重试。");
   return checkedRollup(result.data, siteId, range);
 }
 
