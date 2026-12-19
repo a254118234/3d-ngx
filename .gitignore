@@ -30,3 +30,6 @@ reports/
 fixtures/synthetic/
 .live-inspector/
 .ssh-local/
+
+# 兴隆湖办公楼 LCC2/SOG 高斯泼溅大体积静态分片（644MB，已托管至腾讯云 COS）
+apps/web/public/models/xinglonghu_office_lcc2/
