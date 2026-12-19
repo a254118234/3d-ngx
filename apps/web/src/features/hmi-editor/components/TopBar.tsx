@@ -138,7 +138,7 @@ export function TopBar({
   const selected = store.project.objects.filter((o) => store.selection.includes(o.id));
   const targetCustomerId =
     usableCustomerId(screenMeta.customerId) ?? usableCustomerId(readLastCustomerId());
-  const backPath = isTenant ? customerScopePath(targetCustomerId) : `${routes.runtime}?pick=1`;
+  const backPath = isTenant ? customerScopePath(targetCustomerId) : routes.runtime;
   const runtimePath = hmiId
     ? routes.twinHmiRuntime(hmiId)
     : screenMeta.id

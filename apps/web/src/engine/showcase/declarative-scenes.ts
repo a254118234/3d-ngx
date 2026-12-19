@@ -12,10 +12,10 @@ export interface ShowcaseSceneSpec {
   id: string;
   kind: "sx5h-campus" | "sx5h-basement" | "tianjiao-chiller" | "generic-plant" | "generic-campus";
   name: string;
-  modelType: "glb" | "splat";
+  modelType: "glb" | "splat" | "lcc2";
   modelUrl: string;
   floorSliceEnabled?: boolean;
-  camera: { position: [number, number, number]; target: [number, number, number]; fov: number; space?: "model" | "norm" };
+  camera: { position: [number, number, number]; target: [number, number, number]; fov: number; space?: "model" | "norm" | "world" };
   viewPresets: Array<{ id: string; label: string; pos: [number, number, number]; target: [number, number, number]; space?: string }>;
   campusEnv: Record<string, any> | null;
   plantEnv: Record<string, any> | null;
@@ -9375,8 +9375,6 @@ export function resolveDeclarativeShowcaseScene(input: {
 
   if (
     tid === "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd" ||
-    tid === "7ee58900-ef85-11f1-ab10-4ba0b32640cd" ||
-    tid === "inst-demo-multi-energy-park" ||
     tid === "inst-sx5h-hospital" ||
     tid === "inst-sx5h-campus" ||
     hay.includes("sx5h_real_campus") ||
@@ -9387,20 +9385,28 @@ export function resolveDeclarativeShowcaseScene(input: {
     return SX5H_REAL_CAMPUS_SCENE_SPEC;
   }
 
-  const url =
-    tid === "7ee58990-ef85-11f1-ab10-4ba0b32640cd"
-      ? "/models/demo_sx5h_campus_gsplat.splat"
-      : input.fallbackModelUrl || input.glbUrl || "/models/tianjiao.glb";
-  const isSplatUrl = /\.splat($|\?)/i.test(url);
+  const isDemoXinglonghu =
+    tid === "7ee58990-ef85-11f1-ab10-4ba0b32640cd" ||
+    tid === "7ee58900-ef85-11f1-ab10-4ba0b32640cd" ||
+    tid === "inst-demo-multi-energy-park";
+  const url = isDemoXinglonghu
+    ? "/models/xinglonghu_office_lcc2/scene.lcc2"
+    : input.fallbackModelUrl || input.glbUrl || "/models/tianjiao.glb";
+  const isLcc2Url = /\.lcc2($|\?)/i.test(url);
+  const isSplatUrl = !isLcc2Url && /\.splat($|\?)/i.test(url);
   return {
-    id: tid || (isSplatUrl ? "scene-demo-portalcam-gsplat" : "scene-custom-glb"),
+    id: tid || (isLcc2Url ? "scene-demo-xinglonghu-lcc2" : isSplatUrl ? "scene-demo-portalcam-gsplat" : "scene-custom-glb"),
     kind: input.packId === "campus-daynight-v1" ? "generic-campus" : "generic-plant",
-    name: input.sceneName || (tid === "7ee58990-ef85-11f1-ab10-4ba0b32640cd" ? "平台演示中心 · 高斯泼溅实景总览" : "三维数字孪生场景"),
-    modelType: isSplatUrl ? "splat" : "glb",
+    name: input.sceneName || (isDemoXinglonghu ? "平台演示中心 · 兴隆湖办公楼高斯泼溅实景" : "三维数字孪生场景"),
+    modelType: isLcc2Url ? "lcc2" : isSplatUrl ? "splat" : "glb",
     modelUrl: url,
     floorSliceEnabled: input.packId === "campus-daynight-v1",
-    camera: { position: [2.25, 1.95, 3.55], target: [0, -0.08, 0], fov: 40, space: "norm" },
-    viewPresets: [{ id: "overview", label: "总览", pos: [2.25, 1.95, 3.55], target: [0, -0.08, 0], space: "norm" }],
+    camera: isDemoXinglonghu
+      ? { position: [32.0, 42.0, 18.0], target: [-11.35, 8.0, -32.9], fov: 45, space: "world" }
+      : { position: [2.25, 1.95, 3.55], target: [0, -0.08, 0], fov: 40, space: "norm" },
+    viewPresets: isDemoXinglonghu
+      ? [{ id: "overview", label: "园区鸟瞰", pos: [32.0, 42.0, 18.0], target: [-11.35, 8.0, -32.9], space: "world" }]
+      : [{ id: "overview", label: "总览", pos: [2.25, 1.95, 3.55], target: [0, -0.08, 0], space: "norm" }],
     campusEnv: input.packId === "campus-daynight-v1" ? { geoSkyEnabled: true, city: input.siteName || "园区", latitude: 37.81, longitude: 112.56 } : null,
     plantEnv: input.packId === "campus-daynight-v1" ? null : { defaultTheme: "industrial-dark", allowOutdoorSky: true },
     objectBindings: [],

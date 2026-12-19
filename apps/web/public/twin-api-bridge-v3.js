@@ -141,10 +141,12 @@
     "scene-sx5h-campus": SX5H_HOSPITAL_ID,
     "scene-campus-overview": SX5H_HOSPITAL_ID,
     "scene-sx5h-basement-plant": SX5H_BASEMENT_ID,
-    "inst-demo-multi-energy-park": DEMO_MULTI_ENERGY_PARK_ID,
-    "scene-demo-multi-energy-park": DEMO_MULTI_ENERGY_PARK_ID,
+    [DEMO_MULTI_ENERGY_PARK_ID]: DEMO_PORTALCAM_GSPLAT_ID,
+    "inst-demo-multi-energy-park": DEMO_PORTALCAM_GSPLAT_ID,
+    "scene-demo-multi-energy-park": DEMO_PORTALCAM_GSPLAT_ID,
     "inst-demo-portalcam-gsplat": DEMO_PORTALCAM_GSPLAT_ID,
     "scene-demo-portalcam-gsplat": DEMO_PORTALCAM_GSPLAT_ID,
+    "scene-demo-xinglonghu-lcc2": DEMO_PORTALCAM_GSPLAT_ID,
     "official_park_campus_3d": "tpl-industrial-park-campus",
     "tpl-official-park-campus-3d": "tpl-industrial-park-campus",
   };
@@ -152,6 +154,18 @@
   function canonicalDashId(id) {
     const s = String(id || "").trim();
     return ALIAS_TO_CANONICAL[s] || s;
+  }
+
+  function isObsoleteDemoCenterScene(item) {
+    if (!item) return false;
+    const rawId = typeof item === "string" ? item : (item.id || item.topologyId || "");
+    if (rawId === DEMO_MULTI_ENERGY_PARK_ID) return true;
+    if (typeof item === "object") {
+      const cid = String(item.customer_id || item.customerId || "");
+      const isDemoCust = cid === "customer-003" || cid === "7ce48900-d2bd-11f1-b794-31725d9e3862";
+      if (isDemoCust && rawId && rawId !== DEMO_PORTALCAM_GSPLAT_ID) return true;
+    }
+    return false;
   }
 
   function decodeJwtBasic(tok) {
@@ -181,7 +195,7 @@
         authority,
         tenant_id: "tenant-001",
         customer_id: claims.customerId && !String(claims.customerId).startsWith("13814000-") ? claims.customerId : null,
-        default_dashboard_id: SX5H_HOSPITAL_ID,
+        default_dashboard_id: authority === "CUSTOMER_USER" ? null : SX5H_HOSPITAL_ID,
       };
       sessionStorage.setItem("3dngx_session", JSON.stringify(sess));
     }
@@ -331,6 +345,7 @@
       return null;
     }
   }
+  const getSession = currentSession;
 
   const UUID_STRICT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -432,14 +447,29 @@
       return liveCache;
     }
 
+    const sessNow = currentSession() || {};
+    const jwtClaimsNow = decodeJwtBasic(sessNow.token) || {};
+    const scopeNow = Array.isArray(jwtClaimsNow.scopes) ? jwtClaimsNow.scopes[0] : (jwtClaimsNow.authority || sessNow.authority || sessNow.role);
+    const isCustomerSession = scopeNow === "CUSTOMER_USER" || sessNow.authority === "CUSTOMER_USER" || sessNow.role === "CUSTOMER_USER";
+    const sessionCustUuid = [sessNow.customer_id, jwtClaimsNow.customerId].find(
+      (v) => typeof v === "string" && UUID_STRICT_RE.test(v) && !v.startsWith("13814000-"),
+    ) || null;
     const [custRes, topoRes, hmiAssetRes] = await Promise.all([
-      tryGuardJson("/api/user/customers?pageSize=100&page=0").then((r) => r || tryGuardJson("/api/customers?pageSize=100&page=0")),
+      isCustomerSession
+        ? (sessionCustUuid ? tryGuardJson(`/api/customer/${encodeURIComponent(sessionCustUuid)}`) : Promise.resolve(null))
+        : tryGuardJson("/api/user/customers?pageSize=100&page=0").then((r) => r || tryGuardJson("/api/customers?pageSize=100&page=0")),
       tryGuardJson("/api/energy/topologies?page=0&pageSize=100"),
       tryGuardJson("/api/user/assets?type=hmi_project&pageSize=100&page=0"),
     ]);
-    const custRows = Array.isArray(custRes?.data) ? custRes.data : Array.isArray(custRes) ? custRes : [];
+    const custRows = Array.isArray(custRes?.data)
+      ? custRes.data
+      : Array.isArray(custRes)
+        ? custRes
+        : (custRes && typeof custRes === "object" && (custRes.id || custRes.title || custRes.name)
+            ? [custRes]
+            : []);
     const topoRows = Array.isArray(topoRes?.data) ? topoRes.data : Array.isArray(topoRes?.items) ? topoRes.items : [];
-    liveCache.topologies = topoRows.filter((t) => t && t.id !== TIANJIAO_OBSOLETE_CAMPUS_ID);
+    liveCache.topologies = topoRows.filter((t) => t && t.id !== TIANJIAO_OBSOLETE_CAMPUS_ID && !isObsoleteDemoCenterScene(t));
     liveCache.loadedAt = Date.now();
     if (custRes || topoRes || hmiAssetRes) {
       liveCache.ready = true;
@@ -617,7 +647,7 @@
     const deleted3dSet = new Set(loadJsonLS("3dvisual.deletedDashIds.v1", []));
     for (const rt of liveCache.topologies || []) {
       const tid = typeof rt?.id === "string" ? rt.id.trim() : "";
-      if (!tid || tid === TIANJIAO_OBSOLETE_CAMPUS_ID || deleted3dSet.has(tid)) continue;
+      if (!tid || tid === TIANJIAO_OBSOLETE_CAMPUS_ID || isObsoleteDemoCenterScene(rt) || deleted3dSet.has(tid)) continue;
       if (rt.sceneInstance === false || rt.publishState === "archived") continue;
       if (seed.dashboards[tid]) continue;
       const rawTitle = String(rt.name || rt.title || "三维数字孪生大屏").trim();
@@ -1031,7 +1061,7 @@
 
     const reverseMap = {};
     for (const dr of Object.values(seed.dashboards || {})) {
-      if (dr.kind !== "instance" || dr.id === TIANJIAO_OBSOLETE_CAMPUS_ID) continue;
+      if (dr.kind !== "instance" || dr.id === TIANJIAO_OBSOLETE_CAMPUS_ID || isObsoleteDemoCenterScene(dr)) continue;
       const dcfg = dr.configuration || {};
       const extra = dcfg.ngxTopologyMeta || {};
       const dscope = dcfg.scope || {};
@@ -2902,9 +2932,28 @@
           liveCache.remoteTenantAttrs = null;
           liveCache.remoteTenantAttrsAt = 0;
           liveCache.loadedAt = 0; // force fresh sync with real token
-          const defScene = authority === "CUSTOMER_USER" && usableCid
+          let defScene = authority === "CUSTOMER_USER" && usableCid
             ? resolveCustomerDefaultDashboard(usableCid)
             : { id: SX5H_HOSPITAL_ID, screenKind: "3d" };
+          if (authority === "CUSTOMER_USER" && usableCid && UUID_STRICT_RE.test(usableCid)) {
+            try {
+              const dsRes = await nativeFetch(`/api/energy/customers/${encodeURIComponent(usableCid)}/default-scene`, {
+                headers: { Accept: "application/json", "X-Authorization": `Bearer ${data.token}` },
+              });
+              if (dsRes.ok) {
+                const dsJson = await dsRes.json();
+                const rTid = typeof dsJson?.topologyId === "string" ? dsJson.topologyId.trim() : "";
+                if (rTid) {
+                  const is2d = rTid.startsWith("hmi-") || dsJson?.screenKind === "2d";
+                  const normTid = is2d ? rTid : canonicalDashId(rTid);
+                  defScene = { id: normTid, screenKind: is2d ? "2d" : "3d", title: dsJson?.name || null };
+                  const lsDefs = loadJsonLS("3dvisual.defaultScenes.v1", {});
+                  lsDefs[usableCid] = normTid;
+                  saveJsonLS("3dvisual.defaultScenes.v1", lsDefs);
+                }
+              }
+            } catch (_) {}
+          }
           return jsonResponse({
             ...data,
             role: authority,
@@ -3187,15 +3236,35 @@
       const hmiMap = loadJsonLS("3dvisual.hmiScreens.v1", {});
       if (method === "GET") {
         const deletedSet = new Set(loadJsonLS("3dvisual.deletedDashIds.v1", []));
-        let savedId = lsDefs[reqCid] || lsDefs[effCid] || lsDefs[seedAlias] || null;
-        if (savedId && deletedSet.has(savedId)) savedId = null;
+        let savedId = null;
+        let remoteName = null;
+        let remoteScreenKind = null;
+        const remoteQueryCid = UUID_STRICT_RE.test(effCid) ? effCid : (UUID_STRICT_RE.test(reqCid) ? reqCid : null);
+        if (remoteQueryCid) {
+          const remoteDef = await tryGuardJson(`/api/energy/customers/${encodeURIComponent(remoteQueryCid)}/default-scene`);
+          const rTid = typeof remoteDef?.topologyId === "string" ? remoteDef.topologyId.trim() : "";
+          if (rTid && !deletedSet.has(rTid)) {
+            const is2dRemote = Boolean(hmiMap[rTid] || rTid.startsWith("hmi-") || remoteDef?.screenKind === "2d");
+            savedId = is2dRemote ? rTid : canonicalDashId(rTid);
+            remoteName = remoteDef?.name || null;
+            remoteScreenKind = is2dRemote ? "2d" : "3d";
+            lsDefs[reqCid] = savedId;
+            if (effCid) lsDefs[effCid] = savedId;
+            if (seedAlias) lsDefs[seedAlias] = savedId;
+            saveJsonLS("3dvisual.defaultScenes.v1", lsDefs);
+          }
+        }
         if (!savedId) {
-          savedId = seedAlias === "customer-001" ? TIANJIAO_CHILLER_ID : seedAlias === "customer-002" ? SX5H_HOSPITAL_ID : seedAlias === "customer-003" ? DEMO_MULTI_ENERGY_PARK_ID : null;
+          savedId = lsDefs[reqCid] || lsDefs[effCid] || lsDefs[seedAlias] || null;
+          if (savedId && deletedSet.has(savedId)) savedId = null;
+        }
+        if (!savedId) {
+          savedId = seedAlias === "customer-001" ? TIANJIAO_CHILLER_ID : seedAlias === "customer-002" ? SX5H_HOSPITAL_ID : seedAlias === "customer-003" ? DEMO_PORTALCAM_GSPLAT_ID : null;
         }
         const row3d = savedId ? seed.dashboards[savedId] : null;
         const row2d = savedId ? hmiMap[savedId] : null;
-        const title = row2d?.name || row3d?.title || null;
-        const screenKind = row2d ? "2d" : "3d";
+        const title = row2d?.name || row3d?.title || remoteName || null;
+        const screenKind = remoteScreenKind || (row2d ? "2d" : "3d");
         return jsonResponse({ customerId: reqCid, topologyId: savedId, name: title, screenKind });
       }
       if (method === "PUT" || method === "POST") {
@@ -5291,7 +5360,7 @@
       const qCust = u.searchParams.get("customerId");
       const deletedSet = new Set(loadJsonLS("3dvisual.deletedDashIds.v1", []));
       const items3d = Object.values(seed.dashboards)
-        .filter((d) => d.kind === "instance" && d.id !== TIANJIAO_OBSOLETE_CAMPUS_ID && !deletedSet.has(d.id) && d.screenKind !== "2d")
+        .filter((d) => d.kind === "instance" && d.id !== TIANJIAO_OBSOLETE_CAMPUS_ID && !isObsoleteDemoCenterScene(d) && !deletedSet.has(d.id) && d.screenKind !== "2d")
         .filter((d) => !qCust || isSameCustomerBridge(d.customer_id, qCust))
         .map((d) => {
           const effCid = resolveEffectiveCustomerId(d.customer_id);
@@ -6071,23 +6140,43 @@
       const row = seed.dashboards[did];
       if (!row) return jsonResponse({ detail: `Topology ${did} not found` }, 404);
       if (did === DEMO_PORTALCAM_GSPLAT_ID || did === DEMO_MULTI_ENERGY_PARK_ID) {
+        row.title = "平台演示中心 · 兴隆湖办公楼高斯泼溅实景";
         if (row.configuration) {
+          row.configuration.meta = {
+            ...(row.configuration.meta || {}),
+            name: "平台演示中心 · 兴隆湖办公楼高斯泼溅实景",
+            assetPolicy: "3dgs-lcc2-playcanvas",
+            hudLayout: "hospital-redesigned",
+            matchHospitalHudDimensions: true,
+            thumbnailUrl: "/models/xinglonghu_office_lcc2/thumb.jpg",
+          };
           row.configuration.ngxTopologyMeta = {
             ...(row.configuration.ngxTopologyMeta || {}),
             glb: {
-              objectKey: "topology/tenant-001/inst-demo-portalcam-gsplat/demo_portalcam_exterior_gsplat.splat",
-              fileName: "demo_portalcam_exterior_gsplat.splat",
-              url: "/models/demo_portalcam_exterior_gsplat.splat",
+              objectKey: "models/xinglonghu_office_lcc2/scene.lcc2",
+              fileName: "scene.lcc2",
+              url: "/models/xinglonghu_office_lcc2/scene.lcc2",
             },
           };
         }
         const scene = row.configuration?.scene3d?.scenes?.[0];
         if (scene) {
-          scene.modelType = "splat";
-          scene.splatUrl = "/models/demo_portalcam_exterior_gsplat.splat";
-          scene.modelUrl = "/models/demo_portalcam_exterior_gsplat.splat";
-          scene.thumbnailUrl = "/models/demo_portalcam_exterior_gsplat_thumb.jpg";
-          scene.name = "平台演示中心 · PortalCam 高斯实验场景";
+          scene.id = "scene-demo-xinglonghu-lcc2";
+          scene.modelType = "lcc2";
+          scene.renderer = "playcanvas";
+          scene.splatUrl = "/models/xinglonghu_office_lcc2/scene.lcc2";
+          scene.modelUrl = "/models/xinglonghu_office_lcc2/scene.lcc2";
+          scene.thumbnailUrl = "/models/xinglonghu_office_lcc2/thumb.jpg";
+          scene.name = "平台演示中心 · 兴隆湖办公楼（LCC2 高斯泼溅实景）";
+          scene.lcc2Config = {
+            rotateX: 270,
+            splatBudget: 2500000,
+            lodBaseDistance: 12,
+            lodMultiplier: 2,
+            totalSplats: 57243550,
+            totalLevels: 7,
+            attribution: "Data Organization Format originated from XGRIDS",
+          };
           scene.campusEnv = {
             ...(scene.campusEnv || {}),
             geoSkyEnabled: true,
@@ -6098,14 +6187,16 @@
             qweatherEnabled: true,
           };
           scene.camera = {
-            pos: [0.0, 2.5, 8.0],
-            target: [0.0, 0.0, 0.0],
-            fov: 40,
-            space: "norm",
+            pos: [32.0, 42.0, 18.0],
+            target: [-11.35, 8.0, -32.9],
+            fov: 45,
+            space: "world",
           };
           scene.viewPresets = [
-            { id: "overview", label: "园区总览", pos: [0.0, 2.5, 8.0], target: [0.0, 0.0, 0.0], fov: 40, space: "norm" },
-            { id: "bird", label: "园区俯视", pos: [0.0, 5.4, 8.2], target: [0.0, 0.0, 0.0], fov: 40, space: "norm" },
+            { id: "overview", label: "园区鸟瞰", pos: [32.0, 42.0, 18.0], target: [-11.35, 8.0, -32.9], fov: 45, space: "world" },
+            { id: "front", label: "主楼正立面", pos: [-15.0, 14.0, 12.0], target: [-11.35, 10.0, -30.0], fov: 45, space: "world" },
+            { id: "courtyard", label: "中庭漫游", pos: [-22.8, 3.2, -4.8], target: [-15.0, 6.0, -32.0], fov: 50, space: "world" },
+            { id: "aerial", label: "高空全景", pos: [0.0, 58.0, -10.0], target: [-11.35, 6.0, -32.9], fov: 48, space: "world" },
           ];
         }
       }
@@ -6280,7 +6371,7 @@
           }
         }
         const peers3d = Object.values(seed.dashboards)
-          .filter((d) => d.kind === "instance" && d.id !== did && d.id !== TIANJIAO_OBSOLETE_CAMPUS_ID && (!row.customer_id || resolveEffectiveCustomerId(d.customer_id) === resolveEffectiveCustomerId(row.customer_id)))
+          .filter((d) => d.kind === "instance" && d.id !== did && d.id !== TIANJIAO_OBSOLETE_CAMPUS_ID && !isObsoleteDemoCenterScene(d) && (!row.customer_id || resolveEffectiveCustomerId(d.customer_id) === resolveEffectiveCustomerId(row.customer_id)))
           .map((d) => ({ id: d.id, title: d.title, screenKind: "3d" }));
         const hmiMapForPeers = loadJsonLS("3dvisual.hmiScreens.v1", {});
         const peers2d = Object.values(hmiMapForPeers)

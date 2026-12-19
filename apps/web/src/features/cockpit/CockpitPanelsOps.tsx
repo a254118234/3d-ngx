@@ -45,6 +45,12 @@ import { OpsControls } from "./OpsControls";
 import { isCarrierUnit, isTianjiao } from "./plant-inventory";
 import ops from "./OpsPanels.module.css";
 import { CockpitAiHarnessWorkbench } from "./CockpitAiHarnessWorkbench";
+import {
+  DeviceDiagnosticTracePanel,
+  TechHelpIcon,
+  resolveAlarmDualCopy,
+  resolvePatrolDualCopy,
+} from "./DeviceDiagnosticTracePanel";
 import styles from "./CockpitBigScreenHud.module.css";
 
 export interface CockpitSharedPanelProps {
@@ -310,13 +316,29 @@ export function CockpitHomeKpiCard({
           title="直属设备未解除告警"
           rightSlot={
             onNavigateMenu ? (
-              <button
-                type="button"
-                className={`${styles.btn} ${styles.btnSm}`}
-                onClick={() => onNavigateMenu("alarm")}
-              >
-                全部告警
-              </button>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className={`${styles.btn} ${styles.btnSm}`}
+                  onClick={() => onNavigateMenu("alarm")}
+                >
+                  全部告警
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.btn} ${styles.btnSm}`}
+                  onClick={() => onNavigateMenu("log")}
+                >
+                  事件日志
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.btn} ${styles.btnSm}`}
+                  onClick={() => onNavigateMenu("ai")}
+                >
+                  AI巡检
+                </button>
+              </div>
             ) : null
           }
         >
@@ -409,6 +431,8 @@ function OpsLinks({ deviceId, from, commandId, alarmId }: {
       onClick={() => go("alarm", "active", { deviceId })}>设备告警</button>}
     {from !== "ai" && canVisit("ai") && <button type="button" className={styles.btn}
       onClick={() => go("ai", "prescriptions", { deviceId })}>AI 建议</button>}
+    {canVisit("log") && <button type="button" className={styles.btn}
+      onClick={() => go("log", "events", { deviceId })}>工况事件</button>}
     {canVisit("log") && (alarmId ?
       <button type="button" className={styles.btn} onClick={() => go("log", "alarm", { deviceId, alarmId })}>处置记录</button> :
       <button type="button" className={styles.btn} onClick={() => go("log", "control",
@@ -467,6 +491,7 @@ function MonitorWorkspace({
   const [selected, setSelected] = useState("");
   const [filter, setFilter] = useState("全部");
   const [search, setSearch] = useState("");
+  const [traceOpen, setTraceOpen] = useState(false);
   useEffect(() => {
     if (!isUuid(siteId)) return;
     let stale = false;
@@ -584,8 +609,28 @@ function MonitorWorkspace({
             <div className={ops.actions}>
               {onFocus3dDevice && isUuid(current.id) && <button type="button" className={styles.btn}
                 onClick={() => onFocus3dDevice(current.id, current.name)}>3D 定位</button>}
+              {isUuid(current.id) && (
+                <button
+                  type="button"
+                  data-testid="monitor-open-trace-btn"
+                  className={`${styles.btn} ${traceOpen ? styles.btnPrimary : ""}`}
+                  onClick={() => setTraceOpen(v => !v)}
+                >
+                  {traceOpen ? "收起测点与事件深查" : "追踪测点与事件细节"}
+                </button>
+              )}
               <OpsLinks from="monitor" deviceId={current.id} />
             </div>
+            {traceOpen && isUuid(current.id) && (
+              <DeviceDiagnosticTracePanel
+                key={`trace:${current.id}`}
+                deviceId={current.id}
+                deviceName={current.name}
+                customerId={customerId}
+                onFocus3dDevice={onFocus3dDevice}
+                onClose={() => setTraceOpen(false)}
+              />
+            )}
             <OpsControls key={current.id} deviceId={current.id} siteId={siteId} sceneId={sceneId} name={current.name}
               specs={snapshot?.specs ?? []} mode={mode ?? null} recent={current.evidence.fresh}
               enabled={!sceneReadonly && scopeType === "site" && !!list?.complete && (!tianjiao || isCarrierUnit(current.id)) &&
@@ -748,6 +793,7 @@ function AiWorkspace({
   const request = useRef(0);
   const [sandboxNote, setSandboxNote] = useState("");
   const [selectedRxId, setSelectedRxId] = useState<string>("");
+  const [rxTraceOpen, setRxTraceOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [sandboxPreset, setSandboxPreset] = useState("park_peak_shaving");
   const [sandbox, setSandbox] = useState<Record<string, unknown> | null>(null);
@@ -1333,9 +1379,33 @@ function AiWorkspace({
               <div style={{ fontSize: 14, fontWeight: 700, color: "#ffffff" }}>
                 {String(selectedRx.title || selectedRx.summary || "未命名建议")}
               </div>
-              <div style={{ fontSize: 12.5, color: "#bae6fd", lineHeight: 1.55 }}>
-                {String(selectedRx.reason || selectedRx.diagnosis || selectedRx.physicsBasis || "暂无建议依据，请核对巡检记录")}
-              </div>
+              {(() => {
+                const rxCopy = resolvePatrolDualCopy(selectedRx);
+                return (
+                  <div
+                    data-testid="ai-patrol-plain-copy"
+                    style={{
+                      padding: "9px 11px",
+                      borderRadius: 6,
+                      background: "rgba(15, 38, 72, 0.52)",
+                      border: "1px solid rgba(56, 189, 248, 0.24)",
+                      fontSize: 12.5,
+                      lineHeight: 1.55,
+                    }}
+                  >
+                    <div style={{ color: "#f0f9ff", lineHeight: 1.55, wordBreak: "break-word" }}>
+                      <span>{rxCopy.plainSummary}</span>
+                      <TechHelpIcon text={rxCopy.techSummary} />
+                    </div>
+                    {rxCopy.plainAdvice ? (
+                      <div style={{ color: "#a7f3d0", marginTop: 4, fontSize: 12, lineHeight: 1.5, wordBreak: "break-word" }}>
+                        <span>{rxCopy.plainAdvice}</span>
+                        <TechHelpIcon text={rxCopy.techAdvice} />
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })()}
               <div className={styles.kvGrid}>
                 <div className={styles.kvItem}>
                   <div className={styles.kpiLabel}>目标设备</div>
@@ -1355,11 +1425,19 @@ function AiWorkspace({
                   </strong>
                 </div>
               </div>
-              <OpsLinks from="ai" deviceId={String(selectedRx.deviceId)} commandId={String(selectedRx.commandId || "")} />
-              {!!selectedRx.commandId && <div className={ops.note}>指令号 {String(selectedRx.commandId)}
-                {selectedRx.executionMode === "planned_offline" && " · 离线计划，未下发设备"}</div>}
-              {isUuid(selectedRx.deviceId) && onFocus3dDevice ? (
-                <div>
+              <div className={ops.actions}>
+                <OpsLinks from="ai" deviceId={String(selectedRx.deviceId)} commandId={String(selectedRx.commandId || "")} />
+                {isUuid(selectedRx.deviceId) && (
+                  <button
+                    type="button"
+                    data-testid="ai-open-trace-btn"
+                    className={`${styles.btn} ${rxTraceOpen ? styles.btnPrimary : ""}`}
+                    onClick={() => setRxTraceOpen(v => !v)}
+                  >
+                    {rxTraceOpen ? "收起设备测点与事件" : "追踪设备测点与工况事件"}
+                  </button>
+                )}
+                {isUuid(selectedRx.deviceId) && onFocus3dDevice ? (
                   <button
                     type="button"
                     className={styles.btn}
@@ -1372,8 +1450,20 @@ function AiWorkspace({
                   >
                     3D 定位
                   </button>
-                </div>
-              ) : null}
+                ) : null}
+              </div>
+              {!!selectedRx.commandId && <div className={ops.note}>指令号 {String(selectedRx.commandId)}
+                {selectedRx.executionMode === "planned_offline" && " · 离线计划，未下发设备"}</div>}
+              {rxTraceOpen && isUuid(selectedRx.deviceId) && (
+                <DeviceDiagnosticTracePanel
+                  key={String(selectedRx.deviceId)}
+                  deviceId={String(selectedRx.deviceId)}
+                  deviceName={String(selectedRx.deviceName ?? selectedRx.deviceId)}
+                  customerId={customerId}
+                  onFocus3dDevice={onFocus3dDevice}
+                  onClose={() => setRxTraceOpen(false)}
+                />
+              )}
             </div>
           )}
         </HudPanel>
@@ -1459,6 +1549,7 @@ function AlarmWorkspace({
   const [assignees, setAssignees] = useState<Record<string, unknown>[]>([]);
   const [severityFilter, setSeverityFilter] = useState<string>("");
   const [selectedId, setSelectedId] = useState("");
+  const [alarmTraceOpen, setAlarmTraceOpen] = useState(false);
   const [detail, setDetail] = useState<{ row: Record<string, unknown>; data: Record<string, unknown> }>();
   const [ackComment, setAckComment] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
@@ -1774,7 +1865,7 @@ function AlarmWorkspace({
                 <th>级别</th>
                 <th>告警类型</th>
                 <th>关联设备 / 项目空间</th>
-                <th>触发时间</th>
+                <th>触发时间 / 持续时长</th>
                 <th>状态</th>
                 <th>快速处置</th>
               </tr>
@@ -1818,7 +1909,14 @@ function AlarmWorkspace({
                         {String(a.deviceName ?? a.originatorLabel ?? a.originatorName ?? "--")}
                         {a.siteName ? ` · ${String(a.siteName)}` : ""}
                       </td>
-                      <td className={styles.num}>{fmtTime(a.startTs ?? a.createdTime)}</td>
+                      <td className={styles.num}>
+                        <div>{fmtTime(a.startTs ?? a.createdTime)}</div>
+                        {Boolean(a.durationText) && (
+                          <div style={{ fontSize: 11, color: cleared ? "#86efac" : "#fcd34d", marginTop: 2 }}>
+                            {cleared ? "已恢复 · 持续 " : "持续中 · "}{String(a.durationText)}
+                          </div>
+                        )}
+                      </td>
                       <td>
                         <span className={`${styles.statusCell} ${cleared ? styles.stOk : styles.stInfo}`}>
                           {cleared ? "已清除" : acked || a.ackTs ? "已确认" : a.acknowledged === false ? "未确认" : "待核实"}
@@ -1895,14 +1993,32 @@ function AlarmWorkspace({
                   <strong>{fmtTime(selectedAlarm.startTs ?? selectedAlarm.createdTime)}</strong>
                 </div>
                 <div className={styles.kvItem}>
-                  <div className={styles.kpiLabel}>确认 / 清除时间</div>
+                  <div className={styles.kpiLabel}>确认 / 恢复(清除)时间</div>
                   <strong>
                     {fmtTime(alarmDetail?.ackTs ?? selectedAlarm.ackTs)} /{" "}
                     {fmtTime(alarmDetail?.clearTs ?? selectedAlarm.clearTs)}
                   </strong>
                 </div>
+                {Boolean(alarmDetail?.durationText ?? selectedAlarm.durationText) && (
+                  <div className={styles.kvItem}>
+                    <div className={styles.kpiLabel}>异常持续时长</div>
+                    <strong style={{ color: "#fcd34d" }}>
+                      {String(alarmDetail?.durationText ?? selectedAlarm.durationText)}
+                    </strong>
+                  </div>
+                )}
+                {Boolean(alarmDetail?.affectedKeys ?? selectedAlarm.affectedKeys) && (
+                  <div className={styles.kvItem}>
+                    <div className={styles.kpiLabel}>涉及测点</div>
+                    <span>
+                      {Array.isArray(alarmDetail?.affectedKeys ?? selectedAlarm.affectedKeys)
+                        ? ((alarmDetail?.affectedKeys ?? selectedAlarm.affectedKeys) as unknown[]).map(String).join(", ")
+                        : String(alarmDetail?.affectedKeys ?? selectedAlarm.affectedKeys)}
+                    </span>
+                  </div>
+                )}
                 <div className={styles.kvItem}>
-                  <div className={styles.kpiLabel}>越限详情</div>
+                  <div className={styles.kpiLabel}>越限与状态说明</div>
                   <span>
                     {String(
                       alarmDetail?.message || asObj(alarmDetail?.details).message ||
@@ -1911,6 +2027,41 @@ function AlarmWorkspace({
                   </span>
                 </div>
               </div>
+              {(() => {
+                const almCopy = resolveAlarmDualCopy(alarmDetail, selectedAlarm);
+                const techTip = [
+                  almCopy.techSummary ? `成因诊断：${almCopy.techSummary}` : "",
+                  almCopy.techRecovery ? `恢复实证：${almCopy.techRecovery}` : "",
+                ]
+                  .filter(Boolean)
+                  .join("\n");
+                return (
+                  <div
+                    data-testid="alarm-plain-copy"
+                    style={{
+                      padding: "9px 12px",
+                      borderRadius: 6,
+                      background: "rgba(15, 38, 72, 0.52)",
+                      border: "1px solid rgba(56, 189, 248, 0.24)",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 4,
+                      fontSize: 12.5,
+                      lineHeight: 1.55,
+                    }}
+                  >
+                    <div style={{ color: "#f0f9ff", lineHeight: 1.55, wordBreak: "break-word" }}>
+                      <span>{almCopy.plainSummary}</span>
+                      <TechHelpIcon text={techTip} />
+                    </div>
+                    {almCopy.plainAdvice ? (
+                      <div style={{ color: "#a7f3d0", fontSize: 12, lineHeight: 1.5, wordBreak: "break-word" }}>
+                        {almCopy.plainAdvice}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })()}
 
               {(() => {
                 const faultGuide = resolveAlarmFaultExplanation(alarmDetail, selectedAlarm);
@@ -1952,8 +2103,30 @@ function AlarmWorkspace({
                 );
               })()}
 
-              <OpsLinks from="alarm" deviceId={String(selectedAlarm.originatorId || "")}
-                alarmId={String(selectedAlarm.id)} />
+              <div className={ops.actions}>
+                <OpsLinks from="alarm" deviceId={String(selectedAlarm.originatorId ?? selectedAlarm.deviceId ?? "")}
+                  alarmId={String(selectedAlarm.id)} />
+                {isUuid(selectedAlarm.originatorId ?? selectedAlarm.deviceId) && (
+                  <button
+                    type="button"
+                    data-testid="alarm-open-trace-btn"
+                    className={`${styles.btn} ${alarmTraceOpen ? styles.btnPrimary : ""}`}
+                    onClick={() => setAlarmTraceOpen(v => !v)}
+                  >
+                    {alarmTraceOpen ? "收起测点与事件深查" : "追踪测点与事件细节"}
+                  </button>
+                )}
+              </div>
+              {alarmTraceOpen && isUuid(selectedAlarm.originatorId ?? selectedAlarm.deviceId) && (
+                <DeviceDiagnosticTracePanel
+                  key={String(selectedAlarm.originatorId ?? selectedAlarm.deviceId)}
+                  deviceId={String(selectedAlarm.originatorId ?? selectedAlarm.deviceId)}
+                  deviceName={String(selectedAlarm.deviceName ?? selectedAlarm.originatorLabel ?? "")}
+                  customerId={customerId}
+                  onFocus3dDevice={onFocus3dDevice}
+                  onClose={() => setAlarmTraceOpen(false)}
+                />
+              )}
               <div className={ops.detail}>
                 <div className={ops.note}>告警编号 {String(selectedAlarm.id)}</div>
                 {!alarmDetail ? <span className={ops.note}>详情待核实，暂不可处置</span> : <>

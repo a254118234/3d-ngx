@@ -992,8 +992,7 @@ export async function listJumpableScreens(auth: AuthHeadersConfig): Promise<Jump
   // 仅在无平台登录令牌的纯离线本地演示态下兜底展示内置演示大屏，避免多租户跨客户泄露其他客户名称与场景 ID
   if (!auth.token && out.length === 0) {
     const builtins: JumpableScreenOption[] = [
-      { id: "7ee58900-ef85-11f1-ab10-4ba0b32640cd", title: "平台演示中心 · 多能源三维园区总览", screenKind: "3d" },
-      { id: "7ee58990-ef85-11f1-ab10-4ba0b32640cd", title: "平台演示中心 · 高斯泼溅实景总览", screenKind: "3d" },
+      { id: "7ee58990-ef85-11f1-ab10-4ba0b32640cd", title: "平台演示中心 · 兴隆湖办公楼高斯泼溅实景", screenKind: "3d" },
       { id: "7ab70310-ef37-11f1-ab10-4ba0b32640cd", title: "天骄科技园 · 9台开利风冷热泵群三维孪生", screenKind: "3d" },
       { id: "hmi-tianjiao-heatpump-2d", title: "天骄科技园 · 风冷热泵冷热机柜组（二维组态）", screenKind: "2d" },
       { id: "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd", title: "医院 · 全院区三维总览", screenKind: "3d" },

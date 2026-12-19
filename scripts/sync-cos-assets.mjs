@@ -218,6 +218,7 @@ function contentTypeFor(relPath) {
       return "image/svg+xml";
     case ".ico":
       return "image/x-icon";
+    case ".lcc2":
     case ".json":
     case ".map":
       return "application/json; charset=utf-8";
