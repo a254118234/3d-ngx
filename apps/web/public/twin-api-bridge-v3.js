@@ -6170,13 +6170,30 @@
           scene.name = "平台演示中心 · 兴隆湖办公楼（LCC2 高斯泼溅实景）";
           scene.lcc2Config = {
             rotateX: 270,
-            splatBudget: 2500000,
-            lodBaseDistance: 12,
-            lodMultiplier: 2,
+            splatBudget: 6000000,
+            lodBaseDistance: 8,
+            lodMultiplier: 1.25,
+            lodUpdateDistance: 0.35,
+            lodBehindPenalty: 0.15,
+            lodUnderfillLimit: 0.10,
+            minContribution: 0.004,
+            alphaClip: 0.012,
+            introSpinDurationMs: 2600,
+            introSpinDegrees: 78,
+            cameraMinDistance: 16,
+            cameraMaxDistance: 180,
+            cameraMinTargetY: -2,
             totalSplats: 57243550,
             totalLevels: 7,
             attribution: "Data Organization Format originated from XGRIDS",
           };
+          // LCC2 is a unified splat without semantic building nodes. These calibrated
+          // proxy boxes provide the same click/focus contract as hospital GLB scenes.
+          scene.splatHotspots = [
+            { id: "xinglonghu-office-a", label: "办公楼 A", name: "兴隆湖办公楼 A", usage: "办公楼", floorsLabel: "办公楼 · A区", min: [-114, 36, -112], max: [-14, 119, 16], focus: [-64, 66, -48], focusDistance: 32, radiusPx: 92 },
+            { id: "xinglonghu-office-b", label: "办公楼 B", name: "兴隆湖办公楼 B", usage: "办公楼", floorsLabel: "办公楼 · B区", min: [-13, 36, -112], max: [89, 119, 16], focus: [38, 66, -48], focusDistance: 32, radiusPx: 92 },
+            { id: "xinglonghu-office-c", label: "办公楼 C", name: "兴隆湖办公楼 C", usage: "办公楼", floorsLabel: "办公楼 · C区", min: [-114, -44, -16], max: [-12, 36, 50], focus: [-63, 8, 17], focusDistance: 28, radiusPx: 86 },
+          ];
           scene.campusEnv = {
             ...(scene.campusEnv || {}),
             geoSkyEnabled: true,

@@ -29015,6 +29015,57 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
       _startIntroSpin(scene) { const cfg=scene?.lcc2Config||{}, duration=Math.max(1200,Number(cfg.introSpinDurationMs||2600)); this._introSpinActive=true; this._introSpinUntil=performance.now()+duration; this._introSpinSpeed=(Number(cfg.introSpinDegrees||78)*Math.PI/180)/(duration/1000); }
 
+      _hotspotCenter(hotspot) {
+        const focus = hotspot?.focus;
+        if (Array.isArray(focus) && focus.length >= 3) return [Number(focus[0]), Number(focus[1]), Number(focus[2])];
+        const min = hotspot?.min, max = hotspot?.max;
+        if (!Array.isArray(min) || !Array.isArray(max) || min.length < 3 || max.length < 3) return null;
+        return [(Number(min[0]) + Number(max[0])) * .5, (Number(min[1]) + Number(max[1])) * .5, (Number(min[2]) + Number(max[2])) * .5];
+      }
+
+      _projectHotspot(hotspot) {
+        const center = this._hotspotCenter(hotspot), camera = this.cameraEntity?.camera, c = document.getElementById("playcanvasCanvas");
+        if (!center || !camera || !c || !window.pc?.Vec3) return null;
+        try {
+          const pt = camera.worldToScreen(new window.pc.Vec3(center[0], center[1], center[2]));
+          const rect = c.getBoundingClientRect();
+          const sx = c.width ? rect.width / c.width : 1, sy = c.height ? rect.height / c.height : 1;
+          return { x: rect.left + Number(pt.x) * sx, y: rect.top + (c.height - Number(pt.y)) * sy, z: Number(pt.z), center };
+        } catch (_) { return null; }
+      }
+
+      _renderHotspots() {
+        const layer = document.getElementById("lcc2HotspotLayer");
+        if (!layer || !this.isActive()) return;
+        const list = Array.isArray(this._hotspots) ? this._hotspots : [], live = new Set();
+        const layerRect = layer.getBoundingClientRect();
+        for (const hotspot of list) {
+          if (!hotspot?.id) continue;
+          const point = this._projectHotspot(hotspot), key = String(hotspot.id);
+          let el = layer.querySelector(`[data-lcc2-hotspot="${CSS.escape(key)}"]`);
+          if (!el) { el = document.createElement("div"); el.className = "lcc2-hotspot-label"; el.dataset.lcc2Hotspot = key; layer.appendChild(el); }
+          live.add(key);
+          const visible = point && point.z > 0 && point.x > -80 && point.x < window.innerWidth + 80 && point.y > -80 && point.y < window.innerHeight + 80;
+          el.style.display = visible ? "block" : "none";
+          if (visible) { el.style.left = `${point.x - layerRect.left}px`; el.style.top = `${point.y - layerRect.top}px`; el.textContent = hotspot.label || hotspot.name || key; el.title = hotspot.usage || "点击查看楼栋"; }
+        }
+        layer.querySelectorAll("[data-lcc2-hotspot]").forEach((el) => { if (!live.has(el.dataset.lcc2Hotspot)) el.remove(); });
+      }
+
+      pickHotspot(clientX, clientY, canvas) {
+        if (!this.isActive() || !canvas) return null;
+        const list = Array.isArray(this._hotspots) ? this._hotspots : [], x = Number(clientX), y = Number(clientY);
+        let best = null;
+        for (const hotspot of list) {
+          const point = this._projectHotspot(hotspot);
+          if (!point || point.z <= 0) continue;
+          const radius = Math.max(44, Number(hotspot.radiusPx || 84)), dist = Math.hypot(x - point.x, y - point.y);
+          if (dist <= radius && (!best || dist < best.dist)) best = { hotspot, dist, point };
+        }
+        if (best) { this.focusHotspot(best.hotspot); try { window.__NGX_LCC2_OPEN_HOTSPOT?.(best.hotspot); } catch (_) {} return best.hotspot; }
+        return null;
+      }
+
       _installCosPresignHook(pc) {
         // /ngx/models/... is already edge-cached and COS-backed by energy-static nginx.
         // Keep pc.http.get synchronous so PlayCanvas XHR/octree streaming never receives null.
@@ -29153,7 +29204,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const onPointerUp = (e) => {
           const wasOrbit = mode === "orbit"; const moved = Math.hypot(e.clientX - startX, e.clientY - startY);
           mode = null; try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
-          if (wasOrbit && e.button === 0 && moved < 6 && typeof window.__NGX_LCC2_PICK === "function") window.__NGX_LCC2_PICK(e.clientX, e.clientY, canvas);
+          if (wasOrbit && e.button === 0 && moved < 6) this.pickHotspot(e.clientX, e.clientY, canvas);
         };
         const onWheel = (e) => {
           e.preventDefault(); this._cancelIntroSpin();
@@ -29334,6 +29385,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           this.cam.pitch += (this.cam.targetPitch - this.cam.pitch) * k;
           this.cam.dist += (this.cam.targetDist - this.cam.dist) * k;
           this._syncCameraTransform();
+          this._renderHotspots();
         });
 
         app.start();
@@ -29388,12 +29440,20 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         this.asset = null;
         this.activeUrl = null;
         this._cancelIntroSpin(); this._hotspots = [];
+        const hotspotLayer = document.getElementById("lcc2HotspotLayer");
+        if (hotspotLayer) hotspotLayer.replaceChildren();
         if (this._atmosphereCanvas) this._atmosphereCanvas.style.display = "none";
         this._setCanvasVisibility(false);
       }
     }
     const playcanvasLcc2 = new PlayCanvasLcc2Controller();
     window.playcanvasLcc2 = playcanvasLcc2;
+    window.__NGX_LCC2_PICK = (clientX, clientY, canvas) => playcanvasLcc2.pickHotspot(clientX, clientY, canvas);
+    window.__NGX_LCC2_OPEN_HOTSPOT = (hotspot) => {
+      if (!hotspot) return;
+      const bldg = { ...hotspot, nodeName: hotspot.nodeName || hotspot.id, name: hotspot.name || hotspot.label || hotspot.id, isCampusBldg: true, usage: hotspot.usage || "办公楼", floorsLabel: hotspot.floorsLabel || "办公楼", buildingMeta: { use: hotspot.usage || "办公楼" } };
+      try { openCampusBuildingDrawer(bldg); } catch (_) { try { showToast?.(`已选中${bldg.name}`); } catch (_) {} }
+    };
 
     async function loadActiveSceneSplat(opts = {}) {
       const scene = getCurrentScene();
