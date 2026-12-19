@@ -1,4 +1,11 @@
 import { useCockpitFlow } from "./CockpitFlow";
+import {
+  DeviceDiagnosticTracePanel,
+  TechHelpIcon,
+  incidentKindBadgeText,
+  resolveIncidentDualCopy,
+  type TelemetryIncidentItem,
+} from "./DeviceDiagnosticTracePanel";
 import { EmcTrial, EvidenceMetrics, evidenceValue as measure, exportEvidence } from "./EmcTrial";
 import {
   chinaDate, chinaTime, electricBills, fetchCleanFeatures, fetchRollup, inletTotal, numberOf, periodWindow,
@@ -17,6 +24,7 @@ import {
   fetchProjectRemoteSwitchConfig,
   fetchAiPatrolOverview,
   fetchAlarmEvents,
+  fetchTelemetryIncidents,
   fetchBillingSummary,
   fetchCockpitPlatformTitle,
   fetchControlTrajectories,
@@ -1185,7 +1193,336 @@ export function CockpitLogPanel(props: CockpitSharedPanelProps) {
     if (flow.authority === "SYS_ADMIN") return <AdminNote>请切换到目标企业后查看项目空间日志。</AdminNote>;
     if (l2Key === "push" && flow.scopeType === "asset") return <AdminNote>报表按项目空间投递，请在所属项目空间查看记录。</AdminNote>;
   }
+  if (l2Key === "events") {
+    return <OperationalEventsBook key={adminKey(props, flow) + JSON.stringify(flow.focus)} {...props} />;
+  }
   return <LogBook key={adminKey(props, flow) + JSON.stringify(flow.focus)} {...props} />;
+}
+
+function OperationalEventsBook({ siteId = "", customerId, onFocus3dDevice }: CockpitSharedPanelProps) {
+  const { focus, clearFocus, go, canVisit } = useCockpitFlow();
+  const [hours, setHours] = useState<number>(72);
+  const [catFilter, setCatFilter] = useState<"ALL" | "EVENT" | "ALARM">("ALL");
+  const [search, setSearch] = useState("");
+  const [items, setItems] = useState<TelemetryIncidentItem[]>([]);
+  const [summary, setSummary] = useState<Record<string, unknown>>({});
+  const [selectedId, setSelectedId] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [reloadSeq, setReloadSeq] = useState(0);
+
+  useEffect(() => {
+    if (!validAdminId(siteId)) return;
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+    void fetchTelemetryIncidents({
+      siteId,
+      customerId,
+      deviceId: validAdminId(focus.deviceId) ? focus.deviceId : undefined,
+      hours,
+    }).then((res) => {
+      if (cancelled) return;
+      setLoading(false);
+      if (res.ok && res.data && Array.isArray(res.data.incidents)) {
+        setItems(res.data.incidents as TelemetryIncidentItem[]);
+        setSummary(asObj(res.data.summary));
+      } else {
+        setItems([]);
+        setError(res.error || "未能读取本站工况事件与链路恢复记录");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [siteId, customerId, focus.deviceId, hours, reloadSeq]);
+
+  const kw = search.trim().toLowerCase();
+  const filtered = items.filter((it) => {
+    const isEvent = it.incidentType === "IDLE_GATED" || it.recordCategory === "EVENT";
+    if (catFilter === "EVENT" && !isEvent) return false;
+    if (catFilter === "ALARM" && isEvent) return false;
+    if (focus.deviceId && it.deviceId !== focus.deviceId) return false;
+    if (kw) {
+      const hay = [
+        it.deviceLabel,
+        it.deviceCategory,
+        it.gatewayLabel,
+        it.affectedKeys,
+        it.title,
+        it.rootCause,
+        it.recoveryEvidence,
+        it.startedAtText,
+        it.recoveredAtText,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (!hay.includes(kw)) return false;
+    }
+    return true;
+  });
+
+  const selected = filtered.find((r) => String(r.id) === selectedId) ?? filtered[0];
+
+  return (
+    <div className={styles.workspaceBody} data-testid="cockpit-log-operational-events">
+      <div className={styles.triGrid}>
+        <div className={styles.kpiBox}>
+          <div className={styles.kpiLabel}>工况事件（正常待机 · 能效暂停记录）</div>
+          <div className={styles.kpiVal} style={{ color: "#7dd3fc" }}>{String(summary.eventCount ?? summary.idleGatedCount ?? 0)}</div>
+        </div>
+        <div className={styles.kpiBox}>
+          <div className={styles.kpiLabel}>自动链路告警与恢复记录</div>
+          <div className={styles.kpiVal} style={{ color: "#fcd34d" }}>{String(summary.alarmCount ?? 0)}</div>
+        </div>
+        <div className={styles.kpiBox}>
+          <div className={styles.kpiLabel}>已恢复记录平均持续时长</div>
+          <div className={styles.kpiVal} style={{ color: "#6ee7b7" }}>{String(summary.avgRecoveredDurationText ?? "—")}</div>
+        </div>
+      </div>
+
+      <div className={admin.tools}>
+        <input
+          className={styles.inputField}
+          aria-label="查找工况与链路事件"
+          value={search}
+          placeholder="搜索设备名称、测点 Key（如 cop_realtime）或事件原因…"
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {([
+          ["ALL", "全部过程记录"],
+          ["EVENT", "仅工况事件（正常待机）"],
+          ["ALARM", "仅链路断流/局部断更"],
+        ] as const).map(([k, lbl]) => (
+          <button
+            key={k}
+            type="button"
+            className={`${styles.btn} ${styles.btnSm} ${catFilter === k ? styles.btnPrimary : ""}`}
+            onClick={() => setCatFilter(k)}
+          >
+            {lbl}
+          </button>
+        ))}
+        {([
+          [24, "近24h"],
+          [72, "近3天"],
+          [168, "近7天"],
+        ] as const).map(([h, lbl]) => (
+          <button
+            key={h}
+            type="button"
+            className={`${styles.btn} ${styles.btnSm} ${hours === h ? styles.btnPrimary : ""}`}
+            onClick={() => setHours(h)}
+          >
+            {lbl}
+          </button>
+        ))}
+        {focus.deviceId ? <span className={admin.hint}>已聚焦单台设备</span> : null}
+        {(focus.deviceId || kw || catFilter !== "ALL") ? (
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={() => {
+              setSearch("");
+              setCatFilter("ALL");
+              setSelectedId("");
+              clearFocus();
+            }}
+          >
+            清除筛选
+          </button>
+        ) : null}
+        <button type="button" className={styles.btn} disabled={loading} onClick={() => setReloadSeq((n) => n + 1)}>
+          刷新
+        </button>
+      </div>
+
+      <div className={styles.splitGrid}>
+        <HudPanel
+          title="工况事件与链路恢复过程清单"
+          subText={loading ? "正在读取历史时序留痕…" : `共匹配 ${filtered.length} 条记录`}
+        >
+          {!filtered.length ? (
+            <div role="status" className={admin.empty}>
+              {loading ? "正在查询…" : error || "所选时间范围内无待机门控停更或通讯断流恢复记录。"}
+            </div>
+          ) : (
+            <div className={admin.table}>
+              <table className={styles.dataTable}>
+                <thead>
+                  <tr>
+                    <th>分类 / 状态</th>
+                    <th>设备名称</th>
+                    <th>发生 → 恢复时间</th>
+                    <th>持续时长</th>
+                    <th>涉及测点</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((row, idx) => {
+                    const id = String(row.id ?? idx);
+                    const isSel = selected === row;
+                    const isOpen = row.state === "OPEN";
+                    const isEvent = row.incidentType === "IDLE_GATED" || row.recordCategory === "EVENT";
+                    return (
+                      <tr
+                        key={id}
+                        className={isSel ? styles.rowSelected : undefined}
+                        style={{ cursor: "pointer" }}
+                        onClick={() => setSelectedId(id)}
+                      >
+                        <td>
+                          <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
+                            <span className={`${styles.statusCell} ${isEvent ? styles.stInfo : styles.stWarn}`}>
+                              {incidentKindBadgeText(row.incidentType)}
+                            </span>
+                            <span className={`${styles.statusCell} ${isOpen ? styles.stErr : styles.stOk}`}>
+                              {String(row.stateLabel || (isOpen ? "持续发生中" : "已自动恢复"))}
+                            </span>
+                          </div>
+                        </td>
+                        <td>
+                          <strong>{String(row.deviceLabel || "--")}</strong>
+                          <div style={{ fontSize: 11, color: "#93c5fd" }}>{String(row.deviceCategory || "")}</div>
+                        </td>
+                        <td style={{ fontSize: 11.5, whiteSpace: "nowrap" }}>
+                          <div>起：{String(row.startedAtText || "--")}</div>
+                          <div style={{ color: isOpen ? "#fca5a5" : "#6ee7b7" }}>
+                            复：{String(row.recoveredAtText || "尚未恢复")}
+                          </div>
+                        </td>
+                        <td>
+                          <strong style={{ color: isOpen ? "#fca5a5" : "#7dd3fc" }}>
+                            {String(row.durationText || "--")}
+                          </strong>
+                        </td>
+                        <td style={{ fontFamily: "monospace", fontSize: 11.5 }}>
+                          {String(row.affectedKeys || "全量测点")}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </HudPanel>
+
+        <HudPanel
+          title="事件过程原因与测点细节追溯"
+          subText={selected ? String(selected.deviceLabel || "已选事件") : "选择左侧任一记录追溯细节"}
+        >
+          {!selected ? (
+            <div className={admin.empty}>点击左侧任一事件，查看发生原因、恢复实证及该设备全量测点变化细节。</div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div className={styles.kvGrid}>
+                <div className={styles.kvItem}>
+                  <div className={styles.kpiLabel}>事件性质</div>
+                  <strong>{incidentKindBadgeText(selected.incidentType)}</strong>
+                </div>
+                <div className={styles.kvItem}>
+                  <div className={styles.kpiLabel}>持续总时长</div>
+                  <strong style={{ color: selected.state === "OPEN" ? "#fca5a5" : "#6ee7b7" }}>
+                    {String(selected.durationText || "--")}（{String(selected.stateLabel || "")})
+                  </strong>
+                </div>
+                <div className={styles.kvItem}>
+                  <div className={styles.kpiLabel}>发生时间 → 恢复时间</div>
+                  <strong>
+                    {String(selected.startedAtText || "--")} → {String(selected.recoveredAtText || "尚未恢复")}
+                  </strong>
+                </div>
+                <div className={styles.kvItem}>
+                  <div className={styles.kpiLabel}>涉及测点 / 上级网关</div>
+                  <strong>
+                    {String(selected.affectedKeys || "全量测点")} · {String(selected.gatewayLabel || "直连")}
+                  </strong>
+                </div>
+              </div>
+
+              {(() => {
+                const dual = resolveIncidentDualCopy(selected);
+                const techTip = [
+                  dual.techSummary,
+                  dual.techRecovery
+                    ? `${selected.state === "OPEN" ? "当前状态" : "恢复证据"}：${dual.techRecovery}`
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join("\n");
+                return (
+                  <div
+                    data-testid="operational-event-plain-copy"
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: 7,
+                      background: "rgba(15, 38, 72, 0.56)",
+                      border: "1px solid rgba(56, 189, 248, 0.24)",
+                      fontSize: 12.5,
+                      lineHeight: 1.58,
+                    }}
+                  >
+                    <div style={{ color: "#f0f9ff", lineHeight: 1.58, wordBreak: "break-word" }}>
+                      <span>{dual.plainSummary}</span>
+                      <TechHelpIcon text={techTip} />
+                    </div>
+                    {dual.plainAdvice ? (
+                      <div style={{ color: "#a7f3d0", marginTop: 5, fontSize: 12, lineHeight: 1.5, wordBreak: "break-word" }}>
+                        {dual.plainAdvice}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })()}
+
+              <div className={admin.tools}>
+                {canVisit("monitor") && validAdminId(String(selected.deviceId)) ? (
+                  <button
+                    type="button"
+                    className={styles.btn}
+                    onClick={() => go("monitor", "all", { deviceId: String(selected.deviceId) })}
+                  >
+                    设备工况与控制
+                  </button>
+                ) : null}
+                {canVisit("alarm") && validAdminId(String(selected.deviceId)) ? (
+                  <button
+                    type="button"
+                    className={styles.btn}
+                    onClick={() => go("alarm", "history", { deviceId: String(selected.deviceId) })}
+                  >
+                    关联历史告警
+                  </button>
+                ) : null}
+                {canVisit("ai") && validAdminId(String(selected.deviceId)) ? (
+                  <button
+                    type="button"
+                    className={styles.btn}
+                    onClick={() => go("ai", "prescriptions", { deviceId: String(selected.deviceId) })}
+                  >
+                    AI 巡检建议
+                  </button>
+                ) : null}
+              </div>
+
+              {validAdminId(String(selected.deviceId)) ? (
+                <DeviceDiagnosticTracePanel
+                  key={String(selected.deviceId)}
+                  deviceId={String(selected.deviceId)}
+                  deviceName={String(selected.deviceLabel || "")}
+                  customerId={customerId}
+                  onFocus3dDevice={onFocus3dDevice}
+                  hideIncidents={true}
+                />
+              ) : null}
+            </div>
+          )}
+        </HudPanel>
+      </div>
+    </div>
+  );
 }
 
 const logTitles: Record<string, string> = {

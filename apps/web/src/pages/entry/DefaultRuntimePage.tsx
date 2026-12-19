@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
 import { isUsableCustomerId, readLastCustomerId, usableCustomerId } from "../../auth/customer-scope";
-import { EnergyGlyph } from "../../components/EnergyGlyph";
 import { routes } from "../../constants/routes";
 import { Original3dVisualHost } from "../../features/scene-runtime/Original3dVisualHost";
 import styles from "./EmptyDefaultScene.module.css";
@@ -91,7 +90,6 @@ export function DefaultRuntimePage() {
   const [searchParams] = useSearchParams();
   const explicitSceneId = searchParams.get("sceneId")?.trim() || "";
   const explicitHmiId = searchParams.get("hmiId")?.trim() || "";
-  const forceGallery = searchParams.get("pick") === "1";
 
   const effectiveCustomerId = useMemo(
     () => usableCustomerId(sessionCustomerId) ?? usableCustomerId(readLastCustomerId()) ?? "",
@@ -136,7 +134,7 @@ export function DefaultRuntimePage() {
         let assetRows: RawAssetRow[] = [];
         let custDefaultId = "";
         if (isUsableCustomerId(cid)) {
-          const [assetsResp, custResp] = await Promise.all([
+          const [assetsResp, custResp, defaultSceneResp] = await Promise.all([
             client
               .requestJson<{ data?: RawAssetRow[] }>(
                 "GET",
@@ -149,12 +147,24 @@ export function DefaultRuntimePage() {
                 `/api/customer/${cid}`,
               )
               .catch(() => null),
+            client
+              .requestJson<{ topologyId?: string; defaultSceneId?: string }>(
+                "GET",
+                `/api/energy/customers/${cid}/default-scene`,
+              )
+              .catch(() => null),
           ]);
           assetRows = Array.isArray(assetsResp?.data) ? assetsResp.data : [];
+          if (defaultSceneResp) {
+            const rawDef = String(
+              defaultSceneResp.topologyId || defaultSceneResp.defaultSceneId || "",
+            ).trim();
+            if (rawDef) custDefaultId = rawDef;
+          }
           if (custResp) {
             setCustomerTitle(String(custResp.title || custResp.name || "").trim());
             const ai = custResp.additionalInfo ?? {};
-            if (typeof ai.defaultSceneId === "string") {
+            if (!custDefaultId && typeof ai.defaultSceneId === "string") {
               custDefaultId = ai.defaultSceneId.trim();
             }
           }
@@ -197,6 +207,8 @@ export function DefaultRuntimePage() {
         setSiteNames(parsedSites);
         if (custDefaultId && parsedScreens.some((s) => s.id === custDefaultId)) {
           setPreferredId(custDefaultId);
+        } else if (custDefaultId && parsedScreens.length === 0) {
+          setPreferredId(custDefaultId);
         }
       } finally {
         if (!cancelled) {
@@ -210,7 +222,7 @@ export function DefaultRuntimePage() {
       cancelled = true;
       window.clearTimeout(retryTimer);
     };
-  }, [effectiveCustomerId, explicitHmiId, explicitSceneId]);
+  }, [effectiveCustomerId, explicitHmiId, explicitSceneId, role]);
 
   if (explicitHmiId) {
     return <Navigate to={routes.twinHmiRuntime(explicitHmiId)} replace />;
@@ -233,13 +245,9 @@ export function DefaultRuntimePage() {
     );
   }
 
-  const autoTarget = !forceGallery
-    ? screens.length === 1
-      ? screens[0]
-      : preferredId
-        ? screens.find((s) => s.id === preferredId)
-        : undefined
-    : undefined;
+  // 废弃旧选屏画廊页（含 ?pick=1）：始终优先进入项目配置的默认大屏，否则自动进入首个可用大屏。
+  const autoTarget =
+    (preferredId ? screens.find((s) => s.id === preferredId) : undefined) ?? screens[0];
 
   if (autoTarget) {
     if (autoTarget.kind === "2d") {
@@ -248,117 +256,8 @@ export function DefaultRuntimePage() {
     return <Original3dVisualHost mode="runtime" sceneId={autoTarget.id} />;
   }
 
-  if (screens.length > 1 || (forceGallery && screens.length === 1)) {
-    return (
-      <EntryChrome
-        crumbs={
-          <span>
-            {customerTitle ? `${customerTitle} · ` : ""}
-            <b>场站组态大屏（共 {screens.length} 幅）</b>
-          </span>
-        }
-        brandTo={routes.runtime}
-      >
-        <div
-          style={{
-            flex: 1,
-            minHeight: 0,
-            overflowY: "auto",
-            padding: "28px 32px",
-            background: "var(--ngx-color-bg)",
-          }}
-        >
-          <div style={{ maxWidth: 1080, margin: "0 auto" }}>
-            <div style={{ marginBottom: 20 }}>
-              <h1 style={{ margin: "0 0 6px", fontSize: 20, color: "var(--ngx-color-text)" }}>
-                选择要监控的场站组态大屏
-              </h1>
-              <p style={{ margin: 0, fontSize: 13, color: "var(--ngx-color-muted)" }}>
-                点击任一已发布的 3D 数字孪生或 2D 工艺组态画面即可进入实时运行监控态。
-              </p>
-            </div>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(310px, 1fr))",
-                gap: 16,
-              }}
-            >
-              {screens.map((sc) => {
-                const targetTo =
-                  sc.kind === "2d" ? routes.twinHmiRuntime(sc.id) : routes.twinRuntime(sc.id);
-                return (
-                  <Link
-                    key={sc.id}
-                    to={targetTo}
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      justifyContent: "space-between",
-                      gap: 14,
-                      padding: "20px 22px",
-                      borderRadius: "var(--ngx-radius)",
-                      background: "var(--ngx-glass-bg)",
-                      border: "1px solid var(--ngx-glass-border)",
-                      boxShadow: "var(--ngx-shadow)",
-                      textDecoration: "none",
-                      color: "var(--ngx-color-text)",
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 600,
-                            padding: "2px 8px",
-                            borderRadius: 999,
-                            background: sc.kind === "3d" ? "rgba(56, 189, 248, 0.16)" : "rgba(52, 211, 153, 0.16)",
-                            color: sc.kind === "3d" ? "#38bdf8" : "#34d399",
-                          }}
-                        >
-                          {sc.kind === "3d" ? "3D 数字孪生" : "2D 工艺组态"}
-                        </span>
-                        {sc.isCampus ? (
-                          <span
-                            style={{
-                              fontSize: 11,
-                              padding: "2px 8px",
-                              borderRadius: 999,
-                              background: "rgba(129, 140, 248, 0.16)",
-                              color: "#818cf8",
-                            }}
-                          >
-                            园区总览
-                          </span>
-                        ) : null}
-                      </div>
-                      <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>{sc.title}</div>
-                      <div style={{ fontSize: 13, color: "var(--ngx-color-muted)", lineHeight: 1.5 }}>
-                        {sc.description}
-                      </div>
-                    </div>
-                    <div
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 6,
-                        fontSize: 13,
-                        fontWeight: 600,
-                        color: "#38bdf8",
-                      }}
-                    >
-                      <EnergyGlyph name="campus" size={16} />
-                      进入实时监控大屏 →
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </EntryChrome>
-    );
+  if (preferredId) {
+    return <Original3dVisualHost mode="runtime" sceneId={preferredId} />;
   }
 
   return (
@@ -373,7 +272,7 @@ export function DefaultRuntimePage() {
     >
       <div className={styles.empty}>
         <div className={styles.card} style={{ width: "min(500px, calc(100% - 48px))" }}>
-          <h1>当前企业暂未发布组态监控大屏</h1>
+          <h1>当前项目暂未发布组态监控大屏</h1>
           <p style={{ lineHeight: 1.65 }}>
             {siteNames.length > 0
               ? `已关联项目空间「${siteNames.join("、")}」，但尚未发布对应的 3D 数字孪生或 2D 工艺组态画面。`

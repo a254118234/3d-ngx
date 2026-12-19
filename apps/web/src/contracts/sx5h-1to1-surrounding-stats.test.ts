@@ -305,71 +305,32 @@ describe("通用工业园区 3D 场景母本沉淀、ThingsBoard 同构 $stateEn
     expect(engineHtml).not.toContain("18,464.8");
   });
 
-  it("5. 基于通用工业园区母本（tpl-industrial-park-campus）预置平台演示中心多能源（电/热/汽/气/水）三维园区总览示范大屏", () => {
-    const demoDashId = "7ee58900-ef85-11f1-ab10-4ba0b32640cd";
-    const demoDash = seed.dashboards?.[demoDashId];
+  it("5. 平台演示中心仅保留兴隆湖办公楼 PlayCanvas LCC2 高斯泼溅实景，且四周统计卡片与医院全院区总览 1:1 对齐", () => {
+    const demoOldId = "7ee58900-ef85-11f1-ab10-4ba0b32640cd";
+    const demoGsplatId = "7ee58990-ef85-11f1-ab10-4ba0b32640cd";
+    expect(seed.dashboards?.[demoOldId]).toBeUndefined();
+
+    const demoDash = seed.dashboards?.[demoGsplatId];
     expect(demoDash).toBeTruthy();
-    expect(demoDash.source_template_id).toBe("tpl-industrial-park-campus");
     expect(demoDash.customer_id).toBe("customer-003");
-    expect(demoDash.title).toBe("平台演示中心 · 多能源三维园区总览");
+    expect(demoDash.title).toBe("平台演示中心 · 兴隆湖办公楼高斯泼溅实景");
 
     const cfg = demoDash.configuration;
-    expect(cfg.meta?.sourceTemplateId).toBe("tpl-industrial-park-campus");
-    expect(cfg.siteAttrs?.cockpitPlatformTitle).toBe("平台演示中心 · 多能源数字孪生总控平台");
+    expect(cfg.meta?.hudLayout).toBe("hospital-redesigned");
+    expect(cfg.meta?.matchHospitalHudDimensions).toBe(true);
     expect(cfg.scope?.rootAssetId).toBe("7ce48910-d2bd-11f1-b794-31725d9e3862");
 
-    const aliases = cfg.entityAliases || {};
-    expect(aliases.$stateEntity?.filter?.type).toBe("stateEntity");
-    expect(aliases.campus_child_buildings?.filter?.type).toBe("relationsQuery");
-    expect(aliases.alias_elec_3p_main?.filter?.singleEntity?.id).toBe("291d2af0-d693-11f1-9295-1bafc3e17d70");
-    expect(aliases.alias_elec_1p_office?.filter?.singleEntity?.id).toBe("9d5a0cd0-d69d-11f1-bf28-1bafc3e17d70");
-    expect(aliases.alias_heat_main?.filter?.singleEntity?.id).toBe("2986e940-d693-11f1-9295-1bafc3e17d70");
-    expect(aliases.alias_steam_main?.filter?.singleEntity?.id).toBe("296dbbf0-d693-11f1-9295-1bafc3e17d70");
-    expect(aliases.alias_gas_main?.filter?.singleEntity?.id).toBe("29561540-d693-11f1-9295-1bafc3e17d70");
-    expect(aliases.alias_water_main?.filter?.singleEntity?.id).toBe("293f58f0-d693-11f1-9295-1bafc3e17d70");
-    expect(aliases.alias_env_ahu?.filter?.singleEntity?.id).toBe("299d3060-d693-11f1-9295-1bafc3e17d70");
+    const scene = cfg.scene3d?.scenes?.[0];
+    expect(scene?.modelType).toBe("lcc2");
+    expect(scene?.renderer).toBe("playcanvas");
+    expect(scene?.splatUrl).toBe("/models/xinglonghu_office_lcc2/scene.lcc2");
 
     const widgets = cfg.widgets || [];
     expect(widgets).toHaveLength(6);
-    const allSlots = widgets.flatMap((w: { dataKeys?: Array<{ slotKey: string; name: string; units: string; entityAliasId: string }> }) => w.dataKeys || []);
+    const allSlots = widgets.flatMap((w: { dataKeys?: Array<{ slotKey: string }> }) => w.dataKeys || []);
     expect(allSlots).toHaveLength(23);
 
-    const boundNames = new Set(allSlots.map((s: { name: string }) => s.name));
-    for (const expectedKey of [
-      "sys_active_power_kw",
-      "elec_today_kwh",
-      "heat_power",
-      "heat_total",
-      "supply_temp",
-      "steam_pressure",
-      "steam_total",
-      "steam_temp",
-      "gas_pressure",
-      "gas_total",
-      "water_total",
-      "temperature",
-    ]) {
-      expect(boundNames.has(expectedKey)).toBe(true);
-    }
-
-    const childParkRels = (seed.relations || []).filter(
-      (r: { from_id: string; to_type: string; relation_type: string }) =>
-        r.from_id === "7ce48910-d2bd-11f1-b794-31725d9e3862" && r.to_type === "ASSET" && r.relation_type === "Contains",
-    );
-    expect(childParkRels.map((r: { to_id: string }) => r.to_id)).toEqual([
-      "865ed5d0-d2bd-11f1-b794-31725d9e3862",
-      "7e5d6d60-d2bd-11f1-b794-31725d9e3862",
-      "7f1f3160-d9fd-11f1-837e-e1c373a05dd9",
-    ]);
-    for (const meterId of [
-      "291d2af0-d693-11f1-9295-1bafc3e17d70",
-      "2986e940-d693-11f1-9295-1bafc3e17d70",
-      "296dbbf0-d693-11f1-9295-1bafc3e17d70",
-      "29561540-d693-11f1-9295-1bafc3e17d70",
-      "293f58f0-d693-11f1-9295-1bafc3e17d70",
-    ]) {
-      expect(Object.keys(seed.tsLatest?.[meterId] || {})).toHaveLength(0);
-    }
-    expect(bridgeJs).toContain('DEMO_MULTI_ENERGY_PARK_ID = "7ee58900-ef85-11f1-ab10-4ba0b32640cd"');
+    expect(bridgeJs).toContain('[DEMO_MULTI_ENERGY_PARK_ID]: DEMO_PORTALCAM_GSPLAT_ID');
+    expect(bridgeJs).toContain('seedAlias === "customer-003" ? DEMO_PORTALCAM_GSPLAT_ID : null');
   });
 });

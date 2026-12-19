@@ -847,3 +847,35 @@ export function switchSiteMode(siteId: string, sceneId: string, enabled: boolean
 export function fetchPatrolProgress(siteId: string) {
   return cockpitRequest("GET", "/api/energy/ai-patrol/progress?siteId=" + encodeURIComponent(siteId));
 }
+
+export function fetchTelemetryIncidents(params: {
+  siteId?: string | null;
+  customerId?: string | null;
+  deviceId?: string | null;
+  category?: "ALL" | "EVENT" | "ALARM";
+  hours?: number;
+  state?: string;
+}) {
+  const qs = new URLSearchParams();
+  if (params.siteId && isCockpitScopeUuid(params.siteId)) qs.set("siteId", params.siteId);
+  if (params.customerId && isCockpitScopeUuid(params.customerId)) qs.set("customerId", params.customerId);
+  if (params.deviceId && isCockpitScopeUuid(params.deviceId)) qs.set("deviceId", params.deviceId);
+  if (params.category) qs.set("category", params.category);
+  qs.set("hours", String(params.hours ?? 72));
+  if (params.state) qs.set("state", params.state);
+  qs.set("includeDemo", "true");
+  return cockpitRequest<Record<string, unknown>>("GET", `/api/energy/ai-patrol/diagnostics/incidents?${qs.toString()}`);
+}
+
+export function fetchDeviceTelemetryDiagnostic(deviceId: string, customerId?: string | null) {
+  if (!isCockpitScopeUuid(deviceId)) {
+    return Promise.resolve({ ok: false, status: 400, data: null, error: "设备编号无效" });
+  }
+  const qs = new URLSearchParams();
+  if (customerId && isCockpitScopeUuid(customerId)) qs.set("customerId", customerId);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return cockpitRequest<Record<string, unknown>>(
+    "GET",
+    `/api/energy/ai-patrol/diagnostics/device/${encodeURIComponent(deviceId)}${suffix}`,
+  );
+}

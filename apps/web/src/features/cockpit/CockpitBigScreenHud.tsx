@@ -679,7 +679,7 @@ export function CockpitBigScreenHud({
                     ? "返回上级场景"
                     : effectiveRole === "tenant"
                       ? "返回项目大屏列表"
-                      : "返回项目空间组态大屏列表"
+                      : "返回能耗工作台"
               }
               onClick={() => {
                 if (is2dHmi && onExit2d) {
@@ -693,7 +693,7 @@ export function CockpitBigScreenHud({
                 if (effectiveRole === "tenant") {
                   navigateTo(customerScopePath(effectiveCid ?? undefined));
                 } else {
-                  navigateTo(`${routes.runtime}?pick=1`);
+                  window.location.assign("/home");
                 }
               }}
             >
@@ -1083,12 +1083,12 @@ export function CockpitBigScreenHud({
                         {!validSite && <option value={selectedSiteId}>请选择分析项目空间</option>}
                         {siteOptions.map((s) => (
                           <option key={s.id} value={s.id}>
-                            场站：{s.label}
+                            项目空间：{s.label}
                           </option>
                         ))}
                       </select>
                     ) : activeSiteObj ? (
-                      <span style={{ fontSize: 11.5, color: "#93c5fd" }}>场站：{activeSiteObj.label}</span>
+                      <span style={{ fontSize: 11.5, color: "#93c5fd" }}>项目空间：{activeSiteObj.label}</span>
                     ) : null}
                   </div>
 
@@ -1385,7 +1385,7 @@ export function CockpitBigScreenHud({
                       {!validSite && <option value={selectedSiteId}>请选择分析项目空间</option>}
                       {siteOptions.map((s) => (
                         <option key={s.id} value={s.id}>
-                          场站：{s.label}
+                          项目空间：{s.label}
                         </option>
                       ))}
                     </select>

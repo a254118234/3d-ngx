@@ -380,6 +380,7 @@ server {
         proxy_buffering on;
         add_header X-Guard-Cos-Cache $upstream_cache_status always;
         proxy_intercept_errors on;
+        error_page 301 302 307 = @follow_cos_redirect;
         error_page 404 500 502 503 504 = @local_ngx_static_fallback;
     }
 
@@ -398,7 +399,30 @@ server {
         proxy_buffering on;
         add_header X-Guard-Cos-Cache $upstream_cache_status always;
         proxy_intercept_errors on;
+        error_page 301 302 307 = @follow_cos_redirect;
         error_page 404 500 502 503 504 = @local_root_static_fallback;
+    }
+
+    location @follow_cos_redirect {
+        resolver 127.0.0.11 valid=300s ipv6=off;
+        set $saved_redirect_location "$upstream_http_location";
+        proxy_pass $saved_redirect_location;
+        proxy_ssl_server_name on;
+        proxy_set_header Host nygl-1319210296.cos.ap-shanghai.myqcloud.com;
+        proxy_hide_header x-cos-request-id;
+        proxy_cache cos_static;
+        proxy_cache_key "$scheme$request_uri";
+        proxy_cache_valid 200 206 7d;
+        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+        proxy_buffering on;
+        add_header X-Guard-Cos-Cache $upstream_cache_status always;
+    }
+
+    location = /ngx/seed/tb-visual-seed.json {
+        root /srv;
+        etag on;
+        gzip_static on;
+        add_header Cache-Control "public, max-age=60";
     }
 
     location @local_ngx_static_fallback {
@@ -448,7 +472,8 @@ server {
     }
 
     # 3d-ngx：createBrowserRouter（history 模式），深链接必须回退到 index.html
-    location ^~ /ngx/ {
+    # 注意：此处不能加 ^~，否则会屏蔽上方 location ~ ^/ngx/(models|sites|...)/ COS 网关正则
+    location /ngx/ {
         root /srv;
         try_files $uri $uri/index.html /ngx/index.html;
     }
@@ -587,6 +612,54 @@ sudo docker exec energy-static sh -c 'curl -s -o /dev/null -w "  容器内 /ngx/
 /* ────────────────── 5. gateway 的 /ngx/ 反代 ────────────────── */
 
 function ensureGatewayLocation() {
+  if (!DRY) {
+    const legacySites = ssh(
+      `sudo grep -c "location \\^~ /sites/" ${GATEWAY_CONF} 2>/dev/null || echo 0`,
+      { label: "检查 /sites/ 冲突规则" },
+    ).trim();
+    if (legacySites !== "0") {
+      console.log("[deploy] 检测到 gateway 旧版 'location ^~ /sites/' 刷新 403 隐患，自动收敛为静态后缀匹配…");
+      ssh(
+        String.raw`
+set -e
+F="${GATEWAY_CONF}"
+STAMP=$(date +%H%M%S)
+sudo cp "$F" "$F.bak.sitesfix-$STAMP"
+sudo python3 - "$F" <<'PY_FIX_SITES'
+import re, sys
+p = sys.argv[1]
+src = open(p, encoding="utf-8").read()
+pattern = r'    location \^~ /sites/ \{[^}]*\}(?:\s*location \^~ /docs/ \{[^}]*\})?'
+repl = r"""    location ~ ^/(?:sites|docs)/.+\.(?:glb|gltf|bin|splat|ply|ktx2|hdr|exr|jpg|jpeg|png|webp|gif|svg|ico|json|pdf|mp4|woff2?)$ {
+        proxy_pass http://energy_static;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_max_temp_file_size 0;
+        proxy_read_timeout 3600s;
+        expires 7d;
+    }"""
+src = re.sub(pattern, lambda _m: repl, src, count=1)
+ngx_redirect = """    location = /ngx {
+        return 301 /ngx/$is_args$args;
+    }
+
+    location ^~ /ngx/ {"""
+if "location = /ngx {" not in src and "location ^~ /ngx/ {" in src:
+    src = src.replace("    location ^~ /ngx/ {", ngx_redirect, 1)
+open(p, "w", encoding="utf-8").write(src)
+PY_FIX_SITES
+sudo docker exec energy-gateway nginx -t 2>&1 | tail -2
+sudo docker exec energy-gateway nginx -s reload 2>&1
+`,
+        { label: "修复 /sites/ 路由冲突" },
+      );
+      console.log("[deploy] ✓ 已修复 gateway /sites/ 与 /ngx 刷新路由规则并热重载");
+    }
+  }
+
   const exists = ssh(
     `sudo grep -c "location \\^~ /ngx/" ${GATEWAY_CONF} 2>/dev/null || echo 0`,
     { label: "检查配置" },

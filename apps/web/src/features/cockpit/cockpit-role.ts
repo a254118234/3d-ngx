@@ -83,6 +83,7 @@ export const COCKPIT_L2_TABS: Record<CockpitMenuKey, readonly CockpitL2TabSpec[]
   ],
   log: [
     { key: "control", label: "受控指令与护栏轨迹" },
+    { key: "events", label: "工况与链路事件" },
     { key: "audit", label: "平台操作审计日志" },
     { key: "alarm", label: "告警处置日志" },
     { key: "push", label: "报表推送日志" },

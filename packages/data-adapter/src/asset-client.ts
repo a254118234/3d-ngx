@@ -91,17 +91,59 @@ function toAccessError(error: unknown, what: string): AssetAccessError {
   return new AssetAccessError("unreachable", `暂时读不到${what}`, status);
 }
 
+const TECH_ASSET_CODE_RE =
+  /^(?:(?:mig|seed|demo|tmp|sys)[-_])?(?:asset|site|org|proj|project|bldg|building|zone|room|hvac|park|tpl|group|grp)[-_][a-z0-9_-]+$/i;
+
+function cleanAssetLabel(raw: string): string {
+  const s = raw.trim();
+  if (!s) return "";
+  const at = s.indexOf("@");
+  if (at > 0 && !TECH_ASSET_CODE_RE.test(s.slice(0, at).trim())) {
+    return s.slice(0, at).trim();
+  }
+  const dot = s.indexOf("·");
+  if (dot > 0 && !TECH_ASSET_CODE_RE.test(s.slice(0, dot).trim())) {
+    return s.slice(0, dot).trim();
+  }
+  return s;
+}
+
 export function parsePlatformAsset(raw: unknown): PlatformAsset | null {
   const row = asRecord(raw);
   const id = idOf(row.id);
   if (!id) return null;
+  const rawName = text(row.name) || id;
   const asset: PlatformAsset = {
     id,
-    name: text(row.name) || id,
+    name: rawName,
     type: text(row.type),
   };
-  const label = text(row.label);
-  if (label) asset.label = label;
+  const ai = asRecord(row.additionalInfo);
+  const candidates = [
+    text(row.label),
+    text(row.displayName),
+    text(ai.label),
+    text(ai.displayName),
+    text(ai.title),
+    text(ai.siteName),
+    text(ai.projectName),
+  ];
+  let resolvedLabel = "";
+  for (const c of candidates) {
+    if (c && !TECH_ASSET_CODE_RE.test(c)) {
+      resolvedLabel = cleanAssetLabel(c);
+      break;
+    }
+  }
+  if (!resolvedLabel) {
+    const cleanedName = cleanAssetLabel(rawName);
+    if (cleanedName && cleanedName !== rawName && !TECH_ASSET_CODE_RE.test(cleanedName)) {
+      resolvedLabel = cleanedName;
+    } else if (text(row.label)) {
+      resolvedLabel = text(row.label);
+    }
+  }
+  if (resolvedLabel) asset.label = resolvedLabel;
   const customerId = idOf(row.customerId);
   if (customerId) asset.customerId = customerId;
   return asset;

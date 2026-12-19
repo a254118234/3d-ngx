@@ -563,6 +563,40 @@
       border: 1px solid rgba(255, 255, 255, 0.32);
       flex-shrink: 0;
     }
+    #playcanvasCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+      z-index: 1;
+      cursor: grab;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    #playcanvasCanvas:active { cursor: grabbing; }
+    #lcc2AtmosphereOverlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:4; mix-blend-mode:screen; }
+    #lcc2HotspotLayer { position:absolute; inset:0; z-index:5; pointer-events:none; }
+    .lcc2-hotspot-label { position:absolute; transform:translate(-50%, -100%); padding:5px 9px; border:1px solid rgba(125,211,252,.58); border-radius:999px; background:rgba(3,15,30,.58); color:#dff7ff; font:600 11px/1.1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:.02em; box-shadow:0 0 14px rgba(56,189,248,.18); white-space:nowrap; opacity:.86; }
+    .lcc2-hotspot-label::after { content:""; position:absolute; left:50%; top:100%; width:1px; height:12px; background:rgba(125,211,252,.55); }
+    #lcc2AttributionBadge {
+      display: none;
+      position: absolute;
+      right: 14px;
+      bottom: 10px;
+      z-index: 26;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(4, 12, 24, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      color: rgba(203, 213, 225, 0.86);
+      font-size: 11px;
+      letter-spacing: 0.2px;
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+    }
     #glCanvas, #hudCanvas {
       position: absolute;
       inset: 0;
@@ -13579,7 +13613,11 @@
 
     <div class="viewport-wrap" id="viewportFull">
       <canvas id="glCanvas"></canvas>
+      <canvas id="playcanvasCanvas" data-testid="playcanvas-lcc2-canvas"></canvas>
+      <canvas id="lcc2AtmosphereOverlay" aria-hidden="true"></canvas>
+      <div id="lcc2HotspotLayer" aria-label="办公楼点击区域"></div>
       <canvas id="hudCanvas"></canvas>
+      <div id="lcc2AttributionBadge">Data Organization Format originated from XGRIDS · PlayCanvas 2.24</div>
       <div id="labelLayer3d"></div>
       <div id="equipmentSpotlight" hidden>
         <button type="button" id="returnEquipmentOverview">← 返回总览</button>
@@ -14492,7 +14530,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261218v97"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261219v101"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -28255,6 +28293,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
     function applyCameraPoseSpec(pose, instant = false) {
       if (!pose) return;
+      if (state.activeModelType === "lcc2" && playcanvasLcc2.isActive()) {
+        playcanvasLcc2.setPose(pose, instant);
+        return;
+      }
       const rawPos = pose.pos || pose.position;
       const rawTgt = pose.target || [0, 0, 0];
       if (!Array.isArray(rawPos) || rawPos.length < 3) return;
@@ -28853,6 +28895,506 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
     }
 
+
+    // =========================================================================
+    // PlayCanvas 2.24.2 Native XGRIDS LCC2 (3D Gaussian Splatting) Viewer
+    // =========================================================================
+    class PlayCanvasLcc2Controller {
+      constructor() {
+        this.app = null;
+        this.cameraEntity = null;
+        this.splatEntity = null;
+        this.asset = null;
+        this.activeUrl = null;
+        this.resizeObserver = null;
+        this._cleanupListeners = [];
+        this._keys = new Set();
+        this.cam = {
+          tx: -11.35, ty: 8.0, tz: -32.9,
+          ttx: -11.35, tty: 8.0, ttz: -32.9,
+          yaw: 0.72, pitch: 0.45, dist: 74.0,
+          targetYaw: 0.72, targetPitch: 0.45, targetDist: 74.0,
+          fov: 45,
+        };
+        this._loadSeq = 0;
+        this._introSpinUntil = 0;
+        this._introSpinSpeed = 0;
+        this._introSpinActive = false;
+        this._atmosphere = null;
+        this._atmosphereCanvas = null;
+        this._atmosphereCtx = null;
+        this._hotspots = [];
+      }
+
+      isActive() {
+        return Boolean(this.app && this.activeUrl);
+      }
+
+      _cancelIntroSpin() { this._introSpinActive = false; this._introSpinUntil = 0; }
+
+      _cameraLimits() {
+        const cfg = getCurrentScene()?.lcc2Config || {};
+        return { minDistance: Math.max(8, Number(cfg.cameraMinDistance || 16)), maxDistance: Math.max(40, Number(cfg.cameraMaxDistance || 180)), minTargetY: Number.isFinite(Number(cfg.cameraMinTargetY)) ? Number(cfg.cameraMinTargetY) : -2 };
+      }
+
+      _clampCameraTargets() {
+        const lim = this._cameraLimits();
+        this.cam.targetDist = Math.max(lim.minDistance, Math.min(lim.maxDistance, this.cam.targetDist));
+        this.cam.dist = Math.max(lim.minDistance, Math.min(lim.maxDistance, this.cam.dist));
+        this.cam.tty = Math.max(lim.minTargetY, this.cam.tty);
+        this.cam.ttx = Math.max(-520, Math.min(1095, this.cam.ttx));
+        this.cam.ttz = Math.max(-380, Math.min(660, this.cam.ttz));
+      }
+
+      focusHotspot(hotspot) {
+        const center = hotspot?.focus || [
+          (hotspot.min?.[0] + hotspot.max?.[0]) * 0.5,
+          (hotspot.min?.[1] + hotspot.max?.[1]) * 0.5,
+          (hotspot.min?.[2] + hotspot.max?.[2]) * 0.5,
+        ];
+        if (!Array.isArray(center) || center.length < 3) return;
+        this._cancelIntroSpin();
+        this.cam.ttx = Number(center[0]); this.cam.tty = Number(center[1]); this.cam.ttz = Number(center[2]);
+        this.cam.targetDist = Math.max(this._cameraLimits().minDistance, Number(hotspot.focusDistance || 28));
+        this._clampCameraTargets();
+      }
+
+      _ensureAtmosphereCanvas() {
+        const c = document.getElementById("lcc2AtmosphereOverlay");
+        if (!c) return null;
+        this._atmosphereCanvas = c;
+        if (!this._atmosphereCtx) this._atmosphereCtx = c.getContext("2d");
+        const wrap = document.getElementById("viewportFull") || c.parentElement;
+        const r = wrap?.getBoundingClientRect?.();
+        const w = Math.max(1, Math.floor(r?.width || window.innerWidth || 1280)); const h = Math.max(1, Math.floor(r?.height || window.innerHeight || 720));
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+        c.style.display = this.app ? "block" : "none";
+        return c;
+      }
+
+      _rgb(v, alpha = 1) { const n = (x) => Math.round(Math.max(0, Math.min(1, Number(x) || 0)) * 255); return `rgba(${n(v?.[0])},${n(v?.[1])},${n(v?.[2])},${alpha})`; }
+
+      _setAtmosphere(atm, dt) {
+        if (!atm) return;
+        if (!this._atmosphere) this._atmosphere = { ...atm };
+        const alpha = Math.min(1, Math.max(0.03, 1 - Math.exp(-Math.max(0.001, dt) / 0.42)));
+        for (const k of ["horizon","zenith","fogColor","exposure","saturation","fogMurk","rain","snow","dust","haze","flash","wind"]) {
+          const a = this._atmosphere[k], b = atm[k];
+          if (Array.isArray(a) && Array.isArray(b)) this._atmosphere[k] = a.map((v,i) => Number(v) + (Number(b[i]) - Number(v)) * alpha);
+          else if (Number.isFinite(Number(b))) this._atmosphere[k] = Number(a ?? b) + (Number(b) - Number(a ?? b)) * alpha;
+          else this._atmosphere[k] = b;
+        }
+        const sky = this._atmosphere.horizon || [0.04,0.08,0.16];
+        const c = this.cameraEntity?.camera;
+        if (c && window.pc?.Color) c.clearColor = new window.pc.Color(Number(sky[0]) * .55, Number(sky[1]) * .55, Number(sky[2]) * .55, 1);
+        const gs = this.app?.scene?.gsplat;
+        if (gs) {
+          try { gs.useFog = true; gs.sceneDepthWrite = true; gs.antiAlias = true; gs.minContribution = .004; gs.alphaClip = .012; } catch (_) {}
+          const mat = gs.material;
+          if (mat?.setParameter) {
+            try { mat.setParameter("uExposure", Number(this._atmosphere.exposure || 1)); } catch (_) {}
+            try { mat.setParameter("uSaturation", Number(this._atmosphere.saturation || 1)); } catch (_) {}
+            try { mat.setParameter("uFogColor", this._atmosphere.fogColor || sky); } catch (_) {}
+            try { mat.setParameter("uFogDensity", Number(this._atmosphere.fogMurk || 0) * .0012); } catch (_) {}
+          }
+        }
+        this._renderAtmosphereOverlay();
+      }
+
+      _renderAtmosphereOverlay() {
+        const c = this._ensureAtmosphereCanvas(), ctx = this._atmosphereCtx, a = this._atmosphere;
+        if (!c || !ctx || !a) return;
+        const w = c.width, h = c.height; ctx.clearRect(0,0,w,h);
+        const murk = Math.max(0, Math.min(1, Number(a.fogMurk || 0) + Number(a.haze || 0) * .45 + Number(a.dust || 0) * .25));
+        const zen = a.zenith || [.05,.1,.2], hor = a.horizon || [.12,.18,.28];
+        if (murk > .01 || Number(a.rain || 0) > .01 || Number(a.snow || 0) > .01 || Number(a.flash || 0) > .01) { const g=ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,this._rgb(zen,.08+murk*.16)); g.addColorStop(.55,this._rgb(hor,.035+murk*.12)); g.addColorStop(1,this._rgb(a.fogColor||hor,.08+murk*.2)); ctx.fillStyle=g; ctx.fillRect(0,0,w,h); }
+        const rain=Math.max(0,Math.min(1,Number(a.rain||0))), snow=Math.max(0,Math.min(1,Number(a.snow||0))), wind=Number(a.wind||.2);
+        if (rain > .01 || snow > .01) { const count=Math.round(90*Math.max(rain,snow)); ctx.save(); ctx.lineWidth=snow>rain?1.6:1.1; for(let i=0;i<count;i++){const seed=(i*47.17+13.3)%97/97; const x=(seed*w+performance.now()*(wind*.035+.002)*(i%3+1))%(w+40)-20; const y=(seed*1.73*h+performance.now()*(snow?.008:.045)*(i%4+1))%(h+30)-30; if(snow>rain){ctx.fillStyle="rgba(230,245,255,.48)";ctx.beginPath();ctx.arc(x,y,1.2+(i%3)*.4,0,Math.PI*2);ctx.fill();}else{ctx.strokeStyle="rgba(165,220,255,.24)";ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-wind*5,y+10+(i%4)*3);ctx.stroke();}} ctx.restore(); }
+        const flash=Math.max(0,Math.min(1,Number(a.flash||0))); if(flash>.01){ctx.fillStyle=`rgba(225,240,255,${Math.min(.42,flash*.22)})`;ctx.fillRect(0,0,w,h);}
+      }
+
+      _startIntroSpin(scene) { const cfg=scene?.lcc2Config||{}, duration=Math.max(1200,Number(cfg.introSpinDurationMs||2600)); this._introSpinActive=true; this._introSpinUntil=performance.now()+duration; this._introSpinSpeed=(Number(cfg.introSpinDegrees||78)*Math.PI/180)/(duration/1000); }
+
+      _installCosPresignHook(pc) {
+        // /ngx/models/... is already edge-cached and COS-backed by energy-static nginx.
+        // Keep pc.http.get synchronous so PlayCanvas XHR/octree streaming never receives null.
+        if (pc?.http) pc.http.__ngxCosWrapped = true;
+      }
+
+      async _ensurePlayCanvas() {
+        if (window.pc && typeof window.pc.Application === "function") {
+          this._installCosPresignHook(window.pc);
+          return window.pc;
+        }
+        if (!window.__NGX_PC_PROMISE) {
+          window.__NGX_PC_PROMISE = (async () => {
+            const rawSrc = "/models/vendor/playcanvas-2.24.2.min.js";
+            let resolvedSrc = typeof window.__NGX_ASSET_URL === "function" ? window.__NGX_ASSET_URL(rawSrc) : rawSrc;
+            if (typeof window.__NGX_RESOLVE_COS_URL === "function") {
+              try { resolvedSrc = await window.__NGX_RESOLVE_COS_URL(rawSrc); } catch (_) {}
+            }
+            return await new Promise((resolve, reject) => {
+              const s = document.createElement("script");
+              s.src = resolvedSrc;
+              s.async = true;
+              s.crossOrigin = "anonymous";
+              s.onload = () => {
+                if (window.pc) {
+                  this._installCosPresignHook(window.pc);
+                  resolve(window.pc);
+                } else {
+                  reject(new Error("PlayCanvas 全局对象未初始化"));
+                }
+              };
+              s.onerror = () => reject(new Error("无法加载 PlayCanvas 2.24.2 运行时"));
+              document.head.appendChild(s);
+            });
+          })();
+        }
+        return window.__NGX_PC_PROMISE;
+      }
+
+      _setCanvasVisibility(active) {
+        const pcCanvas = document.getElementById("playcanvasCanvas");
+        const glCanvas = document.getElementById("glCanvas");
+        const hudCanvas = document.getElementById("hudCanvas");
+        const attrBadge = document.getElementById("lcc2AttributionBadge");
+        if (pcCanvas) pcCanvas.style.display = active ? "block" : "none";
+        if (glCanvas) glCanvas.style.display = active ? "none" : "block";
+        if (hudCanvas) {
+          hudCanvas.style.pointerEvents = active ? "none" : "auto";
+          hudCanvas.style.visibility = active ? "hidden" : "visible";
+        }
+        if (attrBadge) attrBadge.style.display = active ? "block" : "none";
+        const atmCanvas = document.getElementById("lcc2AtmosphereOverlay");
+        if (atmCanvas) atmCanvas.style.display = active ? "block" : "none";
+      }
+
+      setPose(pose, instant = false) {
+        if (!pose) return;
+        const pos = pose.pos || pose.position;
+        const tgt = pose.target || [-11.35, 8.0, -32.9];
+        if (!Array.isArray(pos) || pos.length < 3) return;
+        const dx = pos[0] - tgt[0];
+        const dy = pos[1] - tgt[1];
+        const dz = pos[2] - tgt[2];
+        const dist = Math.max(2.0, Math.min(260.0, Math.hypot(dx, dy, dz) || 60.0));
+        const pitch = Math.max(-0.18, Math.min(1.48, Math.asin(Math.max(-0.99, Math.min(0.99, dy / dist)))));
+        const yaw = Math.atan2(dx, dz);
+        this.cam.ttx = tgt[0]; this.cam.tty = tgt[1]; this.cam.ttz = tgt[2];
+        this.cam.targetYaw = yaw; this.cam.targetPitch = pitch; this.cam.targetDist = dist;
+        this._clampCameraTargets();
+        if (typeof pose.fov === "number" && pose.fov >= 20 && pose.fov <= 90) {
+          this.cam.fov = pose.fov;
+          if (this.cameraEntity?.camera) this.cameraEntity.camera.fov = pose.fov;
+        }
+        if (instant) {
+          this.cam.tx = tgt[0]; this.cam.ty = tgt[1]; this.cam.tz = tgt[2];
+          this.cam.yaw = yaw; this.cam.pitch = pitch; this.cam.dist = dist;
+          this._syncCameraTransform();
+        }
+      }
+
+      _syncCameraTransform() {
+        if (!this.cameraEntity) return;
+        this._clampCameraTargets();
+        const c = this.cam;
+        const cp = Math.cos(c.pitch);
+        const sp = Math.sin(c.pitch);
+        const sy = Math.sin(c.yaw);
+        const cy = Math.cos(c.yaw);
+        const px = c.tx + c.dist * cp * sy;
+        const py = c.ty + c.dist * sp;
+        const pz = c.tz + c.dist * cp * cy;
+        this.cameraEntity.setPosition(px, py, pz);
+        this.cameraEntity.lookAt(c.tx, c.ty, c.tz);
+      }
+
+      _bindInputEvents(canvas) {
+        let mode = null; // "orbit" | "pan"
+        let lastX = 0, lastY = 0;
+        let startX = 0, startY = 0;
+        let pinchDist = 0;
+
+        const onContextMenu = (e) => e.preventDefault();
+        const onPointerDown = (e) => {
+          if (e.button === 2 || e.button === 1 || (e.button === 0 && e.shiftKey)) {
+            mode = "pan";
+          } else if (e.button === 0) {
+            mode = "orbit";
+          } else {
+            return;
+          }
+          this._cancelIntroSpin();
+          lastX = startX = e.clientX;
+          lastY = startY = e.clientY;
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        };
+        const onPointerMove = (e) => {
+          if (!mode) return;
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          if (mode === "orbit") {
+            this.cam.targetYaw -= dx * 0.0052;
+            this.cam.targetPitch = Math.max(-0.18, Math.min(1.48, this.cam.targetPitch + dy * 0.0052));
+          } else if (mode === "pan") {
+            const scale = Math.max(0.015, this.cam.targetDist * 0.00145);
+            const sy = Math.sin(this.cam.yaw), cy = Math.cos(this.cam.yaw);
+            // Right vector in horizontal plane
+            const rx = cy, rz = -sy;
+            // Forward-up pan
+            this.cam.ttx -= rx * dx * scale;
+            this.cam.ttz -= rz * dx * scale;
+            this.cam.tty += dy * scale;
+          }
+        };
+        const onPointerUp = (e) => {
+          const wasOrbit = mode === "orbit"; const moved = Math.hypot(e.clientX - startX, e.clientY - startY);
+          mode = null; try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+          if (wasOrbit && e.button === 0 && moved < 6 && typeof window.__NGX_LCC2_PICK === "function") window.__NGX_LCC2_PICK(e.clientX, e.clientY, canvas);
+        };
+        const onWheel = (e) => {
+          e.preventDefault(); this._cancelIntroSpin();
+          const factor = Math.exp(e.deltaY * 0.0012), lim = this._cameraLimits();
+          this.cam.targetDist = Math.max(lim.minDistance, Math.min(lim.maxDistance, this.cam.targetDist * factor));
+        };
+        const onDblClick = () => { this._cancelIntroSpin(); this.cam.targetDist = Math.max(this._cameraLimits().minDistance, this.cam.targetDist * 0.72); };
+        const onTouchStart = (e) => {
+          this._cancelIntroSpin();
+          if (e.touches.length === 2) {
+            mode = null;
+            pinchDist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY,
+            );
+          }
+        };
+        const onTouchMove = (e) => {
+          if (e.touches.length === 2 && pinchDist > 0) {
+            e.preventDefault();
+            const d = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY,
+            );
+            if (d > 0) {
+              const lim = this._cameraLimits();
+              this.cam.targetDist = Math.max(lim.minDistance, Math.min(lim.maxDistance, this.cam.targetDist * (pinchDist / d)));
+              pinchDist = d;
+            }
+          }
+        };
+        const onKeyDown = (e) => {
+          const tag = (e.target && e.target.tagName) || "";
+          if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
+          const k = e.key.toLowerCase();
+          if ("wasdqe".includes(k)) this._keys.add(k);
+        };
+        const onKeyUp = (e) => {
+          this._keys.delete(e.key.toLowerCase());
+        };
+
+        canvas.addEventListener("contextmenu", onContextMenu);
+        canvas.addEventListener("pointerdown", onPointerDown);
+        canvas.addEventListener("pointermove", onPointerMove);
+        canvas.addEventListener("pointerup", onPointerUp);
+        canvas.addEventListener("pointercancel", onPointerUp);
+        canvas.addEventListener("wheel", onWheel, { passive: false });
+        canvas.addEventListener("dblclick", onDblClick);
+        canvas.addEventListener("touchstart", onTouchStart, { passive: true });
+        canvas.addEventListener("touchmove", onTouchMove, { passive: false });
+        window.addEventListener("keydown", onKeyDown);
+        window.addEventListener("keyup", onKeyUp);
+
+        this._cleanupListeners = [
+          () => canvas.removeEventListener("contextmenu", onContextMenu),
+          () => canvas.removeEventListener("pointerdown", onPointerDown),
+          () => canvas.removeEventListener("pointermove", onPointerMove),
+          () => canvas.removeEventListener("pointerup", onPointerUp),
+          () => canvas.removeEventListener("pointercancel", onPointerUp),
+          () => canvas.removeEventListener("wheel", onWheel),
+          () => canvas.removeEventListener("dblclick", onDblClick),
+          () => canvas.removeEventListener("touchstart", onTouchStart),
+          () => canvas.removeEventListener("touchmove", onTouchMove),
+          () => window.removeEventListener("keydown", onKeyDown),
+          () => window.removeEventListener("keyup", onKeyUp),
+        ];
+      }
+
+      async load(url, scene, onProgress) {
+        if (this.app && this.activeUrl === url) {
+          this._setCanvasVisibility(true);
+          if (scene?.camera) this.setPose(scene.camera, false);
+          onProgress?.(1.0, "高斯泼溅实景已就绪");
+          return { isLcc2: true, splatCount: scene?.lcc2Config?.totalSplats || 57243550 };
+        }
+        this.destroy();
+        const seq = ++this._loadSeq;
+        this._setCanvasVisibility(true);
+        onProgress?.(0.15, "正在加载 PlayCanvas 2.24 引擎…");
+        const pc = await this._ensurePlayCanvas();
+        if (seq !== this._loadSeq) return null;
+
+        const canvas = document.getElementById("playcanvasCanvas");
+        const wrap = document.getElementById("viewportFull") || canvas.parentElement;
+        const rect = wrap.getBoundingClientRect();
+        const w = Math.max(1, Math.floor(rect.width || window.innerWidth || 1280));
+        const h = Math.max(1, Math.floor(rect.height || window.innerHeight || 720));
+        canvas.width = w;
+        canvas.height = h;
+
+        const app = new pc.Application(canvas, {
+          graphicsDeviceOptions: {
+            antialias: true,
+            alpha: false,
+            preserveDrawingBuffer: false,
+            powerPreference: "high-performance",
+          },
+        });
+        app.setCanvasFillMode(pc.FILLMODE_NONE);
+        app.setCanvasResolution(pc.RESOLUTION_AUTO);
+        app.resizeCanvas(w, h);
+
+        const lcc2Cfg = scene?.lcc2Config || {};
+        if (app.scene && app.scene.gsplat) {
+          const gs = app.scene.gsplat;
+          gs.splatBudget = lcc2Cfg.splatBudget || 6000000;
+          if ("lodBaseDistance" in gs) gs.lodBaseDistance = lcc2Cfg.lodBaseDistance || 8;
+          if ("lodMultiplier" in gs) gs.lodMultiplier = lcc2Cfg.lodMultiplier || 1.25;
+          if ("lodUpdateDistance" in gs) gs.lodUpdateDistance = lcc2Cfg.lodUpdateDistance || 0.35;
+          if ("lodBehindPenalty" in gs) gs.lodBehindPenalty = lcc2Cfg.lodBehindPenalty || 0.15;
+          if ("lodUnderfillLimit" in gs) gs.lodUnderfillLimit = lcc2Cfg.lodUnderfillLimit || 0.10;
+          try { gs.antiAlias = lcc2Cfg.antiAlias !== false; gs.sceneDepthWrite = true; gs.minContribution = lcc2Cfg.minContribution || .004; gs.alphaClip = lcc2Cfg.alphaClip || .012; } catch (_) {}
+        }
+
+        const camera = new pc.Entity("lcc2Camera");
+        camera.addComponent("camera", {
+          clearColor: new pc.Color(0.03, 0.06, 0.115, 1.0),
+          fov: scene?.camera?.fov || 45,
+          nearClip: 0.2,
+          farClip: 3200,
+        });
+        app.root.addChild(camera);
+        this.app = app;
+        this.cameraEntity = camera;
+        this.activeUrl = url;
+        this._hotspots = Array.isArray(scene?.splatHotspots) ? scene.splatHotspots : [];
+        this._ensureAtmosphereCanvas();
+
+        const attrBadge = document.getElementById("lcc2AttributionBadge");
+        if (attrBadge && lcc2Cfg.attribution) {
+          attrBadge.textContent = `${lcc2Cfg.attribution} · PlayCanvas 2.24`;
+        }
+
+        if (scene?.camera) {
+          this.setPose(scene.camera, true);
+        } else {
+          this._syncCameraTransform();
+        }
+        this._bindInputEvents(canvas);
+
+        if (typeof ResizeObserver === "function") {
+          this.resizeObserver = new ResizeObserver(() => {
+            if (!this.app) return;
+            const r = wrap.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) this.app.resizeCanvas(r.width, r.height);
+          });
+          this.resizeObserver.observe(wrap);
+        }
+
+        app.on("update", (dt) => {
+          const clampDt = Math.min(0.08, Math.max(0.001, dt || 0.016));
+          const atm = typeof computeActiveGeoAtmosphere === "function" ? computeActiveGeoAtmosphere() : null;
+          if (atm) this._setAtmosphere(atm, clampDt);
+          const nowMs = performance.now();
+          if (this._introSpinActive) {
+            if (nowMs < this._introSpinUntil) this.cam.targetYaw += clampDt * this._introSpinSpeed;
+            else this._cancelIntroSpin();
+          } else if (state.autoRotate) {
+            this.cam.targetYaw += clampDt * 0.16;
+          }
+          if (this._keys.size > 0) {
+            const speed = Math.max(6.0, this.cam.dist * 0.45) * clampDt;
+            const sy = Math.sin(this.cam.yaw), cy = Math.cos(this.cam.yaw);
+            const fx = -sy, fz = -cy;
+            const rx = cy, rz = -sy;
+            if (this._keys.has("w")) { this.cam.ttx += fx * speed; this.cam.ttz += fz * speed; }
+            if (this._keys.has("s")) { this.cam.ttx -= fx * speed; this.cam.ttz -= fz * speed; }
+            if (this._keys.has("d")) { this.cam.ttx += rx * speed; this.cam.ttz += rz * speed; }
+            if (this._keys.has("a")) { this.cam.ttx -= rx * speed; this.cam.ttz -= rz * speed; }
+            if (this._keys.has("e")) { this.cam.tty += speed * 0.7; }
+            if (this._keys.has("q")) { this.cam.tty -= speed * 0.7; }
+          }
+          const k = 1 - Math.exp(-10.5 * clampDt);
+          this.cam.tx += (this.cam.ttx - this.cam.tx) * k;
+          this.cam.ty += (this.cam.tty - this.cam.ty) * k;
+          this.cam.tz += (this.cam.ttz - this.cam.tz) * k;
+          this.cam.yaw += (this.cam.targetYaw - this.cam.yaw) * k;
+          this.cam.pitch += (this.cam.targetPitch - this.cam.pitch) * k;
+          this.cam.dist += (this.cam.targetDist - this.cam.dist) * k;
+          this._syncCameraTransform();
+        });
+
+        app.start();
+        onProgress?.(0.45, "正在流式加载兴隆湖办公楼 LCC2 八叉树索引…");
+
+        const asset = new pc.Asset("xinglonghu-lcc2", "gsplat", { url });
+        this.asset = asset;
+        app.assets.add(asset);
+
+        await new Promise((resolve, reject) => {
+          asset.once("load", () => {
+            if (seq !== this._loadSeq || !this.app) { resolve(); return; }
+            const splatEntity = new pc.Entity("xinglonghuSplat");
+            splatEntity.addComponent("gsplat", { asset, unified: true });
+            splatEntity.setLocalEulerAngles(typeof lcc2Cfg.rotateX === "number" ? lcc2Cfg.rotateX : 270, 0, 0);
+            app.root.addChild(splatEntity);
+            this.splatEntity = splatEntity;
+            this._startIntroSpin(scene);
+            onProgress?.(1.0, "兴隆湖办公楼高斯泼溅实景已就绪（按需流式加载 SOG 分片）");
+            resolve();
+          });
+          asset.once("error", (err) => {
+            reject(new Error(`LCC2 加载失败: ${err}`));
+          });
+          app.assets.load(asset);
+        });
+
+        return {
+          isLcc2: true,
+          isSplat: true,
+          splatCount: lcc2Cfg.totalSplats || 57243550,
+        };
+      }
+
+      destroy() {
+        this._loadSeq++;
+        this._keys.clear();
+        for (const fn of this._cleanupListeners) {
+          try { fn(); } catch (_) {}
+        }
+        this._cleanupListeners = [];
+        if (this.resizeObserver) {
+          try { this.resizeObserver.disconnect(); } catch (_) {}
+          this.resizeObserver = null;
+        }
+        if (this.app) {
+          try { this.app.destroy(); } catch (_) {}
+          this.app = null;
+        }
+        this.cameraEntity = null;
+        this.splatEntity = null;
+        this.asset = null;
+        this.activeUrl = null;
+        this._cancelIntroSpin(); this._hotspots = [];
+        if (this._atmosphereCanvas) this._atmosphereCanvas.style.display = "none";
+        this._setCanvasVisibility(false);
+      }
+    }
+    const playcanvasLcc2 = new PlayCanvasLcc2Controller();
+    window.playcanvasLcc2 = playcanvasLcc2;
+
     async function loadActiveSceneSplat(opts = {}) {
       const scene = getCurrentScene();
       if (!scene) return;
@@ -28876,27 +29418,35 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
       const maxLru = getActiveConfig()?.scene3d?.lruMaxScenes || 3;
       glbRenderer.setMaxLru(maxLru);
-      const isSplatScene = scene.modelType === "splat" || /\.splat($|\?)/i.test(scene.splatUrl || scene.modelUrl || "");
-      const rawSceneUrl = isSplatScene ? (scene.splatUrl || scene.modelUrl) : scene.modelUrl;
+      const isLcc2Scene = scene.modelType === "lcc2" || /\.lcc2($|\?)/i.test(scene.splatUrl || scene.modelUrl || "");
+      const isSplatScene = !isLcc2Scene && (scene.modelType === "splat" || /\.splat($|\?)/i.test(scene.splatUrl || scene.modelUrl || ""));
+      if (!isLcc2Scene && playcanvasLcc2.isActive()) {
+        playcanvasLcc2.destroy();
+      }
+      const rawSceneUrl = (isLcc2Scene || isSplatScene) ? (scene.splatUrl || scene.modelUrl) : scene.modelUrl;
       const url = typeof window.__NGX_ASSET_URL === "function" ? window.__NGX_ASSET_URL(rawSceneUrl) : rawSceneUrl;
-      state.activeModelType = isSplatScene ? "splat" : "glb";
+      state.activeModelType = isLcc2Scene ? "lcc2" : isSplatScene ? "splat" : "glb";
       const pipeBtn = document.getElementById("btnTogglePipes");
-      const cacheKeyProbe = isSplatScene ? `splat:${url}` : url;
-      const wasCacheHit = Boolean(url && glbRenderer.lruCache.has(cacheKeyProbe));
+      const cacheKeyProbe = isLcc2Scene ? `lcc2:${url}` : isSplatScene ? `splat:${url}` : url;
+      const wasCacheHit = isLcc2Scene ? (playcanvasLcc2.isActive() && playcanvasLcc2.activeUrl === url) : Boolean(url && glbRenderer.lruCache.has(cacheKeyProbe));
       const loaderSeq = beginGt150SceneLoader(scene, opts);
       const onStreamProgress = (p01, stageHint) => updateGt150LoaderProgress(loaderSeq, p01, stageHint);
-      const entry = isSplatScene
-        ? await glbRenderer.loadSplat(url, { onProgress: onStreamProgress })
-        : await glbRenderer.loadGlb(url, { onProgress: onStreamProgress, sceneSpec: scene, objectBindings: getActiveConfig()?.objectBindings || [] });
-      if (!isSplatScene && entry) {
+      const entry = isLcc2Scene
+        ? await playcanvasLcc2.load(url || rawSceneUrl, scene, onStreamProgress)
+        : isSplatScene
+          ? await glbRenderer.loadSplat(url, { onProgress: onStreamProgress })
+          : await glbRenderer.loadGlb(url, { onProgress: onStreamProgress, sceneSpec: scene, objectBindings: getActiveConfig()?.objectBindings || [] });
+      if (!isLcc2Scene && !isSplatScene && entry) {
         updateGt150LoaderProgress(loaderSeq, 0.94, "正在构建交互索引…");
         glbRenderer.applyDeclarativeSceneSpec(scene, state.renderTier);
       }
       if (entry) {
         const procTris = (entry.proceduralDraws || []).reduce((acc, d) => acc + Math.floor((d.idxCount || 0) / 3), 0);
-        document.getElementById("splatInfoBadge").textContent = isSplatScene
-          ? `点云 ${(entry.splatCount / 1000).toFixed(1)}千`
-          : `模型 ${((entry.totalTris + procTris) / 1000).toFixed(1)}千面`;
+        document.getElementById("splatInfoBadge").textContent = isLcc2Scene
+          ? `PlayCanvas · ${(entry.splatCount / 1000000).toFixed(1)}M 高斯点`
+          : isSplatScene
+            ? `点云 ${(entry.splatCount / 1000).toFixed(1)}千`
+            : `模型 ${((entry.totalTris + procTris) / 1000).toFixed(1)}千面`;
       }
       if (!opts.skipDefaultCam && scene.camera && !(gtLoaderState.active && gtLoaderState.seq === loaderSeq && gtLoaderState.mode === "campus")) {
         applyCameraPoseSpec(scene.camera, true);
@@ -28910,7 +29460,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       state.dirSearchText = "";
       state.hiddenPipeMedia.clear();
       if (pipeBtn) {
-        pipeBtn.style.display = (!isSplatScene && glbRenderer.hasActivePipes()) ? "inline-flex" : "none";
+        pipeBtn.style.display = (!isLcc2Scene && !isSplatScene && glbRenderer.hasActivePipes()) ? "inline-flex" : "none";
         const pipeLbl = scene.plantEnv ? "机房管网" : "室外管网";
         pipeBtn.innerHTML = state.showPipes ? `${egIcon("pipe-cutaway", 14)} ${escapeHtml(pipeLbl)}：显示` : `${egIcon("pipe", 14)} ${escapeHtml(pipeLbl)}：隐藏`;
         pipeBtn.style.borderColor = state.showPipes ? "rgba(56,189,248,0.65)" : "rgba(148,163,184,0.35)";
@@ -29167,7 +29717,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
         const isTenant = state.role === "TENANT_ADMIN";
         const list = await fetchDashboardsTbAligned();
-        const visibleList = isTenant ? list : list.filter((d) => d.kind === "instance" && (!state.customerId || d.customer_id === state.customerId));
+        const visibleList = isTenant ? list : list.filter((d) => d.kind === "instance" && (!state.customerId || d.customer_id === state.customerId || (typeof isSameCustomerUi === "function" && isSameCustomerUi(d.customer_id, state.customerId))));
         state.dashboards = visibleList;
         if (!visibleList.length) {
           showToast("当前项目暂无分配的大屏实例，请登录企业控制台为其新建大屏", true);
@@ -32732,6 +33282,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         }
       }
 
+      if (state.activeModelType === "lcc2" && playcanvasLcc2.isActive()) {
+        if (!_syncCap) requestAnimationFrame(renderLoop);
+        return;
+      }
       const hud = document.getElementById("hudCanvas");
       const rect = hud.getBoundingClientRect();
       const w = Math.max(1, Math.floor(rect.width)), h = Math.max(1, Math.floor(rect.height));
@@ -39509,8 +40063,20 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         await openTenantConsole(initialView);
       } else {
         document.getElementById("tenantConsole").style.display = "none";
-        const targetDash = nextDashParam || session.default_dashboard_id || (state.dashboards || []).find((d) => d.kind === "instance")?.id || "";
-        const is2dTarget = !nextDashParam && (session.default_screen_kind === "2d" || String(targetDash).startsWith("hmi-"));
+        let resolvedDefaultId = session.default_dashboard_id || "";
+        let resolvedDefaultKind = session.default_screen_kind || "";
+        if (!nextDashParam && state.role === "CUSTOMER_USER" && state.customerId) {
+          const defScene = await safeApiOrNull(`/api/energy/customers/${encodeURIComponent(state.customerId)}/default-scene`);
+          if (defScene?.topologyId) {
+            resolvedDefaultId = String(defScene.topologyId).trim();
+            resolvedDefaultKind = defScene.screenKind || (resolvedDefaultId.startsWith("hmi-") ? "2d" : "3d");
+            session.default_dashboard_id = resolvedDefaultId;
+            session.default_screen_kind = resolvedDefaultKind;
+            try { sessionStorage.setItem("3dngx_session", JSON.stringify(session)); } catch (_) {}
+          }
+        }
+        const targetDash = nextDashParam || resolvedDefaultId || (state.dashboards || []).find((d) => d.kind === "instance")?.id || "";
+        const is2dTarget = !nextDashParam && (resolvedDefaultKind === "2d" || session.default_screen_kind === "2d" || String(targetDash).startsWith("hmi-"));
         if (is2dTarget && targetDash) {
           window.__NGX_OPEN_2D_SCREEN(targetDash, "runtime", state.customerId);
           return;
