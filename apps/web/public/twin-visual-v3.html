@@ -1452,10 +1452,10 @@
       background: #0c1626;
       border-left: 1px solid #253b59;
       border-radius: 0;
-      padding: 0 16px 26px;
+      padding: 0 16px 8px;
       display: flex;
       flex-direction: column;
-      overflow-y: auto;
+      overflow: hidden;
       box-shadow: -20px 0 48px rgba(2, 6, 23, 0.76);
       transform: translateX(105%);
       opacity: 0;
@@ -1781,12 +1781,12 @@
       gap: 8px;
       flex-shrink: 0;
     }
+    .device-drawer-body { flex: 1 1 auto; min-height: 0; overflow: auto; overflow-wrap: anywhere; }
+    #drawerActionsCard { flex-shrink: 0; }
     .drawer-metrics {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
-      max-height: 232px;
-      overflow-y: auto;
       padding-right: 2px;
     }
     .drawer-chip {
@@ -2836,13 +2836,13 @@
     }
     #studioRightCol #studioSpatialToolsWrap {
       display: flex !important;
-      flex: 1 1 auto !important;
-      max-height: none !important;
-      margin-top: 8px !important;
+      min-height: 0;
+      max-height: none;
+      margin-top: 8px;
       padding-top: 6px !important;
       border-top: none !important;
-      overflow-y: auto !important;
-      gap: 10px !important;
+      overflow: auto;
+      gap: 10px;
     }
     #studioRightCol #objBindProPanel label {
       font-size: 12px !important;
@@ -2997,6 +2997,12 @@
       margin: 4px 6px;
     }
 
+    /* The console owns focus. Keep the canvas dimensions stable for the next scene. */
+    #mainTopHeader[inert],
+    #twinEmcDiagFloatingBanner[inert],
+    #twinEmcCockpitDrawer[inert] { display: none; }
+    #mainWorkspace[inert] { visibility: hidden; pointer-events: none; }
+
     /* Tenant Management Console Layout (Top Header + Sidebar + Main) */
     .console-shell {
       position: fixed;
@@ -3056,13 +3062,44 @@
       border-color: rgba(56, 189, 248, 0.42);
       box-shadow: 0 4px 14px rgba(2, 132, 199, 0.16);
     }
-    .console-main { flex: 1; padding: 28px 34px; overflow-y: auto; }
-    .console-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; gap: 16px; flex-wrap: nowrap; }
+    .console-main {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      padding: clamp(8px, 1.2vw, 16px);
+    }
+    .console-main > section {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .console-main > section > .card-grid {
+      flex: 1;
+      min-height: 0;
+      align-content: start;
+      overflow: auto;
+      padding: 3px;
+    }
+    #cview-settings { overflow-y: auto; }
+    #cview-settings > * { flex-shrink: 0; }
+    #cview-settings > .console-head {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      padding-bottom: 8px;
+      background: #081122;
+    }
+    .console-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; flex-wrap: wrap; flex-shrink: 0; }
     .console-head h2 { font-size: 21px; font-weight: 700; color: #f8fafc; letter-spacing: 0.2px; white-space: nowrap; }
     .console-head p { font-size: 13px; color: #94a3b8; margin-top: 5px; }
-    .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(336px, 1fr)); gap: 18px; }
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 336px), 1fr)); gap: 12px; }
     .entity-card {
       position: relative;
+      min-width: 0;
       background: linear-gradient(165deg, rgba(16, 27, 48, 0.96) 0%, rgba(9, 16, 30, 0.98) 100%);
       border: 1px solid rgba(51, 65, 85, 0.78);
       border-radius: 14px;
@@ -3076,8 +3113,21 @@
       border-color: rgba(56, 189, 248, 0.52);
       box-shadow: 0 14px 34px rgba(2, 6, 23, 0.58), 0 0 0 1px rgba(56, 189, 248, 0.14);
     }
-    .entity-card.clickable { cursor: pointer; }
-    .entity-card.clickable:hover { border-color: #38bdf8; transform: translateY(-2px); }
+    /* Native primary action covers the card. Secondary controls stay separate. */
+    .entity-card:is(:hover, :focus-within) { z-index: 2; }
+    .entity-card:has(.card-primary:focus-visible) { outline: 2px solid #5cbaff; }
+    .entity-card .card-primary::after {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      content: "";
+      cursor: pointer;
+    }
+    .entity-card .card-actions-nowrap :is(.card-more-wrap, button:not(.card-primary)) {
+      position: relative;
+      z-index: 2;
+    }
+    .entity-card .card-actions-nowrap .card-more-wrap { z-index: 3; }
     .card-row-nowrap {
       display: flex;
       align-items: center;
@@ -3247,8 +3297,10 @@
       background: rgba(15, 25, 45, 0.55);
       flex-shrink: 0;
     }
+    .drawer-left-body > * { flex-shrink: 0; min-width: 0; }
     .drawer-left-body {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
       padding: 22px 26px;
       display: flex;
@@ -3307,7 +3359,7 @@
     }
     .settings-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
       gap: 18px;
       align-items: start;
     }
@@ -3330,6 +3382,9 @@
       padding: 20px;
     }
     .modal-box {
+      max-height: calc(100dvh - 28px);
+      min-height: 0;
+      overflow: hidden;
       width: 460px;
       max-width: 100%;
       background: #0f172a;
@@ -3338,6 +3393,51 @@
       padding: 22px;
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
     }
+    #projectConfigModal > div, #addTransModal .modal-box, #twinRpcPromptModal .modal-box {
+      max-height: calc(100dvh - 28px);
+      overflow: auto;
+      overflow-wrap: anywhere;
+    }
+    #addTransModal .modal-box > div:first-child {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #0f172a;
+    }
+    .alias-workspace {
+      display: grid;
+      grid-template-columns: minmax(0,1.1fr) minmax(0,1fr);
+      gap: 10px;
+      min-height: 0;
+      flex: 1;
+      overflow: auto;
+      align-items: start;
+    }
+    .alias-workspace > div { min-width: 0; overflow-wrap: anywhere; }
+    .alias-workspace > div:last-child { position: sticky; top: 0; }
+    .resource-browser {
+      min-height: 0;
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .resource-browser > :first-child {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      flex: none;
+      scrollbar-width: thin;
+    }
+    .resource-browser > :first-child > * {
+      flex: 0 0 auto;
+      max-width: min(255px, 100%);
+      overflow-wrap: anywhere;
+    }
+    .resource-browser > :last-child { flex: 1; min-width: 0; }
+    .resource-browser :is(#tplFilePreviewHead,#instKbPreviewHead) { flex-wrap: wrap; gap: 6px; }
+    .resource-browser :is(#tplFilePreviewBody,#instKbPreviewBody) { min-height: 0; }
     .sandbox-frame {
       width: 100%;
       border: none;
@@ -3940,7 +4040,7 @@
       border-left: 1px solid #253b59 !important;
       box-shadow: -20px 0 48px rgba(2, 6, 23, 0.72) !important;
       flex-direction: column !important;
-      overflow-y: auto !important;
+      overflow: hidden;
       padding: 0 18px 28px !important;
       border-radius: 0 !important;
       animation: slideInRightDrawer 0.18s cubic-bezier(0.16, 1, 0.3, 1);
@@ -3951,7 +4051,8 @@
     #studioRightCol > .ngx-3d-insp-shell {
       display: flex;
       flex-direction: column;
-      min-height: 100%;
+      min-height: 0;
+      height: 100%;
     }
     .ngx-3d-insp-head {
       position: sticky;
@@ -4283,15 +4384,50 @@
       outline-offset: -2px;
     }
     @media (max-width: 768px) {
+      .modal-mask { padding: 6px; }
+      .modal-box { padding: 10px; }
+      .drawer-left-panel { max-width: 100vw; }
+      .drawer-left-head, .drawer-left-body, .drawer-left-foot { padding: 10px; }
+      .drawer-left-body .form-row > div { flex-wrap: wrap; }
+      .alias-workspace { grid-template-columns: minmax(0,1fr); align-content: start; }
+      .alias-workspace > div:last-child { position: static; order: -1; }
+      #twinAliasModal aside > div:first-child {
+        flex-wrap: wrap;
+        gap: 5px;
+        min-height: 95px;
+      }
+      #instKbModalBox > div:not(.resource-browser) { flex-wrap: wrap; }
+      #instKbModalBox > div:not(.resource-browser) > div { max-width: 100%; flex-wrap: wrap; }
+      .console-body { flex-direction: column; overflow: hidden; }
+      .console-sidebar {
+        width: 100%;
+        flex-direction: row;
+        padding: 4px 8px;
+        gap: 4px;
+        overflow-x: auto;
+      }
+      .console-sidebar > div { display: none; }
+      .console-nav-btn { white-space: nowrap; justify-content: center; gap: 4px; font-size: 13px; padding: 8px 4px; }
+      .console-topbar { padding: 0 8px; height: 50px; gap: 6px; }
+      .console-topbar > div:first-child { overflow: hidden; }
+      .console-topbar > div:first-child > :is(span, div:nth-child(2)),
+      #consoleUserBadge { display: none; }
+      .console-head h2 { font-size: 17px; }
+      .console-head p { line-height: 1.4; }
+      .console-head { gap: 6px; margin-bottom: 8px; }
+      .card-actions-nowrap { flex-wrap: wrap; }
+      .console-head > div { min-width: 0; }
+      .console-main > section > .card-grid { gap: 8px; }
       #projCfgAllowRemoteSwitchChk { max-width: 52%; }
       #projectConfigModal > div, #deviceDrawer {
         min-width: 0;
         max-width: calc(100vw - 16px);
         max-height: calc(100dvh - 16px);
-        overflow: auto;
       }
+
     }
   </style>
+  <link rel="stylesheet" href="./vendor/ngx-tb-lists.css?v=2">
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" id="egSpriteRoot" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none" aria-hidden="true">
@@ -12889,11 +13025,11 @@
           <svg class="eg-ico" style="width:19px;height:19px;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-dashboard-kpi"></use></svg>
           新建大屏
         </button>
-        <button type="button" id="btnConsoleFullscreen" style="height:36px;width:36px;padding:0;border-radius:9px;background:rgba(15,23,42,0.9);border:1px solid rgba(71,85,105,0.8);color:#cbd5e1;display:grid;place-items:center;" title="切换全屏显示">
+        <button type="button" id="btnConsoleFullscreen" aria-label="切换全屏" style="height:36px;width:36px;padding:0;border-radius:9px;background:rgba(15,23,42,0.9);border:1px solid rgba(71,85,105,0.8);color:#cbd5e1;display:grid;place-items:center;" title="切换全屏显示">
           <svg class="eg-ico" style="width:19px;height:19px;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-fullscreen"></use></svg>
         </button>
         <div class="ngx-user-wrap" id="consoleUserMenuWrap">
-          <button type="button" class="ngx-user-trigger" id="btnConsoleUserMenu" title="当前登录账号与系统菜单">
+          <button type="button" class="ngx-user-trigger" id="btnConsoleUserMenu" aria-label="打开账号菜单" title="当前登录账号与系统菜单">
             <span class="ngx-user-avatar" id="consoleUserAvatar">T</span>
             <span id="consoleUserBadge">企业管理员</span>
             <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -12933,7 +13069,7 @@
         <div class="console-head">
           <div>
             <h2>场景模板</h2>
-            <p>声明式区域槽位与角色契约，自动关联场站分组设备，支持三维模型入库与预览。</p>
+            <p>声明式区域槽位与角色契约，自动关联项目空间分组设备，支持三维模型入库与预览。</p>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <button id="btnDiskSyncAll" class="btn-ghost" style="padding:8px 14px;font-weight:600;white-space:nowrap;border-color:rgba(56,189,248,0.45);color:#7dd3fc;" title="基于 manifest.json 三路 SHA-256 基线在数据库与本地目录之间执行无损双向同步（冲突自动双份备份挂起）"><svg class="eg-ico" style="width:17px;height:17px" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-data-lake"></use></svg> 本地同步</button>
@@ -12942,7 +13078,7 @@
             <button id="btnTplViewUploadGlb" class="btn-primary" style="padding:8px 14px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;"><svg class="eg-ico" style="width:18px;height:18px;" viewBox="1 1 22 22"><use href="#eg-digital-twin"></use></svg> 上传模型</button>
           </div>
         </div>
-        <div id="templateGrid" class="card-grid" style="grid-template-columns:repeat(auto-fill,minmax(350px,1fr));"></div>
+        <div id="templateGrid" class="card-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));"></div>
       </section>
 
       <!-- View 2: Customer Cards -->
@@ -13095,7 +13231,7 @@
           </div>
           <div id="projCfgSubTitle" style="font-size:12.5px;color:#94a3b8;margin-top:3px;">平台端统一管控该项目全局运行与远程控制总开关</div>
         </div>
-        <button type="button" id="btnCloseProjectCfgModal" style="width:32px;height:32px;padding:0;border-radius:8px;background:#132036;border:1px solid #334155;color:#cbd5e1;font-size:15px;cursor:pointer;">✕</button>
+        <button type="button" id="btnCloseProjectCfgModal" aria-label="关闭项目配置" style="width:32px;height:32px;padding:0;border-radius:8px;background:#132036;border:1px solid #334155;color:#cbd5e1;font-size:15px;cursor:pointer;">✕</button>
       </div>
       <div style="margin-top:16px;padding:15px 16px;border-radius:11px;background:rgba(15,23,42,0.82);border:1px solid rgba(56,189,248,0.3);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
@@ -13136,7 +13272,7 @@
             <div style="font-size:13px;color:#94a3b8;margin-top:4px;line-height:1.45;">关联所选项目空间与分组设备，创建三维孪生或二维组态大屏</div>
           </div>
         </div>
-        <button type="button" id="btnCloseCreateDrawerTop" style="width:36px;height:36px;padding:0;border-radius:9px;background:#132036;border:1px solid #334155;color:#cbd5e1;font-size:16px;flex-shrink:0;" title="关闭抽屉">✕</button>
+        <button type="button" id="btnCloseCreateDrawerTop" aria-label="关闭新建大屏" style="width:36px;height:36px;padding:0;border-radius:9px;background:#132036;border:1px solid #334155;color:#cbd5e1;font-size:16px;flex-shrink:0;" title="关闭抽屉">✕</button>
       </div>
 
       <div class="drawer-left-body">
@@ -13269,14 +13405,14 @@
           <button type="button" id="btnCloseTwinAliasModal" style="height:38px;padding:0 14px;font-size:13.5px;border-radius:9px;background:#142338;border:1px solid #2c4362;color:#e2e8f0;">关闭</button>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1.1fr 1fr;flex:1;overflow:hidden;">
-        <div style="padding:18px 20px;border-right:1px solid #1e3148;overflow-y:auto;display:flex;flex-direction:column;gap:10px;">
+      <div class="alias-workspace">
+        <div style="padding:12px;border-right:1px solid #1e3148;display:flex;flex-direction:column;gap:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700;color:#e2e8f0;">
             <span id="twinAliasListTitle">别名列表</span>
           </div>
           <div id="twinAliasListBox" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
-        <div style="padding:22px 24px;overflow-y:auto;display:flex;flex-direction:column;gap:16px;background:#0c1728;">
+        <div style="padding:12px;display:flex;flex-direction:column;gap:14px;background:#0c1728;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <span id="twinAliasEditorTitle" style="font-size:15.5px;font-weight:700;color:#f1f7fe;">编辑别名</span>
             <span id="twinAliasEchoStatus" style="font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:rgba(16,185,129,0.16);color:#6ee7b7;">已绑定</span>
@@ -13292,9 +13428,9 @@
           </div>
           <div class="ngx-3d-field" style="margin-bottom:0;">
             <label id="twinAliasTargetLabel" class="ngx-3d-label">关联设备</label>
-            <select id="twinAliasTargetDevSel" style="width:100%;"></select>
-            <select id="twinAliasTargetAssetSel" style="display:none;width:100%;"></select>
-            <select id="twinAliasDevTypeSel" style="display:none;width:100%;"></select>
+            <select id="twinAliasTargetDevSel" aria-labelledby="twinAliasTargetLabel" style="width:100%;"></select>
+            <select id="twinAliasTargetAssetSel" aria-labelledby="twinAliasTargetLabel" style="display:none;width:100%;"></select>
+            <select id="twinAliasDevTypeSel" aria-labelledby="twinAliasTargetLabel" style="display:none;width:100%;"></select>
           </div>
           <div class="ngx-3d-field" style="margin-bottom:0;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -13318,7 +13454,7 @@
       <div id="twinRpcPromptTitle" style="font-size:15px;font-weight:700;color:#f8fafc;margin-bottom:8px;">参数下发</div>
       <div id="twinRpcPromptSub" style="font-size:11.5px;color:#94a3b8;margin-bottom:10px;">指令将实时下发至现场网关与目标设备。</div>
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;">
-        <input id="twinRpcPromptInput" type="number" step="0.5" style="flex:1;font-size:14px;font-weight:700;padding:8px 10px;" />
+        <input id="twinRpcPromptInput" aria-labelledby="twinRpcPromptTitle" type="number" step="0.5" style="flex:1;font-size:14px;font-weight:700;padding:8px 10px;" />
         <span id="twinRpcPromptUnit" style="font-size:13px;color:#7dd3fc;font-weight:700;">℃</span>
       </div>
       <div style="display:flex;gap:8px;">
@@ -13341,7 +13477,7 @@
           <button type="button" id="btnCloseTplPicker" style="background:#1e293b;">关闭 ✕</button>
         </div>
       </div>
-      <div id="tplPickerGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(390px,1fr));gap:16px;overflow-y:auto;padding:2px 4px 6px;"></div>
+      <div id="tplPickerGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(390px,100%),1fr));gap:16px;overflow-y:auto;padding:2px 4px 6px;"></div>
     </div>
   </div>
 
@@ -13399,7 +13535,7 @@
         </div>
         <button id="btnCloseAddTransModal" style="background:#1e293b;">关闭 ✕</button>
       </div>
-      <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:14px;align-items:start;">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;align-items:start;">
         <div style="display:flex;flex-direction:column;gap:8px;font-size:12px;">
           <div>
             <label style="color:#cbd5e1;display:block;margin-bottom:3px;">名称</label>
@@ -13478,8 +13614,8 @@
         </div>
         <button id="btnCloseTplFiles" style="background:#1e293b;">关闭 ✕</button>
       </div>
-      <div style="display:grid;grid-template-columns:300px 1fr;gap:12px;flex:1;min-height:0;">
-        <div id="tplFilesList" style="overflow-y:auto;border:1px solid #1e293b;border-radius:8px;padding:8px;background:#091122;display:flex;flex-direction:column;gap:5px;"></div>
+      <div class="resource-browser">
+        <div id="tplFilesList" style="border:1px solid #1e293b;border-radius:8px;padding:8px;background:#091122;"></div>
         <div style="display:flex;flex-direction:column;min-height:0;border:1px solid #1e293b;border-radius:8px;background:#060c18;overflow:hidden;">
           <div id="tplFilePreviewHead" style="padding:8px 12px;border-bottom:1px solid #1e293b;font-size:12px;color:#7dd3fc;display:flex;justify-content:space-between;align-items:center;">
             <span>选择左侧资源查看完整内容</span>
@@ -13514,12 +13650,12 @@
       </div>
       <div id="instKbNewFileBar" style="display:none;margin-bottom:8px;padding:7px 10px;border-radius:8px;background:rgba(30,27,75,0.55);border:1px solid rgba(167,139,250,0.45);align-items:center;gap:8px;">
         <span style="font-size:11.5px;color:#ddd6fe;white-space:nowrap;">新建实例知识文件名：</span>
-        <input id="instKbNewFileName" placeholder="例如：notes/本院冬季运行规程.md 或 rules/水泵群控参数.csv" style="flex:1;font-size:12px;padding:5px 8px;" />
+        <input id="instKbNewFileName" aria-label="新建实例知识文件名" placeholder="例如：notes/本院冬季运行规程.md 或 rules/水泵群控参数.csv" style="flex:1;font-size:12px;padding:5px 8px;" />
         <button type="button" id="btnConfirmCreateKbFile" class="btn-green" style="padding:4px 10px;font-size:11.5px;font-weight:600;">创建并编辑</button>
         <button type="button" id="btnCancelCreateKbFile" style="padding:4px 9px;font-size:11.5px;">取消</button>
       </div>
-      <div style="display:grid;grid-template-columns:315px 1fr;gap:12px;flex:1;min-height:0;">
-        <div id="instKbFileList" style="overflow-y:auto;border:1px solid #1e293b;border-radius:8px;padding:8px;background:#091122;display:flex;flex-direction:column;gap:5px;"></div>
+      <div class="resource-browser">
+        <div id="instKbFileList" style="border:1px solid #1e293b;border-radius:8px;padding:8px;background:#091122;"></div>
         <div style="display:flex;flex-direction:column;min-height:0;border:1px solid #1e293b;border-radius:8px;background:#060c18;overflow:hidden;">
           <div id="instKbPreviewHead" style="padding:8px 12px;border-bottom:1px solid #1e293b;font-size:12px;color:#cbd5e1;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <span>选择左侧知识文件浏览或编辑实例副本</span>
@@ -13527,6 +13663,27 @@
           <div id="instKbPreviewBody" style="margin:0;padding:14px;overflow:auto;flex:1;font-size:12px;line-height:1.55;color:#e2e8f0;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">加载中...</div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Shared by console previews and scene transitions, outside the inactive editor. -->
+  <div id="sciFiPortalOverlay">
+    <canvas id="smartAssemblyCanvas" style="position:absolute;inset:0;width:100%;height:100%;z-index:0;"></canvas>
+    <div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+      <div>
+        <div id="sciFiPortalBadge" style="display:inline-block;padding:3px 11px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,23,42,0.82);border:1px solid #38bdf8;color:#7dd3fc;margin-bottom:6px;">数智孪生装配</div>
+        <div id="sciFiPortalLabel" style="font-size:22px;font-weight:800;color:#f8fafc;text-shadow:0 2px 16px rgba(56,189,248,0.5);">正在进入数字孪生场景...</div>
+        <div id="sciFiPortalSub" style="font-size:12px;color:#cbd5e1;margin-top:4px;">机械臂 · 智造产线 · 智能叉车 · 搬运车 · 巡检工程师 · 轴流风机 · AIoT并网</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span id="sciFiPortalPct" class="badge" style="font-size:12px;color:#38bdf8;">0% · 3.0s</span>
+        <button id="btnSkipPortal" style="background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.45);">跳过过场 ⏭</button>
+      </div>
+    </div>
+    <div style="position:relative;z-index:2;max-width:880px;width:100%;margin:0 auto;background:rgba(7,13,28,0.82);border:1px solid rgba(56,189,248,0.35);border-radius:12px;padding:12px 16px;backdrop-filter:blur(10px);">
+      <div id="sciFiPortalTags" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;"></div>
+      <div style="height:6px;border-radius:999px;background:#1e293b;overflow:hidden;margin-bottom:8px;"><div id="sciFiPortalBar" style="height:100%;width:0%;background:linear-gradient(90deg,#10b981,#38bdf8,#f59e0b);"></div></div>
+      <div id="sciFiPortalStages" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:11px;color:#94a3b8;"></div>
     </div>
   </div>
 
@@ -13677,7 +13834,7 @@
         <button type="button" id="btnEmcCockpitRefresh" title="刷新项目空间智控数据" style="height:32px;padding:0 10px;border-radius:8px;border:1px solid #283d59;background:#162336;color:#bae6fd;font-size:11.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
           <svg class="eg-ico" style="width:15px;height:15px;" viewBox="1 1 22 22"><use href="#eg-refresh"></use></svg>刷新
         </button>
-        <button type="button" id="btnCloseEmcCockpit" title="关闭智控驾驶舱" style="height:32px;width:32px;border-radius:8px;border:1px solid #283d59;background:#162336;color:#98adca;font-size:14px;cursor:pointer;">✕</button>
+        <button type="button" id="btnCloseEmcCockpit" aria-label="关闭智控驾驶舱" title="关闭智控驾驶舱" style="height:32px;width:32px;border-radius:8px;border:1px solid #283d59;background:#162336;color:#98adca;font-size:14px;cursor:pointer;">✕</button>
       </div>
     </div>
     <div class="emc-ck-tabs" id="emcCockpitTabBar" role="tablist" aria-label="智控驾驶舱">
@@ -13770,25 +13927,6 @@
             <span id="gtPlantLoadPct">0%</span>
           </div>
           <div id="gtPlantLoadTip">左键旋转 · 右键平移 · 滚轮缩放 · 点击设备查看实时运行参数</div>
-        </div>
-      </div>
-      <div id="sciFiPortalOverlay">
-        <canvas id="smartAssemblyCanvas" style="position:absolute;inset:0;width:100%;height:100%;z-index:0;"></canvas>
-        <div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
-          <div>
-            <div id="sciFiPortalBadge" style="display:inline-block;padding:3px 11px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,23,42,0.82);border:1px solid #38bdf8;color:#7dd3fc;margin-bottom:6px;">数智孪生装配</div>
-            <div id="sciFiPortalLabel" style="font-size:22px;font-weight:800;color:#f8fafc;text-shadow:0 2px 16px rgba(56,189,248,0.5);">正在进入数字孪生场景...</div>
-            <div id="sciFiPortalSub" style="font-size:12px;color:#cbd5e1;margin-top:4px;">机械臂 · 智造产线 · 智能叉车 · 搬运车 · 巡检工程师 · 轴流风机 · AIoT并网</div>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center;">
-            <span id="sciFiPortalPct" class="badge" style="font-size:12px;color:#38bdf8;">0% · 3.0s</span>
-            <button id="btnSkipPortal" style="background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.45);">跳过过场 ⏭</button>
-          </div>
-        </div>
-        <div style="position:relative;z-index:2;max-width:880px;width:100%;margin:0 auto;background:rgba(7,13,28,0.82);border:1px solid rgba(56,189,248,0.35);border-radius:12px;padding:12px 16px;backdrop-filter:blur(10px);">
-          <div id="sciFiPortalTags" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;"></div>
-          <div style="height:6px;border-radius:999px;background:#1e293b;overflow:hidden;margin-bottom:8px;"><div id="sciFiPortalBar" style="height:100%;width:0%;background:linear-gradient(90deg,#10b981,#38bdf8,#f59e0b);"></div></div>
-          <div id="sciFiPortalStages" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:11px;color:#94a3b8;"></div>
         </div>
       </div>
       <!-- Scene Legend & Pipe Medium Filter Popover -->
@@ -13897,6 +14035,7 @@
             </div>
           </div>
         </div>
+        <div class="device-drawer-body">
         <div id="drawerDeviceAlerts" role="status" hidden></div>
         <div id="drawerDescBar" style="display:none;font-size:12px;color:#cbd5e1;line-height:1.5;padding:8px 11px;margin-bottom:12px;border-radius:9px;background:rgba(15,23,42,0.82);border-left:3px solid #38bdf8;"></div>
         <div class="ngx-3d-card" style="padding:13px 14px;margin-bottom:12px;">
@@ -13907,7 +14046,8 @@
         </div>
         <div id="drawerSequenceWrap" class="ngx-3d-card" style="display:none;padding:13px 14px;margin-bottom:12px;"></div>
         <div id="drawerGuardTuneWrap" class="ngx-3d-card" style="display:none;padding:13px 14px;margin-bottom:12px;"></div>
-        <div id="drawerTechSpecWrap" class="ngx-3d-card" style="display:none;max-height:175px;overflow-y:auto;padding:11px 13px;margin-bottom:12px;"></div>
+        <div id="drawerTechSpecWrap" class="ngx-3d-card" style="display:none;padding:11px 13px;margin-bottom:12px;"></div>
+        </div>
         <div class="ngx-3d-card" id="drawerActionsCard" style="padding:13px 14px;margin-bottom:4px;">
           <div class="ngx-3d-card-head" style="margin-bottom:9px;">
             <span class="ngx-3d-card-title" style="font-size:13.5px;">运行控制</span>
@@ -14638,7 +14778,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261220v128"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261220v131"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -26912,7 +27052,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             ` : ""}
             <button type="button" class="tj-holo-link-btn ${_tjHoloState.attrOpen && effAttrTab === "trend" ? "active" : ""}" id="btnTjOpenTrend" title="查看历史曲线与统计">历史趋势</button>
             <button type="button" class="tj-holo-link-btn ${_tjHoloState.attrOpen && effAttrTab === "health" ? "active" : ""}" id="btnTjOpenManuals" title="查看原厂说明书与故障码">手册/故障码</button>
-            <button type="button" class="tj-holo-close-btn" id="btnTjCloseHud" title="关闭面板">✕</button>
+            <button type="button" class="tj-holo-close-btn" id="btnTjCloseHud" aria-label="关闭设备详情" title="关闭面板">✕</button>
           </div>
         </div>
         <div class="tj-holo-body">
@@ -27099,7 +27239,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             <div style="border-radius:5px;overflow:hidden;border:1px solid rgba(71,156,224,0.26);background:rgba(5,17,36,0.72);">
               <table style="width:100%;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums;">
                 <thead>
-                  <tr style="background:rgba(14,58,108,0.48);color:#93c5fd;text-align:right;">
+                  <tr style="text-align:right;">
                     <th style="padding:6px 8px;text-align:left;">测点名称</th>
                     <th style="padding:6px 6px;">当前</th>
                     <th style="padding:6px 6px;">均值</th>
@@ -27197,7 +27337,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             ${modelFaultRows.length > 4 ? `
               <input type="search" id="tjHoloFaultSearchInp" value="${escapeHtml(_tjHoloState.faultSearch || "")}" placeholder="输入故障码或关键字检索（如 TH702、水流、防冻）…" style="width:100%;height:29px;margin-bottom:6px;padding:0 9px;border-radius:4px;background:#07172e;border:1px solid rgba(86,194,255,0.38);color:#e2f1ff;font-size:11.5px;" />
             ` : ""}
-            <div id="tjHoloFaultListWrap" style="display:flex;flex-direction:column;gap:5px;max-height:270px;overflow-y:auto;padding-right:2px;">
+            <div id="tjHoloFaultListWrap" style="display:flex;flex-direction:column;gap:5px;padding-right:2px;">
               ${filteredFaultRows.length ? filteredFaultRows.map((r) => `
                 <div style="padding:6px 9px;border-radius:4px;background:rgba(6,20,42,0.72);border:1px solid rgba(71,156,224,0.22);font-size:11px;line-height:1.45;">
                   <div style="display:flex;justify-content:space-between;gap:8px;">
@@ -27221,7 +27361,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               <div style="border-radius:4px;overflow:hidden;border:1px solid rgba(71,156,224,0.22);">
                 <table style="width:100%;border-collapse:collapse;font-size:10.5px;">
                   <thead>
-                    <tr style="background:rgba(14,58,108,0.45);color:#93c5fd;text-align:left;">
+                    <tr style="text-align:left;">
                       <th style="padding:4px 7px;">点位功能</th>
                       <th style="padding:4px 7px;">PLC地址</th>
                       <th style="padding:4px 7px;">网关变量</th>
@@ -27255,7 +27395,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         <div class="tj-holo-head">
           <strong class="tj-holo-title">${tab === "health" ? "原厂手册与故障码" : "历史趋势与统计"}</strong>
           <div class="tj-holo-head-acts">
-            <button type="button" class="tj-holo-close-btn" id="btnTjCollapseAttr" title="收起副面板">✕</button>
+            <button type="button" class="tj-holo-close-btn" id="btnTjCollapseAttr" aria-label="收起属性面板" title="收起副面板">✕</button>
           </div>
         </div>
         <div class="tj-holo-tabs" role="tablist" aria-label="设备资料">
@@ -32936,7 +33076,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               if (!keepFlags[idx]) {
                 let skip = 0;
                 while (idx < ops.length && !keepFlags[idx]) { skip++; idx++; }
-                rowsHtml.push(`<tr class="diff-expand-trigger" style="cursor:pointer;background:rgba(30,41,59,0.55);"><td colspan="3" style="padding:4px 10px;text-align:center;color:#7dd3fc;font-size:11px;">⋯ 已折叠 ${skip} 行与母本一致内容（点击展开全文） ⋯</td></tr>`);
+                rowsHtml.push(`<tr class="diff-expand-trigger" style="cursor:pointer;background:rgba(30,41,59,0.55);"><td colspan="3" style="padding:4px 10px;text-align:center;color:#7dd3fc;font-size:11px;"><button type="button">⋯ 已折叠 ${skip} 行与母本一致内容（点击展开全文） ⋯</button></td></tr>`);
                 continue;
               }
               const o = ops[idx];
@@ -32983,7 +33123,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
           const splitTrs = pairedRows.map((row) => {
             if (row.folded) {
-              return `<tr class="diff-expand-trigger" style="cursor:pointer;background:rgba(30,41,59,0.55);"><td colspan="4" style="padding:4px 10px;text-align:center;color:#7dd3fc;font-size:11px;">⋯ 已折叠 ${row.folded} 行与母本一致内容（点击展开全文） ⋯</td></tr>`;
+              return `<tr class="diff-expand-trigger" style="cursor:pointer;background:rgba(30,41,59,0.55);"><td colspan="4" style="padding:4px 10px;text-align:center;color:#7dd3fc;font-size:11px;"><button type="button">⋯ 已折叠 ${row.folded} 行与母本一致内容（点击展开全文） ⋯</button></td></tr>`;
             }
             const l = row.left, r = row.right;
             const lBg = !l ? "rgba(2,6,23,0.55)" : (row.kind === "change" ? "rgba(244,63,94,0.14)" : "transparent");
@@ -33004,9 +33144,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             <div style="border:1px solid #1e293b;border-radius:7px;overflow:auto;">
               <table style="width:100%;table-layout:fixed;border-collapse:collapse;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.5;">
                 <thead>
-                  <tr style="background:#0f172a;border-bottom:1px solid #334155;font-family:system-ui,-apple-system,sans-serif;font-size:11px;">
-                    <th colspan="2" style="padding:5px 8px;text-align:left;color:#fda4af;border-right:1px solid #334155;">🔒 母本初值（${escapeHtml(srcTplId)} 只读基线）</th>
-                    <th colspan="2" style="padding:5px 8px;text-align:left;color:#6ee7b7;">✨ 当前实例副本（${escapeHtml(dashTitle)}）</th>
+                  <tr style="font-family:system-ui,-apple-system,sans-serif;font-size:11px;">
+                    <th colspan="2" style="padding:5px 8px;text-align:left;">🔒 母本初值（${escapeHtml(srcTplId)} 只读基线）</th>
+                    <th colspan="2" style="padding:5px 8px;text-align:left;">✨ 当前实例副本（${escapeHtml(dashTitle)}）</th>
                   </tr>
                 </thead>
                 <tbody>${splitTrs}</tbody>
@@ -33041,7 +33181,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           if (!rows.length) return `<div style="color:#94a3b8;">（空表格文件）</div>`;
           const head = rows[0];
           const bodyRows = rows.slice(1, 201);
-          const ths = head.map((h) => `<th style="position:sticky;top:0;background:#0f172a;color:#7dd3fc;text-align:left;padding:6px 9px;border-bottom:1px solid #334155;font-size:11.5px;white-space:nowrap;">${escapeHtml(h)}</th>`).join("");
+          const ths = head.map((h) => `<th style="text-align:left;padding:6px 9px;font-size:11.5px;white-space:nowrap;">${escapeHtml(h)}</th>`).join("");
           const trs = bodyRows.map((r, rIdx) => `<tr style="background:${rIdx % 2 === 0 ? "rgba(15,23,42,0.35)" : "transparent"};">${head.map((_, cIdx) => `<td style="padding:5px 9px;border-bottom:1px solid rgba(51,65,85,0.45);color:#e2e8f0;font-size:11.5px;">${escapeHtml(r[cIdx] ?? "")}</td>`).join("")}</tr>`).join("");
           return `<div style="font-family:system-ui,-apple-system,sans-serif;">
             <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;">📊 结构化表格视图：共 <strong>${Math.max(0, rows.length - 1)}</strong> 行数据 · <strong>${head.length}</strong> 列${rows.length > 201 ? "（预览前 200 行）" : ""}</div>
@@ -34890,11 +35030,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
     }
 
+    function setTenantConsoleVisible(visible) {
+      document.getElementById("tenantConsole").style.display = visible ? "flex" : "none";
+      // Only the background scene is inactive. Console modals are its siblings too.
+      for (const id of ["mainTopHeader", "mainWorkspace", "twinEmcDiagFloatingBanner", "twinEmcCockpitDrawer"]) {
+        document.getElementById(id)?.toggleAttribute("inert", visible);
+      }
+    }
+
     async function openTenantConsole(view = "customers", opts = {}) {
       tenantState.view = view;
       window.__NGX_WANT_STUDIO_OPEN = false;
       document.documentElement.classList.remove("ngx-cockpit-runtime", "ngx-cockpit-overlay");
-      document.getElementById("tenantConsole").style.display = "flex";
+      setTenantConsoleVisible(true);
       document.getElementById("studioRightCol")?.classList.remove("open");
       document.getElementById("widgetLibDrawer")?.classList.remove("open");
       document.getElementById("twinEmcCockpitDrawer")?.classList.remove("open");
@@ -34906,7 +35054,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       });
       ["templates", "customers", "customer-dashboards", "settings"].forEach((v) => {
         const el = document.getElementById(`cview-${v}`);
-        if (el) el.style.display = v === view ? "block" : "none";
+        if (el) el.style.display = v === view ? "flex" : "none";
       });
       try {
         await refreshTenantData();
@@ -34959,7 +35107,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
 
     async function enterDesignDashboard(dashId) {
-      document.getElementById("tenantConsole").style.display = "none";
+      setTenantConsoleVisible(false);
       const cfg = state.transitionCfg || {};
       const useLegacyPortal = cfg.enabled !== false
         && cfg.triggerOnInitialEnter !== false
@@ -35186,7 +35334,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const desc = t.description || "零设备 ID 耦合，声明式区域卡片 + 语义角色契约；按所选项目空间分区自动完成拓扑挂接。";
         return `
         <div class="entity-card">
-          <div class="tpl-thumb-wrap" style="margin-bottom:12px;cursor:pointer;" data-tpl-prev="${escapeHtml(t.id)}" title="点击预览三维基线模板">
+          <div class="tpl-thumb-wrap" style="margin-bottom:12px;" title="点击预览三维基线模板">
             ${buildTemplateThumbnailSvg(t, `lib_${idx}`)}
           </div>
           <div class="card-row-nowrap">
@@ -35199,10 +35347,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           <div class="card-title-nowrap" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
           <div class="card-sub-nowrap" title="${escapeHtml(desc)}">${escapeHtml(desc)}</div>
           <div class="card-actions-nowrap">
+            <button type="button" class="card-act-main card-primary" style="background:#132036;border-color:#334155;color:#e2e8f0;" data-tpl-prev="${escapeHtml(t.id)}" title="进入三维骨架只读预览">${egIcon("digital-twin", 15)} 预览</button>
             <button class="btn-primary card-act-main" data-tpl-use="${escapeHtml(t.id)}" title="基于此母本为项目派生可视化大屏">${egIcon("dashboard-kpi", 15)} 选用</button>
-            <button class="card-act-main" style="background:#132036;border-color:#334155;color:#e2e8f0;" data-tpl-prev="${escapeHtml(t.id)}" title="进入三维骨架只读预览">${egIcon("digital-twin", 15)} 预览</button>
             <div class="card-more-wrap">
-              <button type="button" class="card-more-btn" data-card-more-toggle="1" title="更多母本操作">⋯</button>
+              <button type="button" class="card-more-btn" data-card-more-toggle="1" aria-label="更多母本操作" title="更多母本操作">⋯</button>
               <div class="card-more-menu">
                 <button type="button" class="card-more-item" data-tpl-files="${escapeHtml(t.id)}" data-tpl-title="${escapeHtml(t.title)}">${egIcon("data-catalog", 15)} 资源</button>
                 <button type="button" class="card-more-item" data-tpl-export="${escapeHtml(t.id)}" data-tpl-ver="${escapeHtml(ver)}">${egIcon("report-export", 15)} 导出</button>
@@ -35525,7 +35673,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const isHosp = /医院/.test(c.title || "");
         const custIcon = isHosp ? "hospital-campus" : "campus";
         return `
-          <div class="entity-card clickable" data-cust-open="${escapeHtml(c.id)}">
+          <div class="entity-card">
             <div class="card-row-nowrap">
               <div class="card-badges-nowrap">
                 <span class="badge" style="color:#7dd3fc;border-color:rgba(56,189,248,0.45);background:rgba(14,165,233,0.14);">${egIcon(custIcon, 13)} ${escapeHtml(c.industry)}</span>
@@ -35542,8 +35690,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             <div class="card-actions-nowrap" style="justify-content:space-between;margin-top:16px;gap:8px;">
               <span style="font-size:12px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">项目空间 ${(c.sites || []).length} 个 · 设备 ${totalDevs} 台</span>
               <div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
+                <button type="button" class="btn-primary card-primary" data-cust-open="${escapeHtml(c.id)}" aria-label="进入${escapeHtml(c.title)}">进入</button>
                 <button type="button" data-cust-cfg="${escapeHtml(c.id)}" title="打开项目远程操作授权" style="height:29px;padding:0 10px;border-radius:8px;background:${c.allowRemoteSwitch === false ? "rgba(120,53,15,0.45)" : "rgba(15,23,42,0.88)"};border:1px solid ${c.allowRemoteSwitch === false ? "rgba(251,191,36,0.55)" : "rgba(100,116,139,0.55)"};color:${c.allowRemoteSwitch === false ? "#fde68a" : "#cbd5e1"};font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;">项目配置 · ${typeof c.allowRemoteSwitch !== "boolean" ? "查看授权" : c.allowRemoteSwitch ? "远控开启" : "远控关闭"}</button>
-                <span style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:8px;background:rgba(14,165,233,0.16);border:1px solid rgba(56,189,248,0.4);color:#7dd3fc;font-size:12.5px;font-weight:600;white-space:nowrap;">进入</span>
               </div>
             </div>
           </div>`;
@@ -35791,14 +35939,14 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             <div class="card-title-nowrap" title="${escapeHtml(d.title)}">${escapeHtml(d.title)}</div>
             <div class="card-sub-nowrap" title="${escapeHtml(subDesc)}">${subDesc}</div>
             <div class="card-actions-nowrap">
-              <button type="button" class="btn-primary card-act-main" data-enter-runtime="${escapeHtml(d.id)}" data-screen-kind="${is2d ? "2d" : "3d"}">
+              <button type="button" class="btn-primary card-act-main card-primary" data-enter-runtime="${escapeHtml(d.id)}" data-screen-kind="${is2d ? "2d" : "3d"}">
                 ${egIcon("realtime-monitoring", 15)} 运行
               </button>
               <button type="button" class="card-act-main" style="background:rgba(30,41,59,0.92);border-color:rgba(148,163,184,0.4);color:#f1f5f9;" data-enter-design="${escapeHtml(d.id)}" data-screen-kind="${is2d ? "2d" : "3d"}">
                 ${egIcon("scada-editor", 15)} 设计
               </button>
               <div class="card-more-wrap">
-                <button type="button" class="card-more-btn" data-card-more-toggle="1" title="更多大屏操作">⋯</button>
+                <button type="button" class="card-more-btn" data-card-more-toggle="1" aria-label="更多大屏操作" title="更多大屏操作">⋯</button>
                 <div class="card-more-menu">
                   <button type="button" class="card-more-item" data-set-def="${escapeHtml(d.id)}" data-screen-kind="${is2d ? "2d" : "3d"}" ${isDef ? "disabled" : ""}>
                     ${egIcon("energy-platform", 15)} ${isDef ? "已设默认" : "设为默认"}
@@ -37167,7 +37315,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               <div style="font-size:11.5px;color:#9fb5d1;margin-bottom:8px;">
                 逐时电价与用电功率 · 基线 → 智控
               </div>
-              <div style="max-height:290px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;">
+              <div style="display:flex;flex-direction:column;gap:5px;">
                 ${sb.hourly.map((pt) => `
                   <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:8px;background:#0a1322;border:1px solid #1e324c;font-size:11.5px;">
                     <span style="color:#e2e8f0;font-weight:600;">${escapeHtml(pt.hourLabel)} <span style="color:#7dd3fc;font-weight:400;">${emcUnitPrice3d(pt.elecPrice)}</span></span>
@@ -40894,7 +41042,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     async function bootPureShareView() {
       document.documentElement.classList.add("gt-share-view");
       document.getElementById("loginScreen").style.display = "none";
-      document.getElementById("tenantConsole").style.display = "none";
+      setTenantConsoleVisible(false);
       const blocked = [];
       window.__GT_SHARE_VIEW = { ver: 1, on: true, blocked, manifest: null };
       const origFetch = window.fetch.bind(window);
@@ -41024,7 +41172,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           || (window.location.pathname === "/templates" ? "templates" : window.location.pathname === "/settings" ? "settings" : "customers");
         await openTenantConsole(initialView);
       } else {
-        document.getElementById("tenantConsole").style.display = "none";
+        setTenantConsoleVisible(false);
         let resolvedDefaultId = session.default_dashboard_id || "";
         let resolvedDefaultKind = session.default_screen_kind || "";
         if (!nextDashParam && state.role === "CUSTOMER_USER" && state.customerId) {
@@ -41254,8 +41402,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         if (msg.mode === "studio" || msg.mode === "runtime") {
           const wantStudio = msg.mode === "studio";
           window.__NGX_WANT_STUDIO_OPEN = wantStudio;
-          const tc = document.getElementById("tenantConsole");
-          if (tc) tc.style.display = "none";
+          setTenantConsoleVisible(false);
           document.documentElement.classList.toggle("ngx-cockpit-runtime", !wantStudio);
           if (getActiveConfig()) renderGlassColumns();
           if (typeof window.__NGX_SYNC_STUDIO_MODE === "function") {
@@ -41274,8 +41421,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         if (typeof msg.viewProfile === "string" && msg.viewProfile) {
           state.viewProfile = msg.viewProfile;
         }
-        const tc = document.getElementById("tenantConsole");
-        if (tc) tc.style.display = "none";
+        setTenantConsoleVisible(false);
         if (msg.sceneId && typeof window.__NGX_LOAD_DASHBOARD === "function") {
           window.__NGX_LOAD_DASHBOARD(String(msg.sceneId));
         }
@@ -41519,7 +41665,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
       state.token = null;
       if (state.ws) { state.ws.close(); state.ws = null; }
-      document.getElementById("tenantConsole").style.display = "none";
+      setTenantConsoleVisible(false);
       document.getElementById("loginScreen").style.display = "flex";
       document.getElementById("loginErr").textContent = "";
     };
@@ -41608,7 +41754,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     };
     window.__NGX_LOAD_DASHBOARD = (id) => {
       if (!id) return;
-      document.getElementById("tenantConsole").style.display = "none";
+      setTenantConsoleVisible(false);
       if (id !== state.dashboardId) void enterDesignDashboard(id);
       else if (typeof window.__NGX_SYNC_STUDIO_MODE === "function") void window.__NGX_SYNC_STUDIO_MODE();
     };

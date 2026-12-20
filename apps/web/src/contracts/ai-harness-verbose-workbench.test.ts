@@ -636,7 +636,7 @@ describe("平台级可插拔 DeepSeek Energy AI Harness (Verbose 模式 + 五页
     expect(container.textContent).not.toContain("已受控下发记入轨迹");
   });
 
-  it("支持非人工 CRON_PATROL 独立高对比边框触发通知卡，且只读观察员 (viewer) 严格禁用处方批准按钮", async () => {
+  it("支持非人工 CRON_PATROL 独立高对比边框触发通知卡，且只读观察员 (viewer) 隐藏写入口并保留设备定位", async () => {
     const onSceneCommand = vi.fn();
 
     // Viewers can read historical runs but cannot create new recommendations.
@@ -712,14 +712,10 @@ describe("平台级可插拔 DeepSeek Energy AI Harness (Verbose 模式 + 五页
       onFocus3dDevice: (deviceId, deviceName) => onSceneCommand("focus-device", { deviceId, deviceName }),
     }));
 
-    expect(container.querySelector<HTMLTextAreaElement>('[data-testid="harness-composer-input"]')?.disabled).toBe(true);
-    expect(container.querySelector<HTMLButtonElement>('[data-testid="harness-trigger-patrol"]')?.disabled).toBe(true);
-
-    const approveBtn = container.querySelector(
-      "[data-testid=\"harness-presc-approve\"]",
-    ) as HTMLButtonElement;
-    expect(approveBtn).not.toBeNull();
-    expect(approveBtn.disabled).toBe(true);
+    expect(container.textContent).toContain("只读查阅");
+    for (const id of ["composer-input", "trigger-patrol", "trigger-forecast", "send-btn", "new-session-btn", "presc-approve", "presc-reject"]) {
+      expect(container.querySelector('[data-testid="harness-' + id + '"]')).toBeNull();
+    }
 
     // 点击处方卡上的「三维定位设备」驱动 HUD 向 3D 引擎下发 focus-device 指令
     await act(async () => {

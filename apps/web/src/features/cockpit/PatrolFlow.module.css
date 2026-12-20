@@ -175,7 +175,7 @@
 .trays section:last-child h4 { color: var(--amber); }
 .trays section > div {
   display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,112px),1fr));
-  height: 106px; gap: 5px; align-content: start; overflow-y: auto; scrollbar-width: thin;
+  gap: 5px; align-content: start;
 }
 .flow .result {
   min-width: 0; color: var(--tone); border-radius: 6px; padding: 5px 8px; border: 1px solid transparent;

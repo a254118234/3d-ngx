@@ -35,7 +35,7 @@ export function UnitManualDrawer(props: {
     <Drawer
       open={props.open}
       onClose={props.onClose}
-      size={780}   /* antd 6：width 已废弃，size 接受 number/string */
+      size="min(780px, 100vw)"   /* antd 6：width 已废弃，size 接受 number/string */
       title={
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <span style={{ color: "#f8fafc", fontSize: 15, fontWeight: 600 }}>
@@ -48,7 +48,7 @@ export function UnitManualDrawer(props: {
       }
       styles={{
         header: { background: "#091526", borderBottom: "1px solid rgba(56,189,248,0.22)" },
-        body: { background: "#071120", padding: "14px 18px" },
+        body: { overflow: "hidden", minHeight: 0, background: "#071120", padding: "14px 18px" },
       }}
     >
       <div className={styles.drawerBody} data-testid="unit-manual-drawer">

@@ -1,4 +1,7 @@
 .stage {
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -75,7 +78,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 28px 32px 32px;
+  padding: clamp(8px, 1.2vw, 16px);
 }
 
 .main h1 {
@@ -126,29 +129,6 @@
   box-shadow: var(--ngx-shadow);
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  text-align: left;
-  padding: 12px 16px;
-  font-size: var(--ngx-fs-body);
-  border-bottom: 1px solid var(--ngx-color-border);
-}
-
-th {
-  color: var(--ngx-color-muted);
-  font-weight: 400;
-  background: color-mix(in srgb, var(--ngx-color-bg) 60%, var(--ngx-color-surface));
-}
-
-tr:last-child td {
-  border-bottom: 0;
-}
-
 .link {
   color: var(--ngx-color-primary);
   background: none;
@@ -183,7 +163,7 @@ tr:last-child td {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 16px;
 }
 
@@ -313,4 +293,9 @@ tr:last-child td {
 
 .titleRow .tileTitle {
   margin: 0;
+}
+
+@media (max-width: 900px) {
+  .top { overflow-x: auto; padding-inline: 8px; gap: 8px; }
+  .top > * { white-space: nowrap; flex-shrink: 0; }
 }

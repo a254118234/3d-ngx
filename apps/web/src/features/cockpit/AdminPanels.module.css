@@ -25,9 +25,7 @@
 .cell { overflow-wrap: anywhere; line-height: 1.45; }
 .cell small { display: block; font-size: 11.5px; color: #a9cdee; }
 .empty { padding: 20px 12px; color: #b9d8f5; text-align: center; }
-.table { max-height: 55vh; overflow: auto; }
-.table thead { position: sticky; top: 0; background-color: #0b2c68; z-index: 1; }
 @media (max-width: 800px) {
   .tools input { flex-basis: 100%; }
-  .table { max-height: 42vh; }
 }
+.table { min-width: 0; overflow-wrap: anywhere; }

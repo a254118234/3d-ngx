@@ -1,4 +1,4 @@
-import { TbInput, TbSelect, moveTab } from "@/components/TbFields";
+import { TbInput, TbSelect, moveRail, moveTab } from "@/components/TbFields";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { customerScopePath } from "@/auth/access";
 import type { AdoptedEnergyRoleProfile, EnergyBusinessRole } from "@/auth/adopt-session-from-url";
@@ -462,6 +462,21 @@ export function CockpitBigScreenHud({
     setMenu("home");
     onSceneCommand?.("open-2d");
   }, [setMenu, onSceneCommand]);
+
+  // One continuous track on phones keeps all authorized primary actions in reach.
+  const [singleRail, setSingleRail] = useState(() => window.matchMedia?.("(max-width: 700px)")?.matches ?? false);
+  const activeMenuButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const query = window.matchMedia?.("(max-width: 700px)");
+    if (!query) return;
+    const sync = () => setSingleRail(query.matches);
+    sync();
+    query.addEventListener?.("change", sync);
+    return () => query.removeEventListener?.("change", sync);
+  }, []);
+  useEffect(() => {
+    activeMenuButton.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [activeMenu, singleRail, effectiveRole]);
 
   const leftMenus = useMemo(
     () =>
@@ -969,13 +984,15 @@ export function CockpitBigScreenHud({
             )}
           </div>
 
-          <div className={styles.menuGroup}>
-            {leftMenus.map((m) => {
+          <div className={styles.menuGroup} onKeyDown={moveRail}>
+            {(singleRail ? [...leftMenus, ...rightMenus] : leftMenus).map((m) => {
               const acc = sceneReadonly && m.key !== "home" ? "readonly" : getCockpitMenuAccess(effectiveRole, m.key, allowEnergyControl);
               const isOn = activeMenu === m.key;
               return (
                 <button
                   key={m.key}
+                  ref={isOn ? activeMenuButton : undefined}
+                  aria-current={isOn ? "page" : undefined}
                   type="button"
                   data-testid={`cockpit-menu-${m.key}`}
                   className={`${styles.menuBtn} ${isOn ? styles.menuBtnActive : ""}`}
@@ -1008,13 +1025,15 @@ export function CockpitBigScreenHud({
         </div>
 
         <div className={styles.rightWing}>
-          <div className={styles.menuGroup}>
+          {!singleRail && <div className={styles.menuGroup} onKeyDown={moveRail}>
             {rightMenus.map((m) => {
               const acc = sceneReadonly ? "readonly" : getCockpitMenuAccess(effectiveRole, m.key, allowEnergyControl);
               const isOn = activeMenu === m.key;
               return (
                 <button
                   key={m.key}
+                  ref={isOn ? activeMenuButton : undefined}
+                  aria-current={isOn ? "page" : undefined}
                   type="button"
                   data-testid={`cockpit-menu-${m.key}`}
                   className={`${styles.menuBtn} ${styles.menuBtnRight} ${isOn ? styles.menuBtnActive : ""}`}
@@ -1028,7 +1047,7 @@ export function CockpitBigScreenHud({
                 </button>
               );
             })}
-          </div>
+          </div>}
 
           <div className={styles.metaCluster}>
             <button

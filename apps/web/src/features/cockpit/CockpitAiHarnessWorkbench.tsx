@@ -1071,26 +1071,30 @@ export function CockpitAiHarnessWorkbench({
         </div>
 
         <div className={styles.toolbarGroup}>
-          <button
-            type="button"
-            data-testid="harness-trigger-patrol"
-            className={styles.triggerBtn}
-            disabled={readOnly || busyAction || streaming}
-            onClick={() => void handleRunNonHumanTrigger("CRON_PATROL")}
-            title="模拟定时自动化巡检触发一轮完整归因并写入项目空间主频道"
-          >
-            ⚡ 触发巡检归因
-          </button>
-          <button
-            type="button"
-            data-testid="harness-trigger-forecast"
-            className={styles.triggerBtn}
-            disabled={readOnly || busyAction || streaming}
-            onClick={() => void handleRunNonHumanTrigger("FORECAST_ADVISORY")}
-            title="结合分时电价与未来气象负荷生成受控调控建议处方"
-          >
-            📈 分时调控建议
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              data-testid="harness-trigger-patrol"
+              className={styles.triggerBtn}
+              disabled={busyAction || streaming}
+              onClick={() => void handleRunNonHumanTrigger("CRON_PATROL")}
+              title="模拟定时自动化巡检触发一轮完整归因并写入项目空间主频道"
+            >
+              ⚡ 触发巡检归因
+            </button>
+          )}
+          {!readOnly && (
+            <button
+              type="button"
+              data-testid="harness-trigger-forecast"
+              className={styles.triggerBtn}
+              disabled={busyAction || streaming}
+              onClick={() => void handleRunNonHumanTrigger("FORECAST_ADVISORY")}
+              title="结合分时电价与未来气象负荷生成受控调控建议处方"
+            >
+              📈 分时调控建议
+            </button>
+          )}
           {role === "tenant" ? (
             <a
               href="/settings/ai-models"
@@ -1135,15 +1139,17 @@ export function CockpitAiHarnessWorkbench({
         {showSessionRail ? (
           <aside className={styles.sessionRail} data-testid="harness-session-rail">
             <div className={styles.railHead}>
-              <button
-                type="button"
-                data-testid="harness-new-session-btn"
-                className={styles.newChatBtn}
-                disabled={readOnly || busyAction || streaming}
-                onClick={() => void handleCreateNewSession()}
-              >
-                + 新建场站诊断会话
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  data-testid="harness-new-session-btn"
+                  className={styles.newChatBtn}
+                  disabled={busyAction || streaming}
+                  onClick={() => void handleCreateNewSession()}
+                >
+                  + 新建项目空间诊断会话
+                </button>
+              )}
               {capabilities && capabilities.plugins.length > 0 ? (
                 <div className={styles.pluginBadgeWrap}>
                   {capabilities.plugins.map((p) => (
@@ -1164,29 +1170,32 @@ export function CockpitAiHarnessWorkbench({
                     key={s.id}
                     data-testid={isLiveFeed ? "harness-live-feed-session" : "harness-chat-session"}
                     className={`${styles.sessionItem} ${active ? styles.sessionItemActive : ""}`}
-                    onClick={() => void handleSelectSession(s.id)}
                   >
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div className={styles.sessionItemTitle}>
+                    <button type="button" className={styles.sessionAction} aria-pressed={active}
+                      onClick={() => void handleSelectSession(s.id)}>
+                      <span className={styles.sessionItemTitle}>
                         {isLiveFeed ? "⚡ " : "💬 "}
                         {s.title}
-                      </div>
-                      <div className={styles.sessionItemSub}>
+                      </span>
+                      <span className={styles.sessionItemSub}>
                         {isLiveFeed ? "常驻巡检与调控主频道" : "交互诊断会话"}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className={styles.delSessBtn}
-                      disabled={readOnly || busyAction || streaming}
-                      title={isLiveFeed ? "清空主频道历史轮次" : "删除该会话"}
-                      onClick={(ev) => {
-                        ev.stopPropagation();
-                        void handleDeleteSession(s);
-                      }}
-                    >
-                      ✕
+                      </span>
                     </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className={styles.delSessBtn}
+                        aria-label={isLiveFeed ? "清空主频道历史轮次" : "删除该会话"}
+                        disabled={busyAction || streaming}
+                        title={isLiveFeed ? "清空主频道历史轮次" : "删除该会话"}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          void handleDeleteSession(s);
+                        }}
+                      >
+                        ✕
+                      </button>
+                    )}
                   </div>
                 );
               })}
@@ -1211,20 +1220,22 @@ export function CockpitAiHarnessWorkbench({
                   已挂载四大通用业务技能总线（拓扑遥测 / 六阶巡检与影子账本 / 气象负荷与分时账单 / 五道护栏受控调控处方）。
                   开启 <strong>深度思考 CoT</strong> 与 <strong>Verbose</strong> 模式后，单一主会话流实时逐字展示并自动吸底跟随 DeepSeek 自回归深度思考思维链（<code>reasoning_content</code>）、并发实测算子五页签检查器与逐字流式诊断结论。
                 </div>
-                <div className={styles.quickChipRow}>
-                  {quickPrompts.map((qp, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      data-testid={`harness-quick-prompt-${idx}`}
-                      className={styles.quickChip}
-                      disabled={readOnly || busyAction || streaming}
-                      onClick={() => void handleSendMessage(qp)}
-                    >
-                      {qp}
-                    </button>
-                  ))}
-                </div>
+                {!readOnly && (
+                  <div className={styles.quickChipRow}>
+                    {quickPrompts.map((qp, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        data-testid={`harness-quick-prompt-${idx}`}
+                        className={styles.quickChip}
+                        disabled={busyAction || streaming}
+                        onClick={() => void handleSendMessage(qp)}
+                      >
+                        {qp}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
               turns.map((turn) => {
@@ -1631,33 +1642,37 @@ export function CockpitAiHarnessWorkbench({
 
                               {isPending ? (
                                 <>
-                                  <button
-                                    type="button"
-                                    data-testid="harness-presc-approve"
-                                    className={styles.approveBtn}
-                                    disabled={busyAction || streaming || !canCtrl || !presc.guardrailPassed || (isTianjiao(siteId) && !isCarrierUnit(presc.deviceId))}
-                                    title={
-                                      canCtrl
-                                        ? "经五道安全护栏正式下发并写入 energy_control_trajectory"
-                                        : "当前只读角色无远程调控执行权限"
-                                    }
-                                    onClick={() =>
-                                      void handlePrescriptionDecision(presc, "approve")
-                                    }
-                                  >
-                                    ✅ 批准受控执行
-                                  </button>
-                                  <button
-                                    type="button"
-                                    data-testid="harness-presc-reject"
-                                    className={styles.rejectBtn}
-                                    disabled={busyAction || !canReject}
-                                    onClick={() =>
-                                      void handlePrescriptionDecision(presc, "reject")
-                                    }
-                                  >
-                                    ✕ 驳回
-                                  </button>
+                                  {canCtrl && (
+                                    <button
+                                      type="button"
+                                      data-testid="harness-presc-approve"
+                                      className={styles.approveBtn}
+                                      disabled={busyAction || streaming || !canCtrl || !presc.guardrailPassed || (isTianjiao(siteId) && !isCarrierUnit(presc.deviceId))}
+                                      title={
+                                        canCtrl
+                                          ? "经五道安全护栏正式下发并写入 energy_control_trajectory"
+                                          : "当前只读角色无远程调控执行权限"
+                                      }
+                                      onClick={() =>
+                                        void handlePrescriptionDecision(presc, "approve")
+                                      }
+                                    >
+                                      ✅ 批准受控执行
+                                    </button>
+                                  )}
+                                  {canReject && (
+                                    <button
+                                      type="button"
+                                      data-testid="harness-presc-reject"
+                                      className={styles.rejectBtn}
+                                      disabled={busyAction || !canReject}
+                                      onClick={() =>
+                                        void handlePrescriptionDecision(presc, "reject")
+                                      }
+                                    >
+                                      ✕ 驳回
+                                    </button>
+                                  )}
                                 </>
                               ) : presc.decidedBy ? (
                                 <span style={{ fontSize: 11.5, color: "#93c5fd" }}>
@@ -1700,49 +1715,50 @@ export function CockpitAiHarnessWorkbench({
             </button>
           ) : null}
 
-          <form
-            className={styles.composerBar}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleSendMessage();
-            }}
-          >
-            <TbTextArea
-              aria-label="输入能源诊断或调控咨询问题"
-              data-testid="harness-composer-input"
-              disabled={readOnly}
-              className={styles.composerInput}
-              rows={1}
-              placeholder={readOnly ? "只读查阅，可切换会话查看已有记录" : `向 ${resolvedSiteName} AI 智控助手提问（实时流式展示 DeepSeek 思维链与多跳实测算子归因）...`}
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void handleSendMessage();
-                }
+          {readOnly ? <div className={styles.composerBar}>只读查阅，可切换会话查看已有记录</div> : (
+            <form
+              className={styles.composerBar}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSendMessage();
               }}
-            />
-            {streaming ? (
-              <button
-                type="button"
-                className={styles.rejectBtn}
-                style={{ height: 38 }}
-                onClick={() => abortRef.current?.abort()}
-              >
-                停止生成
-              </button>
-            ) : (
-              <button
-                type="submit"
-                data-testid="harness-send-btn"
-                className={styles.sendBtn}
-                disabled={readOnly || !inputText.trim() || busyAction}
-              >
-                发送推演 ↵
-              </button>
-            )}
-          </form>
+            >
+              <TbTextArea
+                aria-label="输入能源诊断或调控咨询问题"
+                data-testid="harness-composer-input"
+                className={styles.composerInput}
+                rows={1}
+                placeholder={`向 ${resolvedSiteName} AI 智控助手提问（实时流式展示 DeepSeek 思维链与多跳实测算子归因）...`}
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    void handleSendMessage();
+                  }
+                }}
+              />
+              {streaming ? (
+                <button
+                  type="button"
+                  className={styles.rejectBtn}
+                  style={{ height: 38 }}
+                  onClick={() => abortRef.current?.abort()}
+                >
+                  停止生成
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  data-testid="harness-send-btn"
+                  className={styles.sendBtn}
+                  disabled={!inputText.trim() || busyAction}
+                >
+                  发送推演 ↵
+                </button>
+              )}
+            </form>
+          )}
         </section>
       </div>
     </div>

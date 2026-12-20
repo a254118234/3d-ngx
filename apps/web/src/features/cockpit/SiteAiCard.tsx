@@ -66,7 +66,8 @@ export function SiteAiCard({slot,readOnly,active,onReplay}: {slot:PatrolSlot;rea
     || (typeof patrolCfg?.customerId === "string" && uid(patrolCfg.customerId) ? patrolCfg.customerId : undefined);
   const backendCanManual = hasBackendCfg && typeof patrolCfg?.canManualPatrol === "boolean"
     ? patrolCfg.canManualPatrol === true : true;
-  const canManual = active && !slot.locked && !readOnly && backendCanManual && uid(site) && !manualPending && !stage;
+  const showManual = !slot.locked && !readOnly && backendCanManual && uid(site);
+  const canManual = active && showManual && !manualPending && !stage;
   const playing=useRef(false);
   playing.current=!!play;
   const reload=useCallback(async()=>{
@@ -220,8 +221,8 @@ export function SiteAiCard({slot,readOnly,active,onReplay}: {slot:PatrolSlot;rea
     running && tune?.receiptState==="confirmed" ? "tune" : undefined;
   const current=stage || play || (running && !finished?"running":null);
   const unavailable=!uid(site)?"本区域尚未绑定独立项目空间":!known?"控制状态待核实":mode?.eStopActive?"急停锁定":
-    configured && !hasBackendCfg && !running?"网关心跳超时 · 已暂停智控":readOnly?"只读监测":
-    configured?`自动巡检运行中 · ${scheduleLabel}`:String(mode?.blockedReason || "自动已关闭 · 可点击手动巡检");
+    configured && !hasBackendCfg && !running?"网关心跳超时 · 已暂停智控":!showManual?"只读监测":
+    configured?`自动巡检运行中 · ${scheduleLabel}`:String(mode?.blockedReason || (canManual ? "自动已关闭 · 可点击手动巡检" : "自动巡检已关闭"));
   const text=notice || unavailable;
   return createPortal(<>
     <style>{css}</style>
@@ -237,11 +238,11 @@ export function SiteAiCard({slot,readOnly,active,onReplay}: {slot:PatrolSlot;rea
               </button>
             ))}
           </div>
-          <button type="button" className="sa-manual-btn" data-ai-patrol-manual="1"
+          {showManual && <button type="button" className="sa-manual-btn" data-ai-patrol-manual="1"
             disabled={!canManual} onClick={()=>void triggerManualPatrol()}
-            title={readOnly?"只读角色或总览只读态不可触发手动巡检":"立即对当前项目空间手动触发一次 AI 巡检"}>
+            title="立即对当前项目空间手动触发一次 AI 巡检">
             {manualPending?"巡检中…":"手动巡检"}
-          </button>
+          </button>}
         </div>
       </div>
       {known && configured ? (

@@ -94,7 +94,10 @@ describe("巡检记录分流回放", () => {
     expect(container.textContent).toContain("21.0 度 / 12.34 元");
     expect(container.textContent).toContain("7.15 ℃");
     expect(container.textContent).toContain("暂无建议依据");
-    expect([...container.querySelectorAll("button")].find(b => b.textContent === "受控执行")?.disabled).toBe(true);
+    for (const action of ["预演", "受控执行", "M&V核验", "驳回"]) {
+      expect([...container.querySelectorAll("button")].find(b => b.textContent === action)).toBeUndefined();
+    }
+    expect(container.querySelector("tbody tr[data-row-action]")?.getAttribute("tabindex")).toBe("0");
     expect(requests.map(u => u.pathname).sort()).toEqual([
       "/api/energy/ai-patrol/overview/read-only", "/api/energy/alarm-events", "/api/energy/site-devices",
     ]);

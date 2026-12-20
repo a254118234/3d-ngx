@@ -1,3 +1,4 @@
+import { TbDetailRow } from "../../components/TbListRow";
 import { useEffect, useState } from "react";
 import { fetchDeviceTelemetryDiagnostic, isCockpitScopeUuid } from "./cockpit-api";
 import { useCockpitFlow } from "./CockpitFlow";
@@ -498,7 +499,7 @@ export function DeviceDiagnosticTracePanel({
                   近 3 天内该设备持续同步正常，无待机门控停更或通讯断流记录。
                 </div>
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 7, maxHeight: 240, overflowY: "auto" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
                   {incidents.slice(0, 6).map((inc, idx) => {
                     const isOpen = inc.state === "OPEN";
                     const isEvent = inc.incidentType === "IDLE_GATED" || inc.recordCategory === "EVENT";
@@ -618,7 +619,7 @@ export function DeviceDiagnosticTracePanel({
               </div>
             </div>
 
-            <div style={{ maxHeight: 220, overflowY: "auto" }}>
+            <div>
               <table className={styles.dataTable}>
                 <thead>
                   <tr>
@@ -637,7 +638,7 @@ export function DeviceDiagnosticTracePanel({
                     </tr>
                   ) : (
                     filteredKeys.map((k, idx) => (
-                      <tr key={String(k.key ?? idx)}>
+                      <TbDetailRow title="遥测诊断详情" key={String(k.key ?? idx)}>
                         <td>
                           <strong style={{ fontFamily: "monospace", fontSize: 12 }}>{String(k.key || "")}</strong>
                           <div style={{ fontSize: 11, color: "#93c5fd" }}>{String(k.label || "")}</div>
@@ -658,7 +659,7 @@ export function DeviceDiagnosticTracePanel({
                           <div style={{ fontWeight: 600, color: "#e0f2fe" }}>{String(k.keyStateLabel || "")}</div>
                           <div style={{ color: "#94a3b8" }}>{String(k.reason || "")}</div>
                         </td>
-                      </tr>
+                      </TbDetailRow>
                     ))
                   )}
                 </tbody>

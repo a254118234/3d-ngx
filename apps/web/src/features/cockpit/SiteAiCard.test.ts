@@ -108,7 +108,7 @@ describe("三维项目空间 AI 智控",()=>{
     }
   });
 
-  it("自动模式展示后台配置的间隔时间或定时任务，手动巡检触发单站巡检且只读角色严格禁用",async()=>{
+  it("自动模式展示后台配置的间隔时间或定时任务，手动巡检触发单站巡检且只读角色隐藏手动巡检",async()=>{
     const site="ea4dfa00-ef35-11f1-ab10-4ba0b32640cd";
     const scene="7ab70310-ef37-11f1-ab10-4ba0b32640cd";
     const client="fd8adcb0-ef34-11f1-ab10-4ba0b32640cd";
@@ -137,12 +137,14 @@ describe("三维项目空间 AI 智控",()=>{
               : {siteId:site,data:[],readOnly:true,prescriptions:[],foundationIssues:[],activePatrolStages:[]});
     });
     try {
-      // 1. 只读角色下模式不可点、手动巡检严格禁用，自动模式下显示间隔时间
+      // 1. 只读角色下模式不可点、隐藏手动巡检，自动模式下显示间隔时间
       await render(true);
       const [on,off,manualRo]=element.querySelectorAll<HTMLButtonElement>('.sa-head [aria-label="运行模式"] button');
       expect(on!.disabled && off!.disabled).toBe(true);
       expect(on!.getAttribute("aria-pressed")).toBe("true");
-      expect(manualRo!.disabled).toBe(true);
+      expect(manualRo).toBeUndefined();
+      expect(element.textContent).not.toContain("可点击手动巡检");
+      expect(manualCalls).toEqual([]);
       const sched1=element.querySelector<HTMLElement>('[data-ai-patrol-schedule="1"]');
       expect(sched1?.textContent).toContain("巡检间隔");
       expect(sched1?.textContent).toContain("每 30 分钟");

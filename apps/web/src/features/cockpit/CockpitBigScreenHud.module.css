@@ -312,6 +312,9 @@
 
 .menuGroup {
   display: flex;
+  overflow-x: auto;
+  padding: 6px 7px 4px;
+  scrollbar-width: thin;
   align-items: center;
   gap: 5px;
   min-width: 0;
@@ -319,6 +322,7 @@
 
 .menuBtn {
   position: relative;
+  flex-shrink: 0;
   height: 40px;
   min-width: 78px;
   padding: 0 11px;
@@ -374,7 +378,7 @@
 .menuBtnActive::after {
   content: "";
   position: absolute;
-  bottom: -4px;
+  bottom: 1px;
   left: 24%;
   right: 24%;
   height: 2px;
@@ -716,12 +720,16 @@
   backdrop-filter: blur(6px);
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   padding: 10px 16px 14px;
   gap: 10px;
   z-index: 62;
 }
 
 .subHeaderBar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -754,7 +762,18 @@
   overflow-x: auto;
 }
 
+.menuGroup, .l2Bar {
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 8px;
+}
+.menuBtn:focus-visible, .l2Tab:focus-visible {
+  outline: 2px solid #8ae4ff;
+  outline-offset: -2px;
+}
+
 .l2Tab {
+  flex-shrink: 0;
   height: 29px;
   padding: 0 14px;
   border: 0;
@@ -792,11 +811,18 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  overflow-y: auto;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.workspaceBody > * {
+  flex-shrink: 0;
+  min-width: 0;
 }
 
 .splitGrid {
-  flex: 1;
+  flex: 1 0 auto;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
@@ -804,7 +830,7 @@
 }
 
 .splitGridEqual {
-  flex: 1;
+  flex: 1 0 auto;
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -838,7 +864,9 @@
   border: 1px solid rgba(98, 186, 255, 0.42);
   background: linear-gradient(180deg, rgba(10, 42, 104, 0.88) 0%, rgba(5, 22, 58, 0.9) 100%);
   box-shadow: inset 0 0 22px rgba(56, 140, 255, 0.13), 0 10px 26px rgba(0, 8, 28, 0.45);
-  overflow: hidden;
+  overflow: clip;
+  min-width: 0;
+  flex-shrink: 0;
 }
 
 .panel::before,
@@ -869,6 +897,7 @@
   min-height: 36px;
   padding: 4px 13px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -915,7 +944,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  flex-shrink: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
 }
 
 .panelChev {
@@ -929,8 +959,8 @@
   flex: 1;
   min-height: 0;
   padding: 11px 13px;
-  overflow-y: auto;
-  overflow-x: auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .progressTrack {
@@ -985,19 +1015,17 @@
 
 .dataTable {
   width: 100%;
-  border-collapse: collapse;
+  border-spacing: 0;
+  overflow-wrap: anywhere;
   font-size: 12.5px;
 }
 
 .dataTable th {
   text-align: left;
   padding: 7px 9px;
-  color: #aad5ff;
-  font-weight: 600;
-  background: rgba(20, 82, 182, 0.36);
-  border-bottom: 1px solid rgba(125, 211, 252, 0.34);
-  white-space: nowrap;
 }
+
+.dataTable :is(th,td).num { text-align: right; }
 
 .dataTable td {
   padding: 7px 9px;
@@ -1006,12 +1034,8 @@
   vertical-align: middle;
 }
 
-.dataTable tbody tr:hover td {
-  background: rgba(38, 132, 255, 0.12);
-}
-
 .rowSelected td {
-  background: rgba(56, 189, 248, 0.22) !important;
+  background: rgba(56, 189, 248, 0.22);
 }
 
 .btn {
@@ -1257,7 +1281,7 @@
   }
   .splitGrid,
   .splitGridEqual {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .chainGrid6 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1267,6 +1291,9 @@
     overflow-y: auto;
   }
   .homeCol {
+    overflow: visible;
+    flex-shrink: 0;
+    max-height: none;
     width: 100%;
   }
 }
@@ -1339,9 +1366,7 @@
 .patrolWork {
   min-width: 0;
   display: grid;
-  grid-template-rows: minmax(150px, .58fr) minmax(234px, 1.42fr) minmax(234px, 1.12fr);
-  height: 100%;
-  max-height: 820px;
+  grid-auto-rows: min-content;
   gap: 12px;
 }
 .patrolStreamCard {
@@ -1377,7 +1402,7 @@
 .patrolStreamIssue .patrolStreamColumnHead { color: #ffd09d; }
 .patrolStreamCount { margin-left: auto; min-width: 18px; padding: 1px 5px; border: 1px solid #62baff46; border-radius: 999px; color: #8ee5ff; text-align: center; font-size: 10px; }
 .patrolStreamIssue .patrolStreamCount { border-color: #ffbd8059; color: #ffc887; }
-.patrolStreamBody { min-height: 0; overflow: auto; padding: 1px 10px 7px; scrollbar-width: thin; }
+.patrolStreamBody { padding: 1px 10px 7px; }
 .patrolStreamBody p { position: relative; margin: 3px 0 0; padding: 3px 0 3px 10px; border-left: 1px solid #52c7ff5c; color: #d8efff; font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
 .patrolStreamIssue .patrolStreamBody p { border-left-color: #ffb66c70; color: #ffe3bf; }
 .patrolStreamBody p::before { content: ""; position: absolute; left: -3px; top: .82em; width: 5px; height: 5px; border-radius: 50%; background: #55d8ff; box-shadow: 0 0 7px #55d8ff; }
@@ -1390,7 +1415,6 @@
 .patrolMetrics summary { cursor: pointer; padding: 5px 0 12px; }
 @media (max-width: 1030px) {
   .patrolLayout { grid-template-columns: minmax(0,1fr); }
-  .patrolWork { height: 760px; max-height: none; }
 }
 
 /* Fit the complete site name inside the chamfered header. */
@@ -1431,6 +1455,104 @@
   .subHeaderBar .l2Bar { order: 3; flex-basis: 100%; }
   .subHeaderBar .crumbText { flex-wrap: wrap; }
   .workspaceBody > .splitGrid, .workspaceBody > .splitGridEqual {
-    grid-auto-rows: minmax(340px,auto); flex: none;
+    grid-auto-rows: auto; flex: none;
   }
+}
+
+@media (max-width: 1150px) {
+  .hudRoot { --cockpit-nav-h: 86px; }
+  .masthead {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+    grid-template-rows: 36px 46px;
+    gap: 2px 6px;
+    padding: 0 8px;
+  }
+  .leftWing, .rightWing { display: contents; }
+  .leftCorner { grid-area: 1 / 1; }
+  .centerCrest { position: absolute; inset: 0 0 auto; margin-inline: auto; height: 36px; }
+  .metaCluster { grid-area: 1 / 2; }
+  .leftWing .menuGroup { grid-area: 2 / 1; }
+  .rightWing .menuGroup { grid-area: 2 / 2; }
+  .stageBackdrop { padding: 8px; gap: 6px; }
+  .subActions { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+  .panelBody { padding: 8px; }
+}
+@media (max-width: 900px) {
+  .clockText { display: none; }
+  .menuGroup, .l2Bar { scrollbar-width: none; }
+  .menuGroup::-webkit-scrollbar, .l2Bar::-webkit-scrollbar { display: none; }
+  .workspaceBody { scrollbar-width: thin; scrollbar-color: #4b779c transparent; }
+  .dataTable:has(th:nth-child(5)) { display: block; overflow-x: auto; }
+  .dataTable:has(th:nth-child(5)) :is(th,td) { min-width: 92px; }
+}
+@media (max-width: 700px) {
+  .hudRoot { --cockpit-nav-h: 114px; }
+  .masthead {
+    grid-template-rows: 32px 32px 44px;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  }
+  .centerCrest {
+    position: relative;
+    grid-area: 1 / 1 / 2 / 3;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    height: 32px;
+    padding-block: 0;
+  }
+  .centerCrest .crestTitle {
+    font-size: 13px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .centerCrest .crestTitle > span { display: inline; }
+  .leftCorner { grid-area: 2 / 1; }
+  .metaCluster { grid-area: 2 / 2; }
+  .leftWing .menuGroup { grid-area: 3 / 1 / 4 / 3; gap: 8px; }
+  .menuBtn { padding-inline: 8px; }
+  .menuBtn::before { transform: none; }
+  .menuTitleRow { gap: 4px; }
+  .leftCorner .cornerBtn { flex-shrink: 1; }
+  .weatherBtnActive, .weatherWrap button { min-width: 0; max-width: 100%; }
+  .userChipBtn, .aiDrawerToggleBtn { font-size: 11px; gap: 3px; }
+  .roleBadge { text-overflow: ellipsis; overflow: hidden; }
+  .userMenuWrap, .userChipBtn { max-width: 100%; min-width: 0; }
+  .userDropdown { max-width: calc(100vw - 16px); max-height: calc(100dvh - 75px); overflow: auto; }
+  .menuBtn { min-width: 52px; }
+
+  .metaCluster, .leftCorner { min-width: 0; gap: 3px; }
+  .userChipBtn, .aiDrawerToggleBtn { padding-inline: 5px; }
+  .weatherWrap { min-width: 0; }
+  .weatherPopover { position: fixed; inset: 68px auto auto 8px; }
+  /* Native table layout keeps the sticky header anchored to the workspace. */
+  .dataTable :is(th,td) { padding: 6px 4px; }
+  .dataTable:has(th:nth-child(5)) { overflow-y: hidden; scrollbar-width: thin; }
+  .dataTable:has(th:nth-child(5)) :is(th,td) { min-width: 80px; }
+  .panelHeadRight { gap: 5px; }
+  .panelHeadRight .btn { padding-inline: 7px; }
+  .panelTitleGroup { gap: 5px; }
+  .panelTitle { font-size: 13px; }
+  .panelHead { padding-inline: 8px; gap: 5px; }
+  .metricGrid6, .triGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .metricGrid6 { gap: 5px; }
+  .metricGrid6 .kpiBox { min-width: 0; padding: 6px; gap: 1px; overflow-wrap: anywhere; }
+  .metricGrid6 .kpiVal { margin: 0; font-size: 16px; }
+  .metricGrid6 .kpiMeta { line-height: 1.35; }
+  .patrolStreamGrid { grid-template-columns: minmax(0,1fr); }
+}
+
+@media (min-width: 360px) and (max-width: 700px) {
+  .metricGrid6 { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+
+.pager {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background: #0b284f;
 }

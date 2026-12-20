@@ -15,9 +15,19 @@ export function TbTextArea({ className, ...area }: ComponentPropsWithRef<"textar
 
 /** 页签组只留一个 Tab 停靠点，方向键、Home 与 End 切换页签。 */
 export function moveTab(event: KeyboardEvent<HTMLElement>) {
+  moveButtonFocus(event, true);
+}
+
+/** 横向操作栏仅移动焦点，需按回车或空格才会执行按钮动作。 */
+export function moveRail(event: KeyboardEvent<HTMLElement>) {
+  moveButtonFocus(event, false);
+}
+
+function moveButtonFocus(event: KeyboardEvent<HTMLElement>, activateTab: boolean) {
   const { key, currentTarget, target } = event;
-  if (!(target instanceof HTMLButtonElement) || target.getAttribute("role") !== "tab") return;
-  const tabs = Array.from(currentTarget.querySelectorAll<HTMLButtonElement>('button[role="tab"]:not(:disabled)'));
+  if (!(target instanceof HTMLButtonElement)) return;
+  const selector = activateTab ? 'button[role="tab"]:not(:disabled)' : "button:not(:disabled)";
+  const tabs = Array.from(currentTarget.querySelectorAll<HTMLButtonElement>(selector));
   const index = tabs.indexOf(target);
   if (index < 0) return;
   const next = key === "Home" ? 0 : key === "End" ? tabs.length - 1
@@ -27,5 +37,5 @@ export function moveTab(event: KeyboardEvent<HTMLElement>) {
   event.preventDefault();
   event.stopPropagation();
   tabs[next]?.focus();
-  tabs[next]?.click();
+  if (activateTab) tabs[next]?.click();
 }
