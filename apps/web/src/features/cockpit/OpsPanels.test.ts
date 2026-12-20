@@ -108,7 +108,7 @@ describe("按授权设备贯通运行、建议、告警和控制反馈", () => {
     flow = { ...flow, focus: { deviceId: second } };
     await render(CockpitMonitorPanel, { l2Key: "hvac" });
     expect(node.textContent).toContain("开利机房电表");
-    expect(button("预演启机").disabled).toBe(true);
+    expect(button("预演启机")).toBeUndefined();
   });
 
   it("天骄默认只回放绑定机组，全站切换与精准查看均禁止其他档案处方操作", async () => {
@@ -131,6 +131,26 @@ describe("按授权设备贯通运行、建议、告警和控制反馈", () => {
     expect(node.textContent).toContain(rx.title);
     expect(button("受控执行").disabled).toBe(true);
     expect(node.textContent).toContain("联调数据，非实测节费");
+  });
+
+  it("监控表保留四列，状态独立成签，功率和水温各自携带单位，日期与时间可分行", async () => {
+    const now = Date.now();
+    read = path => path.endsWith("/find") ? { data: devices.map(({ id }) => ({
+      entityId: { entityType: "DEVICE", id }, latest: { TIME_SERIES: {
+        sys_run_state: { ts: now, value: "5" },
+        power_total: { ts: now, value: "27.7" },
+        outlet_water_temp_c: { ts: now, value: "37.1" },
+      } },
+    })) } : undefined;
+    await render(CockpitMonitorPanel, { role: "viewer" });
+    const row = node.querySelector<HTMLTableRowElement>("tbody tr[data-row-action]")!;
+    expect(row.cells).toHaveLength(4);
+    expect(row.cells[1]?.querySelector("span")?.textContent).toBe("运行中");
+    const readings = row.cells[2]!.querySelectorAll("span:not([aria-hidden])");
+    expect([...readings].map(item => item.textContent)).toEqual(["27.7 kW", "37.1 °C"]);
+    const time = row.cells[3]!.querySelector("time")!;
+    expect(time.dateTime).toBe(new Date(now).toISOString());
+    expect(time.querySelectorAll("span")).toHaveLength(2);
   });
 
   it("告警与缺报可重叠，设备筛选精确联动，空分类不回退到全站", async () => {
@@ -158,14 +178,18 @@ describe("按授权设备贯通运行、建议、告警和控制反馈", () => {
     flow = { ...flow, scopeType: "asset", focus: { deviceId: first } };
     await render(CockpitMonitorPanel);
     expect(calls.filter(c => c.path.endsWith("scope-summary")).at(-1)?.qs.get("scopeType")).toBe("asset");
-    expect(button("预演启机").disabled).toBe(true);
+    expect(button("预演启机")).toBeUndefined();
     await click("清除筛选");
     expect(flow.clearFocus).toHaveBeenCalled();
     flow = { ...flow, scopeType: "site" };
     for (const props of [{ sceneReadonly: true }, { role: "viewer" as const }, { role: "operator" as const, allowEnergyControl: false }]) {
       await render(CockpitMonitorPanel, props);
-      await click("预演启机");
-      expect(button("预演启机").disabled).toBe(true);
+      expect(node.textContent).toContain("当前范围只读");
+      expect(node.querySelector("tbody tr[data-row-action]")?.getAttribute("tabindex")).toBe("0");
+      for (const action of ["启机", "停机", "微调"]) {
+        expect(button("预演" + action)).toBeUndefined();
+        expect(button("受控实发" + action)).toBeUndefined();
+      }
     }
     expect(calls.some(c => c.body && !c.path.endsWith("/find"))).toBe(false);
   });
@@ -237,8 +261,12 @@ describe("按授权设备贯通运行、建议、告警和控制反馈", () => {
     expect(button("确认告警").disabled).toBe(true);
     alarm.actions = { canAck: true, canClear: true, canAssign: true };
     await render(CockpitAlarmPanel, { l2Key: "active", sceneReadonly: true });
-    await click("确认告警");
-    await click("手动清除");
+    expect(node.textContent).toContain("只读查阅");
+    expect(node.textContent).not.toContain("快速处置");
+    expect(button("确认告警")).toBeUndefined();
+    expect(button("手动清除")).toBeUndefined();
+    expect(button("派单指派")).toBeUndefined();
+    expect(node.querySelector("tbody tr[data-row-action]")?.getAttribute("tabindex")).toBe("0");
     expect(calls.some(c => c.body)).toBe(false);
   });
 

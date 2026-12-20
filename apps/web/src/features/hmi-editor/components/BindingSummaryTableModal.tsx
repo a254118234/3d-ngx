@@ -1,5 +1,6 @@
 "use client";
 
+import { rowAction } from "../../../components/TbListRow";
 import { TbInput } from "@/components/TbFields";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -567,7 +568,7 @@ export function BindingSummaryTableModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* 顶部栏 */}
-        <div className="flex h-[64px] shrink-0 items-center justify-between gap-3 border-b border-[#1e3148] bg-gradient-to-r from-[#0d192c] to-[#0a1424] px-6">
+        <div className="flex min-h-[64px] flex-wrap shrink-0 items-center justify-between gap-3 border-b border-[#1e3148] bg-gradient-to-r from-[#0d192c] to-[#0a1424] px-6">
           <div className="flex min-w-0 items-center gap-3">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border border-sky-400/35 bg-sky-500/15 text-sky-300">
               <EnergyGlyph name="audit-trail" size={22} className="shrink-0" />
@@ -593,7 +594,7 @@ export function BindingSummaryTableModal({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {orphanBindingIds.length > 0 ? (
               <button
                 type="button"
@@ -633,7 +634,7 @@ export function BindingSummaryTableModal({
         </div>
 
         {/* 筛选胶囊 + 搜索栏 */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1b2d45] bg-[#091220] px-6 py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#1b2d45] bg-[#091220] px-3 py-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
@@ -647,6 +648,7 @@ export function BindingSummaryTableModal({
               <button
                 key={k}
                 type="button"
+                aria-pressed={filterKind === k}
                 onClick={() => setFilterKind(k)}
                 className={`h-[34px] cursor-pointer rounded-[8px] border px-3 text-[12.5px] font-semibold transition ${
                   filterKind === k
@@ -668,6 +670,7 @@ export function BindingSummaryTableModal({
               type="text"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
+              aria-label="搜索画布元素、设备名或指标"
               placeholder="搜索画布元素、设备名或指标..."
               className={`${NGX_INPUT_CLS} w-full pl-9`}
             />
@@ -691,7 +694,7 @@ export function BindingSummaryTableModal({
         ) : null}
 
         {/* 表格主体 */}
-        <div className="sgue-scroll flex-1 overflow-auto px-6 py-4">
+        <div className="sgue-scroll min-h-0 min-w-0 flex-1 overflow-auto px-3 py-2">
           {filteredRows.length === 0 ? (
             <div className="grid h-56 place-items-center rounded-[12px] border border-dashed border-[#243b59] bg-[#091322]/70 text-[14px] text-[#8ba4c7]">
               当前筛选条件下暂无元素
@@ -699,7 +702,7 @@ export function BindingSummaryTableModal({
           ) : (
             <table className="w-full border-collapse text-left text-[13px]">
               <thead>
-                <tr className="border-b border-[#213652] bg-[#0d192c] text-[12px] font-semibold text-[#9fb5d1]">
+                <tr className="text-[12px] font-semibold">
                   <th className="rounded-tl-[9px] px-3 py-2.5">画布元素</th>
                   <th className="w-[240px] px-3 py-2.5">关联现场设备 / 分区</th>
                   <th className="w-[225px] px-3 py-2.5">显示实时指标</th>
@@ -741,9 +744,18 @@ export function BindingSummaryTableModal({
                   const actionTag =
                     clickType && clickType !== "NONE" ? ACTION_SHORT_CN[clickType] || "交互" : "";
 
+                  const locate = () => {
+                    store.setPrimary(obj.id);
+                    store.select([obj.id]);
+                    setInspectorOpen(true);
+                    useHmiBindingStore.getState().triggerFocusPulse(obj.id);
+                    onLocateObject?.(obj.id);
+                    onClose();
+                  };
                   return (
                     <tr
                       key={obj.id}
+                      {...rowAction(locate)}
                       className="bg-[#0b1525] transition-colors hover:bg-[#101f36]"
                     >
                       {/* 1. 画布元素 */}
@@ -757,14 +769,7 @@ export function BindingSummaryTableModal({
                           <div className="min-w-0">
                             <button
                               type="button"
-                              onClick={() => {
-                                store.setPrimary(obj.id);
-                                store.select([obj.id]);
-                                setInspectorOpen(true);
-                                useHmiBindingStore.getState().triggerFocusPulse(obj.id);
-                                onLocateObject?.(obj.id);
-                                onClose();
-                              }}
+                              onClick={locate}
                               className="block max-w-[210px] cursor-pointer truncate text-left font-semibold text-white transition hover:text-sky-300"
                               title="点击定位到画布该元素"
                             >
@@ -791,7 +796,7 @@ export function BindingSummaryTableModal({
                       </td>
 
                       {/* 2. 关联设备下拉（即选即绑） */}
-                      <td className="px-3 py-2.5 align-middle">
+                      <td data-row-control className="px-3 py-2.5 align-middle">
                         <NgxSelect
                           value={formatTargetSelectValue(sym)}
                           options={targetEntityOptions}
@@ -802,7 +807,7 @@ export function BindingSummaryTableModal({
                       </td>
 
                       {/* 3. 显示指标下拉（即选即改） */}
-                      <td className="px-3 py-2.5 align-middle">
+                      <td data-row-control className="px-3 py-2.5 align-middle">
                         <div className="flex items-center gap-1.5">
                           <div className="min-w-0 flex-1">
                             <NgxSelect
@@ -877,6 +882,16 @@ export function BindingSummaryTableModal({
                       {/* 6. 快捷操作：定位精调 / 格式刷同类 / 解绑 */}
                       <td className="px-3 py-2.5 text-right align-middle">
                         <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={locate}
+                            title="在画布选中该元素并打开右侧面板精调"
+                            className="inline-flex h-[32px] cursor-pointer items-center gap-1 rounded-[7px] border border-[#2a4263] bg-[#101e33] px-2 text-[12px] font-medium text-[#d5e4f7] transition hover:border-sky-400/60 hover:text-white"
+                          >
+                            <LocateIcon size={15} className="shrink-0 text-sky-300" />
+                            定位
+                          </button>
+
                           {sym && peerCount > 0 ? (
                             <button
                               type="button"
@@ -889,23 +904,6 @@ export function BindingSummaryTableModal({
                             </button>
                           ) : null}
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              store.setPrimary(obj.id);
-                              store.select([obj.id]);
-                              setInspectorOpen(true);
-                              useHmiBindingStore.getState().triggerFocusPulse(obj.id);
-                              onLocateObject?.(obj.id);
-                              onClose();
-                            }}
-                            title="在画布选中该元素并打开右侧面板精调"
-                            className="inline-flex h-[32px] cursor-pointer items-center gap-1 rounded-[7px] border border-[#2a4263] bg-[#101e33] px-2 text-[12px] font-medium text-[#d5e4f7] transition hover:border-sky-400/60 hover:text-white"
-                          >
-                            <LocateIcon size={15} className="shrink-0 text-sky-300" />
-                            定位
-                          </button>
-
                           {sym ? (
                             <button
                               type="button"
@@ -917,6 +915,7 @@ export function BindingSummaryTableModal({
                                   danger: true,
                                 }).then((ok) => { if (ok) removeSymbol(obj.id); });
                               }}
+                              aria-label="解除该元素绑定"
                               title="解除该元素绑定"
                               className="grid h-[32px] w-[32px] cursor-pointer place-items-center rounded-[7px] border border-rose-500/35 bg-rose-950/30 text-rose-300 transition hover:border-rose-400 hover:text-rose-100"
                             >

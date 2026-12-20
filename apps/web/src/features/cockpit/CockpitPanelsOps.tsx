@@ -1,3 +1,4 @@
+import { rowAction, TbDetailRow } from "../../components/TbListRow";
 import { TbInput, TbSelect } from "@/components/TbFields";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EnergyBusinessRole } from "@/auth/adopt-session-from-url";
@@ -89,6 +90,17 @@ function fmtTime(val: unknown): string {
   const n = typeof val === "number" ? val : Number(val);
   if (!Number.isFinite(n) || n <= 0) return typeof val === "string" && val ? val : "--";
   return new Date(n).toLocaleString("zh-CN", { hour12: false });
+}
+
+function MonitorTimestamp({ ts }: { ts: number }) {
+  const date = new Date(ts);
+  if (ts <= 0 || !Number.isFinite(date.getTime())) return <>--</>;
+  return (
+    <time className={ops.measureGroup} dateTime={date.toISOString()}>
+      <span>{date.toLocaleDateString("zh-CN")}</span>{" "}
+      <span>{date.toLocaleTimeString("zh-CN", { hour12: false })}</span>
+    </time>
+  );
 }
 
 const BUILTIN_ALARM_FAULT_GUIDE: Record<string, { desc: string; analysis: string; solution: string; source: string }> = {
@@ -578,19 +590,33 @@ function MonitorWorkspace({
             {!list.complete && " · 清单未取全，仅展示已核对设备"}
             {rows.some(row => row.evidence.state === "待核实") && " · 部分测点读取失败"}
             {!snapshot?.alarmsComplete && " · 告警未取全，请按设备查看"}</div>}
-          <table className={styles.dataTable}>
-            <thead><tr><th>设备名称</th><th>状态</th><th>功率 / 出水</th><th>最新测点时间</th></tr></thead>
+          <table className={styles.dataTable + " " + ops.monitorTable}>
+            <thead><tr>
+              <th>设备名称</th><th>状态</th><th className="tb-number">功率 / 出水</th><th className="tb-number">最新测点时间</th>
+            </tr></thead>
             <tbody>{!display.length ? <tr><td colSpan={4}>{error || (focus.deviceId && !rows.length ?
               "此设备不在当前清单内" : "当前分类与筛选下没有设备")}</td></tr> :
               display.map(({ id, device, name, evidence, count, abnormal }) => <tr key={id}
                 className={current?.id === id ? styles.rowSelected : undefined}
-                onClick={() => setSelected(id)} style={{ cursor: "pointer" }}>
+                {...rowAction(() => setSelected(id), true)}>
                 <td><button type="button" className={ops.rowButton} onClick={() => setSelected(id)}>{name}</button>
                   <div className={ops.note}>{String(device.type || "")}</div></td>
-                <td><span className={abnormal ? styles.stErr : evidence.fresh ? styles.stInfo : styles.stWarn}>{evidence.state}</span>
-                  {count && <div className={styles.stErr}>{count} 条告警</div>}</td>
-                <td>{fmtNum(evidence.power)} kW / {fmtNum(evidence.supply)} °C</td>
-                <td>{fmtTime(evidence.lastTs)}</td>
+                <td>
+                  <div className={ops.deviceStatus}>
+                    <span className={styles.statusCell + " " + (abnormal ? styles.stErr : evidence.fresh ? styles.stInfo : styles.stWarn)}>
+                      {evidence.state}
+                    </span>
+                    {count && <span className={styles.statusCell + " " + styles.stErr}>{count} 条告警</span>}
+                  </div>
+                </td>
+                <td className="tb-number">
+                  <div className={ops.measureGroup}>
+                    <span>{fmtNum(evidence.power)} kW</span>
+                    <span className={ops.measureDivider} aria-hidden="true"> / </span>
+                    <span>{fmtNum(evidence.supply)} °C</span>
+                  </div>
+                </td>
+                <td className="tb-number"><MonitorTimestamp ts={evidence.lastTs} /></td>
               </tr>)}</tbody>
           </table>
         </div>
@@ -730,7 +756,7 @@ function SiteAuthorityCard({ siteId, siteName, sceneId, writable }: {
   const status = !isControlSite(siteId) ? "请先选择项目空间" : !mode ? "状态待核实" :
     locked ? "急停锁定" : configured && !running ? "智控暂停 · 仅监测" : siteModeNames[String(mode.effectiveMode)];
   return (
-    <HudPanel title="项目空间智控" subText={siteName} rightSlot={
+    <HudPanel title="项目空间智控" subText={siteName} rightSlot={authorized &&
       <button type="button" className={`${styles.btn} ${styles.btnPrimary}`}
         disabled={busy || !canChange} onClick={() => void change("mode")}>
         {configured ? "关闭智控" : "开启智控"}
@@ -750,16 +776,18 @@ function SiteAuthorityCard({ siteId, siteName, sceneId, writable }: {
           开启后，系统可在安全限制内自动调节。关闭后回到仅监测，设备不会因此停机。
           <br />影子评估仅测算效果。人工确认模式下，调节建议须先由值班员确认。
         </div>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <button type="button" className={`${styles.btn} ${styles.btnDanger}`}
-            disabled={busy || !authorized || locked} onClick={() => void change("stop")}>
-            🚨 一键急停 (E-STOP)
-          </button>
-          <button type="button" className={styles.btn}
-            disabled={busy || !authorized || !locked} onClick={() => void change("release")}>
-            人工解除急停
-          </button>
-        </div>
+        {authorized && (
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <button type="button" className={`${styles.btn} ${styles.btnDanger}`}
+              disabled={busy || !authorized || locked} onClick={() => void change("stop")}>
+              🚨 一键急停 (E-STOP)
+            </button>
+            <button type="button" className={styles.btn}
+              disabled={busy || !authorized || !locked} onClick={() => void change("release")}>
+              人工解除急停
+            </button>
+          </div>
+        )}
       </div>
     </HudPanel>
   );
@@ -995,11 +1023,11 @@ function AiWorkspace({
   if (l2Key === "authority") {
     return (
       <div className={styles.workspaceBody}>
-        <div className={styles.splitGrid}>
+        <div className={canCtrl ? styles.splitGrid : undefined}>
           <SiteAuthorityCard key={JSON.stringify([siteId, sceneId, customerId, role, canCtrl])} siteId={scopeType === "site" ? siteId : undefined}
             siteName={siteName} sceneId={sceneId} writable={canCtrl} />
 
-          <HudPanel title="RL 残差安全盾仿真器 (L2 基线 + ±1.0°C 钳位验证)">
+          {canCtrl && <HudPanel title="RL 残差安全盾仿真器 (L2 基线 + ±1.0°C 钳位验证)">
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div className={styles.formGrid}>
                 <label className={styles.fieldLabel}>
@@ -1094,7 +1122,7 @@ function AiWorkspace({
                 </div>
               ) : null}
             </div>
-          </HudPanel>
+          </HudPanel>}
         </div>
       </div>
     );
@@ -1267,13 +1295,13 @@ function AiWorkspace({
                 <th>目标设备</th>
                   <th>预计月节电</th>
                 <th>状态</th>
-                <th>闭环操作</th>
+                {(canCtrl || canVerify) && <th>闭环操作</th>}
               </tr>
             </thead>
             <tbody>
               {prescriptions.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: "center", padding: 24, color: "#9dc5f0" }}>
+                  <td colSpan={(canCtrl || canVerify) ? 5 : 4} style={{ textAlign: "center", padding: 24, color: "#9dc5f0" }}>
                     {!overview ? "正在读取建议…" : siteId && !list ? "项目空间设备范围待核实" : overview.snapshotComplete === true ? "当前范围未匹配到巡检建议" : "暂无完整巡检记录"}
                   </td>
                 </tr>
@@ -1287,8 +1315,7 @@ function AiWorkspace({
                     <tr
                       key={id}
                       className={isSel ? styles.rowSelected : undefined}
-                      onClick={() => setSelectedRxId(id)}
-                      style={{ cursor: "pointer" }}
+                      {...rowAction(() => setSelectedRxId(id), true)}
                     >
                       <td>
                         <strong>{String(rx.title || rx.summary || "未命名建议")}</strong>
@@ -1311,59 +1338,61 @@ function AiWorkspace({
                             st === "verified" ? "已核验" : st === "dismissed" ? "已驳回" : "待核实"}
                         </span>
                       </td>
-                      <td>
-                        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                          <button
-                            type="button"
-                            className={`${styles.btn} ${styles.btnSm}`}
-                            disabled={busy || !mayExecute}
-                            onClick={(ev) => {
-                              ev.stopPropagation();
-                              void handleRxAction(id, "execute", true);
-                            }}
-                          >
-                            预演
-                          </button>
-                          <button
-                            type="button"
-                            className={`${styles.btn} ${styles.btnSm} ${styles.btnPrimary}`}
-                            disabled={busy || !mayExecute || !canOperate || !capability.send || preview !== id}
-                            title="须先通过同一设备、同一目标值的护栏预演"
-                            onClick={(ev) => {
-                              ev.stopPropagation();
-                              void handleRxAction(id, "execute", false);
-                            }}
-                          >
-                            受控执行
-                          </button>
-                          {canVerify ? (
-                            <>
-                              <button
-                                type="button"
-                                className={`${styles.btn} ${styles.btnSm}`}
-                                disabled={busy || !allowedTarget(rx.deviceId) || !canOperate || !isUuid(rx.id) || st !== "tuning_applied"}
-                                onClick={(ev) => {
-                                  ev.stopPropagation();
-                                  void handleRxAction(id, "verify", false);
-                                }}
-                              >
-                                M&V核验
-                              </button>
-                              <button
-                                type="button"
-                                className={`${styles.btn} ${styles.btnSm} ${styles.btnWarn}`}
-                                disabled={busy || !allowedTarget(rx.deviceId) || !canOperate || !isUuid(rx.id) || st !== "pending"}
-                                onClick={(ev) => {
-                                  ev.stopPropagation();
-                                  void handleRxAction(id, "dismiss", false);
-                                }}
-                              >
-                                驳回
-                              </button>
-                            </>
-                          ) : null}
-                        </div>
-                      </td>
+                      {(canCtrl || canVerify) && (
+                        <td>
+                          <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                            <button
+                              type="button"
+                              className={`${styles.btn} ${styles.btnSm}`}
+                              disabled={busy || !mayExecute}
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                void handleRxAction(id, "execute", true);
+                              }}
+                            >
+                              预演
+                            </button>
+                            <button
+                              type="button"
+                              className={`${styles.btn} ${styles.btnSm} ${styles.btnPrimary}`}
+                              disabled={busy || !mayExecute || !canOperate || !capability.send || preview !== id}
+                              title="须先通过同一设备、同一目标值的护栏预演"
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                void handleRxAction(id, "execute", false);
+                              }}
+                            >
+                              受控执行
+                            </button>
+                            {canVerify ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className={`${styles.btn} ${styles.btnSm}`}
+                                  disabled={busy || !allowedTarget(rx.deviceId) || !canOperate || !isUuid(rx.id) || st !== "tuning_applied"}
+                                  onClick={(ev) => {
+                                    ev.stopPropagation();
+                                    void handleRxAction(id, "verify", false);
+                                  }}
+                                >
+                                  M&V核验
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`${styles.btn} ${styles.btnSm} ${styles.btnWarn}`}
+                                  disabled={busy || !allowedTarget(rx.deviceId) || !canOperate || !isUuid(rx.id) || st !== "pending"}
+                                  onClick={(ev) => {
+                                    ev.stopPropagation();
+                                    void handleRxAction(id, "dismiss", false);
+                                  }}
+                                >
+                                  驳回
+                                </button>
+                              </>
+                            ) : null}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })
@@ -1760,7 +1789,7 @@ function AlarmWorkspace({
                 </tr>
               ) : (
                 rules.map((r, idx) => (
-                  <tr key={String(r.id ?? idx)}>
+                  <TbDetailRow title="越限规则详情" key={String(r.id ?? idx)}>
                     <td>
                       <strong>{String(r.name ?? r.title ?? "越限规则")}</strong>
                     </td>
@@ -1780,7 +1809,7 @@ function AlarmWorkspace({
                         {r.enabled === true ? "启用中" : r.enabled === false ? "已停用" : "待核实"}
                       </span>
                     </td>
-                  </tr>
+                  </TbDetailRow>
                 ))
               )}
             </tbody>
@@ -1852,11 +1881,6 @@ function AlarmWorkspace({
             <OpsFocus label={String(selectedAlarm?.deviceName || "")} />
             {!alarmId && !deviceId && <span className={ops.note}>{scopeType === "asset" ?
               "按机房授权设备匹配" : "仅项目空间直属设备，下级设备可从运行监控查看"}</span>}
-            <button type="button" className={`${styles.btn} ${styles.btnSm}`} disabled={busy || !current || !page}
-              onClick={() => { setPage(page - 1); setFeedback(""); }}>上一页</button>
-            <span>{page + 1}{current?.total != null ? ` / ${Math.max(1, Math.ceil(current.total / pageSize))}` : ""}</span>
-            <button type="button" className={`${styles.btn} ${styles.btnSm}`} disabled={busy || !current?.next}
-              onClick={() => { setPage(page + 1); setFeedback(""); }}>下一页</button>
             <button type="button" className={`${styles.btn} ${styles.btnSm}`} disabled={busy || !current}
               onClick={reload}>刷新</button>
           </div>
@@ -1868,13 +1892,13 @@ function AlarmWorkspace({
                 <th>关联设备 / 项目空间</th>
                 <th>触发时间 / 持续时长</th>
                 <th>状态</th>
-                <th>快速处置</th>
+                {writable && <th>快速处置</th>}
               </tr>
             </thead>
             <tbody>
               {alarms.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: "center", padding: 24, color: loaded ? "#86efac" : "#bdd6f4" }}>
+                  <td colSpan={writable ? 6 : 5} style={{ textAlign: "center", padding: 24, color: loaded ? "#86efac" : "#bdd6f4" }}>
                     {!current ? "正在读取告警…" : current.error || (current.total === 0 ? "当前筛选条件下无告警事件" : "告警清单已变化，请刷新")}
                   </td>
                 </tr>
@@ -1889,8 +1913,7 @@ function AlarmWorkspace({
                     <tr
                       key={id}
                       className={isSel ? styles.rowSelected : undefined}
-                      onClick={() => choose(id)}
-                      style={{ cursor: "pointer" }}
+                      {...rowAction(() => choose(id), true)}
                     >
                       <td>
                         <span
@@ -1923,38 +1946,47 @@ function AlarmWorkspace({
                           {cleared ? "已清除" : acked || a.ackTs ? "已确认" : a.acknowledged === false ? "未确认" : "待核实"}
                         </span>
                       </td>
-                      <td>
-                        <div style={{ display: "flex", gap: 4 }}>
-                          <button
-                            type="button"
-                            className={`${styles.btn} ${styles.btnSm}`}
-                            disabled={!permitted(id, "ack")}
-                            onClick={(ev) => {
-                              ev.stopPropagation();
-                              void handleAction(id, "ack");
-                            }}
-                          >
-                            确认
-                          </button>
-                          <button
-                            type="button"
-                            className={`${styles.btn} ${styles.btnSm} ${styles.btnPrimary}`}
-                            disabled={!permitted(id, "clear")}
-                            onClick={(ev) => {
-                              ev.stopPropagation();
-                              void handleAction(id, "clear");
-                            }}
-                          >
-                            清除
-                          </button>
-                        </div>
-                      </td>
+                      {writable && (
+                        <td>
+                          <div style={{ display: "flex", gap: 4 }}>
+                            <button
+                              type="button"
+                              className={`${styles.btn} ${styles.btnSm}`}
+                              disabled={!permitted(id, "ack")}
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                void handleAction(id, "ack");
+                              }}
+                            >
+                              确认
+                            </button>
+                            <button
+                              type="button"
+                              className={`${styles.btn} ${styles.btnSm} ${styles.btnPrimary}`}
+                              disabled={!permitted(id, "clear")}
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                void handleAction(id, "clear");
+                              }}
+                            >
+                              清除
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })
               )}
             </tbody>
           </table>
+          <nav className={styles.pager} aria-label="告警分页">
+            <button type="button" className={`${styles.btn} ${styles.btnSm}`} disabled={busy || !current || !page}
+              onClick={() => { setPage(page - 1); setFeedback(""); }}>上一页</button>
+            <span>{page + 1}{current?.total != null ? ` / ${Math.max(1, Math.ceil(current.total / pageSize))}` : ""}</span>
+            <button type="button" className={`${styles.btn} ${styles.btnSm}`} disabled={busy || !current?.next}
+              onClick={() => { setPage(page + 1); setFeedback(""); }}>下一页</button>
+          </nav>
         </HudPanel>
 
         <HudPanel title="告警详情与处置记录" subText={!writable ? "只读查阅" : "选择记录后处置"}>
@@ -2146,67 +2178,69 @@ function AlarmWorkspace({
                   </ul>
                 </>}
               </div>
-              <label className={styles.fieldLabel}>
-                确认告警时附加备注
+              {writable && <>
+                <label className={styles.fieldLabel}>
+                  确认告警时附加备注
 
-                <TbInput
-                  className={styles.inputField}
-                  disabled={!permitted(String(selectedAlarm.id), "ack")}
-                  value={ackComment}
-                  onChange={(e) => setAckComment(e.target.value)}
-                />
-              </label>
+                  <TbInput
+                    className={styles.inputField}
+                    disabled={!permitted(String(selectedAlarm.id), "ack")}
+                    value={ackComment}
+                    onChange={(e) => setAckComment(e.target.value)}
+                  />
+                </label>
 
-              {assignees.length > 0 ? (
-                <div style={{ display: "flex", gap: 6, alignItems: "flex-end" }}>
-                  <label className={styles.fieldLabel} style={{ flex: 1 }}>
-                    指派现场运维责任人
-                    <TbSelect
-                      className={styles.inputField}
-                      disabled={busy || !canAct || asObj(alarmDetail?.actions).canAssign !== true}
-                      value={assigneeId}
-                      onChange={(e) => setAssigneeId(e.target.value)}
+                {assignees.length > 0 ? (
+                  <div style={{ display: "flex", gap: 6, alignItems: "flex-end" }}>
+                    <label className={styles.fieldLabel} style={{ flex: 1 }}>
+                      指派现场运维责任人
+                      <TbSelect
+                        className={styles.inputField}
+                        disabled={busy || !canAct || asObj(alarmDetail?.actions).canAssign !== true}
+                        value={assigneeId}
+                        onChange={(e) => setAssigneeId(e.target.value)}
+                      >
+                        <option value="">请选择责任人</option>
+                        {assignees.map((u, i) => {
+                          const uid = String(u.id ?? u.userId ?? i);
+                          return (
+                            <option key={uid} value={uid}>
+                              {String(u.name ?? u.title ?? u.email ?? uid)}
+                            </option>
+                          );
+                        })}
+                      </TbSelect>
+                    </label>
+                    <button
+                      type="button"
+                      className={styles.btn}
+                      disabled={!permitted(String(selectedAlarm.id), "assign")}
+                      onClick={() => void handleAction(String(selectedAlarm.id), "assign")}
                     >
-                      <option value="">请选择责任人</option>
-                      {assignees.map((u, i) => {
-                        const uid = String(u.id ?? u.userId ?? i);
-                        return (
-                          <option key={uid} value={uid}>
-                            {String(u.name ?? u.title ?? u.email ?? uid)}
-                          </option>
-                        );
-                      })}
-                    </TbSelect>
-                  </label>
+                      派单指派
+                    </button>
+                  </div>
+                ) : null}
+
+                <div style={{ display: "flex", gap: 8 }}>
                   <button
                     type="button"
                     className={styles.btn}
-                    disabled={!permitted(String(selectedAlarm.id), "assign")}
-                    onClick={() => void handleAction(String(selectedAlarm.id), "assign")}
+                    disabled={!permitted(String(selectedAlarm.id), "ack")}
+                    onClick={() => void handleAction(String(selectedAlarm.id), "ack")}
                   >
-                    派单指派
+                    确认告警
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.btnPrimary}`}
+                    disabled={!permitted(String(selectedAlarm.id), "clear")}
+                    onClick={() => void handleAction(String(selectedAlarm.id), "clear")}
+                  >
+                    手动清除
                   </button>
                 </div>
-              ) : null}
-
-              <div style={{ display: "flex", gap: 8 }}>
-                <button
-                  type="button"
-                  className={styles.btn}
-                  disabled={!permitted(String(selectedAlarm.id), "ack")}
-                  onClick={() => void handleAction(String(selectedAlarm.id), "ack")}
-                >
-                  确认告警
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.btn} ${styles.btnPrimary}`}
-                  disabled={!permitted(String(selectedAlarm.id), "clear")}
-                  onClick={() => void handleAction(String(selectedAlarm.id), "clear")}
-                >
-                  手动清除
-                </button>
-              </div>
+              </>}
             </div>
           )}
         </HudPanel>

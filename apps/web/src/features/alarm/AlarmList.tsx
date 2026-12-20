@@ -1,3 +1,5 @@
+import { rowAction } from "../../components/TbListRow";
+import { AlarmDetailDialog } from "../scene-widgets/AlarmDetailDialog";
 import { Button, List, Tag, message } from "antd";
 import { useEffect, useState } from "react";
 import { getDataProvider, getProviderKind, lookupFaultCodes } from "@idt/data-adapter";
@@ -39,6 +41,8 @@ export function AlarmList({ compact = false }: { compact?: boolean }) {
   /** 正在处置的告警 id —— 按条禁用按钮，避免连点。 */
   const [busy, setBusy] = useState<string | null>(null);
 
+  const [selected, setSelected] = useState<string>();
+  const opened = alarms.find(alarm => alarm.id === selected);
   const provider = getDataProvider();
   const canAck = Boolean(provider.ackAlarm);
   const canClear = Boolean(provider.clearAlarm);
@@ -119,6 +123,8 @@ export function AlarmList({ compact = false }: { compact?: boolean }) {
           const diagnosis = lookupFaultCodes(dictionary, `${item.message} ${item.deviceName}`);
           return (
           <List.Item
+            {...rowAction<HTMLElement>(() => setSelected(item.id))}
+            aria-haspopup="dialog"
             actions={[
               ...(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(item.id) ? [
                 <Button key="workbench" size="small" type="link" target="_blank" rel="noopener noreferrer"
@@ -175,6 +181,7 @@ export function AlarmList({ compact = false }: { compact?: boolean }) {
           );
         }}
       />
+      {opened && <AlarmDetailDialog alarm={opened} readOnly onClose={() => setSelected(undefined)} />}
     </div>
   );
 }

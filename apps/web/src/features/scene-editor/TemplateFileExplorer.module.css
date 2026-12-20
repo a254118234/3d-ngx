@@ -23,7 +23,9 @@
 .shell {
   display: flex;
   flex-direction: column;
-  max-height: min(88vh, 900px);
+  max-height: min(88dvh, 900px);
+  overflow: hidden;
+  min-height: 0;
   background: var(--ngx-color-surface, #fff);
 }
 
@@ -88,17 +90,17 @@
 
 .body {
   display: grid;
-  grid-template-columns: 258px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
   flex: 1 1 auto;
 }
 
 .side {
   border-right: 1px solid var(--ngx-color-border, #eee);
-  overflow-y: auto;
+  overflow-x: auto;
   padding: 8px;
   display: flex;
-  flex-direction: column;
   gap: 2px;
   background: var(--ngx-color-surface-sunken, rgba(0, 0, 0, 0.02));
 }
@@ -124,6 +126,7 @@
  * 必须重置按钮默认样式（灰底、居中、系统字体），否则和整个列表格格不入。
  */
 .fileRow {
+  flex: 0 0 min(240px,100%);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -316,10 +319,7 @@
 }
 
 @media (max-width: 820px) {
-  .body {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 180px) minmax(0, 1fr);
-  }
+  .head, .editorBar { flex-wrap: wrap; padding: 8px; gap: 6px; }
   .side {
     border-right: 0;
     border-bottom: 1px solid var(--ngx-color-border, #eee);

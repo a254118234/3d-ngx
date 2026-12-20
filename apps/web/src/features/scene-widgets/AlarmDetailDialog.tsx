@@ -1,3 +1,4 @@
+import { getAdoptedRoleProfile } from "../../auth/adopt-session-from-url";
 import { TbSelect } from "@/components/TbFields";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -35,8 +36,10 @@ import styles from "./WidgetOverlay.module.css";
 export function AlarmDetailDialog({
   alarm,
   onClose,
+  readOnly = false,
 }: {
   alarm: AlarmRecord;
+  readOnly?: boolean;
   onClose: () => void;
 }) {
   /*
@@ -46,6 +49,7 @@ export function AlarmDetailDialog({
   const { dictionary } = useFaultCodes(true, alarm.deviceId);
   const refreshAlarms = useTelemetryStore((s) => s.refreshAlarms);
   const provider = getDataProvider();
+  const writable = !readOnly && getAdoptedRoleProfile()?.energyRole !== "viewer";
 
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,14 +67,14 @@ export function AlarmDetailDialog({
   useEffect(() => {
     let alive = true;
     void (async () => {
-      if (!provider.listAlarmAssignees) return;
+      if (!writable || !provider.listAlarmAssignees) return;
       const list = await provider.listAlarmAssignees().catch(() => null);
       if (alive && list) setAssignees(list);
     })();
     return () => {
       alive = false;
     };
-  }, [provider]);
+  }, [provider, writable]);
 
   /*
    * Esc 关闭。
@@ -87,6 +91,7 @@ export function AlarmDetailDialog({
   }, [onClose]);
 
   const run = async (key: string, action: () => Promise<void>, doneMsg: string) => {
+    if (!writable) return;
     setBusy(key);
     setError(null);
     try {
@@ -204,13 +209,14 @@ export function AlarmDetailDialog({
           </section>
 
           {/* ---------- 分配处理人 ---------- */}
-          {provider.assignAlarm ? (
+          {writable && provider.assignAlarm ? (
             <section className={styles.alarmAssign} data-testid="alarm-detail-assign">
               <h4>指派处理人</h4>
               <div className={styles.alarmAssignRow}>
                 <TbSelect
                   className={styles.alarmAssignSelect}
                   data-testid="alarm-assignee-select"
+                  aria-label="处理人"
                   value={picked}
                   onChange={(event) => setPicked(event.target.value)}
                   disabled={!assignees?.users.length || busy != null}
@@ -276,9 +282,9 @@ export function AlarmDetailDialog({
           {/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(alarm.id) && (
             <a className={styles.alarmActionBtn} data-testid="alarm-detail-workbench"
               href={`/alarm-management/events?alarmId=${encodeURIComponent(alarm.id)}`}
-              target="_blank" rel="noopener noreferrer">进入处置 ↗</a>
+              target="_blank" rel="noopener noreferrer">{writable ? "进入处置" : "查看告警"} ↗</a>
           )}
-          {provider.ackAlarm && !alarm.acknowledged ? (
+          {writable && provider.ackAlarm && !alarm.acknowledged ? (
             <button
               type="button"
               className={styles.alarmActionBtn}
@@ -289,7 +295,7 @@ export function AlarmDetailDialog({
               {busy === "ack" ? "确认中…" : "确认告警"}
             </button>
           ) : null}
-          {provider.clearAlarm ? (
+          {writable && provider.clearAlarm ? (
             <button
               type="button"
               className={`${styles.alarmActionBtn} ${styles.alarmActionDanger}`}

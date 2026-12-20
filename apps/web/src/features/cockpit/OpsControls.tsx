@@ -105,28 +105,30 @@ export function OpsControls({ deviceId, siteId, sceneId, name, specs, mode, enab
           onClick={() => go("log", "control", { deviceId, commandId: result.commandId })}>查看本次轨迹</button>}
       </div>}
     </div>}
-    <label className={styles.fieldLabel}>操作原因
-      <TbInput className={styles.inputField} disabled={!preview || busy} value={reason}
-        placeholder="填写本次调整的现场依据" onChange={e => { setReason(e.target.value); setResult(undefined); }} />
-    </label>
-    <div className={ops.actions}>{buttons("START", "启机")}{buttons("STOP", "停机")}</div>
-    <div className={styles.formGrid}>
-      <label className={styles.fieldLabel}>受控参数
-        <TbSelect className={styles.inputField} disabled={!preview || busy || !specs.length} value={key}
-          onChange={e => { setKey(e.target.value); setTarget(""); setResult(undefined); }}>
-          <option value="">{specs.length ? "选择参数" : "未获取参数白名单"}</option>
-          {specs.map(s => <option key={String(s.key)} value={String(s.key)}>{String(s.label || s.key)}</option>)}
-        </TbSelect>
+    {enabled && <>
+      <label className={styles.fieldLabel}>操作原因
+        <TbInput className={styles.inputField} disabled={!preview || busy} value={reason}
+          placeholder="填写本次调整的现场依据" onChange={e => { setReason(e.target.value); setResult(undefined); }} />
       </label>
-      <label className={styles.fieldLabel}>目标值 {String(spec?.unit || "")}
-        <TbInput type="number" step="0.01" className={styles.inputField} disabled={busy || !preview || !spec}
-          min={Number(spec?.safeMin ?? 0)} max={Number(spec?.safeMax ?? 0)}
-          value={target} onChange={e => { setTarget(e.target.value); setResult(undefined); }} />
-      </label>
-    </div>
-    {spec && <div className={ops.note}>范围 {String(spec.safeMin)} ~ {String(spec.safeMax)} {String(spec.unit || "")}
-      {spec.maxStepDelta != null && " · 最大单步 " + String(spec.maxStepDelta)}
-      {target && !inRange && " · 请核对范围，最多保留两位小数"}</div>}
-    {buttons("TUNE", "微调")}
+      <div className={ops.actions}>{buttons("START", "启机")}{buttons("STOP", "停机")}</div>
+      <div className={styles.formGrid}>
+        <label className={styles.fieldLabel}>受控参数
+          <TbSelect className={styles.inputField} disabled={!preview || busy || !specs.length} value={key}
+            onChange={e => { setKey(e.target.value); setTarget(""); setResult(undefined); }}>
+            <option value="">{specs.length ? "选择参数" : "未获取参数白名单"}</option>
+            {specs.map(s => <option key={String(s.key)} value={String(s.key)}>{String(s.label || s.key)}</option>)}
+          </TbSelect>
+        </label>
+        <label className={styles.fieldLabel}>目标值 {String(spec?.unit || "")}
+          <TbInput type="number" step="0.01" className={styles.inputField} disabled={busy || !preview || !spec}
+            min={Number(spec?.safeMin ?? 0)} max={Number(spec?.safeMax ?? 0)}
+            value={target} onChange={e => { setTarget(e.target.value); setResult(undefined); }} />
+        </label>
+      </div>
+      {spec && <div className={ops.note}>范围 {String(spec.safeMin)} ~ {String(spec.safeMax)} {String(spec.unit || "")}
+        {spec.maxStepDelta != null && " · 最大单步 " + String(spec.maxStepDelta)}
+        {target && !inRange && " · 请核对范围，最多保留两位小数"}</div>}
+      {buttons("TUNE", "微调")}
+    </>}
   </div>;
 }

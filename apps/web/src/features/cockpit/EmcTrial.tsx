@@ -1,3 +1,4 @@
+import { TbDetailRow } from "@/components/TbListRow";
 import { TbInput, TbSelect } from "@/components/TbFields";
 import { useState } from "react";
 import { HudPanel } from "./CockpitCharts";
@@ -105,10 +106,10 @@ export function EmcTrial({ site, label, customer }: { site: string; label: strin
       </div>
       {note && <p role="status" className={styles.noticeBanner}>{note}</p>}
       {meter && <table className={styles.dataTable} style={{marginTop:12}}>
-        <thead><tr><th>时段</th><th>天数</th><th>有效小时 / 应有小时</th><th>实测电量 kWh</th><th>日均 kWh</th></tr></thead>
+        <thead><tr><th>时段</th><th className="tb-number">天数</th><th className="tb-number">有效小时 / 应有小时</th><th className="tb-number">实测电量 kWh</th><th className="tb-number">日均 kWh</th></tr></thead>
         <tbody>{([["基线期",meter.baseline],["核验期",meter.verify]] as const).map(([name,m]) =>
-          <tr key={name}><td>{name}</td><td>{m.days}</td><td>{m.hours ?? "—"} / {m.days*24}</td>
-            <td>{fmt(m.kwh,3)}</td><td>{fmt(m.kwh == null ? null : m.kwh/m.days,3)}</td></tr>)}</tbody>
+          <TbDetailRow key={name} title="用电时段详情"><td>{name}</td><td className="tb-number">{m.days}</td><td className="tb-number">{m.hours ?? "—"} / {m.days*24}</td>
+            <td className="tb-number">{fmt(m.kwh,3)}</td><td className="tb-number">{fmt(m.kwh == null ? null : m.kwh/m.days,3)}</td></TbDetailRow>)}</tbody>
       </table>}
     </HudPanel>
     <HudPanel title="合同节费与分成试算" subText="仅在本页计算，不生成账单"

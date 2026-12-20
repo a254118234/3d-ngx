@@ -1,3 +1,4 @@
+import { rowAction, TbDetailRow } from "../../components/TbListRow";
 import { TbInput, TbSelect } from "@/components/TbFields";
 import { useCockpitFlow } from "./CockpitFlow";
 import {
@@ -211,11 +212,11 @@ function EnergyDetail({ site, customer, tab, period }: {
               <p>合格标记未排除所有默认值。特征表只供排查，不作合同计量。</p></div>
           </div>
           {points.length > 0 && <table className={styles.dataTable}>
-            <thead><tr><th>北京时间</th><th>近期上报 / 设备</th><th>进线功率 kW</th><th>供回水温差 °C</th><th>总分表偏差</th></tr></thead>
-            <tbody>{[...points].reverse().map(({ts,row:r}) => <tr key={ts}><td>{fmtTs(ts)}</td>
-              <td>{measure(r.freshDevices,0)} / {measure(r.totalDevices,0)}</td><td>{measure(r.inletPowerKw)}</td><td>{measure(r.deltaTC)}</td>
-              <td>{numberOf(r.inletPowerKw) != null && numberOf(r.subMetersPowerKw) != null && numberOf(r.meterImbalancePct) != null ? measure(r.meterImbalancePct)+"%" : "—"}</td>
-            </tr>)}</tbody></table>}
+            <thead><tr><th>北京时间</th><th className="tb-number">近期上报 / 设备</th><th className="tb-number">进线功率 kW</th><th className="tb-number">供回水温差 °C</th><th className="tb-number">总分表偏差</th></tr></thead>
+            <tbody>{[...points].reverse().map(({ts,row:r}) => <TbDetailRow title="用能特征详情" key={ts}><td>{fmtTs(ts)}</td>
+              <td className="tb-number">{measure(r.freshDevices,0)} / {measure(r.totalDevices,0)}</td><td className="tb-number">{measure(r.inletPowerKw)}</td><td className="tb-number">{measure(r.deltaTC)}</td>
+              <td className="tb-number">{numberOf(r.inletPowerKw) != null && numberOf(r.subMetersPowerKw) != null && numberOf(r.meterImbalancePct) != null ? measure(r.meterImbalancePct)+"%" : "—"}</td>
+            </TbDetailRow>)}</tbody></table>}
         </HudPanel>}
     </>;
   }
@@ -272,14 +273,18 @@ function EnergyDetail({ site, customer, tab, period }: {
           </HudPanel>)}
       </div>
       <HudPanel title="表计明细" subText="只对实物电表提供同期试算">
-        <table className={styles.dataTable}><thead><tr><th>表计</th><th>口径</th><th>品种</th><th>用量</th><th>有效小时</th><th>标煤 tce</th><th>估算费用 元</th><th>操作</th></tr></thead>
-          <tbody>{devices.map((d,i) => <tr key={String(d.id ?? i)}>
+        <table className={styles.dataTable}><thead><tr><th>表计</th><th>口径</th><th>品种</th><th className="tb-number">用量</th><th className="tb-number">有效小时</th><th className="tb-number">标煤 tce</th><th className="tb-number">估算费用 元</th><th>操作</th></tr></thead>
+          <tbody>{devices.map((d,i) => {
+            const calculate = canVisit("emc") && d.counted && d.kind === "elec" && d.virtual === false && typeof d.id === "string" ?
+              () => go("emc", "saving", { deviceId: String(d.id) }) : undefined;
+            return <TbDetailRow key={String(d.id ?? i)} title="表计详情" onOpen={calculate}>
             <td>{String(d.label || d.name || d.id)}</td><td>{d.counted ? "计入" : "仅展示"}{d.virtual ? " · 填报" : ""}</td>
-            <td>{String(d.kindName || d.kind || "—")}</td><td>{measure(d.usage,3)} {String(d.unit || "")}</td>
-            <td>{d.virtual ? "—" : measure(d.hours,0)}</td><td>{measure(d.tce,4)}</td><td>{measure(d.cost)}</td>
-            <td>{canVisit("emc") && d.counted && d.kind === "elec" && d.virtual === false && typeof d.id === "string" ?
-              <button className={styles.btn} onClick={() => go("emc","saving",{deviceId:String(d.id)})}>试算</button> : "—"}</td>
-          </tr>)}</tbody>
+            <td>{String(d.kindName || d.kind || "—")}</td><td className="tb-number">{measure(d.usage,3)} {String(d.unit || "")}</td>
+            <td className="tb-number">{d.virtual ? "—" : measure(d.hours,0)}</td><td className="tb-number">{measure(d.tce,4)}</td><td className="tb-number">{measure(d.cost)}</td>
+            <td>{calculate ?
+              <button className={styles.btn} onClick={calculate}>试算</button> : "—"}</td>
+          </TbDetailRow>;
+          })}</tbody>
         </table>
       </HudPanel>
     </>;
@@ -304,8 +309,8 @@ function EnergyDetail({ site, customer, tab, period }: {
       <HudPanel title="能源构成" subText="按折标煤占比">
         {segments.length ? <DonutChart segments={segments} centerLabel={measure(kpi.tce,2)} centerSub="总标煤 tce"/> : null}
         <table className={styles.dataTable}>
-          <thead><tr><th>品种</th><th>用量</th><th>标煤 tce</th><th>估算费用 元</th></tr></thead>
-          <tbody>{kinds.map((k,i) => <tr key={i}><td>{String(k.name || k.code)}</td><td>{measure(k.usage)} {String(k.unit || "")}</td><td>{measure(k.tce,3)}</td><td>{measure(k.cost)}</td></tr>)}</tbody>
+          <thead><tr><th>品种</th><th className="tb-number">用量</th><th className="tb-number">标煤 tce</th><th className="tb-number">估算费用 元</th></tr></thead>
+          <tbody>{kinds.map((k,i) => <TbDetailRow title="分项用能详情" key={i}><td>{String(k.name || k.code)}</td><td className="tb-number">{measure(k.usage)} {String(k.unit || "")}</td><td className="tb-number">{measure(k.tce,3)}</td><td className="tb-number">{measure(k.cost)}</td></TbDetailRow>)}</tbody>
         </table>
       </HudPanel>
     </div>
@@ -432,13 +437,13 @@ function SiteBills({site,customer}: SiteEvidenceProps) {
         onChange={e => {setBilling(null);setNote("");setMonth(e.target.value);}}/>}>
       <p>只合计已发单或已支付的一级电表。缺少金额、一级表身份不明或同表重复时，合计显示 —。</p>
       {!items.length ? <div role="status">{note || (!month ? "请选择账期。" : billing ? "当前项目空间该账期未返回电费账单。" : "正在读取账单…")}</div> :
-      <table className={styles.dataTable}><thead><tr><th>账单号</th><th>计量点</th><th>表级</th><th>计价</th><th>用量</th>
-        <th>电度费</th><th>基本费</th><th>力调费</th><th>附加费</th><th>总额（元）</th><th>状态</th></tr></thead>
-        <tbody>{items.map((r,i) => <tr key={String(r.id ?? i)}><td>{String(r.billingNo || r.id || "—")}</td>
+      <table className={styles.dataTable}><thead><tr><th>账单号</th><th>计量点</th><th>表级</th><th>计价</th><th className="tb-number">用量</th>
+        <th className="tb-number">电度费</th><th className="tb-number">基本费</th><th className="tb-number">力调费</th><th className="tb-number">附加费</th><th className="tb-number">总额（元）</th><th>状态</th></tr></thead>
+        <tbody>{items.map((r,i) => <TbDetailRow title="电费账单详情" key={String(r.id ?? i)}><td>{String(r.billingNo || r.id || "—")}</td>
           <td>{String(r.deviceName || r.deviceId || "—")}</td><td>{Number(r.meterLevel)>0 ? String(r.meterLevel) : "—"}</td>
-          <td>{String(r.rateType || "—")}</td><td>{measure(r.usage)} {String(r.unit || "")}</td>
-          <td>{measure(r.energyFee)}</td><td>{measure(r.basicFee)}</td><td>{measure(r.powerFactorFee)}</td><td>{measure(r.surchargeFee)}</td>
-          <td>{measure(r.amount)}</td><td>{states[String(r.status)] || String(r.status || "—")}</td></tr>)}</tbody>
+          <td>{String(r.rateType || "—")}</td><td className="tb-number">{measure(r.usage)} {String(r.unit || "")}</td>
+          <td className="tb-number">{measure(r.energyFee)}</td><td className="tb-number">{measure(r.basicFee)}</td><td className="tb-number">{measure(r.powerFactorFee)}</td><td className="tb-number">{measure(r.surchargeFee)}</td>
+          <td className="tb-number">{measure(r.amount)}</td><td>{states[String(r.status)] || String(r.status || "—")}</td></TbDetailRow>)}</tbody>
       </table>}
     </HudPanel>
   </>;
@@ -494,10 +499,10 @@ function EmcLedger({site,customer,label,allowShadow}: SiteEvidenceProps & { labe
       <p>处方状态由巡检系统提供。缺测也可能记为零，电量与金额均为零时保留待核对。</p>
       {!records.length ? <div role="status">{note || "本项目空间暂无可核对的已验证处方。可先读取同表两期用量试算。"}</div> :
         <table className={styles.dataTable}><thead><tr><th>处方 / 设备</th><th>基线期</th><th>核验期</th>
-          <th>月等效节电 kWh</th><th>月等效节费 元</th><th>核验时间</th><th>选择</th></tr></thead>
-          <tbody>{records.map(r => <tr key={String(r.id)}><td>{String(r.title || r.id)}{r.deviceName ? " · " + String(r.deviceName) : null}</td>
+          <th className="tb-number">月等效节电 kWh</th><th className="tb-number">月等效节费 元</th><th>核验时间</th><th>选择</th></tr></thead>
+          <tbody>{records.map(r => <tr key={String(r.id)} {...rowAction(() => select(String(r.id)), true)}><td>{String(r.title || r.id)}{r.deviceName ? " · " + String(r.deviceName) : null}</td>
             <td>{String(r.baselineWindow || "—")}</td><td>{String(r.verifyWindow || "—")}</td>
-            <td>{measure(verifiedAmounts(r).kwh)}</td><td>{measure(verifiedAmounts(r).yuan)}</td><td>{chinaTime(r.verifiedAt)}</td>
+            <td className="tb-number">{measure(verifiedAmounts(r).kwh)}</td><td className="tb-number">{measure(verifiedAmounts(r).yuan)}</td><td>{chinaTime(r.verifiedAt)}</td>
             <td><button className={styles.btn} aria-pressed={id === r.id} onClick={() => select(String(r.id))}>{r.id === id ? "已选" : "试算"}</button></td>
           </tr>)}</tbody>
         </table>}
@@ -910,7 +915,7 @@ function CustomerAiPatrolPlanPanel({ siteId, customerId, canEdit }: {
       setScheduleLabel(nextLabel);
       setNote(res.data.autoEnabled === true
         ? `已保存项目 AI 智控设置：开启自动（${nextLabel}）`
-        : "已保存项目 AI 智控设置：关闭自动（大屏支持手动巡检）");
+        : "已保存项目 AI 智控设置：已关闭自动巡检");
       window.dispatchEvent(new CustomEvent("energy-site-mode-changed", { detail: { siteId } }));
     } else {
       setNote(String(res.error || "保存 AI 智控设置未确认，请核对输入后重试"));
@@ -920,7 +925,7 @@ function CustomerAiPatrolPlanPanel({ siteId, customerId, canEdit }: {
   return (
     <HudPanel
       title="项目 AI 智控与自动巡检设置"
-      subText={ready ? (autoEnabled ? `当前生效：开启自动 · ${scheduleLabel || "定时巡检"}` : "当前生效：关闭自动 · 仅手动巡检") : "后台统一管控大屏右下角 AI 智控模式"}
+      subText={ready ? (autoEnabled ? `当前生效：开启自动 · ${scheduleLabel || "定时巡检"}` : "当前生效：自动巡检已关闭") : "后台统一管控大屏右下角 AI 智控模式"}
       rightSlot={canEdit ? (
         <button type="button" className={styles.btn + " " + styles.btnPrimary}
           data-testid="cockpit-save-ai-patrol-config-btn"
@@ -937,7 +942,7 @@ function CustomerAiPatrolPlanPanel({ siteId, customerId, canEdit }: {
               value={autoEnabled ? "AUTO" : "MONITOR_ONLY"}
               onChange={e => setAutoEnabled(e.target.value === "AUTO")}>
               <option value="AUTO">开启自动（大屏展示计划并定时巡检）</option>
-              <option value="MONITOR_ONLY">关闭自动（仅支持手动巡检）</option>
+              <option value="MONITOR_ONLY">关闭自动巡检</option>
             </TbSelect>
           </label>
           <label className={styles.fieldLabel}>生效范围
@@ -1063,7 +1068,7 @@ function AdminReference({ l2Key, canEdit }: { l2Key: string; canEdit: boolean })
               </tr>
             ) : (
               specs.map((sp, idx) => (
-                <tr key={String(sp.key ?? sp.paramKey ?? idx)}>
+                <TbDetailRow title="受控参数详情" key={String(sp.key ?? sp.paramKey ?? idx)}>
                   <td className={styles.num}>
                     <code>{String(sp.key ?? sp.paramKey)}</code>
                   </td>
@@ -1080,7 +1085,7 @@ function AdminReference({ l2Key, canEdit }: { l2Key: string; canEdit: boolean })
                     ±{fmtNum(sp.maxStepDelta ?? sp.stepLimit, 1)} {String(sp.unit ?? "")}
                   </td>
                   <td className={styles.num}>{fmtNum(sp.readbackTolerance, 2)} {String(sp.unit ?? "")}</td>
-                </tr>
+                </TbDetailRow>
               ))
             )}
           </tbody>
@@ -1398,8 +1403,7 @@ function OperationalEventsBook({ siteId = "", customerId, onFocus3dDevice }: Coc
                       <tr
                         key={id}
                         className={isSel ? styles.rowSelected : undefined}
-                        style={{ cursor: "pointer" }}
-                        onClick={() => setSelectedId(id)}
+                        {...rowAction(() => setSelectedId(id), true)}
                       >
                         <td>
                           <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
@@ -1696,12 +1700,12 @@ function LogBook({ l2Key, siteId = "", customerId, role }: CockpitSharedPanelPro
             <table className={styles.dataTable}>
               <thead><tr>{(columns[l2Key] ?? ["记录时间", "目标设备", "动作", "回执"]).map(label => <th key={label}>{label}</th>)}</tr></thead>
               <tbody>{matches.map((row, index) => {
-                if (!isControl) return <tr key={index}>{logCells(l2Key, row).map((v, col) => <td key={col}
-                  className={admin.cell}>{String(v || "--")}</td>)}</tr>;
+                if (!isControl) return <TbDetailRow title="日志详情" key={index}>{logCells(l2Key, row).map((v, col) => <td key={col}
+                  className={admin.cell}>{String(v || "--")}</td>)}</TbDetailRow>;
                 const receipt = receiptOf(row);
                 const id = String(row.commandId);
                 return <tr key={id} className={row === selected ? styles.rowSelected : undefined}
-                  onClick={() => setSelection(id)} style={{ cursor: "pointer" }}>
+                  {...rowAction(() => setSelection(id), true)}>
                   <td>{fmtTime(row.tsMs)}</td>
                   <td className={admin.cell}><strong>{String(row.deviceName || "--")}</strong><small>{id}</small></td>
                   <td className={admin.cell}>{commandAction(row)}<small>{commandLabel(row.controlMode)}</small></td>
@@ -1786,7 +1790,7 @@ function TeamPanel({ role, customerId, sites, siteId, l2Key, sceneReadonly, allo
             </thead>
             <tbody>
               {COCKPIT_MENUS.map((m) => (
-                <tr key={m.key}>
+                <TbDetailRow title="功能权限" key={m.key}>
                   <td>
                     <strong>{m.label}</strong>
                   </td>
@@ -1808,9 +1812,9 @@ function TeamPanel({ role, customerId, sites, siteId, l2Key, sceneReadonly, allo
                       </td>
                     );
                   })}
-                </tr>
+                </TbDetailRow>
               ))}
-              <tr>
+              <TbDetailRow title="核验权限">
                 <td>
                   <strong>驳回处方或核验节能效果</strong>
                 </td>
@@ -1826,7 +1830,7 @@ function TeamPanel({ role, customerId, sites, siteId, l2Key, sceneReadonly, allo
                 <td>
                   <span className={`${styles.statusCell} ${styles.stErr}`}>无权限</span>
                 </td>
-              </tr>
+              </TbDetailRow>
             </tbody>
           </table>
         </HudPanel>
@@ -1842,9 +1846,9 @@ function TeamPanel({ role, customerId, sites, siteId, l2Key, sceneReadonly, allo
         {!visible.length ? <AdminNote>未取得可见项目空间清单，请核实项目与项目空间授权。</AdminNote> :
           <table className={styles.dataTable}>
             <thead><tr><th>项目空间</th><th>资产编号</th><th>范围</th></tr></thead>
-            <tbody>{visible.map(s => <tr key={s.id}>
+            <tbody>{visible.map(s => <TbDetailRow title="项目空间详情" key={s.id}>
               <td>{s.label || s.name}</td><td>{s.id}</td><td>{siteId === s.id ? "当前项目空间" : "可见"}</td>
-            </tr>)}</tbody>
+            </TbDetailRow>)}</tbody>
           </table>}
       </HudPanel>
     </div>;
@@ -1997,24 +2001,24 @@ function CustomerTeam({ cid, title, canChange, administrator }: {
           <thead><tr><th>成员及登录账号</th><th>项目空间角色记录</th><th>账号角色</th><th>设备远控</th><th>操作</th></tr></thead>
           <tbody>{list.map(row => {
             const locked = !editable(row) || Boolean(draft) || busy;
-            return <tr key={row.userId} className={row === draft?.row ? styles.rowSelected : undefined}>
+            return <TbDetailRow title="成员权限详情" key={row.userId} className={row === draft?.row ? styles.rowSelected : undefined}>
               <td className={admin.cell}><strong>{row.name}</strong><small>{row.email}</small></td>
               <td className={admin.cell}>{scopeText(row)}</td>
-              <td><TbSelect aria-label={row.name + " 的角色"} className={styles.inputField} value={row.energyRole}
+              <td>{!editable(row) ? formatCockpitRoleLabel(row.energyRole) : <TbSelect aria-label={row.name + " 的角色"} className={styles.inputField} value={row.energyRole}
                 disabled={locked || Boolean(assignedRole(row))} onChange={e => {
                   const next = e.target.value as CustomerRole;
                   setFeedback("");
                   setDraft({ row, role: next, control: next !== "viewer" && row.allowEnergyControl });
                 }}>
                 <option value="manager">项目能源主管</option><option value="operator">项目空间值班员</option><option value="viewer">只读观察员</option>
-              </TbSelect></td>
+              </TbSelect>}</td>
               <td><span className={row.allowEnergyControl ? styles.stOk : styles.stInfo}>
                 {row.allowEnergyControl ? "已授权" : "未授权"}</span></td>
               <td>{editable(row) && row.energyRole !== "viewer" ?
                 <button className={styles.btn} disabled={locked} onClick={() => {
                   setFeedback(""); setDraft({ row, role: row.energyRole, control: !row.allowEnergyControl });
                 }}>{row.allowEnergyControl ? "撤销远控" : "授权远控"}</button> : "只读"}</td>
-            </tr>;
+            </TbDetailRow>;
           })}</tbody>
         </table></div>}
     </>}

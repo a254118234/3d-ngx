@@ -18,6 +18,9 @@
 .rail {
   gap: 4px; background: linear-gradient(100deg, #0b254aa8, #07193394);
   padding: 4px; border: 1px solid var(--line); border-radius: 9px; overflow-x: auto;
+  overflow-y: hidden;
+  scroll-padding-inline: 6px;
+  overscroll-behavior-x: contain;
   scrollbar-width: thin;
 }
 .rail > * { flex-shrink: 0 }
@@ -38,6 +41,8 @@
   color: var(--ink); width: min(1100px, 95vw); padding: 20px; max-height: 88vh;
   font-size: 13px; color-scheme: dark; box-sizing: border-box; pointer-events: auto
 }
+.dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.dialog > :not(.tableFrame) { flex-shrink: 0; }
 .dialog::backdrop { background: #020b1fb0; backdrop-filter: blur(5px) }
 .dialog header, .filter { flex-wrap: wrap }
 .dialog header div { margin-right: auto }
@@ -55,11 +60,10 @@
   padding: 8px 12px; background: #061a34; border: 1px solid #30567a; border-radius: 7px;
   color: #fff; width: 285px; max-width: 100%; font-size: 13px
 }
-.tableFrame { max-height: 42vh; overflow: auto; border-radius: 8px; border: 1px solid var(--line) }
+.tableFrame { min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: 8px; border: 1px solid var(--line) }
 .tableFrame table { text-align: left; width: 100%; border-spacing: 0; font-size: 13px; table-layout: fixed; min-width: 740px }
-.tableFrame th { position: sticky; top: 0; background: #103157; color: #e6f4ff; padding: 10px 14px }
+.tableFrame th { padding: 10px 14px }
 .tableFrame td { border-top: 1px solid var(--line); padding: 7px 14px; color: #93acc8 }
-.tableFrame tr:hover { background: #163a6455 }
 .tableFrame td button { white-space: normal; text-align: left; overflow-wrap: anywhere }
 .tableFrame td:nth-child(2) button, .dialog footer strong { color: #ffd190 }
 .tableFrame p { padding: 22px; text-align: center }
@@ -68,9 +72,23 @@
   .track button { font-size: 12px; padding-inline: 8px; gap: 5px }
   .rail .track svg { display: none }
 }
-@media (max-width: 760px) {
-  .guide { grid-template-columns: 1fr }
-  .dialog { padding: 13px }
+@media (max-width: 700px) {
+  .rail { scrollbar-width: none; }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail button { scroll-margin-inline: 4px; }
+  .rail button:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+}
+@media (max-width: 760px), (max-height: 650px) {
+  .guide { grid-template-columns: repeat(3, minmax(260px,1fr)); overflow-x: auto; margin: 6px 0; }
+  .guide > div { padding: 6px; }
+  .guide p { margin: 2px 0; line-height: 1.4; }
+  .dialog { padding: 10px; max-height: 96dvh; }
+  .filter { margin: 5px 0; gap: 6px; }
+  .dialog footer { margin-top: 6px; }
+}
+@media (max-height: 540px) {
+  .dialog[open] { overflow: auto; }
+  .tableFrame { overflow-x: auto; min-height: auto; flex: none; }
 }
 
 .gap {

@@ -57,3 +57,25 @@
 .detail strong { color: #e0f2fe; }
 .timeline { margin: 0; padding-inline-start: 19px; color: #bdd6f4; }
 .timeline li + li { margin-top: 5px; }
+
+.deviceStatus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.deviceStatus > span, .measureGroup > span { white-space: nowrap; }
+.measureGroup { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 700px) {
+  .monitorTable :is(th,td):nth-child(2) { width: 1%; text-align: center; }
+  .monitorTable :is(th,td):nth-child(3) { width: 23%; }
+  .monitorTable :is(th,td):nth-child(4) { width: 26%; }
+  .monitorTable th { white-space: nowrap; }
+  .deviceStatus { flex-direction: column; align-items: center; }
+  .deviceStatus > span { padding-inline: 4px; }
+  .measureGroup { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+  .measureDivider { display: none; }
+  .stack { gap: 8px; }
+  .actions { gap: 5px; }
+  .rowButton { max-width: 100%; overflow-wrap: anywhere; }
+}

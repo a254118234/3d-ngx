@@ -1,4 +1,5 @@
-import { TbInput } from "@/components/TbFields";
+import { rowAction } from "../../components/TbListRow";
+import { TbInput, moveRail } from "@/components/TbFields";
 import { useEffect, useRef, useState } from "react";
 import { type FlowFocus, useCockpitFlow } from "./CockpitFlow";
 import { type CockpitMenuKey } from "./cockpit-role";
@@ -62,7 +63,7 @@ export function ShiftBar({ active, report, label, backLabel, onBack, refresh, lo
   const action = (e: ShiftEntry, menu: CockpitMenuKey, tab: string, text: string, target?: FlowFocus) =>
     canVisit(menu) && <button type="button" onClick={() => visit(menu, tab, {deviceId: e.deviceId, ...target})}>{text}</button>;
   return <section className={css.wrap} aria-label="值班跟踪">
-    <div className={css.rail}>
+    <div className={css.rail} onKeyDown={moveRail}>
       {backLabel && <button type="button" onClick={onBack}>‹ 返回{backLabel}</button>}
       {linked && <button type="button" onClick={clearFocus} title="清除定位" className={css.linked}>
         {selected?.name || "已定位记录"} ×
@@ -122,7 +123,8 @@ export function ShiftBar({ active, report, label, backLabel, onBack, refresh, lo
       <div className={css.tableFrame}>
         <table>
           <thead><tr><th>设备与工况</th><th>未解除报警</th><th>待复核处方</th><th>最近控制回执</th></tr></thead>
-          <tbody>{rows.map(e => <tr key={e.deviceId}>
+          <tbody>{rows.map(e => <tr key={e.deviceId}
+            {...(canVisit("monitor") ? rowAction(() => visit("monitor", "all", {deviceId: e.deviceId})) : {})}>
             <td>{action(e, "monitor", "all", e.name)}</td>
             <td>{e.alarms ? action(e, "alarm", "active", e.alarms + " 条 · " + e.alarmName, {alarmId:e.alarmId}) :
               shiftCount(0, !!report?.alertsComplete)}</td>

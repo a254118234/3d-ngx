@@ -58,12 +58,12 @@ describe("项目空间智控开关", () => {
     await render({ siteId: "global" });
     expect(calls).toEqual([]);
     await render({ sceneReadonly: true });
-    expect(button("开启智控").disabled).toBe(true);
-    expect(button("一键急停").disabled).toBe(true);
+    expect(button("开启智控")).toBeUndefined();
+    expect(button("一键急停")).toBeUndefined();
     await render({ role: "viewer", sceneReadonly: false });
-    await click("开启智控");
-    await click("一键急停");
-    await click("运行安全盾校验");
+    expect(button("开启智控")).toBeUndefined();
+    expect(button("一键急停")).toBeUndefined();
+    expect(button("运行安全盾校验")).toBeUndefined();
     expect(writes).toEqual([]);
   });
 
@@ -93,12 +93,12 @@ describe("项目空间智控开关", () => {
   it("拒绝错站回包，也不能凭企业前端角色覆盖后端本站只读标志", async () => {
     state.siteId = "other";
     await render();
-    expect(button("开启智控").disabled).toBe(true);
+    expect(button("开启智控")).toBeUndefined();
     expect(node.textContent).toContain("状态待核实");
     Object.assign(state, { siteId, canSwitch: false });
     await render({ sceneId: "second" });
-    await click("开启智控");
-    await click("一键急停");
+    expect(button("开启智控")).toBeUndefined();
+    expect(button("一键急停")).toBeUndefined();
     expect(writes).toEqual([]);
   });
 

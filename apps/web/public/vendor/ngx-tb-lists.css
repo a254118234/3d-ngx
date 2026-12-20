@@ -1,0 +1,35 @@
+/* Shared by the portal, the HMI editor, and the separate scene document. */
+:root {
+  --tb-table-head-bg: #eef4fb;
+  --tb-table-head-text: #334b66;
+  --tb-table-head-border: #d3e1f0;
+  --tb-row-hover: rgb(66 147 235 / 17%);
+}
+table thead,
+table thead tr,
+table thead th,
+[role="columnheader"] {
+  background-color: var(--tb-table-head-bg);
+  color: var(--tb-table-head-text);
+}
+table thead th,
+[role="columnheader"] {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  border-block-end: 1px solid var(--tb-table-head-border);
+  font-weight: 600;
+  vertical-align: middle;
+}
+table :is(td, th) { font-variant-numeric: tabular-nums; }
+table :is(td, th).tb-number { text-align: right; }
+[data-row-action],
+.diff-expand-trigger { cursor: pointer; }
+tbody tr[data-row-action]:hover > td,
+[data-row-action]:not(tr):hover,
+.diff-expand-trigger:hover > td { background-color: var(--tb-row-hover); }
+[data-row-action]:focus-visible,
+.diff-expand-trigger:focus-visible {
+  outline: 2px solid #5cbaff;
+  outline-offset: -2px;
+}

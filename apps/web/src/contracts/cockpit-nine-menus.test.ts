@@ -188,6 +188,33 @@ describe("可视化大屏单顶栏、底部场景实例胶囊坞与九大深度�
     expect(getCockpitMenuAccess("viewer", "log", false)).toBe("readonly");
   });
 
+  it("窄屏单排导航支持左右键跨过原左右分组，并保留项目只读权限", async () => {
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
+    const changed = vi.fn();
+    await mount(createElement(CockpitBigScreenHud, {
+      role: "customer", authority: "CUSTOMER_USER",
+      roleProfile: { energyRole: "viewer", allowEnergyControl: false, restricted: false, visibleSiteIds: null },
+      activeMenu: "monitor", onActiveMenuChange: changed,
+    }));
+    const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-testid^="cockpit-menu-"]'));
+    expect(buttons.map(b => b.dataset.testid?.slice(13))).toEqual(["home", "monitor", "ai", "energy", "alarm", "emc", "log"]);
+    expect(new Set(buttons.map(b => b.parentElement)).size).toBe(1);
+    expect(buttons[1]?.getAttribute("aria-current")).toBe("page");
+    const press = (index: number, key: string) => {
+      buttons[index]!.focus();
+      buttons[index]!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    };
+    press(4, "ArrowRight");
+    expect(document.activeElement).toBe(buttons[5]);
+    press(5, "End");
+    expect(document.activeElement).toBe(buttons[6]);
+    press(6, "Home");
+    expect(document.activeElement).toBe(buttons[0]);
+    expect(changed).not.toHaveBeenCalled();
+    await act(async () => { buttons[5]!.click(); });
+    expect(changed).toHaveBeenCalledWith("emc");
+  });
+
   it("单顶栏标题下方零项目空间下拉框，底部场景实例胶囊坞与右上角工作台菜单联动正常", async () => {
     const onSceneCommand = vi.fn();
     const onNavigate = vi.fn();

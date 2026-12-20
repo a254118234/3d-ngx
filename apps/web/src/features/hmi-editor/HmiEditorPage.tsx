@@ -119,7 +119,7 @@ export function HmiEditorPage({
   }, [isRuntimeMode, location.pathname]);
 
   return (
-    <div style={{ position: "relative", width: "100%", height: "100vh", overflow: "hidden" }}>
+    <div style={{ position: "relative", width: "100%", height: "100%", minHeight: 0, minWidth: 0, overflow: "hidden" }}>
       <StudioShell runtimeOnly={isRuntimeMode} hideRuntimeHud={hideRuntimeHud} />
     </div>
   );
