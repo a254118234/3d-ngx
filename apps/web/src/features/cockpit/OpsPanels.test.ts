@@ -40,7 +40,7 @@ describe("按授权设备贯通运行、建议、告警和控制反馈", () => {
     calls = [];
     ack = false;
     providerSite = siteId;
-    mode = { ok: true, siteId, canSwitch: true, eStopActive: false, effectiveMode: "ADVISORY" };
+    mode = { ok: true, siteId, canSwitch: true, allowRemoteSwitch: true, eStopActive: false, effectiveMode: "ADVISORY" };
     devices = [{ id: first, siteId, label: "开利 1 号" }, { id: second, siteId, label: "开利 2 号" }];
     alarm = { id: alarmId, originatorId: second, deviceName: "开利 2 号", siteId, type: "出水异常",
       cleared: false, acknowledged: false, actions: { canAck: true, canAssign: true, canClear: true } };
@@ -168,6 +168,16 @@ describe("按授权设备贯通运行、建议、告警和控制反馈", () => {
       expect(button("预演启机").disabled).toBe(true);
     }
     expect(calls.some(c => c.body && !c.path.endsWith("/find"))).toBe(false);
+  });
+
+  it.each([false, undefined, "true"])("远控授权为 %s 时，禁止启停、设定值调整和预演", async permission => {
+    mode.allowRemoteSwitch = permission;
+    await render(CockpitMonitorPanel);
+    for (const label of ["启机", "停机", "微调"]) {
+      expect(button("预演" + label).disabled).toBe(true);
+      expect(button("受控实发" + label).disabled).toBe(true);
+    }
+    expect(calls.some(c => c.path.endsWith("/tune") || c.path.endsWith("/switch"))).toBe(false);
   });
 
   it("设备预演须检查业务回执和设备身份，实发重新读权限，等待反馈时可按命令号查轨迹", async () => {

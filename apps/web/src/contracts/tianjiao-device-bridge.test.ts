@@ -39,7 +39,7 @@ async function load(numbers: number[], bindings: Binding[] = [], extra: ReturnTy
     __TB_SEED_TELEMETRY_BY_DASH: {} as Record<string, Record<string, unknown>>,
   };
   const build = vm.runInNewContext(source, {
-    window, TIANJIAO_CHILLER_ID: dashboard, SX5H_BASEMENT_ID: basement, DEMO_MULTI_ENERGY_PARK_ID: "other",
+    window, TIANJIAO_CHILLER_ID: dashboard, SX5H_BASEMENT_ID: basement, DEMO_MULTI_ENERGY_PARK_ID: "other", DEMO_PORTALCAM_GSPLAT_ID: "demo-portal",
     canonicalDashId: String, displayNameOf: String, ensureLivePlatformTopologySynced: async () => {},
     isSameCustomerBridge: () => false, computeSiteGeoWeatherSync: () => ({}),
     resolveScopedDevicesForScope: async () => [], resolveScopedAssetsForScope: async () => [],
@@ -64,7 +64,7 @@ describe("医院 B1 三维设备映射", () => {
     seed.tsLatest[id(1)] = { power_total: 123 };
     const window = { __TB_SEED_TELEMETRY_BY_DASH: {} as Record<string, unknown> };
     const build = vm.runInNewContext(source, {
-      window, TIANJIAO_CHILLER_ID: dashboard, SX5H_BASEMENT_ID: basement, DEMO_MULTI_ENERGY_PARK_ID: "other",
+      window, TIANJIAO_CHILLER_ID: dashboard, SX5H_BASEMENT_ID: basement, DEMO_MULTI_ENERGY_PARK_ID: "other", DEMO_PORTALCAM_GSPLAT_ID: "demo-portal",
       canonicalDashId: String, displayNameOf: String, ensureLivePlatformTopologySynced: async () => {},
       isSameCustomerBridge: () => false, computeSiteGeoWeatherSync: () => ({}),
       resolveScopedAssetsForScope: async () => [], liveCache: { customerIdMap: {}, customerDevices: { "customer-002": data } },

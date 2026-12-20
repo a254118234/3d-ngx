@@ -1,5 +1,6 @@
 "use client";
 
+import { TbInput, moveTab } from "@/components/TbFields";
 import { useEffect, useMemo, useState } from "react";
 import {
   matchConcreteEntityForAlias,
@@ -470,14 +471,14 @@ function TargetSourceField({
       {mode === "entity" && hasChildGroups ? (
         <div className="flex items-center justify-between gap-2 rounded-[9px] border border-[#1f3450] bg-[#081221] px-2 py-1.5">
           <div
-            role="tablist"
+            role="tablist" onKeyDown={moveTab}
             aria-label="切换设备或子分组"
             className="inline-flex shrink-0 items-center gap-0.5 rounded-[7px] border border-[#243b58] bg-[#0b1729] p-0.5"
           >
             <button
               type="button"
               role="tab"
-              aria-selected={effectiveEntityKind === "device"}
+              aria-selected={effectiveEntityKind === "device"} tabIndex={effectiveEntityKind === "device" ? 0 : -1}
               onClick={() => onEntitySubKindChange("device")}
               className={`h-[24px] cursor-pointer rounded-[5px] px-2 text-[11.5px] font-semibold transition ${
                 effectiveEntityKind === "device"
@@ -490,7 +491,7 @@ function TargetSourceField({
             <button
               type="button"
               role="tab"
-              aria-selected={effectiveEntityKind === "group"}
+              aria-selected={effectiveEntityKind === "group"} tabIndex={effectiveEntityKind === "group" ? 0 : -1}
               onClick={() => onEntitySubKindChange("group")}
               className={`h-[24px] cursor-pointer rounded-[5px] px-2 text-[11.5px] font-semibold transition ${
                 effectiveEntityKind === "group"
@@ -503,18 +504,13 @@ function TargetSourceField({
           </div>
 
           {effectiveEntityKind === "device" ? (
-            <select
-              aria-label={`按${dimLabel}筛选设备`}
+            <NgxSelect
+              ariaLabel={`按${dimLabel}筛选设备`}
+              className="flex-1"
               value={subGroupFilterId}
-              onChange={(e) => onSubGroupFilterChange(e.target.value)}
-              className="h-[26px] min-w-0 flex-1 cursor-pointer truncate rounded-[7px] border border-[#263f5f] bg-[#0c182b] px-2 text-[11.5px] font-medium text-[#cfe0f5] outline-none hover:border-sky-400/60 focus:border-sky-400"
-            >
-              {subGroupFilterOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              onChange={onSubGroupFilterChange}
+              options={subGroupFilterOptions}
+            />
           ) : (
             <span className="truncate text-[11px] text-emerald-300/90">
               直接绑定{dimLabel}汇总数据
@@ -613,29 +609,21 @@ function ThresholdRulesEditor({
           {list.map((rule, rIdx) => (
             <div
               key={`th-${rIdx}`}
-              className="flex items-center gap-1.5 rounded-[8px] border border-[#243b59] bg-[#0c182b] px-2 py-1.5"
+              className="flex flex-wrap items-center gap-1.5 rounded-[8px] border border-[#243b59] bg-[#0c182b] px-2 py-1.5"
             >
-              <select
-                aria-label="比较条件"
+              <NgxSelect
+                ariaLabel="比较条件"
+                className="flex-[0_0_84px]"
                 value={rule.operator}
-                onChange={(e) => {
+                onChange={(value) => {
                   const next = [...list];
-                  next[rIdx] = {
-                    ...rule,
-                    operator: e.target.value as TbValueThresholdRule["operator"],
-                  };
+                  next[rIdx] = { ...rule, operator: value as TbValueThresholdRule["operator"] };
                   commitRules(next);
                 }}
-                className="h-[28px] w-[48px] shrink-0 cursor-pointer rounded-[6px] border border-[#2b4568] bg-[#081220] px-1 text-center font-mono text-[12.5px] font-bold text-sky-200 outline-none"
-              >
-                {THRESHOLD_OP_LIST.map((op) => (
-                  <option key={op.op} value={op.op}>
-                    {op.symbol}
-                  </option>
-                ))}
-              </select>
+                options={THRESHOLD_OP_LIST.map(({ op, symbol }) => ({ value: op, label: symbol }))}
+              />
 
-              <input
+              <TbInput
                 type="number"
                 step="any"
                 value={String(rule.value ?? "")}
@@ -650,7 +638,8 @@ function ThresholdRulesEditor({
                   onChange(next);
                 }}
                 onBlur={() => commitRules(list)}
-                className="h-[28px] w-[68px] min-w-0 flex-1 rounded-[6px] border border-[#2b4568] bg-[#081220] px-2 font-mono text-[12.5px] font-semibold text-white outline-none focus:border-sky-400"
+                aria-label="比较阈值"
+                className={`${NGX_INPUT_CLS} min-w-[68px] flex-1`}
               />
 
               <div className="flex shrink-0 items-center gap-1">
@@ -935,7 +924,7 @@ function ValueMapEditor({
                 key={`vm-${idx}`}
                 className="flex items-center gap-1.5 rounded-[8px] border border-[#243b59] bg-[#0c182b] px-2 py-1.5"
               >
-                <input
+                <TbInput
                   type="text"
                   aria-label="原始状态值"
                   value={rawKey}
@@ -959,7 +948,7 @@ function ValueMapEditor({
                   className="h-[28px] w-[48px] shrink-0 rounded-[6px] border border-[#2b4568] bg-[#081220] px-1.5 text-center font-mono text-[12px] font-bold text-sky-200 outline-none focus:border-sky-400"
                 />
                 <span className="shrink-0 text-[12px] text-[#6f89ac]">→</span>
-                <input
+                <TbInput
                   type="text"
                   aria-label="映射中文文案"
                   value={mappedLabel}
@@ -1238,7 +1227,7 @@ function VisibilityRuleEditor({
             ))}
           </div>
 
-          <div className="grid grid-cols-[1fr_54px_76px] items-center gap-1.5">
+          <div className="grid grid-cols-[minmax(0,1fr)_84px_76px] items-center gap-1.5">
             <NgxSelect
               value={rule.key}
               options={metricOptions}
@@ -1251,24 +1240,13 @@ function VisibilityRuleEditor({
                 onChange({ ...rule, key: newKey, sourceType: srcType });
               }}
             />
-            <select
-              aria-label="显隐比较条件"
+            <NgxSelect
+              ariaLabel="显隐比较条件"
               value={rule.operator}
-              onChange={(e) =>
-                onChange({
-                  ...rule,
-                  operator: e.target.value as TbVisibilityRule["operator"],
-                })
-              }
-              className="h-[38px] w-full cursor-pointer rounded-[9px] border border-[#283d59] bg-[#0c1728] px-1 text-center font-mono text-[13px] font-bold text-sky-200 outline-none"
-            >
-              {VISIBILITY_OP_LIST.map((op) => (
-                <option key={op.op} value={op.op}>
-                  {op.symbol}
-                </option>
-              ))}
-            </select>
-            <input
+              onChange={(value) => onChange({ ...rule, operator: value as TbVisibilityRule["operator"] })}
+              options={VISIBILITY_OP_LIST.map(({ op, symbol }) => ({ value: op, label: symbol }))}
+            />
+            <TbInput
               type="text"
               aria-label="显隐目标值"
               value={String(rule.value ?? "")}
@@ -3147,7 +3125,7 @@ export function ElementDataAndActionTabs({
                     className="flex cursor-pointer items-center justify-between gap-2 rounded-[7px] border border-[#1d314b] bg-[#0c182a] px-2.5 py-1.5 text-[12px] transition hover:border-sky-400/45"
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      <input
+                      <TbInput
                         type="checkbox"
                         checked={checked}
                         onChange={() =>
@@ -3800,7 +3778,7 @@ export function ElementDataAndActionTabs({
                       <div className="grid grid-cols-2 gap-2.5">
                         <label className="flex flex-col gap-1">
                           <span className="text-[12px] text-[#9fb5d1]">指标简称</span>
-                          <input
+                          <TbInput
                             type="text"
                             value={primaryDk.label ?? ""}
                             onChange={(e) => commitSlotAt(safeActiveIdx, { label: e.target.value })}
@@ -4119,7 +4097,7 @@ export function ElementDataAndActionTabs({
                 <div className="grid grid-cols-[1.1fr_1fr] gap-2.5">
                   <label className="flex flex-col gap-1">
                     <span className="text-[12px] text-[#9fb5d1]">前缀文字</span>
-                    <input
+                    <TbInput
                       type="text"
                       value={slotItem.dk.label ?? ""}
                       placeholder="保留原文字"
@@ -4141,7 +4119,7 @@ export function ElementDataAndActionTabs({
 
                 <label className="flex flex-col gap-1">
                   <span className="text-[12px] text-[#9fb5d1]">自定义单位</span>
-                  <input
+                  <TbInput
                     type="text"
                     value={slotItem.dk.units ?? ""}
                     placeholder="可直接输入任意单位，留空为无单位"

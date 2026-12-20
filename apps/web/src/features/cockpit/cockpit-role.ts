@@ -30,7 +30,7 @@ export const COCKPIT_MENUS: readonly CockpitMenuSpec[] = [
   { key: "monitor", label: "运行监控", enLabel: "Monitor", side: "left" },
   { key: "ai", label: "AI智控", enLabel: "AI Control", side: "left" },
   { key: "energy", label: "能耗能效", enLabel: "Energy", side: "left" },
-  { key: "alarm", label: "报警管理", enLabel: "Alarm", side: "left" },
+  { key: "alarm", label: "告警管理", enLabel: "Alarm", side: "left" },
   { key: "emc", label: "EMC节能", enLabel: "EMC", side: "right" },
   { key: "config", label: "参数配置", enLabel: "Config", side: "right" },
   { key: "log", label: "日志", enLabel: "Log", side: "right" },
@@ -145,7 +145,7 @@ export function canControlEquipment(role: EnergyBusinessRole, allowEnergyControl
 }
 
 export function canManageAlarmRules(role: EnergyBusinessRole): boolean {
-  return role === "tenant" || role === "manager";
+  return role === "manager";
 }
 
 export function canEditSiteParameters(role: EnergyBusinessRole): boolean {

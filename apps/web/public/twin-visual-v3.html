@@ -3358,6 +3358,7 @@
     }
     .tpl-thumb-wrap svg { width: 100%; height: auto; display: block; }
     .selected-tpl-bar {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 12px;
@@ -3368,6 +3369,8 @@
       cursor: pointer;
       transition: border-color 0.16s, background 0.16s;
     }
+    #btnOpenTplPicker { position: static; }
+    #btnOpenTplPicker::after { content: ""; position: absolute; inset: 0; }
     .selected-tpl-bar:hover {
       border-color: #38bdf8;
       background: rgba(14, 165, 233, 0.12);
@@ -3900,6 +3903,10 @@
       background: #15263f !important;
       color: #ffffff !important;
     }
+    .ngx-select-opt.is-active {
+      outline: 2px solid var(--tb-field-focus);
+      outline-offset: -2px;
+    }
     .ngx-select-opt.is-selected {
       background: linear-gradient(90deg, rgba(14,165,233,0.25) 0%, rgba(37,99,235,0.15) 100%) !important;
       color: #ffffff !important;
@@ -3911,9 +3918,8 @@
     .ngx-select-opt-txt {
       flex: 1;
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
     .ngx-select-empty {
       padding: 14px 8px;
@@ -4242,6 +4248,49 @@
       box-shadow: 0 6px 18px rgba(2, 6, 23, 0.32) !important;
     }
 
+  </style>
+
+  <style id="tb-scene-fields">
+    /* 运行态与编辑器沿用原有像素密度，聚焦、禁用、错误、下拉与浮层状态共用一套样式。 */
+    :root {
+      --tb-field-focus: #7dd3fc;
+      --tb-field-error: #fda4af;
+      --tb-field-radius: 4px;
+    }
+    :is(select, input, textarea) { box-sizing: border-box; max-inline-size: 100%; font-family: inherit; }
+    :is(select, textarea, input:not([type]), input:is([type=text], [type=number], [type=date], [type=time], [type=password], [type=search])) {
+      min-width: 0;
+      border-radius: var(--tb-field-radius);
+    }
+    input:is([type=checkbox], [type=radio], [type=range]) { accent-color: #38bdf8; }
+    #transEnabledChk, .settings-panel input:is([type=checkbox], [type=radio]) {
+      inline-size: 18px;
+      block-size: 18px;
+      flex-shrink: 0;
+    }
+    select { white-space: nowrap; text-overflow: ellipsis; }
+    :is(button, select, input, textarea, [role=tab]):focus-visible {
+      outline: 2px solid var(--tb-field-focus) !important;
+      outline-offset: 2px;
+    }
+    :is(button, select, input, textarea):disabled {
+      cursor: not-allowed !important;
+      opacity: .56;
+    }
+    :is(input, textarea)[readonly] { cursor: text; }
+    :is(select, input, textarea):is([aria-invalid=true], :user-invalid) {
+      outline: 2px solid var(--tb-field-error);
+      outline-offset: -2px;
+    }
+    @media (max-width: 768px) {
+      #projCfgAllowRemoteSwitchChk { max-width: 52%; }
+      #projectConfigModal > div, #deviceDrawer {
+        min-width: 0;
+        max-width: calc(100vw - 16px);
+        max-height: calc(100dvh - 16px);
+        overflow: auto;
+      }
+    }
   </style>
 </head>
 <body>
@@ -12918,7 +12967,7 @@
             <button id="btnOpenProjectConfigTop" type="button" class="btn-ghost" style="height:38px;padding:0 15px;border-radius:10px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;border-color:rgba(56,189,248,0.48);color:#bae6fd;background:rgba(14,165,233,0.14);">
               <svg class="eg-ico" style="width:18px;height:18px;color:#38bdf8;" viewBox="1 1 22 22"><use href="#eg-system-integration"></use></svg>
               <span>项目配置</span>
-              <span id="custDashRemoteSwPill" style="padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(22,163,74,0.24);border:1px solid rgba(74,222,128,0.5);color:#86efac;">远程启停: 开启</span>
+              <span id="custDashRemoteSwPill" style="padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(22,163,74,0.24);border:1px solid rgba(74,222,128,0.5);color:#86efac;">远控待核实</span>
             </button>
             <button id="btnOpenCreateDash" class="btn-primary" style="height:38px;padding:0 18px;border-radius:10px;font-size:13.5px;font-weight:700;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;"><svg class="eg-ico" style="width:19px;height:19px;" viewBox="1 1 22 22"><use href="#eg-dashboard-kpi"></use></svg> 新建大屏</button>
           </div>
@@ -12941,7 +12990,7 @@
             <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
               <label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="transEnabledChk" checked /> 启用</label>
               <label style="font-size:12px;display:flex;align-items:center;gap:6px;">时长 <input type="number" id="transDurationInput" value="3000" min="1500" max="8000" step="250" style="width:86px;" /></label>
-              <select id="transModeSelect">
+              <select id="transModeSelect" aria-label="过场动画模式">
                 <option value="gt-150-authentic">线框揭幕</option>
                 <option value="city-cycle">轮播 3 套破雾</option>
                 <option value="cycle">轮播全部过场</option>
@@ -13051,22 +13100,25 @@
       <div style="margin-top:16px;padding:15px 16px;border-radius:11px;background:rgba(15,23,42,0.82);border:1px solid rgba(56,189,248,0.3);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
           <div style="min-width:0;flex:1;">
-            <div style="font-size:14px;font-weight:700;color:#e0f2fe;">远程设备启停总开关（ALLOW_REMOTE_SWITCH）</div>
-            <div id="projCfgRemoteSwStateHint" style="font-size:12px;color:#86efac;margin-top:4px;font-weight:600;">当前状态：已开启（允许授权账号远程开启/停止设备）</div>
+            <div style="font-size:14px;font-weight:700;color:#e0f2fe;">远程操作总开关</div>
+            <div id="projCfgRemoteSwStateHint" style="font-size:12px;color:#86efac;margin-top:4px;font-weight:600;">远控授权待核实</div>
           </div>
-          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;padding:6px 12px;border-radius:999px;background:rgba(14,165,233,0.16);border:1px solid rgba(56,189,248,0.42);">
-            <input type="checkbox" id="projCfgAllowRemoteSwitchChk" checked style="width:17px;height:17px;accent-color:#0ea5e9;cursor:pointer;" />
-            <span id="projCfgAllowRemoteSwitchLbl" style="font-size:12.5px;font-weight:700;color:#f8fafc;">开启</span>
-          </label>
+          <select id="projCfgAllowRemoteSwitchChk" aria-label="项目远程操作总开关"
+            aria-describedby="projCfgRemoteSwStateHint" disabled
+            style="min-height:36px;padding:6px 9px;border:1px solid #42617e;color:#f1f5f9;background:#0f1c2f;">
+            <option value="" disabled>授权待核实</option>
+            <option value="ON">开启总开关</option>
+            <option value="OFF">全项目禁用</option>
+          </select>
         </div>
         <div style="margin-top:10px;font-size:12px;color:#94a3b8;line-height:1.55;">
-          边缘蓝蜂网关脚本保持指令通道常通，不再需要人工改脚本；关闭此总开关后，平台将直接拦截该项目下全部 3D 数字孪生、2D 组态及驾驶舱的远程启机/停机指令（仅保留遥测监测与温度/频率参数微调）。
+          全项目禁用后，远程启停、设定值微调和故障复位均不可用。重新开启总开关后，保留各项目空间单独设置的禁用状态。
         </div>
       </div>
       <div id="projCfgFeedbackMsg" style="display:none;margin-top:12px;padding:8px 11px;border-radius:8px;font-size:12px;background:rgba(6,24,48,0.82);border:1px solid rgba(56,189,248,0.32);"></div>
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;">
         <button type="button" id="btnCancelProjectCfgModal" class="btn-ghost" style="height:36px;padding:0 16px;border-radius:8px;font-size:13px;">取消</button>
-        <button type="button" id="btnSaveProjectCfgModal" class="btn-primary" style="height:36px;padding:0 20px;border-radius:8px;font-size:13px;font-weight:700;">保存项目配置</button>
+        <button type="button" id="btnSaveProjectCfgModal" disabled class="btn-primary" style="height:36px;padding:0 20px;border-radius:8px;font-size:13px;font-weight:700;">保存项目配置</button>
       </div>
     </div>
   </div>
@@ -13141,7 +13193,7 @@
               <div id="selectedTplMeta" style="font-size:12px;color:#7dd3fc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">--</div>
               <div id="selectedTplDesc" style="font-size:12px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">点击右侧按钮浏览全部模板缩略图卡片</div>
             </div>
-            <button type="button" id="btnOpenTplPicker" class="btn-primary" style="height:38px;white-space:nowrap;padding:0 14px;font-size:13px;font-weight:600;border-radius:9px;flex-shrink:0;">更换</button>
+            <button type="button" id="btnOpenTplPicker" aria-label="更换基线模板" class="btn-primary" style="height:38px;white-space:nowrap;padding:0 14px;font-size:13px;font-weight:600;border-radius:9px;flex-shrink:0;">更换</button>
           </div>
         </div>
 
@@ -13285,7 +13337,7 @@
           <span style="font-size:11px;color:#94a3b8;margin-left:8px;">点击模板卡即可选用</span>
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
-          <input id="tplPickerSearch" placeholder="搜索模板名称、模型或适用场景..." style="width:220px;" />
+          <input id="tplPickerSearch" aria-label="搜索模板" placeholder="搜索模板名称、模型或适用场景..." style="width:220px;" />
           <button type="button" id="btnCloseTplPicker" style="background:#1e293b;">关闭 ✕</button>
         </div>
       </div>
@@ -13517,7 +13569,7 @@
         </button>
         <button type="button" class="top-more-item" data-emc-open="sandbox">
           <svg class="eg-ico" style="width:17px;height:17px;color:#818cf8;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-time-of-use"></use></svg>
-          <span>24h 分时电价沙箱</span>
+          <span>24h 电费推演</span>
           <span class="emc-menu-sub">96步推演</span>
         </button>
         <button type="button" class="top-more-item" data-emc-open="health">
@@ -13628,7 +13680,7 @@
         <button type="button" id="btnCloseEmcCockpit" title="关闭智控驾驶舱" style="height:32px;width:32px;border-radius:8px;border:1px solid #283d59;background:#162336;color:#98adca;font-size:14px;cursor:pointer;">✕</button>
       </div>
     </div>
-    <div class="emc-ck-tabs" id="emcCockpitTabBar">
+    <div class="emc-ck-tabs" id="emcCockpitTabBar" role="tablist" aria-label="智控驾驶舱">
       <button type="button" class="emc-ck-tab active" data-emc-tab="control"><svg class="eg-ico" style="width:16px;height:16px;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-heatmap"></use></svg>智控/图层</button>
       <button type="button" class="emc-ck-tab" data-emc-tab="demand"><svg class="eg-ico" style="width:16px;height:16px;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-peak-shaving"></use></svg>需量守门</button>
       <button type="button" class="emc-ck-tab" data-emc-tab="shadow"><svg class="eg-ico" style="width:16px;height:16px;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-energy-audit"></use></svg>影子账本</button>
@@ -13636,7 +13688,7 @@
       <button type="button" class="emc-ck-tab" data-emc-tab="health"><svg class="eg-ico" style="width:16px;height:16px;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-sensor-network"></use></svg>数据体检</button>
       <button type="button" class="emc-ck-tab" data-emc-tab="policy"><svg class="eg-ico" style="width:16px;height:16px;flex-shrink:0;" viewBox="1 1 22 22"><use href="#eg-rule-engine"></use></svg>项目空间策略</button>
     </div>
-    <div class="emc-ck-body" id="emcCockpitBody"></div>
+    <div class="emc-ck-body" id="emcCockpitBody" role="tabpanel" tabindex="0"></div>
   </aside>
 
   <!-- Full-Bleed 3D Viewport + 100% Declarative Glass Columns (Zero Hardcoded Cards!) -->
@@ -13896,16 +13948,16 @@
 
         <!-- Sticky 3-Segment Pill Tab Bar: 样式 / 数据 / 动作 (1:1 Aligned with 2D InspectorPanel) -->
         <div class="ngx-3d-tabs-sticky">
-          <div class="ngx-3d-tabs-bar">
-            <button type="button" class="obj-bind-tab-btn" data-obtab="style">
+          <div class="ngx-3d-tabs-bar" role="tablist" aria-label="构件配置">
+            <button type="button" class="obj-bind-tab-btn" data-obtab="style" id="bindTabStyle" aria-controls="objBindPaneStyle">
               <svg class="eg-ico" style="width:16.5px;height:16.5px;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-palette"></use></svg>
               样式
             </button>
-            <button type="button" class="obj-bind-tab-btn active" data-obtab="data">
+            <button type="button" class="obj-bind-tab-btn active" data-obtab="data" id="bindTabData" aria-controls="objBindPaneData">
               <svg class="eg-ico" style="width:16.5px;height:16.5px;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-time-series-database"></use></svg>
               数据
             </button>
-            <button type="button" class="obj-bind-tab-btn" data-obtab="action">
+            <button type="button" class="obj-bind-tab-btn" data-obtab="action" id="bindTabAction" aria-controls="objBindPaneAction">
               <svg class="eg-ico" style="width:16.5px;height:16.5px;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-zap"></use></svg>
               动作
             </button>
@@ -13953,7 +14005,7 @@
             </div>
 
             <!-- Tab 1: 样式 (Appearance & 3D Nameplate) -->
-            <div id="objBindPaneStyle" style="display:none;flex-direction:column;gap:0;">
+            <div id="objBindPaneStyle" role="tabpanel" aria-labelledby="bindTabStyle" tabindex="0" style="display:none;flex-direction:column;gap:0;">
               <div class="ngx-3d-card">
                 <div class="ngx-3d-card-head">
                   <span class="ngx-3d-card-title">标牌样式</span>
@@ -13981,7 +14033,7 @@
             </div>
 
             <!-- Tab 2: 数据 (Click Slot in Local Preview -> Bind Alias & Backend Variable + Unit & Decimals) -->
-            <div id="objBindPaneData" style="display:flex;flex-direction:column;gap:0;">
+            <div id="objBindPaneData" role="tabpanel" aria-labelledby="bindTabData" tabindex="0" style="display:flex;flex-direction:column;gap:0;">
               <!-- Active Data Slot Editor (Shown when a data slot chip is selected in preview) -->
               <div id="objBindSingleSlotCard" class="ngx-3d-card">
                 <div class="ngx-3d-card-head" style="border-bottom:1px solid #1e3350;padding-bottom:10px;margin-bottom:12px;">
@@ -14134,7 +14186,7 @@
             </div>
 
             <!-- Tab 3: 动作 (Capability Cards for Click & Double-Click) -->
-            <div id="objBindPaneAction" style="display:none;flex-direction:column;gap:0;">
+            <div id="objBindPaneAction" role="tabpanel" aria-labelledby="bindTabAction" tabindex="0" style="display:none;flex-direction:column;gap:0;">
               <div class="ngx-3d-card">
                 <div class="ngx-3d-card-head">
                   <span class="ngx-3d-card-title">点击动作</span>
@@ -14586,7 +14638,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261220v119"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261220v128"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -20461,7 +20513,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           if (isPipe && state.hiddenPipeMedia && d.pipeMediumKey && state.hiddenPipeMedia.has(d.pipeMediumKey)) continue;
 
           const uSt = getEquipState(d);
-          const dimmedByFilter = statusFilter !== "all" && !isPipe && !d.isProcedural && d.equipKey && (!uSt || uSt.statusKey !== statusFilter);
+          const dimmedByFilter = statusFilter !== "all" && !isPipe && !d.isProcedural && d.equipKey && (!uSt || equipmentFilterKey3d(uSt.statusKey) !== statusFilter);
 
           if (d.isGroundPlane) {
             gl.enable(gl.POLYGON_OFFSET_FILL);
@@ -21433,11 +21485,28 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       },
     };
 
+    // 与 statsBus 的停机联锁判定一致。故障展示和控制闭锁分别处理。
+    function equipmentFilterKey3d(statusKey) {
+      return statusKey === "interlock" ? "idle" : statusKey;
+    }
+
+    function hasStandbyInterlock3d(tele) {
+      if (!tele) return false;
+      return /^(1|true)$/i.test(String(tele.standby_fault_lock))
+        && String(tele.unit_switch) === "0" && String(tele.sys_fault_level) === "0"
+        && String(tele.alarm_code).trim().toUpperCase() === "NONE"
+        && /^(0|false)$/i.test(String(tele.running ?? 0))
+        && /^(0|false)$/i.test(String(tele.alarm_active ?? 0))
+        && /^(0|1)$/.test(String(tele.sys_run_state ?? 1))
+        && !/^(fault|alarm|running)$/i.test(String(tele.runtime_status ?? ""));
+    }
+
     function isStoppedPlcStandbySignal3d(tele) {
       if (!tele || typeof tele !== "object") return false;
       const hasSw = tele.unit_switch !== undefined && tele.unit_switch !== null && String(tele.unit_switch).trim() !== "";
       if (!hasSw || Number(tele.unit_switch) !== 0) return false;
       if (tele.running === true || tele.running === "true" || Number(tele.running) === 1) return false;
+      if (hasStandbyInterlock3d(tele)) return false;
       if (tele.alarm_lock === true || tele.alarm_lock === "true" || Number(tele.alarm_lock) === 1) return false;
       if (Number(tele.sys_run_state) === 8) return false;
       const ac = String(tele.alarm_code ?? "").trim().toUpperCase();
@@ -21558,6 +21627,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       });
       if (disconnected && !activeAlarm && !rawCode && !faultLvl && ![7,8].includes(sysSt) && !["fault","alarm"].includes(rtStatus)) {
         return { isFault:false, isAlarm:false, isMaint:false, isRun:false, statusKey:"unconnected", faultCode:"", sysSt };
+      }
+      if (!activeAlarm && typeof hasStandbyInterlock3d === "function" && hasStandbyInterlock3d(tele)) {
+        return { isFault: false, isAlarm: false, isMaint: false, isRun: false, statusKey: "interlock", faultCode: "", sysSt: 1 };
       }
       const alarmSeverity = String(activeAlarm?.severity || "").toUpperCase();
       if (!activeAlarm && !hasNumericSysSt && !hasExplicitFaultLvl && !rawCode && ["idle", "running", "fault", "alarm", "maint", "standby"].includes(rtStatus)) {
@@ -23711,6 +23783,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
 
     const STATUS_BADGE_META = {
+      interlock: { label: "系统联锁", color: "#fcd34d", bg: "rgba(245,158,11,0.14)" },
       running: { label: "运行", color: "#4ade80", bg: "rgba(34,197,94,0.16)" },
       standby: { label: "备用", color: "#6ee7b7", bg: "rgba(16,185,129,0.15)" },
       idle:    { label: "停止", color: "#94a3b8", bg: "rgba(100,116,139,0.18)" },
@@ -24708,6 +24781,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       return null;
     }
 
+    function parseTuneTarget3d(raw) {
+      // 清空数字框时保留空态，让已有校验提示输入错误。明确填写的 0 仍按参数规则判断。
+      return String(raw ?? "").trim() === "" ? NaN : Number(raw);
+    }
+
     function evaluateTuneGuardrail3d(spec, targetVal, curVal) {
       if (!spec) return { allowed: false, code: "unknown_param", message: "请选择受控微调参数" };
       if (!Number.isFinite(targetVal)) return { allowed: false, code: "invalid_number", message: "请输入有效的目标设定数值" };
@@ -24821,6 +24899,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const devMeta = state.runtimeCtx?.devices?.[deviceId] || {};
       const devName = devMeta.displayName || devMeta.label || deviceId;
       try {
+        if (!(await verifyRemoteOperation3d(deviceId))) return;
         const res = await api("/api/energy/control/tune", {
           method: "POST",
           body: JSON.stringify({
@@ -24961,7 +25040,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
       const spec = rec.applicable.find((s) => s.key === _tuneUiState3d.paramKey) || rec.applicable[0];
       const curVal = resolveLiveValueForTuningSpec3d(kv, spec);
-      const parsedTarget = Number(_tuneUiState3d.targetStr);
+      const parsedTarget = parseTuneTarget3d(_tuneUiState3d.targetStr);
       const check = evaluateTuneGuardrail3d(spec, parsedTarget, curVal);
       const hasRemoteBit = kv.remote_mode === 1 || kv.remote_mode === "1" || kv.remote_mode === true;
       const devName = devMeta.displayName || devMeta.label || activeDrawerDeviceId;
@@ -24985,23 +25064,24 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         </div>
         ${spec.key === "standby_eco_mode" ? `
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:11px;">
-            <button type="button" data-eco-val="1" style="height:38px;border-radius:9px;font-size:12.5px;font-weight:600;border:1px solid ${parsedTarget === 1 ? '#38bdf8' : '#283d59'};background:${parsedTarget === 1 ? 'rgba(14,165,233,0.24)' : '#0d1829'};color:#f8fafc;">启用闲时休眠 (1)</button>
-            <button type="button" data-eco-val="0" style="height:38px;border-radius:9px;font-size:12.5px;font-weight:600;border:1px solid ${parsedTarget === 0 ? '#38bdf8' : '#283d59'};background:${parsedTarget === 0 ? 'rgba(14,165,233,0.24)' : '#0d1829'};color:#f8fafc;">恢复常规基荷 (0)</button>
+            <button type="button" data-eco-val="1" aria-pressed="${parsedTarget === 1}" ${_tuneUiState3d.pendingConfirm ? "disabled" : ""} style="height:38px;border-radius:9px;font-size:12.5px;font-weight:600;border:1px solid ${parsedTarget === 1 ? '#38bdf8' : '#283d59'};background:${parsedTarget === 1 ? 'rgba(14,165,233,0.24)' : '#0d1829'};color:#f8fafc;">启用闲时休眠 (1)</button>
+            <button type="button" data-eco-val="0" aria-pressed="${parsedTarget === 0}" ${_tuneUiState3d.pendingConfirm ? "disabled" : ""} style="height:38px;border-radius:9px;font-size:12.5px;font-weight:600;border:1px solid ${parsedTarget === 0 ? '#38bdf8' : '#283d59'};background:${parsedTarget === 0 ? 'rgba(14,165,233,0.24)' : '#0d1829'};color:#f8fafc;">恢复常规基荷 (0)</button>
           </div>
         ` : `
           <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#9fb5d1;margin-bottom:5px;">
             <span>目标设定值</span>
             <strong id="drawerTuneReadout" style="color:#7dd3fc;font-variant-numeric:tabular-nums;">${Number.isFinite(parsedTarget) ? parsedTarget : "--"}${escapeHtml(spec.unit)}</strong>
           </div>
-          <input type="range" id="drawerTuneRange" min="${spec.safeMin}" max="${spec.safeMax}" step="0.5" value="${Number.isFinite(parsedTarget) ? Math.min(spec.safeMax, Math.max(spec.safeMin, parsedTarget)) : spec.safeMin}" style="width:100%;accent-color:#38bdf8;margin-bottom:9px;" />
+          <input type="range" id="drawerTuneRange" ${_tuneUiState3d.pendingConfirm ? "disabled" : ""} aria-label="目标设定值滑块（${escapeHtml(spec.unit)}）" aria-describedby="drawerTuneGuardMsg" min="${spec.safeMin}" max="${spec.safeMax}" step="0.5" value="${Number.isFinite(parsedTarget) ? Math.min(spec.safeMax, Math.max(spec.safeMin, parsedTarget)) : spec.safeMin}" style="width:100%;accent-color:#38bdf8;margin-bottom:9px;" />
           <div class="ngx-tune-steps">
-            ${(spec.unit === "Hz" ? [-2, -1, 1, 2] : [-1, -0.5, 0.5, 1]).map((st) => `<button type="button" class="ngx-tune-step-btn" data-tune-step="${st}">${st > 0 ? `+${st}` : st}${escapeHtml(spec.unit)}</button>`).join("")}
+            ${(spec.unit === "Hz" ? [-2, -1, 1, 2] : [-1, -0.5, 0.5, 1]).map((st) => `<button type="button" class="ngx-tune-step-btn" data-tune-step="${st}" ${_tuneUiState3d.pendingConfirm ? "disabled" : ""}>${st > 0 ? `+${st}` : st}${escapeHtml(spec.unit)}</button>`).join("")}
           </div>
         `}
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
           <label style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:#9fb5d1;">
             <span>设定数值 (${escapeHtml(spec.unit || "状态")})</span>
-            <input type="number" step="0.5" id="drawerTuneTargetInp" value="${escapeHtml(_tuneUiState3d.targetStr)}" />
+            <input type="number" step="0.5" id="drawerTuneTargetInp" ${_tuneUiState3d.pendingConfirm ? "readonly" : ""} required min="${spec.safeMin}" max="${spec.safeMax}"
+                   aria-describedby="drawerTuneGuardMsg" aria-invalid="${!check.allowed}" value="${escapeHtml(_tuneUiState3d.targetStr)}" />
           </label>
           <label style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:#9fb5d1;">
             <span>控制审计备注</span>
@@ -25009,7 +25089,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           </label>
         </div>
         <div id="drawerTuneGuardBanner" style="border-radius:9px;padding:8px 10px;margin-bottom:10px;font-size:11.5px;line-height:1.45;border:1px solid ${check.allowed ? 'rgba(52,211,153,0.35)' : 'rgba(248,113,113,0.5)'};background:${check.allowed ? 'rgba(6,78,59,0.34)' : 'rgba(127,29,29,0.42)'};color:${check.allowed ? '#a7f3d0' : '#fecaca'};">
-          <div id="drawerTuneGuardMsg" style="display:flex;align-items:flex-start;gap:6px;font-weight:600;">${egIcon(check.allowed ? "check" : "alert-notification", 16)} <span>${escapeHtml(check.message)}</span></div>
+          <div id="drawerTuneGuardMsg" role="status" style="display:flex;align-items:flex-start;gap:6px;font-weight:600;">${egIcon(check.allowed ? "check" : "alert-notification", 16)} <span>${escapeHtml(check.message)}</span></div>
           ${spec.physicsNote ? `<div style="margin-top:4px;font-size:11px;color:#8eb4db;">机理：${escapeHtml(spec.physicsNote)}</div>` : ""}
         </div>
         ${_tuneUiState3d.receipt ? `
@@ -25022,23 +25102,26 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           <div style="border-radius:9px;border:1px solid rgba(251,191,36,0.55);background:rgba(120,53,15,0.45);padding:10px;">
             <div style="font-size:12px;color:#fef3c7;line-height:1.45;margin-bottom:8px;">确认将「${escapeHtml(devName)}」的 <b>${escapeHtml(spec.label)} 调至 ${parsedTarget}${escapeHtml(spec.unit)}</b>${!hasRemoteBit ? "（当前未接远程位，将归档为受控调优单）" : ""}？</div>
             <div style="display:flex;gap:8px;">
-              <button type="button" id="btnTuneConfirmExec3d" class="btn-primary" style="flex:1;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;font-weight:600;">${egIcon("zap", 16)} 确认执行微调</button>
+              <button type="button" id="btnTuneConfirmExec3d" ${!check.allowed || _tjHoloState.allowRemoteSwitch !== true ? "disabled" : ""} class="btn-primary" style="flex:1;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;font-weight:600;">${egIcon("zap", 16)} 确认执行微调</button>
               <button type="button" id="btnTuneConfirmCancel3d" style="height:36px;padding:0 12px;border-radius:8px;background:#152338;border:1px solid #304663;color:#cbd5e1;font-size:12.5px;">取消</button>
             </div>
           </div>
         ` : `
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <button type="button" id="btnTuneDryRun3d" ${!check.allowed ? "disabled" : ""} style="height:38px;border-radius:9px;border:1px solid #2d4868;background:#132338;color:#d7e8fb;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;">${egIcon("check", 17)} 演练预检</button>
-            <button type="button" id="btnTunePrompt3d" class="btn-primary" ${!check.allowed ? "disabled" : ""} style="height:38px;border-radius:9px;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;">${egIcon("zap", 17)} 受控微调下发</button>
+            <button type="button" id="btnTuneDryRun3d" ${!check.allowed || _tjHoloState.allowRemoteSwitch !== true ? "disabled" : ""} style="height:38px;border-radius:9px;border:1px solid #2d4868;background:#132338;color:#d7e8fb;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;">${egIcon("check", 17)} 演练预检</button>
+            <button type="button" id="btnTunePrompt3d" class="btn-primary" ${!check.allowed || _tjHoloState.allowRemoteSwitch !== true ? "disabled" : ""} style="height:38px;border-radius:9px;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;">${egIcon("zap", 17)} 受控微调下发</button>
           </div>
         `}
       `;
 
       const syncPreviewInPlace = (nextStr) => {
         _tuneUiState3d.targetStr = nextStr;
+        const confirmation = document.getElementById("btnTuneConfirmExec3d");
+        if (confirmation) confirmation.disabled = true;
         _tuneUiState3d.pendingConfirm = false;
-        const num = Number(nextStr);
+        const num = parseTuneTarget3d(nextStr);
         const chk = evaluateTuneGuardrail3d(spec, num, curVal);
+        document.getElementById("drawerTuneTargetInp")?.setAttribute("aria-invalid", String(!chk.allowed));
         const ro = document.getElementById("drawerTuneReadout");
         if (ro) ro.textContent = `${Number.isFinite(num) ? num : "--"}${spec.unit}`;
         const banner = document.getElementById("drawerTuneGuardBanner");
@@ -25051,8 +25134,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         }
         const dryBtn = document.getElementById("btnTuneDryRun3d");
         const subBtn = document.getElementById("btnTunePrompt3d");
-        if (dryBtn) dryBtn.disabled = !chk.allowed;
-        if (subBtn) subBtn.disabled = !chk.allowed;
+        if (dryBtn) dryBtn.disabled = !chk.allowed || _tjHoloState.allowRemoteSwitch !== true;
+        if (subBtn) subBtn.disabled = !chk.allowed || _tjHoloState.allowRemoteSwitch !== true;
       };
 
       document.getElementById("drawerTuneParamSel")?.addEventListener("change", (ev) => {
@@ -25075,7 +25158,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       document.getElementById("drawerTuneTargetInp")?.addEventListener("input", (ev) => {
         const v = ev.target.value;
         const rng = document.getElementById("drawerTuneRange");
-        if (rng && Number.isFinite(Number(v))) rng.value = String(Math.min(spec.safeMax, Math.max(spec.safeMin, Number(v))));
+        if (rng && Number.isFinite(ev.target.valueAsNumber)) rng.value = String(Math.min(spec.safeMax, Math.max(spec.safeMin, Number(v))));
         syncPreviewInPlace(v);
       });
       document.getElementById("drawerTuneReasonInp")?.addEventListener("input", (ev) => {
@@ -25084,7 +25167,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       wrap.querySelectorAll("button[data-tune-step]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const delta = Number(btn.dataset.tuneStep || 0);
-          const base = Number.isFinite(Number(_tuneUiState3d.targetStr)) ? Number(_tuneUiState3d.targetStr) : (curVal ?? spec.safeMin);
+          const target = parseTuneTarget3d(_tuneUiState3d.targetStr);
+          const base = Number.isFinite(target) ? target : (curVal ?? spec.safeMin);
           const clamped = Math.min(spec.safeMax, Math.max(spec.safeMin, Math.round((base + delta) * 10) / 10));
           _tuneUiState3d.targetStr = String(clamped);
           _tuneUiState3d.pendingConfirm = false;
@@ -25099,7 +25183,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         });
       });
       document.getElementById("btnTuneDryRun3d")?.addEventListener("click", () => {
-        executeControlledTune3d(activeDrawerDeviceId, spec, Number(_tuneUiState3d.targetStr), curVal, true, false, _tuneUiState3d.reason);
+        executeControlledTune3d(activeDrawerDeviceId, spec, parseTuneTarget3d(_tuneUiState3d.targetStr), curVal, true, false, _tuneUiState3d.reason);
       });
       document.getElementById("btnTunePrompt3d")?.addEventListener("click", () => {
         _tuneUiState3d.pendingConfirm = true;
@@ -25110,7 +25194,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         renderDeviceGuardTuningCard3d();
       });
       document.getElementById("btnTuneConfirmExec3d")?.addEventListener("click", () => {
-        executeControlledTune3d(activeDrawerDeviceId, spec, Number(_tuneUiState3d.targetStr), curVal, false, !hasRemoteBit, _tuneUiState3d.reason);
+        if (!_tuneUiState3d.pendingConfirm) return;
+        executeControlledTune3d(activeDrawerDeviceId, spec, parseTuneTarget3d(_tuneUiState3d.targetStr), curVal, false, !hasRemoteBit, _tuneUiState3d.reason);
       });
     }
 
@@ -25171,6 +25256,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
       if (document.getElementById("floorSlicePanel")?.classList.contains("open")) closeFloorSlicePanel();
       activeDrawerDeviceId = deviceId;
+      void syncActiveSceneProjectRemoteSwitch(true);
       void loadDrawerAlerts(deviceId);
       _pendingSwitchConfirm3d = null;
       void ensureTuningSpecsLoaded3d();
@@ -25361,7 +25447,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       tuneReason: "天骄三维面板远程参数设定",
       tunePendingConfirm: false,
       tuneReceipt: null,
-      allowRemoteSwitch: true,
+      allowRemoteSwitch: false,
       switchScopeKey: "",
       switchPending: null,
       switchReceipt: null,
@@ -25524,6 +25610,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         dotColor = "#4ade80"; stateWord = "正常";
       } else {
         dotColor = "#94a3b8"; stateWord = "停机";
+      }
+      if (vst.statusKey === "interlock") {
+        return { sub: "已停机 · 系统联锁", dotColor: "#fcd34d", stateWord: "系统联锁", hasData };
       }
       return { sub, dotColor, stateWord, hasData };
     }
@@ -26212,6 +26301,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         return;
       }
       try {
+        if (!(await verifyRemoteOperation3d(dev.id))) return;
         const res = await api("/api/energy/control/tune", {
           method: "POST",
           body: JSON.stringify({
@@ -26297,6 +26387,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       _tjHoloState.resetPendingConfirm = false;
       try {
         const isHpReset = classifyTjHoloCategory(dev) === "hp";
+        if (!(await verifyRemoteOperation3d(dev.id))) return;
+        if (hasStandbyInterlock3d(state.telemetry?.[dev.id])) {
+          showToast("系统联锁，已取消单机复位", true);
+          return;
+        }
         const res = await api("/api/energy/control/reset-alarm", {
           method: "POST",
           body: JSON.stringify({
@@ -26420,25 +26515,28 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
       const sections = [];
       let isDeviceFaultOrLocked = false;
+      const systemInterlock = cat === "hp" && hasStandbyInterlock3d(kv);
 
       if (cat === "hp") {
         const stoppedStandby = isStoppedPlcStandbySignal3d(kv);
         const isRun = !stoppedStandby && (kv.running === true || kv.running === "true" || Number(kv.running) === 1 || Number(kv.sys_run_state) === 5);
         const isWarnOnly = !stoppedStandby && Number(kv.sys_fault_level || 0) === 1;
-        const isFlt = !stoppedStandby && (Number(kv.sys_fault_level || 0) >= 2 || (!isWarnOnly && Number(kv.alarm_active || 0) > 0) || Number(kv.alarm_lock || 0) > 0);
+        const isFlt = !systemInterlock && !stoppedStandby && (Number(kv.sys_fault_level || 0) >= 2 || (!isWarnOnly && Number(kv.alarm_active || 0) > 0) || Number(kv.alarm_lock || 0) > 0);
         isDeviceFaultOrLocked = isFlt || isWarnOnly;
         const rawFltCode = String(kv.alarm_code && kv.alarm_code !== "NONE" && kv.alarm_code !== "0" ? kv.alarm_code : (isFlt ? "CARRIER_ALM_L2" : isWarnOnly ? "CARRIER_WARN_L1" : "")).trim();
         const fltExplain = (isFlt || isWarnOnly) ? lookupTjFaultExplanation3d(rawFltCode, dev) : null;
         const modeTxt = Number(kv.sys_mode) === 1 ? "夏季制冷" : "冬季制热";
-        const statusBadgeHtml = isFlt
+        const statusBadgeHtml = systemInterlock
+          ? badgeVal("已停机 · 系统联锁", "#fde68a", "rgba(217,119,6,0.15)", "#d97706")
+          : isFlt
           ? badgeVal(`故障 · ${fltExplain ? fltExplain.shortTitle : "保护报警"}`, "#fecaca", "rgba(220,38,38,0.28)", "#ef4444")
           : isWarnOnly
             ? badgeVal(`预警 · ${fltExplain ? fltExplain.shortTitle : "限载提醒"}`, "#fed7aa", "rgba(234,88,12,0.26)", "#f97316")
             : isRun
               ? badgeVal("运行中", "#4ade80")
               : badgeVal("已停机", "#94a3b8", "rgba(71,85,105,0.28)", "#64748b");
-        const flowAndRemoteTxt = `${kv.water_flow_ok === false ? "无水流" : "水流正常"} · ${kv.remote_mode ? "可远控" : "就地手动"}`;
-        const flowAndRemoteOk = kv.water_flow_ok !== false && Boolean(kv.remote_mode);
+        const flowAndRemoteTxt = systemInterlock ? "系统联锁 · 暂停启停" : `${kv.water_flow_ok === false ? "无水流" : "水流正常"} · ${kv.remote_mode ? "可远控" : "就地手动"}`;
+        const flowAndRemoteOk = !systemInterlock && kv.water_flow_ok !== false && Boolean(kv.remote_mode);
 
         if (fltExplain) {
           sections.push({
@@ -26632,7 +26730,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                 kv.runtime_status === "running" ||
                 (cat === "pump" && Number(kv.pump_freq) >= 15)
               );
-            const isFaultLocked =
+            const isFaultLocked = systemInterlock ||
               !stoppedStandbySw &&
               !isFieldRunning &&
               (Number(kv.sys_fault_level || 0) >= 2 || Number(kv.alarm_lock || 0) > 0 || kv.runtime_status === "fault");
@@ -26641,11 +26739,17 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             const unitIdxMatch = String(dev.displayName || dev.label || dev.name || "").match(/([1-9])\s*#/);
             const unitIdx = unitIdxMatch ? Number(unitIdxMatch[1]) : 1;
             const hpGroupName = unitIdx <= 5 ? "一系统(1#~5#)" : "二系统(6#~9#)";
-            const masterSwLocked = _tjHoloState.allowRemoteSwitch === false;
-            const subHint = !hasLiveKv
+            const masterSwLocked = _tjHoloState.allowRemoteSwitch !== true;
+            if (systemInterlock) {
+              _tjHoloState.switchPending = null;
+              _tjHoloState.resetPendingConfirm = false;
+            }
+            const subHint = systemInterlock
+              ? "请先核对所属系统的联锁状态"
+              : !hasLiveKv
               ? "等待实时遥测同步"
               : masterSwLocked
-                ? "项目配置已关闭远程启停总开关 (ALLOW_REMOTE_SWITCH)"
+                ? "项目配置已关闭远程启停总开关 (ALLOW_REMOTE_SWITCH) 或授权未核实"
                 : isFaultLocked
                   ? "请先排除故障并执行远程复位"
                   : cat === "hp"
@@ -26664,7 +26768,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                   <div style="padding:8px 10px;border-radius:5px;border:1px solid rgba(251,191,36,0.62);background:rgba(120,53,15,0.5);font-size:11.5px;color:#fef3c7;line-height:1.45;">
                     ${confirmPrompt}
                     <div style="display:flex;gap:7px;margin-top:7px;">
-                      <button type="button" id="btnTjSwConfirmGo" style="flex:1;height:30px;border-radius:4px;background:${_tjHoloState.switchPending === "START" ? "#15803d" : "#b91c1c"};border:1px solid rgba(255,255,255,0.35);color:#fff;font-size:12px;font-weight:700;cursor:pointer;">确认${_tjHoloState.switchPending === "START" ? "开启" : "停止"}</button>
+                      <button type="button" id="btnTjSwConfirmGo" ${_tjHoloState.allowRemoteSwitch !== true ? "disabled" : ""} style="flex:1;height:30px;border-radius:4px;background:${_tjHoloState.switchPending === "START" ? "#15803d" : "#b91c1c"};border:1px solid rgba(255,255,255,0.35);color:#fff;font-size:12px;font-weight:700;cursor:pointer;">确认${_tjHoloState.switchPending === "START" ? "开启" : "停止"}</button>
                       <button type="button" id="btnTjSwConfirmCancel" style="height:30px;padding:0 12px;border-radius:4px;background:#152338;border:1px solid #475569;color:#cbd5e1;font-size:12px;cursor:pointer;">取消</button>
                     </div>
                   </div>
@@ -26672,7 +26776,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                   <div class="tj-power-circle-row">
                     <div style="min-width:0;flex:1;">
                       <div style="font-size:12.5px;font-weight:700;color:${!hasLiveKv ? "#94a3b8" : isFaultLocked ? "#fca5a5" : isFieldRunning ? "#4ade80" : "#bae6fd"};">
-                        ${!hasLiveKv ? "○ 状态同步中" : isFaultLocked ? "● 故障保护闭锁" : isFieldRunning ? "● 当前运行中" : "○ 当前已停机"}
+                        ${!hasLiveKv ? "○ 状态同步中" : systemInterlock ? "● 系统联锁" : isFaultLocked ? "● 故障保护闭锁" : isFieldRunning ? "● 当前运行中" : "○ 当前已停机"}
                       </div>
                       <div style="font-size:11px;color:#8ab4db;margin-top:2px;">
                         ${escapeHtml(subHint)}
@@ -26684,7 +26788,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                       data-target-action="${nextAction}"
                       class="tj-power-circle-btn ${!hasLiveKv || masterSwLocked || isFaultLocked ? "mode-locked" : isFieldRunning ? "mode-stop" : "mode-start"}"
                       ${!hasLiveKv || masterSwLocked || isFaultLocked ? "disabled" : ""}
-                      title="${!hasLiveKv ? "等待状态同步" : masterSwLocked ? "项目配置已关闭远程启停总开关" : isFaultLocked ? "故障闭锁中" : `点击远程${nextVerb}`}"
+                      title="${!hasLiveKv ? "等待状态同步" : masterSwLocked ? "项目配置已关闭远程启停总开关" : systemInterlock ? "系统联锁中" : isFaultLocked ? "故障闭锁中" : `点击远程${nextVerb}`}"
                     >
                       ${powerSvg}
                       <span>${!hasLiveKv ? "同步" : masterSwLocked ? "禁启停" : isFaultLocked ? "闭锁" : nextVerb}</span>
@@ -26705,12 +26809,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                   <div style="padding:7px 9px;border-radius:4px;border:1px solid rgba(251,191,36,0.6);background:rgba(120,53,15,0.48);font-size:11.5px;color:#fef3c7;">
                     确定向「${escapeHtml(shortTjDeviceTitle(dev))}」发送远程故障复位指令？（需现场故障原因已解除）
                     <div style="display:flex;gap:6px;margin-top:6px;">
-                      <button type="button" id="btnTjResetConfirmGo" style="flex:1;height:29px;border-radius:4px;background:#7c3aed;border:1px solid #a78bfa;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">确认复位</button>
+                      <button type="button" id="btnTjResetConfirmGo" ${_tjHoloState.allowRemoteSwitch !== true ? "disabled" : ""} style="flex:1;height:29px;border-radius:4px;background:#7c3aed;border:1px solid #a78bfa;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">确认复位</button>
                       <button type="button" id="btnTjResetConfirmCancel" style="height:29px;padding:0 10px;border-radius:4px;background:#152338;border:1px solid #475569;color:#cbd5e1;font-size:11.5px;cursor:pointer;">取消</button>
                     </div>
                   </div>
                 ` : isDeviceFaultOrLocked ? `
-                  <button type="button" id="btnTjResetPrompt" style="width:100%;height:31px;border-radius:4px;border:1px solid rgba(167,139,250,0.65);background:rgba(109,40,217,0.48);color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">${rstBtnTxt}</button>
+                  <button type="button" id="btnTjResetPrompt" ${_tjHoloState.allowRemoteSwitch !== true ? "disabled" : ""} style="width:100%;height:31px;border-radius:4px;border:1px solid rgba(167,139,250,0.65);background:rgba(109,40,217,0.48);color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">${rstBtnTxt}</button>
                 ` : ""}
                 ${_tjHoloState.resetReceipt ? `<div style="margin-top:5px;font-size:11px;color:${_tjHoloState.resetReceipt.color};">${escapeHtml(_tjHoloState.resetReceipt.text)}</div>` : ""}
               </div>
@@ -26731,7 +26835,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               spec.key === "pump_freq_setpoint" && Number.isFinite(Number(kv.pump_min_freq_limit)) ? Math.max(spec.safeMin, Number(kv.pump_min_freq_limit)) :
               spec.key === "valve_setpoint_pct" && Number.isFinite(Number(kv.valve_antifreeze_min_pct)) ? Math.max(spec.safeMin, Number(kv.valve_antifreeze_min_pct)) :
               spec.safeMin;
-            const targetNum = Number(_tjHoloState.tuneTargetStr);
+            const targetNum = parseTuneTarget3d(_tjHoloState.tuneTargetStr);
             const chk = evaluateTjDynamicTuneGuardrail(spec, targetNum, curVal, kv);
 
             tuneBlock = `
@@ -26746,17 +26850,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               </div>
               ${spec.key === "standby_eco_mode" ? `
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:7px;">
-                  <button type="button" data-tj-eco="0" style="height:32px;border-radius:4px;font-size:12px;font-weight:600;border:1px solid ${targetNum === 0 ? "#67e8f9" : "#25466e"};background:${targetNum === 0 ? "rgba(14,165,233,0.34)" : "rgba(8,24,48,0.8)"};color:#fff;cursor:pointer;">常规运行</button>
-                  <button type="button" data-tj-eco="1" style="height:32px;border-radius:4px;font-size:12px;font-weight:600;border:1px solid ${targetNum === 1 ? "#67e8f9" : "#25466e"};background:${targetNum === 1 ? "rgba(14,165,233,0.34)" : "rgba(8,24,48,0.8)"};color:#fff;cursor:pointer;">夜间节能</button>
+                  <button type="button" data-tj-eco="0" aria-pressed="${targetNum === 0}" ${_tjHoloState.tunePendingConfirm ? "disabled" : ""} style="height:32px;border-radius:4px;font-size:12px;font-weight:600;border:1px solid ${targetNum === 0 ? "#67e8f9" : "#25466e"};background:${targetNum === 0 ? "rgba(14,165,233,0.34)" : "rgba(8,24,48,0.8)"};color:#fff;cursor:pointer;">常规运行</button>
+                  <button type="button" data-tj-eco="1" aria-pressed="${targetNum === 1}" ${_tjHoloState.tunePendingConfirm ? "disabled" : ""} style="height:32px;border-radius:4px;font-size:12px;font-weight:600;border:1px solid ${targetNum === 1 ? "#67e8f9" : "#25466e"};background:${targetNum === 1 ? "rgba(14,165,233,0.34)" : "rgba(8,24,48,0.8)"};color:#fff;cursor:pointer;">夜间节能</button>
                 </div>
               ` : `
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;">
-                  <input type="range" id="tjHoloTuneRange" min="${dynMin}" max="${spec.safeMax}" step="${spec.key === "valve_setpoint_pct" || spec.key === "dp_setpoint" ? "1" : "0.5"}" value="${Number.isFinite(targetNum) ? Math.min(spec.safeMax, Math.max(dynMin, targetNum)) : dynMin}" style="flex:1;accent-color:#38bdf8;" />
-                  <input type="number" id="tjHoloTuneInp" step="${spec.key === "valve_setpoint_pct" || spec.key === "dp_setpoint" ? "1" : "0.5"}" value="${escapeHtml(_tjHoloState.tuneTargetStr)}" style="width:78px;height:30px;border-radius:4px;background:#07172e;border:1px solid rgba(86,194,255,0.45);color:#fff;font-size:13px;font-weight:700;padding:0 7px;text-align:right;" />
+                  <input type="range" id="tjHoloTuneRange" ${_tjHoloState.tunePendingConfirm ? "disabled" : ""} aria-label="目标设定值滑块（${escapeHtml(spec.unit)}）" aria-describedby="tjHoloGuardBar" min="${dynMin}" max="${spec.safeMax}" step="${spec.key === "valve_setpoint_pct" || spec.key === "dp_setpoint" ? "1" : "0.5"}" value="${Number.isFinite(targetNum) ? Math.min(spec.safeMax, Math.max(dynMin, targetNum)) : dynMin}" style="flex:1;accent-color:#38bdf8;" />
+                  <input type="number" id="tjHoloTuneInp" ${_tjHoloState.tunePendingConfirm ? "readonly" : ""} required min="${dynMin}" max="${spec.safeMax}"
+                         aria-label="目标设定值（${escapeHtml(spec.unit)}）" aria-describedby="tjHoloGuardBar" aria-invalid="${!chk.allowed}"
+                         step="${spec.key === "valve_setpoint_pct" || spec.key === "dp_setpoint" ? "1" : "0.5"}" value="${escapeHtml(_tjHoloState.tuneTargetStr)}" style="width:78px;height:30px;border-radius:4px;background:#07172e;border:1px solid rgba(86,194,255,0.45);color:#fff;font-size:13px;font-weight:700;padding:0 7px;text-align:right;" />
                   <span style="font-size:11.5px;color:#93c5fd;min-width:22px;">${escapeHtml(spec.unit)}</span>
                 </div>
               `}
-              <div id="tjHoloGuardBar" style="padding:5px 9px;border-radius:4px;font-size:11px;margin-bottom:7px;border:1px solid ${chk.allowed ? "rgba(52,211,153,0.38)" : "rgba(248,113,113,0.52)"};background:${chk.allowed ? "rgba(6,78,59,0.3)" : "rgba(127,29,29,0.44)"};color:${chk.allowed ? "#a7f3d0" : "#fecaca"};">
+              <div id="tjHoloGuardBar" role="status" style="padding:5px 9px;border-radius:4px;font-size:11px;margin-bottom:7px;border:1px solid ${chk.allowed ? "rgba(52,211,153,0.38)" : "rgba(248,113,113,0.52)"};background:${chk.allowed ? "rgba(6,78,59,0.3)" : "rgba(127,29,29,0.44)"};color:${chk.allowed ? "#a7f3d0" : "#fecaca"};">
                 ${escapeHtml(chk.message)}（允许范围 ${dynMin}~${spec.safeMax}${escapeHtml(spec.unit)}）
               </div>
               ${_tjHoloState.tuneReceipt ? `
@@ -26768,12 +26874,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                 <div style="padding:8px 10px;border-radius:4px;border:1px solid rgba(251,191,36,0.65);background:rgba(120,53,15,0.52);">
                   <div style="font-size:11.5px;color:#fef3c7;margin-bottom:7px;">确定将 <b>${escapeHtml(spec.label)}</b> 设为 <b>${targetNum}${escapeHtml(spec.unit)}</b> 并下发至现场设备？</div>
                   <div style="display:flex;gap:7px;">
-                    <button type="button" id="btnTjTuneConfirmGo" style="flex:1;height:32px;border-radius:4px;border:1px solid #38bdf8;background:linear-gradient(90deg,#0284c7,#0369a1);color:#fff;font-size:12px;font-weight:700;cursor:pointer;">确认下发</button>
+                    <button type="button" id="btnTjTuneConfirmGo" ${!chk.allowed || _tjHoloState.allowRemoteSwitch !== true ? "disabled" : ""} style="flex:1;height:32px;border-radius:4px;border:1px solid #38bdf8;background:linear-gradient(90deg,#0284c7,#0369a1);color:#fff;font-size:12px;font-weight:700;cursor:pointer;">确认下发</button>
                     <button type="button" id="btnTjTuneConfirmCancel" style="height:32px;padding:0 12px;border-radius:4px;border:1px solid #475569;background:#0f1f36;color:#cbd5e1;font-size:12px;cursor:pointer;">取消</button>
                   </div>
                 </div>
               ` : `
-                <button type="button" id="btnTjTunePrompt" ${!chk.allowed ? "disabled" : ""} style="width:100%;height:33px;border-radius:4px;border:1px solid #38bdf8;background:linear-gradient(90deg,#0284c7,#0e7490);color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">下发设定</button>
+                <button type="button" id="btnTjTunePrompt" ${!chk.allowed || _tjHoloState.allowRemoteSwitch !== true ? "disabled" : ""} style="width:100%;height:33px;border-radius:4px;border:1px solid #38bdf8;background:linear-gradient(90deg,#0284c7,#0e7490);color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">下发设定</button>
               `}
             `;
           }
@@ -26869,9 +26975,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         });
         const updateTargetInline = (valStr) => {
           _tjHoloState.tuneTargetStr = valStr;
+          const confirmation = document.getElementById("btnTjTuneConfirmGo");
+          if (confirmation) confirmation.disabled = true;
           _tjHoloState.tunePendingConfirm = false;
-          const num = Number(valStr);
+          const num = parseTuneTarget3d(valStr);
           const chk = evaluateTjDynamicTuneGuardrail(spec, num, curVal, kv);
+          panel.querySelector("#tjHoloTuneInp")?.setAttribute("aria-invalid", String(!chk.allowed));
           const bar = panel.querySelector("#tjHoloGuardBar");
           if (bar) {
             bar.style.borderColor = chk.allowed ? "rgba(52,211,153,0.38)" : "rgba(248,113,113,0.52)";
@@ -26880,7 +26989,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             bar.textContent = `${chk.message}（允许范围 ${dynMin}~${spec.safeMax}${spec.unit}）`;
           }
           const bPro = panel.querySelector("#btnTjTunePrompt");
-          if (bPro) bPro.disabled = !chk.allowed;
+          if (bPro) bPro.disabled = !chk.allowed || _tjHoloState.allowRemoteSwitch !== true;
         };
         panel.querySelector("#tjHoloTuneRange")?.addEventListener("input", (ev) => {
           const v = ev.target.value;
@@ -26891,7 +27000,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         panel.querySelector("#tjHoloTuneInp")?.addEventListener("input", (ev) => {
           const v = ev.target.value;
           const rng = panel.querySelector("#tjHoloTuneRange");
-          if (rng && Number.isFinite(Number(v))) rng.value = v;
+          if (rng && Number.isFinite(ev.target.valueAsNumber)) rng.value = v;
           updateTargetInline(v);
         });
         panel.querySelectorAll("button[data-tj-eco]").forEach((b) => {
@@ -26910,7 +27019,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           renderTianjiaoHoloMainPanel();
         });
         panel.querySelector("#btnTjTuneConfirmGo")?.addEventListener("click", () => {
-          void executeTjHoloTune(dev, tuneCtx, spec, Number(_tjHoloState.tuneTargetStr), curVal, false);
+          if (!_tjHoloState.tunePendingConfirm) return;
+          void executeTjHoloTune(dev, tuneCtx, spec, parseTuneTarget3d(_tjHoloState.tuneTargetStr), curVal, false);
         });
       }
 
@@ -26957,7 +27067,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const winSwitchHtml = `
         <div style="display:inline-flex;gap:4px;">
           ${[["1h", "近1h"], ["24h", "今日24h"], ["7d", "近7日"]].map(([wk, wl]) => `
-            <button type="button" data-tj-win="${wk}" style="height:23px;padding:0 8px;border-radius:3px;font-size:10.5px;font-weight:700;border:1px solid ${winKey === wk ? "#67e8f9" : "rgba(86,194,255,0.28)"};background:${winKey === wk ? "rgba(14,165,233,0.42)" : "rgba(7,24,48,0.72)"};color:${winKey === wk ? "#fff" : "#9ec5e8"};cursor:pointer;">${wl}</button>
+            <button type="button" data-tj-win="${wk}" aria-pressed="${winKey === wk}" style="height:23px;padding:0 8px;border-radius:3px;font-size:10.5px;font-weight:700;border:1px solid ${winKey === wk ? "#67e8f9" : "rgba(86,194,255,0.28)"};background:${winKey === wk ? "rgba(14,165,233,0.42)" : "rgba(7,24,48,0.72)"};color:${winKey === wk ? "#fff" : "#9ec5e8"};cursor:pointer;">${wl}</button>
           `).join("")}
         </div>
       `;
@@ -27148,11 +27258,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             <button type="button" class="tj-holo-close-btn" id="btnTjCollapseAttr" title="收起副面板">✕</button>
           </div>
         </div>
-        <div class="tj-holo-tabs">
-          <button type="button" class="tj-holo-tab ${tab === "trend" ? "active" : ""}" data-tj-tab="trend">历史趋势</button>
-          <button type="button" class="tj-holo-tab ${tab === "health" ? "active" : ""}" data-tj-tab="health">原厂手册与故障码</button>
+        <div class="tj-holo-tabs" role="tablist" aria-label="设备资料">
+          <button type="button" class="tj-holo-tab ${tab === "trend" ? "active" : ""}" data-tj-tab="trend" id="tjTab-trend" aria-controls="tjDeviceDetails">历史趋势</button>
+          <button type="button" class="tj-holo-tab ${tab === "health" ? "active" : ""}" data-tj-tab="health" id="tjTab-health" aria-controls="tjDeviceDetails">原厂手册与故障码</button>
         </div>
-        <div class="tj-holo-body">
+        <div class="tj-holo-body" id="tjDeviceDetails" role="tabpanel" aria-labelledby="tjTab-${tab}" tabindex="0">
           ${tabBody}
         </div>
       `;
@@ -27163,10 +27273,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         renderTianjiaoHoloAttrPanel();
       });
       panel.querySelectorAll("button[data-tj-tab]").forEach((b) => {
+        syncSceneTab(b, b.dataset.tjTab === tab);
         b.addEventListener("click", () => {
           _tjHoloState.attrTab = b.dataset.tjTab === "health" ? "health" : "trend";
           renderTianjiaoHoloMainPanel();
           renderTianjiaoHoloAttrPanel();
+          panel.querySelector('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
         });
       });
       panel.querySelectorAll("button[data-tj-win]").forEach((b) => {
@@ -27214,13 +27326,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       if (!isTianjiaoHoloHudScene() || !activeDrawerDeviceId) return;
       renderTianjiaoHoloChain();
       const activeEl = document.activeElement;
-      const editingInsideMain = fromTick && activeEl && document.getElementById("tjHoloMainPanel")?.contains(activeEl) &&
-        (activeEl.tagName === "INPUT" || activeEl.tagName === "SELECT");
+      const editingInsideMain = fromTick && (document.querySelector("#tjHoloMainPanel .ngx-select-trigger.is-open") ||
+        activeEl?.closest?.("#tjHoloMainPanel :is(input,select,.ngx-select-trigger)"));
       if (!editingInsideMain && !(fromTick && (_tjHoloState.tunePendingConfirm || _tjHoloState.switchPending || _tjHoloState.resetPendingConfirm))) {
         renderTianjiaoHoloMainPanel();
       }
       const editingInsideAttr = fromTick && activeEl && document.getElementById("tjHoloAttrPanel")?.contains(activeEl) &&
-        (activeEl.tagName === "INPUT" || activeEl.tagName === "SELECT" || activeEl.closest("details")?.open);
+        (activeEl.tagName === "INPUT" || activeEl.tagName === "SELECT" || activeEl.closest('[role="tab"]') || activeEl.closest("details")?.open);
       if (!editingInsideAttr) {
         renderTianjiaoHoloAttrPanel();
       }
@@ -27257,6 +27369,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const vst = resolveDeviceVisualState(activeDrawerDeviceId, kv);
       const pill = document.getElementById("drawerStatusPill");
       const pillStyles = {
+        interlock: ["已停机 · 系统联锁", "#fde68a", "rgba(217,119,6,0.15)", "#d97706"],
         running: ["● 运行中", "#4ade80", "rgba(22,163,74,0.16)", "#16a34a"],
         standby: ["◐ 备用待命", "#6ee7b7", "rgba(16,185,129,0.14)", "#10b981"],
         idle:    ["○ 已停止", "#94a3b8", "transparent", "#475569"],
@@ -27331,6 +27444,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       };
       setSwFeedback("正在校验联锁与远程允许状态…", "#7dd3fc");
       try {
+        if (!(await verifyRemoteOperation3d(deviceId))) return;
+        if (hasStandbyInterlock3d(state.telemetry?.[deviceId])) {
+          setSwFeedback("系统联锁，已取消启停", "#fbbf24");
+          return;
+        }
         const res = await api("/api/energy/control/switch", {
           method: "POST",
           body: JSON.stringify({
@@ -27399,6 +27517,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const devMeta = state.runtimeCtx?.devices?.[activeDrawerDeviceId] || {};
       const devName = devMeta.displayName || devMeta.label || activeDrawerDeviceId;
       const kvNow = state.telemetry[activeDrawerDeviceId] || {};
+      if (hasStandbyInterlock3d(kvNow)) {
+        _pendingSwitchConfirm3d = null;
+        actEl.textContent = "已停机 · 系统联锁，请核对所属系统的联锁状态";
+        return;
+      }
       const hasRemoteBit = kvNow.remote_mode === 1 || kvNow.remote_mode === "1" || kvNow.remote_mode === true;
       const isGuardEntity = Boolean(devMeta && devMeta.guardEntity);
       const _guardSig = `${devMeta.displayName || ""} ${devMeta.label || ""} ${devMeta.type || ""}`;
@@ -27416,7 +27539,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           <div style="width:100%;border-radius:9px;border:1px solid rgba(251,191,36,0.55);background:rgba(120,53,15,0.45);padding:10px;margin-bottom:6px;">
             <div style="font-size:12px;color:#fef3c7;margin-bottom:8px;">确认对「${escapeHtml(devName)}」执行<b>受控${_pendingSwitchConfirm3d === "START" ? "开启" : "停止"}</b>？系统将核验远程允许位（remote_mode）与水路联锁。</div>
             <div style="display:flex;gap:8px;">
-              <button type="button" id="btnConfirmGuardedSwitch3d" class="${_pendingSwitchConfirm3d === "START" ? "btn-green" : "btn-red"}" style="flex:1;height:36px;font-size:12.5px;font-weight:600;">确认${_pendingSwitchConfirm3d === "START" ? "开启" : "停止"}</button>
+              <button type="button" id="btnConfirmGuardedSwitch3d" ${_tjHoloState.allowRemoteSwitch !== true ? "disabled" : ""} class="${_pendingSwitchConfirm3d === "START" ? "btn-green" : "btn-red"}" style="flex:1;height:36px;font-size:12.5px;font-weight:600;">确认${_pendingSwitchConfirm3d === "START" ? "开启" : "停止"}</button>
               <button type="button" id="btnCancelGuardedSwitch3d" style="height:36px;padding:0 12px;border-radius:8px;background:#152338;border:1px solid #304663;color:#cbd5e1;font-size:12.5px;">取消</button>
             </div>
           </div>
@@ -27427,8 +27550,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               <div style="font-size:12.5px;font-weight:700;color:${isCurRunningDrawer ? "#4ade80" : "#cbd5e1"};">${isCurRunningDrawer ? "● 现场运行中" : "○ 现场已停止"}</div>
               <div style="margin-top:3px;"><span class="badge" style="color:${hasRemoteBit ? "#4ade80" : "#94a3b8"};">${hasRemoteBit ? "远程允许位就绪" : "仅监测 · 需现场远程位"}</span></div>
             </div>
-            ${_tjHoloState.allowRemoteSwitch === false
-              ? `<button type="button" class="tj-power-circle-btn mode-locked" disabled title="项目配置已关闭远程启停总开关（ALLOW_REMOTE_SWITCH）">${drawerPowerIcon}<span>禁启停</span></button>`
+            ${_tjHoloState.allowRemoteSwitch !== true
+              ? `<button type="button" class="tj-power-circle-btn mode-locked" disabled title="远控授权已关闭或无法核实">${drawerPowerIcon}<span>禁启停</span></button>`
               : isCurRunningDrawer
                 ? `<button type="button" id="btnGuardedStop3d" class="tj-power-circle-btn mode-stop" title="当前设备运行中，点击执行受控停止">${drawerPowerIcon}<span>停止</span></button>`
                 : `<button type="button" id="btnGuardedStart3d" class="tj-power-circle-btn mode-start" title="当前设备已停止，点击执行受控开启">${drawerPowerIcon}<span>开启</span></button>`}
@@ -28056,7 +28179,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             <span style="color:#cbd5e1;font-weight:600;display:inline-flex;align-items:center;gap:4px;">${egIcon("solar-noon", 13)} 24h 连续日照轨迹滑杆</span>
             <span id="geoSolarTimeLbl" style="color:#7dd3fc;font-weight:700;font-variant-numeric:tabular-nums;">${state.manualSolarMinutes !== null ? `${formatMinutesHHMM(sliderVal)} · 仰角 ${formatNum(atm?.elDeg, 1)}°` : (state.manualGeoPeriod ? `${formatMinutesHHMM(sliderVal)} (${state.manualGeoPeriod})` : '实时自动')}</span>
           </div>
-          <input type="range" id="geoSolarSlider" min="0" max="1435" step="5" value="${sliderVal}" style="width:100%;padding:0;accent-color:#38bdf8;cursor:pointer;" />
+          <input type="range" id="geoSolarSlider" aria-label="日照模拟时间" min="0" max="1435" step="5" value="${sliderVal}" style="width:100%;padding:0;accent-color:#38bdf8;cursor:pointer;" />
         </div>
         <div style="font-size:11px;color:#cbd5e1;font-weight:600;">光照时段</div>
         <div style="display:flex;flex-wrap:wrap;gap:4px;">
@@ -28567,7 +28690,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const dev = deviceForNode(eb);
         const kv = dev ? (state.telemetry[dev.id] || {}) : {};
         const st = dev ? resolveDeviceVisualState(dev.id, kv) : { statusKey: "unknown" };
-        if (counts[st.statusKey] !== undefined) counts[st.statusKey]++;
+        const filterKey = equipmentFilterKey3d(st.statusKey);
+        if (counts[filterKey] !== undefined) counts[filterKey]++;
         if (dev && !countedIds.has(dev.id) && st.isRun) {
           countedIds.add(dev.id);
           totalThermalKw += Number(kv.cooling_load_kw || kv.heating_load_kw || 0);
@@ -28669,9 +28793,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               method: "POST",
               body: JSON.stringify({ siteId: scopeId3d, mode: nextM, reason: "三维机房切换控制权模式" }),
             });
-            state._emcControlMode3d.mode = res?.mode || nextM;
+            if (res?.ok !== true || !res.mode) throw new Error("未确认控制权");
+            state._emcControlMode3d.mode = res.mode;
           } catch (_) {
-            state._emcControlMode3d.mode = nextM;
+            showToast("平台未确认模式变更，请刷新核实。", true); return;
           }
           showToast(`项目空间控制权已切换至：${btn.textContent}`);
           renderPlantBottomDock();
@@ -28687,11 +28812,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               method: "POST",
               body: JSON.stringify({ siteId: scopeId3d, active: nextActive }),
             });
-            state._emcControlMode3d.estopActive = Boolean(res?.estopActive ?? nextActive);
+            if (res?.ok !== true || res.estopActive !== nextActive) throw new Error("未确认急停状态");
+            state._emcControlMode3d.estopActive = res.estopActive;
             state._emcControlMode3d.mode = "MONITOR_ONLY";
           } catch (_) {
-            state._emcControlMode3d.estopActive = nextActive;
-            state._emcControlMode3d.mode = "MONITOR_ONLY";
+            _tjHoloState.allowRemoteSwitch = false;
+            showToast("未收到平台急停状态确认，请立即核实现场状态。", true); return;
           }
           showToast(nextActive ? "已触发 E_STOP 一键硬急停，远程与自动控制已锁死！" : "已解除 E_STOP 急停锁，退回只监测态", nextActive);
           renderPlantBottomDock();
@@ -30232,8 +30358,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           <rect width="240" height="86" rx="6" fill="#0c1324"/>
           <polyline points="12,68 48,68 48,46 92,46 92,20 144,20 144,46 184,46 184,26 228,26" fill="none" stroke="#fbbf24" stroke-width="2.4"/>
           <rect x="14" y="10" width="82" height="24" rx="5" fill="rgba(251,191,36,0.16)" stroke="#fbbf24" stroke-opacity="0.5"/>
-          <text x="22" y="26" fill="#fde047" font-size="12" font-weight="700">¥ 428 / h</text>
-          <text x="150" y="72" fill="#94a3b8" font-size="10">峰 1.15 · 谷 0.35</text>
+          <text x="22" y="26" fill="#fde047" font-size="12" font-weight="700">电费示意</text>
+          <text x="150" y="72" fill="#94a3b8" font-size="10">以生效费率为准</text>
         </svg>`;
       }
       if (/配电|三相|谐波|不平衡|电能|power|meter|pq/.test(text)) {
@@ -32023,7 +32149,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const id = b?.entityType === "ASSET" ? b.entityId : scopedDevice(b?.entityId);
         if (id) byEntity.set(id, { entityType: b.entityType || "DEVICE", entityId: id, keys: new Set(b.keys || []) });
       }
-      const stdKeys = ["running", "outlet_water_temp_c", "inlet_water_temp_c", "compressors_running", "sys_run_state", "sys_fault_level", "alarm_active", "alarm_code", "water_in_temp", "water_out_temp", "water_delta_t_c", "load_rate", "power_total", "cop", "cop_realtime", "ambient_temp", "sys_mode", "sys_setpoint", "pump_freq", "discharge_temp_c", "cool_setpoint_c"];
+      const stdKeys = ["standby_fault_lock", "unit_switch", "alarm_lock", "running", "outlet_water_temp_c", "inlet_water_temp_c", "compressors_running", "sys_run_state", "sys_fault_level", "alarm_active", "alarm_code", "water_in_temp", "water_out_temp", "water_delta_t_c", "load_rate", "power_total", "cop", "cop_realtime", "ambient_temp", "sys_mode", "sys_setpoint", "pump_freq", "discharge_temp_c", "cool_setpoint_c"];
       for (const devId of Object.keys(state.runtimeCtx?.devices || {})) {
         if (!byEntity.has(devId)) byEntity.set(devId, { entityType: "DEVICE", entityId: devId, keys: new Set(stdKeys) });
         else stdKeys.forEach((k) => byEntity.get(devId).keys.add(k));
@@ -33806,7 +33932,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const dev = deviceForNode(b);
           const ts = dev?.attributes?.techSpec || {};
           const st = dev ? resolveDeviceVisualState(dev.id, state.telemetry[dev.id]) : { statusKey: "unknown", isFault: false };
-          if (state.equipStatusFilter !== "all" && st.statusKey !== state.equipStatusFilter) return;
+          if (state.equipStatusFilter !== "all" && equipmentFilterKey3d(st.statusKey) !== state.equipStatusFilter) return;
           const cx = (b.min[0] + b.max[0]) * 0.5, cy = b.max[1] + 0.08, cz = (b.min[2] + b.max[2]) * 0.5;
           const dist = Math.hypot(eye[0] - cx, eye[1] - cy, eye[2] - cz);
           const isSelected = state._selectedNodeKey === b.nodeName || state.hoveredBuilding?.nodeName === b.nodeName;
@@ -33826,10 +33952,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const isStoppedUnit = /^[1-9]$/.test(b.nodeName) && !st.isRun && !st.isFault && st.statusKey !== "unconnected" && st.statusKey !== "unknown";
           const fltExpLbl = isFaultUnit && st.faultCode ? lookupTjFaultExplanation3d(st.faultCode, dev) : null;
           const faultLabelTxt = fltExpLbl ? fltExpLbl.shortTitle : (st.faultCode || "");
-          const stateChip = isFaultUnit
+          const stateChip = st.statusKey === "interlock" ? "系统联锁" : isFaultUnit
             ? `${st.statusKey === "alarm" ? "预警" : "故障"}${faultLabelTxt ? "·" + faultLabelTxt : ""}`
             : (isStoppedUnit ? (st.statusKey === "standby" ? "冷备" : "停机") : "");
-          const p0 = (isFaultUnit ? stateChip : b.boundLiveText) || stateChip || (Array.isArray(ts.params) && ts.params[0] ? `${ts.params[0].value || ""}${ts.params[0].unit || ""}` : "");
+          const p0 = (isFaultUnit || st.statusKey === "interlock" ? stateChip : b.boundLiveText) || stateChip || (Array.isArray(ts.params) && ts.params[0] ? `${ts.params[0].value || ""}${ts.params[0].unit || ""}` : "");
           const showMeta = Boolean(stateChip) || Boolean(b.boundLiveText && (b.tagMode === "always" || isSelected)) || Boolean(isSelected && p0);
           const tagBorderStyle = b.boundLiveColor && !isFaultUnit
             ? `border-color:${b.boundLiveColor};`
@@ -33840,7 +33966,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               : isStoppedUnit
                 ? "border-color:rgba(100,116,139,0.52);background:rgba(15,23,42,0.78);opacity:0.88;"
                 : "";
-          const metaColor = isFaultUnit ? "#fef2f2" : (b.boundLiveColor || (isStoppedUnit ? "#94a3b8" : ""));
+          const metaColor = st.statusKey === "interlock" ? "#fcd34d" : isFaultUnit ? "#fef2f2" : (b.boundLiveColor || (isStoppedUnit ? "#94a3b8" : ""));
           syncLabel(b.nodeName, null, `lbl3d-tag plant-eq ${isFaultUnit ? "is-fault" : ""} ${isSelected ? "selected" : ""}`, `left:${pt.sx.toFixed(1)}px;top:${pt.sy.toFixed(1)}px;${tagBorderStyle}`,
             `<span class="eq-dot" style="background:${dotColor};${isFaultUnit ? "box-shadow:0 0 8px #ffffff;" : ""}"></span><span class="eq-nm" style="${isFaultUnit ? "color:#ffffff;font-weight:700;" : isStoppedUnit ? "color:#cbd5e1;" : ""}">${escapeHtml(shortLbl)}</span>${showMeta ? `<span class="eq-meta" style="${metaColor ? "color:" + metaColor + ";font-weight:700;" : ""}">${escapeHtml(p0)}</span>` : ""}`, shortLbl + (dev ? " · 点击查看设备详情" : " · 待绑定"));
         });
@@ -34359,6 +34485,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       window.addEventListener("keydown", (ev) => {
         const tag = (ev.target?.tagName || "").toUpperCase();
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || ev.target?.isContentEditable) return;
+        if (tag === "BUTTON" && ev.key === "Enter") return;
         if (document.getElementById("loginScreen")?.style.display !== "none" && document.getElementById("loginScreen")?.offsetParent !== null) return;
         if (document.getElementById("tenantConsole")?.style.display !== "none") return;
         const k = ev.key;
@@ -35415,7 +35542,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             <div class="card-actions-nowrap" style="justify-content:space-between;margin-top:16px;gap:8px;">
               <span style="font-size:12px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">项目空间 ${(c.sites || []).length} 个 · 设备 ${totalDevs} 台</span>
               <div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
-                <button type="button" data-cust-cfg="${escapeHtml(c.id)}" title="打开项目配置（远程启停总开关 ALLOW_REMOTE_SWITCH）" style="height:29px;padding:0 10px;border-radius:8px;background:${c.allowRemoteSwitch === false ? "rgba(120,53,15,0.45)" : "rgba(15,23,42,0.88)"};border:1px solid ${c.allowRemoteSwitch === false ? "rgba(251,191,36,0.55)" : "rgba(100,116,139,0.55)"};color:${c.allowRemoteSwitch === false ? "#fde68a" : "#cbd5e1"};font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;">项目配置 · ${c.allowRemoteSwitch === false ? "禁启停" : "允许启停"}</button>
+                <button type="button" data-cust-cfg="${escapeHtml(c.id)}" title="打开项目远程操作授权" style="height:29px;padding:0 10px;border-radius:8px;background:${c.allowRemoteSwitch === false ? "rgba(120,53,15,0.45)" : "rgba(15,23,42,0.88)"};border:1px solid ${c.allowRemoteSwitch === false ? "rgba(251,191,36,0.55)" : "rgba(100,116,139,0.55)"};color:${c.allowRemoteSwitch === false ? "#fde68a" : "#cbd5e1"};font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;">项目配置 · ${typeof c.allowRemoteSwitch !== "boolean" ? "查看授权" : c.allowRemoteSwitch ? "远控开启" : "远控关闭"}</button>
                 <span style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:8px;background:rgba(14,165,233,0.16);border:1px solid rgba(56,189,248,0.4);color:#7dd3fc;font-size:12.5px;font-weight:600;white-space:nowrap;">进入</span>
               </div>
             </div>
@@ -35438,74 +35565,106 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
 
     let _activeProjectCfgCustId = "";
+    let projectCfgVersion = 0;
+    let projectDashboardVersion = 0;
+    function projectSettingValue(res, id) {
+      if (res?.ok !== true || res.supportsSiteOverride !== true || res.customerId !== id || res.siteId !== undefined ||
+          typeof res.allowRemoteSwitch !== "boolean" ||
+          (res.ALLOW_REMOTE_SWITCH !== undefined && res.ALLOW_REMOTE_SWITCH !== res.allowRemoteSwitch)) return null;
+      if (res.sourceScope === "default" && !res.allowRemoteSwitch) return "";
+      return res.sourceScope === "customer" ? (res.allowRemoteSwitch ? "ON" : "OFF") : null;
+    }
+
     function syncCustDashRemoteSwitchPill(cust) {
       const pill = document.getElementById("custDashRemoteSwPill");
-      if (!pill || !cust) return;
-      const on = cust.allowRemoteSwitch !== false;
-      pill.textContent = on ? "远程启停: 开启" : "远程启停: 已关";
+      if (!pill || !cust || cust.id !== tenantState.selectedCustomerId) return;
+      const value = cust.remoteSetting;
+      const on = value === "ON";
+      pill.textContent = value === "" ? "按项目空间授权" : on ? "总开关已开启" : value === "OFF" ? "全项目已禁用" : "远控待核实";
       pill.style.background = on ? "rgba(22,163,74,0.24)" : "rgba(120,53,15,0.52)";
       pill.style.borderColor = on ? "rgba(74,222,128,0.5)" : "rgba(251,191,36,0.58)";
       pill.style.color = on ? "#86efac" : "#fde68a";
     }
 
-    function updateProjCfgModalSwitchUi(allow) {
-      const chk = document.getElementById("projCfgAllowRemoteSwitchChk");
-      const lbl = document.getElementById("projCfgAllowRemoteSwitchLbl");
+    function updateProjCfgModalSwitchUi(value) {
+      const select = document.getElementById("projCfgAllowRemoteSwitchChk");
       const hint = document.getElementById("projCfgRemoteSwStateHint");
-      if (chk) chk.checked = Boolean(allow);
-      if (lbl) lbl.textContent = allow ? "开启" : "关闭";
-      if (hint) {
-        hint.textContent = allow
-          ? "当前状态：已开启（ALLOW_REMOTE_SWITCH = ON · 允许授权账号远程启停设备）"
-          : "当前状态：已关闭（ALLOW_REMOTE_SWITCH = OFF · 全项目锁定远程启停）";
-        hint.style.color = allow ? "#86efac" : "#fcd34d";
-      }
+      const save = document.getElementById("btnSaveProjectCfgModal");
+      if (!select || !save || !hint) return;
+      const ready = value === "" || value === "ON" || value === "OFF";
+      select.value = ready ? value : "";
+      select.options[0].textContent = ready ? "按项目空间授权" : "授权待核实";
+      hint.textContent = !ready ? "未核实平台授权或版本，暂不可编辑。" :
+        value === "" ? "尚未设置总开关，按各项目空间独立授权。" :
+        value === "ON" ? "允许远程操作，仍受各项目空间授权限制。" : "所有项目空间禁止远程操作。";
+      hint.style.color = value === "ON" ? "#86efac" : "#fcd34d";
+      save.disabled = !ready || !value || select.disabled || value === select.dataset.persisted;
     }
 
     async function openProjectConfigModal3d(customerId) {
-      const cust = (tenantState.customers || []).find((c) => isSameCustomerUi(c.id, customerId)) || tenantState.customers[0];
+      const cust = (tenantState.customers || []).find((c) => isSameCustomerUi(c.id, customerId));
       if (!cust) return;
+      const version = ++projectCfgVersion;
       _activeProjectCfgCustId = cust.id;
       const modal = document.getElementById("projectConfigModal");
       const sub = document.getElementById("projCfgSubTitle");
       const fb = document.getElementById("projCfgFeedbackMsg");
-      if (sub) sub.textContent = `当前项目：${cust.title || cust.id}`;
+      if (sub) sub.textContent = "当前项目：" + (cust.title || "未命名项目");
       if (fb) { fb.style.display = "none"; fb.textContent = ""; }
-      updateProjCfgModalSwitchUi(cust.allowRemoteSwitch !== false);
+      const select = document.getElementById("projCfgAllowRemoteSwitchChk");
+      if (!select) return;
+      select.disabled = true;
+      delete select.dataset.persisted;
+      updateProjCfgModalSwitchUi(null);
       if (modal) modal.style.display = "flex";
       try {
-        const res = await api(`/api/energy/control/project-switch-config?customerId=${encodeURIComponent(cust.id)}`);
-        if (res && res.ok === true && typeof res.allowRemoteSwitch === "boolean") {
-          cust.allowRemoteSwitch = res.allowRemoteSwitch;
-          updateProjCfgModalSwitchUi(res.allowRemoteSwitch);
-          syncCustDashRemoteSwitchPill(cust);
-        }
-      } catch (_) {}
+        const res = await api("/api/energy/control/project-switch-config?customerId=" + encodeURIComponent(cust.id), { cache: "no-store" });
+        if (version !== projectCfgVersion || cust.id !== _activeProjectCfgCustId) return;
+        const value = projectSettingValue(res, cust.id);
+        if (value === null) return;
+        select.dataset.persisted = value;
+        select.disabled = state.role !== "TENANT_ADMIN" || isReadonlyLeaderView();
+        cust.remoteSetting = value;
+        updateProjCfgModalSwitchUi(value);
+        syncCustDashRemoteSwitchPill(cust);
+      } catch (_) { /* 未确认时保持锁定。 */ }
     }
 
+    let remoteScopeRequest = 0;
     async function syncActiveSceneProjectRemoteSwitch(force = false) {
-      const siteId = typeof resolveActiveSiteScopeId === "function" ? resolveActiveSiteScopeId() : "";
-      const custId = state.dashboard?.customer_id || tenantState.selectedCustomerId || "";
-      const key = `${custId}|${siteId}`;
-      if (!force && key && _tjHoloState.switchScopeKey === key) return;
-      if (!siteId && !custId) return;
+      const siteId = resolveActiveSiteScopeId();
+      const key = String(state.dashboardId || "") + "|" + siteId;
+      if (!force && _tjHoloState.switchScopeKey === key) return _tjHoloState.allowRemoteSwitch;
+      const request = ++remoteScopeRequest;
+      const prev = _tjHoloState.allowRemoteSwitch;
+      if (_tjHoloState.switchScopeKey !== key) _tjHoloState.allowRemoteSwitch = false;
       _tjHoloState.switchScopeKey = key;
+      let allowed = false;
       try {
-        const qs = new URLSearchParams();
-        if (custId) qs.set("customerId", custId);
-        if (siteId) qs.set("siteId", siteId);
-        const res = await api(`/api/energy/control/project-switch-config?${qs.toString()}`);
-        if (res && res.ok === true && typeof res.allowRemoteSwitch === "boolean") {
-          const prev = _tjHoloState.allowRemoteSwitch;
-          _tjHoloState.allowRemoteSwitch = res.allowRemoteSwitch;
-          if (prev !== res.allowRemoteSwitch) {
-            if (activeDrawerDeviceId) {
-              if (isTianjiaoHoloHudScene()) renderTianjiaoHoloMainPanel();
-              renderDeviceDrawerActions();
-            }
-          }
+        if (siteId) {
+          const res = await api("/api/energy/control/project-switch-config?siteId=" + encodeURIComponent(siteId));
+          allowed = res?.ok === true && res.supportsSiteOverride === true && res.siteId === siteId &&
+            (res.sourceScope === "site" || res.sourceScope === "customer") && res.allowRemoteSwitch === true &&
+            (res.ALLOW_REMOTE_SWITCH === undefined || res.ALLOW_REMOTE_SWITCH === true);
         }
-      } catch (_) {}
+      } catch (_) { /* 远控状态不可核实时只允许查看。 */ }
+      if (request !== remoteScopeRequest || key !== String(state.dashboardId || "") + "|" + resolveActiveSiteScopeId()) return false;
+      _tjHoloState.allowRemoteSwitch = allowed;
+      if (prev !== allowed && activeDrawerDeviceId) {
+        if (isTianjiaoHoloHudScene()) renderTianjiaoHoloMainPanel();
+        renderDeviceDrawerActions();
+        renderDeviceGuardTuningCard3d();
+      }
+      return allowed;
+    }
+
+    async function verifyRemoteOperation3d(deviceId) {
+      const allowed = await syncActiveSceneProjectRemoteSwitch(true);
+      if (!allowed || deviceId !== activeDrawerDeviceId || isReadonlyLeaderView() || hasDeviceInspectionOnly(deviceId)) {
+        showToast("远控授权关闭、未核实或设备已切换，已取消操作。", true);
+        return false;
+      }
+      return true;
     }
 
     (function wireProjectConfigModalOnce() {
@@ -35516,70 +35675,77 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           void openProjectConfigModal3d(tenantState.selectedCustomerId);
         } else if (t.id === "btnCloseProjectCfgModal" || t.id === "btnCancelProjectCfgModal") {
           const modal = document.getElementById("projectConfigModal");
+          ++projectCfgVersion;
+          _activeProjectCfgCustId = "";
           if (modal) modal.style.display = "none";
         } else if (t.id === "btnSaveProjectCfgModal") {
           void (async () => {
-            const chk = document.getElementById("projCfgAllowRemoteSwitchChk");
+            const select = document.getElementById("projCfgAllowRemoteSwitchChk");
             const fb = document.getElementById("projCfgFeedbackMsg");
-            const allow = Boolean(chk?.checked);
+            if (!select || select.disabled || t.disabled || !_activeProjectCfgCustId ||
+                state.role !== "TENANT_ADMIN" || isReadonlyLeaderView() || select.dataset.persisted === undefined ||
+                !["ON", "OFF"].includes(select.value) || select.value === select.dataset.persisted) return;
+            const target = _activeProjectCfgCustId;
+            const version = projectCfgVersion;
+            const value = select.value;
+            const allow = value === "ON";
+            const cust = (tenantState.customers || []).find(c => c.id === target);
+            if (!cust) return;
+            select.disabled = true;
             t.disabled = true;
+            ++projectDashboardVersion;
+            cust.remoteSetting = null;
+            syncCustDashRemoteSwitchPill(cust);
+            _tjHoloState.allowRemoteSwitch = false;
+            _tjHoloState.switchScopeKey = "";
+            ++remoteScopeRequest;
             try {
               const res = await api("/api/energy/control/project-switch-config", {
                 method: "POST",
                 body: JSON.stringify({
-                  customerId: _activeProjectCfgCustId || tenantState.selectedCustomerId,
+                  customerId: target,
                   allowRemoteSwitch: allow,
                   applyToAllSites: true,
+                  expectedScope: select.dataset.persisted === "" ? "default" : "customer",
+                  expectedAllow: select.dataset.persisted === "ON",
                 }),
               });
-              const confirmed = res && res.ok === true ? res.allowRemoteSwitch !== false : allow;
-              const cust = (tenantState.customers || []).find((c) => isSameCustomerUi(c.id, _activeProjectCfgCustId));
-              if (cust) {
-                cust.allowRemoteSwitch = confirmed;
-                syncCustDashRemoteSwitchPill(cust);
-              }
-              _tjHoloState.allowRemoteSwitch = confirmed;
-              _tjHoloState.switchScopeKey = "";
+              if (version !== projectCfgVersion || target !== _activeProjectCfgCustId) return;
+              if (projectSettingValue(res, target) !== value) throw new Error("未确认授权范围");
+              cust.remoteSetting = value;
+              syncCustDashRemoteSwitchPill(cust);
               if (tenantState.view === "customers") renderCustomersView();
               if (fb) {
                 fb.style.display = "block";
                 fb.style.color = "#86efac";
-                fb.textContent = confirmed
-                  ? "已保存：当前项目远程设备启停总开关已开启（ALLOW_REMOTE_SWITCH = ON）"
-                  : "已保存：当前项目远程设备启停总开关已关闭（ALLOW_REMOTE_SWITCH = OFF）";
+                fb.textContent = allow ? "项目总开关已开启，各项目空间的独立限制仍然有效。" : "全项目已禁用远程操作。";
               }
-              window.dispatchEvent(new CustomEvent("energy-site-mode-changed", { detail: { allowRemoteSwitch: confirmed } }));
+              window.dispatchEvent(new CustomEvent("energy-site-mode-changed", { detail: { allowRemoteSwitch: allow } }));
               setTimeout(() => {
+                if (version !== projectCfgVersion) return;
                 const modal = document.getElementById("projectConfigModal");
+                _activeProjectCfgCustId = "";
                 if (modal) modal.style.display = "none";
               }, 650);
-            } catch (err) {
+            } catch (_) {
+              if (version !== projectCfgVersion) return;
+              updateProjCfgModalSwitchUi(null);
               if (fb) {
                 fb.style.display = "block";
                 fb.style.color = "#fca5a5";
-                fb.textContent = err?.message || "保存项目配置失败，请检查管理员权限";
+                fb.textContent = "无法确认保存结果，请重新打开项目配置核实授权。";
               }
-            } finally {
-              t.disabled = false;
             }
           })();
         }
       });
       document.addEventListener("change", (ev) => {
-        if (ev.target?.id === "projCfgAllowRemoteSwitchChk") {
-          updateProjCfgModalSwitchUi(Boolean(ev.target.checked));
+        if (ev.target?.id === "projCfgAllowRemoteSwitchChk" && !ev.target.disabled) {
+          updateProjCfgModalSwitchUi(ev.target.value);
         }
       });
-      window.addEventListener("energy-site-mode-changed", (ev) => {
-        if (typeof ev?.detail?.allowRemoteSwitch === "boolean") {
-          _tjHoloState.allowRemoteSwitch = ev.detail.allowRemoteSwitch;
-          if (activeDrawerDeviceId) {
-            if (isTianjiaoHoloHudScene()) renderTianjiaoHoloMainPanel();
-            renderDeviceDrawerActions();
-          }
-        } else {
-          void syncActiveSceneProjectRemoteSwitch(true);
-        }
+      window.addEventListener("energy-site-mode-changed", () => {
+        void syncActiveSceneProjectRemoteSwitch(true);
       });
     })();
 
@@ -35591,12 +35757,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       document.getElementById("custDashHeaderTitle").textContent = `${cust.title}`;
       const crumbEl = document.getElementById("consoleBreadcrumbPill");
       if (crumbEl) crumbEl.textContent = `${cust.title} · 大屏管理`;
+      const version = ++projectDashboardVersion;
+      cust.remoteSetting = null;
       syncCustDashRemoteSwitchPill(cust);
-      void api(`/api/energy/control/project-switch-config?customerId=${encodeURIComponent(cust.id)}`).then((r) => {
-        if (r && r.ok === true && typeof r.allowRemoteSwitch === "boolean") {
-          cust.allowRemoteSwitch = r.allowRemoteSwitch;
-          syncCustDashRemoteSwitchPill(cust);
-        }
+      void api("/api/energy/control/project-switch-config?customerId=" + encodeURIComponent(cust.id), { cache: "no-store" }).then((r) => {
+        if (version !== projectDashboardVersion || cust.id !== tenantState.selectedCustomerId) return;
+        cust.remoteSetting = projectSettingValue(r, cust.id);
+        syncCustDashRemoteSwitchPill(cust);
       }).catch(() => {});
 
       const list = tenantState.dashboards.filter((d) => d.kind === "instance" && isSameCustomerUi(d.customer_id, cust.id));
@@ -36516,7 +36683,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       sandbox: null,
       health: null,
       policy: null,
-      policySource: "cloud",
+      requestId: 0,
       rlPreview: null,
       rlTestDeltaC: 2.2,
       sandboxOutdoorC: 33.5,
@@ -36565,45 +36732,120 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       banner.classList.add("visible");
     }
 
-    async function loadEmcCockpitData3d(force = false) {
-      const scopeId = resolveSequenceScopeKey3d();
-      if (!force && _emcCockpitState3d.fetchedScope === scopeId && _emcCockpitState3d.policy) {
-        return;
+    function emcUnitPrice3d(value) {
+      if (!Number.isFinite(value) || value < 0) return "暂无单价";
+      return value.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 8 }) + " 元/kWh";
+    }
+
+    function emcDemandPrice3d(value) {
+      return Number.isFinite(value) && value >= 0 ? value + " 元/kW·月" : "暂无需量单价";
+    }
+
+    function emcPriceLabel3d(doc, value) {
+      const source = { ORGANIZATION: "组织费率", SITE_CUSTOM: "项目空间自定义", PROJECT: "项目费率" }[doc?.tariffSource];
+      const tier = { sharp: "尖", peak: "峰", flat: "平", valley: "谷", deep: "深谷" }[doc?.touPeriod];
+      const rate = doc?.electricityRateType === "flat" ? "固定价" : doc?.electricityRateType === "tou" && tier ? "分时 · " + tier : "";
+      if (!source || !rate || !Number.isFinite(value) || value < 0) {
+        return doc?.electricityRateMessage || "暂无生效电价";
       }
-      _emcCockpitState3d.loading = true;
+      return source + " · " + rate + " · " + emcUnitPrice3d(value);
+    }
+
+    function validEmcSandbox3d(doc) {
+      const sum = doc?.summary;
+      return sum && ["flat", "tou"].includes(sum.electricityRateType) &&
+        [sum.baselineCostYuan, sum.optimalCostYuan, sum.savingYuan, sum.costSavingPct].every(Number.isFinite) &&
+        Array.isArray(doc.hourly) && doc.hourly.length === 24 && doc.hourly.every((row, i) =>
+          row?.hour === i && typeof row.hourLabel === "string" && Number.isFinite(row.elecPrice) && row.elecPrice >= 0 &&
+          [row.baselineElecKw, row.optimalElecKw, row.optimalUnits, row.optimalSetpointC].every(Number.isFinite));
+    }
+
+    async function readEmcSite3d(path, scopeId, opts = {}) {
+      if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(scopeId)) return null;
+      const result = await api(path, { ...opts, cache: "no-store" }).catch(() => null);
+      if (result?.ok !== true || scopeId !== resolveSequenceScopeKey3d()) return null;
+      if (path.startsWith("/api/energy/ai-patrol/shadow-ledger?")) {
+        // Ledger rows carry their original scope and price. Never re-price historical buckets.
+        return (!result.siteId || result.siteId === scopeId) && Array.isArray(result.items) &&
+          result.sampleCount === result.items.length && result.items.every(row => row?.siteId === scopeId) ? result : null;
+      }
+      return result.siteId === scopeId ? result : null;
+    }
+
+    async function loadEmcCockpitData3d(force = false) {
+      const ck = _emcCockpitState3d;
+      const scopeId = resolveSequenceScopeKey3d();
+      const tab = ck.activeTab;
+      const requestId = ++ck.requestId;
+      const current = () => ck.open && requestId === ck.requestId && scopeId === resolveSequenceScopeKey3d();
+      if (ck.fetchedScope !== scopeId) {
+        ck.pendingEstopConfirm = false;
+        ck.rlPreview = null;
+      }
+      Object.assign(ck, { fetchedScope: scopeId, loading: true, policy: null, demand: null, shadow: null, sandbox: null });
       renderEmcCockpitDrawer3d();
+      const query = "?siteId=" + encodeURIComponent(scopeId);
       try {
-        state._emcControlMode3d = state._emcControlMode3d || { mode: "ADVISORY", estopActive: false, fetchedScope: null };
-        const [modeDoc, seqPlant, demandDoc, shadowDoc, sandboxDoc, healthDoc, policyDoc] = await Promise.all([
-          api(`/api/energy/control/mode?siteId=${encodeURIComponent(scopeId)}`).catch(() => null),
-          ensureHvacSequenceLoaded3d(force, true).catch(() => null),
-          api(`/api/energy/power-load/demand-window?siteId=${encodeURIComponent(scopeId)}`).catch(() => null),
-          api(`/api/energy/ai-patrol/shadow-ledger?siteId=${encodeURIComponent(scopeId)}&hours=168`).catch(() => null),
-          api(`/api/energy/hvac-sequence/sandbox`, {
+        if (tab === "control") {
+          const [modeDoc] = await Promise.all([
+            api("/api/energy/control/mode" + query).catch(() => null),
+            ensureHvacSequenceLoaded3d(force, true).catch(() => null),
+          ]);
+          if (current() && modeDoc?.mode) {
+            state._emcControlMode3d = { ...state._emcControlMode3d, mode: modeDoc.mode,
+              estopActive: Boolean(modeDoc.estopActive), fetchedScope: scopeId };
+          }
+        } else if (tab === "health") {
+          const health = await api("/api/energy/features-15m/health-audit" + query).catch(() => null);
+          if (current()) ck.health = health;
+        } else if (tab === "shadow") {
+          const shadow = await readEmcSite3d("/api/energy/ai-patrol/shadow-ledger" + query + "&hours=168", scopeId);
+          if (current()) ck.shadow = shadow;
+        } else if (tab === "sandbox") {
+          const sandbox = await readEmcSite3d("/api/energy/hvac-sequence/sandbox", scopeId, {
             method: "POST",
-            body: JSON.stringify({ siteId: scopeId, peakOutdoorTempC: _emcCockpitState3d.sandboxOutdoorC }),
-          }).catch(() => null),
-          api(`/api/energy/features-15m/health-audit?siteId=${encodeURIComponent(scopeId)}`).catch(() => null),
-          api(`/api/energy/site-policy?siteId=${encodeURIComponent(scopeId)}`).catch(() => null),
-        ]);
-        if (modeDoc && modeDoc.mode) {
-          state._emcControlMode3d.mode = modeDoc.mode;
-          state._emcControlMode3d.estopActive = Boolean(modeDoc.estopActive);
-          state._emcControlMode3d.fetchedScope = scopeId;
+            body: JSON.stringify({ siteId: scopeId, includeDemo: false, outdoorPeakTempC: ck.sandboxOutdoorC }),
+          });
+          if (current()) ck.sandbox = validEmcSandbox3d(sandbox) ? sandbox : null;
+        } else if (tab === "demand") {
+          const demand = await readEmcSite3d("/api/energy/power-load/demand-window" + query, scopeId);
+          if (current()) ck.demand = demand;
+        } else if (tab === "policy") {
+          const policy = await readEmcSite3d("/api/energy/site-policy" + query, scopeId);
+          if (current()) ck.policy = policy;
         }
-        _emcCockpitState3d.demand = demandDoc;
-        _emcCockpitState3d.shadow = shadowDoc;
-        _emcCockpitState3d.sandbox = sandboxDoc;
-        _emcCockpitState3d.health = healthDoc;
-        _emcCockpitState3d.policy = policyDoc?.policy || policyDoc;
-        _emcCockpitState3d.policySource = policyDoc?.source || "cloud";
-        _emcCockpitState3d.fetchedScope = scopeId;
       } finally {
-        _emcCockpitState3d.loading = false;
-        syncTopEmcBadge3d();
-        syncEmcDiagFloatingBanner3d();
-        renderEmcCockpitDrawer3d();
-        if (typeof renderPlantBottomDock === "function") renderPlantBottomDock();
+        if (current()) {
+          ck.loading = false;
+          ck.refreshedAt = Date.now();
+          syncTopEmcBadge3d();
+          syncEmcDiagFloatingBanner3d();
+          renderEmcCockpitDrawer3d();
+          if (typeof renderPlantBottomDock === "function") renderPlantBottomDock();
+        }
+      }
+    }
+
+    // Keep the live quote fresh without discarding edited policy inputs on a timer.
+    async function refreshEmcQuote3d() {
+      const ck = _emcCockpitState3d;
+      if (!ck.open) return;
+      const scopeId = resolveSequenceScopeKey3d();
+      if (ck.fetchedScope !== scopeId) return loadEmcCockpitData3d(true);
+      if (ck.loading || Date.now() - ck.refreshedAt < 60000) return;
+      if (ck.activeTab === "demand") return loadEmcCockpitData3d(true);
+      if (ck.activeTab !== "policy") return;
+      if (!ck.policy) return loadEmcCockpitData3d(true);
+      const requestId = ck.requestId;
+      ck.refreshedAt = Date.now();
+      const quote = await readEmcSite3d("/api/energy/site-policy?siteId=" + encodeURIComponent(scopeId), scopeId);
+      if (ck.requestId !== requestId || !ck.open) return;
+      const label = document.getElementById("ckEffectiveTariff");
+      if (label) label.textContent = emcPriceLabel3d(quote, quote?.currentTouPrice);
+      if (ck.policy) {
+        for (const key of ["currentTouPrice", "touPeriod", "tariffSource", "electricityRateType", "electricityRateMessage"]) {
+          ck.policy[key] = quote?.[key];
+        }
       }
     }
 
@@ -36622,12 +36864,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       _emcCockpitState3d.activeTab = tabKey || "control";
       const drawer = document.getElementById("twinEmcCockpitDrawer");
       if (drawer) drawer.classList.add("open");
-      renderEmcCockpitDrawer3d();
+      clearInterval(_emcCockpitState3d.refreshTimer);
+      _emcCockpitState3d.refreshTimer = setInterval(refreshEmcQuote3d, 1000);
       void loadEmcCockpitData3d(false);
     }
 
     function closeEmcCockpitDrawer3d() {
       _emcCockpitState3d.open = false;
+      _emcCockpitState3d.requestId++;
+      clearInterval(_emcCockpitState3d.refreshTimer);
       _emcCockpitState3d.pendingEstopConfirm = false;
       const drawer = document.getElementById("twinEmcCockpitDrawer");
       if (drawer) drawer.classList.remove("open");
@@ -36640,6 +36885,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       if (!drawer || !bodyEl || !_emcCockpitState3d.open) return;
 
       const scopeId = resolveSequenceScopeKey3d();
+      if (_emcCockpitState3d.fetchedScope !== scopeId) {
+        void loadEmcCockpitData3d(true);
+        return;
+      }
       const pol = _emcCockpitState3d.policy;
       const plant = getActivePlantSequence3d();
       const cm = state._emcControlMode3d || { mode: "ADVISORY", estopActive: false };
@@ -36650,10 +36899,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
 
       document.querySelectorAll("#emcCockpitTabBar .emc-ck-tab").forEach((b) => {
-        b.classList.toggle("active", b.dataset.emcTab === _emcCockpitState3d.activeTab);
+        b.id = "emcTab-" + b.dataset.emcTab;
+        b.setAttribute("aria-controls", "emcCockpitBody");
+        syncSceneTab(b, b.dataset.emcTab === _emcCockpitState3d.activeTab);
+        if (b.tabIndex === 0) bodyEl.setAttribute("aria-labelledby", b.id);
       });
 
-      if (_emcCockpitState3d.loading && !pol && !plant) {
+      if (_emcCockpitState3d.loading) {
         bodyEl.innerHTML = `<div class="emc-ck-card" style="color:#94a3b8;font-size:12.5px;">正在加载项目空间智控驾驶舱与遥测体检数据…</div>`;
         return;
       }
@@ -36756,9 +37008,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                 method: "POST",
                 body: JSON.stringify({ siteId: scopeId, mode: nextM, reason: "智控驾驶舱切换项目空间控制权" }),
               });
-              state._emcControlMode3d.mode = res?.mode || nextM;
+              if (res?.ok !== true || !res.mode) throw new Error("未确认控制权");
+            state._emcControlMode3d.mode = res.mode;
             } catch (_) {
-              state._emcControlMode3d.mode = nextM;
+              showToast("平台未确认模式变更，请刷新核实。", true); return;
             }
             syncTopEmcBadge3d();
             renderEmcCockpitDrawer3d();
@@ -36779,11 +37032,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               method: "POST",
               body: JSON.stringify({ siteId: scopeId, active }),
             });
-            state._emcControlMode3d.estopActive = Boolean(res?.estopActive ?? active);
+            if (res?.ok !== true || res.estopActive !== active) throw new Error("未确认急停状态");
+            state._emcControlMode3d.estopActive = res.estopActive;
             state._emcControlMode3d.mode = "MONITOR_ONLY";
           } catch (_) {
-            state._emcControlMode3d.estopActive = active;
-            state._emcControlMode3d.mode = "MONITOR_ONLY";
+            _tjHoloState.allowRemoteSwitch = false;
+            showToast("未收到平台急停状态确认，请立即核实现场状态。", true); return;
           }
           syncTopEmcBadge3d();
           renderEmcCockpitDrawer3d();
@@ -36810,18 +37064,24 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           bodyEl.innerHTML = `<div class="emc-ck-card">暂无需量滑窗数据，请点击右上角刷新。</div>`;
           return;
         }
-        const pct = Math.min(100, Math.max(0, Number(dm.utilizationPct || 0)));
+        const quote = escapeHtml(emcPriceLabel3d(dm, dm.tariffPriceCnyPerKwh));
+        if (dm.dataSource === "UNMETERED" || ![dm.utilizationPct, dm.projected15mDemandKw, dm.contractDemandKw,
+            dm.warnThresholdKw, dm.shedL2ThresholdKw, dm.fuseL3ThresholdKw].every(Number.isFinite)) {
+          bodyEl.innerHTML = `<div class="emc-ck-card">当前电价 ${quote}<br>暂无有效需量测量数据。</div>`;
+          return;
+        }
+        const pct = Math.min(100, Math.max(0, dm.utilizationPct));
         const barColor = dm.guardLevel === "L3_FUSE" ? "#ef4444" : dm.guardLevel === "L2_SHED" ? "#f97316" : dm.guardLevel === "L1_WARN" ? "#fbbf24" : "#10b981";
         bodyEl.innerHTML = `
           <div class="emc-ck-card">
             <div class="emc-ck-card-title">
               <span>15 分钟最大需量滑窗守门员</span>
-              <span style="font-size:11px;padding:2px 8px;border-radius:6px;background:rgba(16,185,129,0.15);color:${barColor};font-weight:700;">${escapeHtml(dm.guardLevel || "NORMAL")}</span>
+              <span style="font-size:11px;padding:2px 8px;border-radius:6px;background:rgba(16,185,129,0.15);color:${barColor};font-weight:700;">${escapeHtml(dm.guardLevel || "暂无等级")}</span>
             </div>
             <div class="emc-ck-kpis" style="margin-bottom:12px;">
               <div class="emc-ck-kpi"><div class="lbl">15min 外推预测</div><div class="val" style="color:${barColor};">${Number(dm.projected15mDemandKw || 0).toFixed(1)} kW</div></div>
               <div class="emc-ck-kpi"><div class="lbl">合同最大需量</div><div class="val" style="color:#f8fafc;">${Number(dm.contractDemandKw || 0).toFixed(0)} kW</div></div>
-              <div class="emc-ck-kpi"><div class="lbl">当前电价时段</div><div class="val" style="color:#38bdf8;">¥${Number(dm.tariffPriceCnyPerKwh || 0.71).toFixed(2)}</div></div>
+              <div class="emc-ck-kpi"><div class="lbl">当前电价</div><div class="val" style="color:#38bdf8;font-size:13px;white-space:normal;">${quote}</div></div>
             </div>
             <div style="margin-bottom:10px;">
               <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#9fb5d1;margin-bottom:5px;">
@@ -36833,8 +37093,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               </div>
             </div>
             <div style="padding:10px 12px;border-radius:9px;background:#0a1322;border:1px solid #1e324c;font-size:12px;line-height:1.55;color:#cbd9ec;">
-              <div style="font-weight:700;color:#7dd3fc;margin-bottom:3px;">两部制基本电费防罚策略（按需 ${Number(dm.demandPricePerKwMonth || 38).toFixed(0)} 元/kW·月，超额 2.0 倍惩罚）</div>
-              ${escapeHtml(dm.recommendedAction || "需量处于安全区间")}
+              <div style="font-weight:700;color:#7dd3fc;margin-bottom:3px;">需量单价 ${emcDemandPrice3d(dm.demandPricePerKwMonth)}</div>
+              ${escapeHtml(dm.recommendedAction || "")}
             </div>
           </div>
         `;
@@ -36843,34 +37103,37 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
       if (tab === "shadow") {
         const sh = _emcCockpitState3d.shadow;
+        if (!sh || !sh.sampleCount) {
+          bodyEl.innerHTML = `<div class="emc-ck-card">${sh ? "暂无影子账本样本" : "影子账本暂不可用，请刷新重试。"}</div>`;
+          return;
+        }
         bodyEl.innerHTML = `
           <div class="emc-ck-card">
             <div class="emc-ck-card-title">
-              <span>Shadow 影子陪跑省电账本（近 7 天）</span>
-              <span style="font-size:11px;color:#34d399;">零 0.92 虚报口径</span>
+              <span>影子账本 · 最近 672 个采样窗口</span>
+              <span style="font-size:11px;color:#34d399;">模拟估算</span>
             </div>
             <div class="emc-ck-kpis" style="margin-bottom:11px;">
-              <div class="emc-ck-kpi"><div class="lbl">累计影子节电量</div><div class="val" style="color:#34d399;">${Number(sh?.totalEstSavingKwh || 0).toFixed(1)} kWh</div></div>
-              <div class="emc-ck-kpi"><div class="lbl">折合分时节电费</div><div class="val" style="color:#fbbf24;">¥${Number(sh?.totalEstSavingYuan || 0).toFixed(0)}</div></div>
-              <div class="emc-ck-kpi"><div class="lbl">整点审计样本</div><div class="val" style="color:#7dd3fc;">${Number(sh?.sampleCount || 0)} 条</div></div>
+              <div class="emc-ck-kpi"><div class="lbl">累计影子节电量</div><div class="val" style="color:#34d399;">${Number.isFinite(sh.totalEstSavingKwh) ? sh.totalEstSavingKwh.toFixed(1) + " kWh" : "—"}</div></div>
+              <div class="emc-ck-kpi"><div class="lbl">按历史采样估算电费差额</div><div class="val" style="color:#fbbf24;">${Number.isFinite(sh.totalEstSavingYuan) ? "¥" + sh.totalEstSavingYuan.toFixed(2) : "—"}</div></div>
+              <div class="emc-ck-kpi"><div class="lbl">15 分钟样本</div><div class="val" style="color:#7dd3fc;">${sh.sampleCount} 条</div></div>
             </div>
             <div style="padding:10px 12px;border-radius:9px;background:#0a1322;border:1px solid #1e324c;font-size:12px;line-height:1.55;color:#cbd9ec;">
-              <strong style="color:#6ee7b7;">当期 15min 影子处方：</strong>
-              ${escapeHtml(plant?.decision?.reason || sh?.unverifiedNote || "后台每 15min 自动对比实际电费与寻优电费并落库")}
-              ${sh?.unverifiedNote ? `<div style="margin-top:6px;font-size:11px;color:#8ea8cb;">${escapeHtml(sh.unverifiedNote)}</div>` : ""}
+              每 15 分钟按采样时的电价对比基线与推荐方案，结果仅供评估，不计入实际账单。
             </div>
           </div>
           ${Array.isArray(sh?.items) && sh.items.length > 0 ? `
             <div class="emc-ck-card">
-              <div class="emc-ck-card-title"><span>整点影子审计明细</span></div>
+              <div class="emc-ck-card-title"><span>采样明细</span></div>
               <div style="display:flex;flex-direction:column;gap:7px;">
                 ${sh.items.slice(0, 8).map((it) => `
                   <div style="padding:8px 10px;border-radius:8px;background:#0a1322;border:1px solid #1e324c;font-size:11.5px;">
                     <div style="display:flex;justify-content:space-between;color:#7dd3fc;font-weight:600;">
                       <span>${escapeHtml(it.actionSummary || "群控寻优建议")}</span>
-                      <span style="color:#34d399;">省 ¥${Number(it.estSavingYuan15m || 0).toFixed(2)}/15m</span>
+                      <span style="color:#34d399;">差额 ${Number.isFinite(it.estSavingYuan15m) ? "¥" + it.estSavingYuan15m.toFixed(3) : "—"}</span>
                     </div>
-                    <div style="color:#8ea8cb;margin-top:3px;">基线 ${Number(it.baselineKw || 0).toFixed(1)} kW → 推荐 ${Number(it.recommendedKw || 0).toFixed(1)} kW</div>
+                    <div style="color:#8ea8cb;margin-top:3px;">${Number.isFinite(it.bucketTsMs) && it.bucketTsMs > 0 ? new Date(it.bucketTsMs).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" }) : ""} · ${emcUnitPrice3d(it.touPrice)}<br>
+                      基线 ${Number.isFinite(it.baselineKw) ? it.baselineKw.toFixed(1) : "—"} kW → 推荐 ${Number.isFinite(it.recommendedKw) ? it.recommendedKw.toFixed(1) : "—"} kW</div>
                   </div>
                 `).join("")}
               </div>
@@ -36885,8 +37148,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         bodyEl.innerHTML = `
           <div class="emc-ck-card">
             <div class="emc-ck-card-title">
-              <span>24h 分时电价 + 热惯性原生沙箱推演</span>
-              <span style="font-size:11px;color:#7dd3fc;">baseline vs cost_optimal</span>
+              <span>24h 电费沙箱推演</span>
+              <span style="font-size:11px;color:#7dd3fc;">按推演时的生效费率估算</span>
             </div>
             <div style="display:flex;gap:8px;align-items:flex-end;margin-bottom:12px;">
               <div style="flex:1;">
@@ -36897,37 +37160,32 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             </div>
             ${sb ? `
               <div class="emc-ck-kpis" style="margin-bottom:10px;">
-                <div class="emc-ck-kpi"><div class="lbl">24h 基线电费</div><div class="val" style="color:#cbd5e1;">¥${Number(sb.baselineTotalYuan || 0).toFixed(0)}</div></div>
-                <div class="emc-ck-kpi"><div class="lbl">24h 智控电费</div><div class="val" style="color:#38bdf8;">¥${Number(sb.optimizedTotalYuan || 0).toFixed(0)}</div></div>
-                <div class="emc-ck-kpi"><div class="lbl">预计日省电费</div><div class="val" style="color:#34d399;">¥${Number(sb.savingYuan || 0).toFixed(0)} (${Number(sb.savingPct || 0).toFixed(1)}%)</div></div>
+                <div class="emc-ck-kpi"><div class="lbl">24h 基线电费</div><div class="val" style="color:#cbd5e1;">¥${sb.summary.baselineCostYuan.toFixed(2)}</div></div>
+                <div class="emc-ck-kpi"><div class="lbl">24h 智控电费</div><div class="val" style="color:#38bdf8;">¥${sb.summary.optimalCostYuan.toFixed(2)}</div></div>
+                <div class="emc-ck-kpi"><div class="lbl">预计电费差额</div><div class="val" style="color:#34d399;">¥${sb.summary.savingYuan.toFixed(2)}${sb.summary.baselineCostYuan > 0 ? " (" + sb.summary.costSavingPct.toFixed(1) + "%)" : ""}</div></div>
               </div>
               <div style="font-size:11.5px;color:#9fb5d1;margin-bottom:8px;">
-                峰值需量削减：<strong style="color:#fbbf24;">${Number(sb.peakBaselineKw || 0).toFixed(0)} → ${Number(sb.peakOptimizedKw || 0).toFixed(0)} kW</strong>（削峰 ${Number(sb.peakShavedKw || 0).toFixed(1)} kW）
-                ${sb.hospitalDewpointGuard ? ` · <span style="color:#f472b6;">医院露点红线已锁定 ≤${sb.dewpointCeilingC}℃</span>` : ""}
+                逐时电价与用电功率 · 基线 → 智控
               </div>
               <div style="max-height:290px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;">
-                ${(sb.points || []).filter((_, idx) => idx % 2 === 0).map((pt) => `
+                ${sb.hourly.map((pt) => `
                   <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:8px;background:#0a1322;border:1px solid #1e324c;font-size:11.5px;">
-                    <span style="color:#e2e8f0;font-weight:600;">${escapeHtml(pt.timeLabel)} <span style="color:#7dd3fc;font-weight:400;">¥${Number(pt.tariffPriceCnyPerKwh).toFixed(2)}</span></span>
-                    <span style="color:#94a3b8;">${Number(pt.baselineElecKw).toFixed(0)}→<strong style="color:#34d399;">${Number(pt.optimizedElecKw).toFixed(0)}kW</strong></span>
-                    <span style="color:#fbbf24;">${pt.recommendedUnits}台 · ${Number(pt.recommendedSetpointC).toFixed(1)}℃</span>
+                    <span style="color:#e2e8f0;font-weight:600;">${escapeHtml(pt.hourLabel)} <span style="color:#7dd3fc;font-weight:400;">${emcUnitPrice3d(pt.elecPrice)}</span></span>
+                    <span style="color:#94a3b8;">${Number(pt.baselineElecKw).toFixed(0)}→<strong style="color:#34d399;">${pt.optimalElecKw.toFixed(0)}kW</strong></span>
+                    <span style="color:#fbbf24;">${pt.optimalUnits}台 · ${pt.optimalSetpointC.toFixed(1)}℃</span>
                   </div>
                 `).join("")}
               </div>
-            ` : `<div style="font-size:12px;color:#94a3b8;">点击上方按钮执行 24 小时分时电价沙箱推演。</div>`}
+            ` : `<div style="font-size:12px;color:#94a3b8;">缺少有效的 24 小时电价或设备数据，或平台连接失败。请核对后重新推演。</div>`}
           </div>
         `;
         const runBtn = bodyEl.querySelector("#btnCkRunSandbox");
         if (runBtn) {
           runBtn.onclick = async () => {
-            const val = Number(bodyEl.querySelector("#inpCkSandboxTemp")?.value || 33.5);
-            _emcCockpitState3d.sandboxOutdoorC = Number.isFinite(val) ? val : 33.5;
-            const doc = await api(`/api/energy/hvac-sequence/sandbox`, {
-              method: "POST",
-              body: JSON.stringify({ siteId: scopeId, peakOutdoorTempC: _emcCockpitState3d.sandboxOutdoorC }),
-            }).catch(() => null);
-            if (doc) _emcCockpitState3d.sandbox = doc;
-            renderEmcCockpitDrawer3d();
+            const val = bodyEl.querySelector("#inpCkSandboxTemp")?.valueAsNumber;
+            if (!Number.isFinite(val)) return showToast("请输入有效室外温度", true);
+            _emcCockpitState3d.sandboxOutdoorC = val;
+            await loadEmcCockpitData3d(true);
           };
         }
         return;
@@ -36969,31 +37227,36 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
 
       if (tab === "policy") {
-        const p = pol || {};
-        const tou = p.touPrices || { valley: 0.34, flat: 0.71, peak: 1.12, sharp: 1.34 };
+        if (!pol) {
+          bodyEl.innerHTML = '<div class="emc-ck-card">项目空间策略和电价暂不可用，请刷新重试。</div>';
+          return;
+        }
+        const p = pol;
+        const canEditPolicy = !readonlyView && ["TENANT_ADMIN", "SYS_ADMIN"].includes(state.role);
         const curve = Array.isArray(p.empiricalPlrCopCurve) ? p.empiricalPlrCopCurve : [];
         const rlp = _emcCockpitState3d.rlPreview;
         bodyEl.innerHTML = `
           <div class="emc-ck-card">
             <div class="emc-ck-card-title">
-              <span>项目空间控制策略 (energy_site_policy)</span>
-              <span style="font-size:11px;padding:2px 8px;border-radius:6px;background:rgba(244,114,182,0.16);color:#f9a8d4;">${escapeHtml(p.profileArchetype || "hospital_steady")}</span>
+              <span>项目空间控制策略</span>
+              <span style="font-size:11px;padding:2px 8px;border-radius:6px;background:rgba(244,114,182,0.16);color:#f9a8d4;">${canEditPolicy ? "企业管理" : "只读"}</span>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
               <div>
                 <label style="display:block;font-size:11.5px;color:#9fb5d1;margin-bottom:4px;">合同最大需量 (kW)</label>
-                <input id="inpPolContractKw" type="number" step="50" class="emc-ck-inp" value="${Number(p.contractDemandKw || 2400)}" ${readonlyView ? "disabled" : ""} />
+                <input id="inpPolContractKw" type="number" step="50" class="emc-ck-inp" value="${Number.isFinite(p.contractDemandKw) ? p.contractDemandKw : ""}" ${canEditPolicy ? "" : "readonly"} />
               </div>
               <div>
                 <label style="display:block;font-size:11.5px;color:#9fb5d1;margin-bottom:4px;">露点/供水上限 (℃)</label>
-                <input id="inpPolDewpointC" type="number" step="0.5" class="emc-ck-inp" value="${Number(p.dewpointCeilingC ?? p.maxChilledWaterSetpointC ?? 8.5)}" ${readonlyView ? "disabled" : ""} />
+                <input id="inpPolDewpointC" type="number" step="0.5" class="emc-ck-inp" value="${Number.isFinite(p.dewpointCeilingC) ? p.dewpointCeilingC : ""}" ${canEditPolicy ? "" : "readonly"} />
               </div>
             </div>
             <div style="padding:9px 11px;border-radius:9px;background:#0a1322;border:1px solid #1e324c;font-size:11.5px;line-height:1.6;color:#cbd9ec;margin-bottom:10px;">
               <div>• <strong>医院洁净除湿露点锁：</strong><span style="color:${p.hospitalDewpointGuard ? '#f472b6' : '#94a3b8'};font-weight:700;">${p.hospitalDewpointGuard ? `已开启（硬锁上限 ≤${p.dewpointCeilingC}℃）` : "关闭（园区弹性温区）"}</span></div>
               <div>• <strong>冷冻水安全边界：</strong>${p.minChilledWaterSetpointC ?? 6.5}℃ ~ ${p.maxChilledWaterSetpointC ?? 8.5}℃ · 防短周期锁 ${p.antiShortCycleMin ?? 15} min</div>
               <div>• <strong>运行日程与惯性滑行：</strong>${p.continuous24hOperation ? "24h 连续医疗保障 + N+1 冗余" : `${p.workStartHour}:00-${p.workEndHour}:00 · 下班提前 ${p.coastLeadMinutes}min 滑行削峰`}</div>
-              <div>• <strong>山西 10kV 分时电价：</strong>谷 ¥${tou.valley} / 平 ¥${tou.flat} / 峰 ¥${tou.peak} / 尖 ¥${tou.sharp} · 需量 ${p.demandPricePerKwMonth ?? 38} 元/kW·月</div>
+              <div>• <strong>当前电价（只读）</strong> <span id="ckEffectiveTariff">${escapeHtml(emcPriceLabel3d(p, p.currentTouPrice))}</span></div>
+              <div>• <strong>需量单价</strong> ${emcDemandPrice3d(p.demandPricePerKwMonth)}</div>
             </div>
             ${curve.length > 0 ? `
               <div style="margin-bottom:10px;">
@@ -37003,7 +37266,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                 </div>
               </div>
             ` : ""}
-            ${readonlyView ? "" : `
+            ${!canEditPolicy ? "" : `
               <div style="display:flex;gap:8px;">
                 <button type="button" id="btnCkSavePolicy" class="emc-ck-btn" style="flex:1;">保存项目空间策略</button>
                 <button type="button" id="btnCkCalibrateCop" class="emc-ck-btn" style="background:rgba(16,185,129,0.2);border-color:rgba(52,211,153,0.5);">实测率定 COP</button>
@@ -37033,33 +37296,56 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         `;
 
         const saveBtn = bodyEl.querySelector("#btnCkSavePolicy");
+        const calBtn = bodyEl.querySelector("#btnCkCalibrateCop");
+        const submitPolicy = async (patch) => {
+          const ck = _emcCockpitState3d;
+          if (!canEditPolicy || isReadonlyLeaderView() || resolveSequenceScopeKey3d() !== scopeId || ck.policy !== p) return;
+          const requestId = ck.requestId;
+          saveBtn.disabled = calBtn.disabled = true;
+          const res = await readEmcSite3d(patch ? "/api/energy/site-policy" : "/api/energy/site-policy/calibrate-cop", scopeId, {
+            method: patch ? "PUT" : "POST",
+            body: JSON.stringify(patch ? { siteId: scopeId, policyKey: "hvac_emc_master", policy: patch } : { siteId: scopeId }),
+          });
+          if (requestId !== ck.requestId || resolveSequenceScopeKey3d() !== scopeId) return;
+          if (!res || !Number.isInteger(res.version)) {
+            saveBtn.disabled = calBtn.disabled = false;
+            showToast("未收到平台策略确认，请刷新核对", true);
+            return;
+          }
+          await loadEmcCockpitData3d(true);
+          if (!ck.open || ck.activeTab !== "policy" || scopeId !== resolveSequenceScopeKey3d()) return;
+          const saved = ck.policy;
+          if (saved?.version !== res.version || (patch && Object.entries(patch).some(([key, value]) => saved[key] !== value))) {
+            showToast("平台策略回读未通过，请刷新核对", true);
+          } else if (patch) {
+            showToast("项目空间策略已保存并核对");
+          } else if (saved.calibratedSampleCount > 0) {
+            showToast("COP 率定样本数 " + saved.calibratedSampleCount);
+          } else {
+            showToast("缺少实测样本，未验证 COP 率定结果", true);
+          }
+        };
         if (saveBtn) {
           saveBtn.onclick = async () => {
-            const nextKw = Number(bodyEl.querySelector("#inpPolContractKw")?.value || p.contractDemandKw || 2400);
-            const nextDp = Number(bodyEl.querySelector("#inpPolDewpointC")?.value || p.dewpointCeilingC || 8.5);
-            const res = await api("/api/energy/site-policy", {
-              method: "PUT",
-              body: JSON.stringify({
-                siteId: p.siteId || scopeId,
-                policyKey: "hvac_emc_master",
-                policy: { ...p, contractDemandKw: nextKw, dewpointCeilingC: nextDp, maxChilledWaterSetpointC: p.hospitalDewpointGuard ? Math.min(8.5, nextDp) : nextDp },
-              }),
-            }).catch((e) => ({ error: e }));
-            if (res?.policy) _emcCockpitState3d.policy = res.policy;
-            renderEmcCockpitDrawer3d();
-            showToast("项目空间控制策略已更新（医院露点红线与需量阈值已同步生效）");
+            const contractDemandKw = bodyEl.querySelector("#inpPolContractKw")?.valueAsNumber;
+            const dewpointCeilingC = bodyEl.querySelector("#inpPolDewpointC")?.valueAsNumber;
+            if (!Number.isFinite(contractDemandKw) || contractDemandKw <= 0 || !Number.isFinite(dewpointCeilingC)) {
+              return showToast("请核对合同最大需量和露点上限", true);
+            }
+            const patch = {};
+            if (contractDemandKw !== p.contractDemandKw) patch.contractDemandKw = contractDemandKw;
+            if (dewpointCeilingC !== p.dewpointCeilingC) {
+              if (dewpointCeilingC < p.minChilledWaterSetpointC || (p.hospitalDewpointGuard && dewpointCeilingC > 8.5)) {
+                return showToast("露点上限超出允许范围", true);
+              }
+              patch.dewpointCeilingC = dewpointCeilingC;
+              patch.maxChilledWaterSetpointC = dewpointCeilingC;
+            }
+            if (!Object.keys(patch).length) return showToast("策略未变更");
+            await submitPolicy(patch);
           };
         }
-        const calBtn = bodyEl.querySelector("#btnCkCalibrateCop");
-        if (calBtn) {
-          calBtn.onclick = async () => {
-            const res = await api("/api/energy/site-policy/calibrate-cop", {
-              method: "POST",
-              body: JSON.stringify({ siteId: p.siteId || scopeId }),
-            }).catch(() => null);
-            showToast(res?.message || "已触发实测 PLR-COP 在线率定校验");
-          };
-        }
+        if (calBtn) calBtn.onclick = () => submitPolicy(null);
         const rlBtn = bodyEl.querySelector("#btnCkTestRlShield");
         if (rlBtn) {
           rlBtn.onclick = async () => {
@@ -37101,7 +37387,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       document.querySelectorAll("#emcCockpitTabBar .emc-ck-tab").forEach((tBtn) => {
         tBtn.addEventListener("click", () => {
           _emcCockpitState3d.activeTab = tBtn.dataset.emcTab || "control";
-          renderEmcCockpitDrawer3d();
+          void loadEmcCockpitData3d(false);
         });
       });
       document.getElementById("btnTwinEmcBannerOpen")?.addEventListener("click", () => openEmcCockpitDrawer3d("control"));
@@ -37381,7 +37667,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     document.getElementById("createDashModal")?.addEventListener("click", (ev) => {
       if (ev.target && ev.target.id === "createDashModal") document.getElementById("createDashModal").style.display = "none";
     });
-    document.getElementById("selectedTplCardBtn")?.addEventListener("click", () => openTemplatePickerModal());
+    document.getElementById("btnOpenTplPicker")?.addEventListener("click", () => openTemplatePickerModal());
     document.getElementById("btnCloseTplPicker")?.addEventListener("click", () => { document.getElementById("tplPickerModal").style.display = "none"; });
     document.getElementById("tplPickerModal")?.addEventListener("click", (ev) => {
       if (ev.target && ev.target.id === "tplPickerModal") document.getElementById("tplPickerModal").style.display = "none";
@@ -37503,10 +37789,42 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       return map[s.toLowerCase()] ?? s;
     }
 
+    function syncSceneTab(button, selected) {
+      const radio = button.parentElement.getAttribute("role") === "radiogroup";
+      button.setAttribute("role", radio ? "radio" : "tab");
+      button.setAttribute(radio ? "aria-checked" : "aria-selected", String(selected));
+      button.tabIndex = selected ? 0 : -1;
+      button.classList.toggle("active", selected);
+    }
+
+    document.querySelectorAll('[role="tablist"] > button').forEach((button) =>
+      syncSceneTab(button, button.classList.contains("active")));
+    document.addEventListener("keydown", (event) => {
+      const button = event.target.closest?.('button[role="tab"], button[role="radio"]');
+      if (!button || event.altKey || event.metaKey || event.ctrlKey) return;
+      const items = [...button.parentElement.querySelectorAll(':scope > button:not(:disabled):not([hidden])')]
+        .filter((item) => item.style.display !== "none");
+      const index = items.indexOf(button);
+      if (index < 0) return;
+      const end = items.length - 1;
+      const next = { ArrowLeft: index ? index - 1 : end, ArrowRight: index === end ? 0 : index + 1,
+        Home: 0, End: end };
+      if (button.getAttribute("role") === "radio") {
+        next.ArrowUp = next.ArrowLeft;
+        next.ArrowDown = next.ArrowRight;
+      }
+      const target = items[next[event.key]];
+      if (!target) return;
+      event.preventDefault();
+      event.stopPropagation();
+      target.focus();
+      if (target !== button) target.click();
+    });
+
     function setObjBindActiveTab(tab) {
       document.querySelectorAll(".obj-bind-tab-btn").forEach((btn) => {
         const act = btn.dataset.obtab === tab;
-        btn.classList.toggle("active", act);
+        syncSceneTab(btn, act);
         btn.style.removeProperty("background");
         btn.style.removeProperty("color");
       });
@@ -37700,7 +38018,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const hasSub = childAssets.length > 0;
       if (!hasSub) _3dEntitySubKind = "device";
       document.querySelectorAll("[data-3d-target-mode]").forEach((btn) => {
-        btn.classList.toggle("active", btn.getAttribute("data-3d-target-mode") === _3dTargetPickMode);
+        syncSceneTab(btn, btn.getAttribute("data-3d-target-mode") === _3dTargetPickMode);
       });
       document.querySelectorAll("[data-open-alias-mgr]").forEach((btn) => {
         btn.style.display = _3dTargetPickMode === "alias" ? "inline-flex" : "none";
@@ -37710,7 +38028,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         bar.style.display = (_3dTargetPickMode === "entity" && hasSub) ? "flex" : "none";
       });
       document.querySelectorAll("[data-3d-entity-sub]").forEach((btn) => {
-        btn.classList.toggle("active", btn.getAttribute("data-3d-entity-sub") === _3dEntitySubKind);
+        syncSceneTab(btn, btn.getAttribute("data-3d-entity-sub") === _3dEntitySubKind);
       });
     }
 
@@ -38251,7 +38569,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         : QUICK_3D_ACTION_CARDS;
       grid.innerHTML = cards.map((c) => {
         const active = c.value === curAct;
-        return `<button type="button" class="ngx-act-card ${active ? "active" : ""}" data-cap-act="${escapeHtml(c.value)}">
+        return `<button type="button" class="ngx-act-card ${active ? "active" : ""}" data-cap-act="${escapeHtml(c.value)}" aria-pressed="${active}">
           <span style="font-size:14px;font-weight:600;">${escapeHtml(c.title)}</span>
           <span style="padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600;background:${active ? "rgba(56,189,248,0.22)" : "rgba(30,41,59,0.75)"};color:${active ? "#bae6fd" : "#94a3b8"};">${active ? "当前选用" : escapeHtml(c.badge)}</span>
         </button>`;
@@ -39914,7 +40232,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           <span style="color:#fcd34d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">★ 跳转起点：${escapeHtml(originTitle || originId)}</span>
           <button type="button" id="btnPeerReturnOrigin" style="padding:2px 8px;font-size:10.5px;background:#d97706;color:#fff;border:none;border-radius:5px;white-space:nowrap;">↩ 回起点</button>
         </div>` : ""}
-        <div class="peer-kind-tabs">
+        <div class="peer-kind-tabs" role="tablist" aria-label="同组场景">
           ${tabs.map((t) => {
             const tb = (data.groupsByKind && data.groupsByKind[t.code]) || {};
             return `<button type="button" class="peer-kind-tab ${activeGk === t.code ? "active" : ""}" data-peer-kind="${t.code}">${t.label} (${tb.boundGroupCount ?? 0}/${tb.totalGroups ?? 0})</button>`;
@@ -39956,6 +40274,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       `;
 
       menu.querySelectorAll("[data-peer-kind]").forEach((tb) => {
+        syncSceneTab(tb, tb.dataset.peerKind === activeGk);
         tb.onclick = async (ev) => {
           ev.stopPropagation();
           const nextGk = tb.dataset.peerKind;
@@ -39969,6 +40288,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           } else {
             await refreshPeerGroupNavigation(nextGk);
           }
+          menu.querySelector('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
         };
       });
       menu.querySelector("#btnPeerReturnOrigin")?.addEventListener("click", async (ev) => {
@@ -40035,11 +40355,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const b3 = document.getElementById("btnPickKind3d");
       const b2 = document.getElementById("btnPickKind2d");
       if (b3) {
+        b3.setAttribute("aria-pressed", String(!is2d));
         b3.style.borderColor = !is2d ? "#38bdf8" : "#334155";
         b3.style.background = !is2d ? "rgba(14,165,233,0.16)" : "rgba(15,23,42,0.75)";
         b3.style.color = !is2d ? "#f8fafc" : "#cbd5e1";
       }
       if (b2) {
+        b2.setAttribute("aria-pressed", String(is2d));
         b2.style.borderColor = is2d ? "#34d399" : "#334155";
         b2.style.background = is2d ? "rgba(16,185,129,0.16)" : "rgba(15,23,42,0.75)";
         b2.style.color = is2d ? "#f8fafc" : "#cbd5e1";
@@ -40501,10 +40823,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const items = state.shareLinksCache || [];
       pop.innerHTML = `
         <div style="font-size:11.5px;font-weight:700;color:#7dd3fc;margin-bottom:6px;">${egIcon("share-screen", 14)} 纯享链接</div>
-        <div class="gt-share-seg" role="radiogroup">
+        <div class="gt-share-seg" role="radiogroup" aria-label="链接有效期">
           ${Object.entries(ttlLabels).map(([k, lbl]) => `<button type="button" class="${state.shareTtl === k ? 'active' : ''}" data-share-ttl="${k}">${lbl}</button>`).join("")}
         </div>
-        <input type="text" class="gt-share-memo" id="shareMemoInput" maxlength="60" placeholder="备注" />
+        <input type="text" class="gt-share-memo" id="shareMemoInput" aria-label="纯享链接备注" maxlength="60" placeholder="备注" />
         <button type="button" class="gt-share-copy" id="btnCreateAndCopyShare">生成并复制纯享链接</button>
         <ul class="gt-share-made">
           ${items.map((it) => {
@@ -40513,14 +40835,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             return `<li class="gt-share-item ${hotToken === it.token ? 'is-hot' : ''}">
               <span style="font-size:11px;color:#94a3b8;display:block;">${sub}</span>
               <div class="gt-share-line">
-                <input type="text" class="gt-share-url" readonly value="${escapeHtml(fullUrl)}" />
+                <input type="text" class="gt-share-url" aria-label="纯享链接" readonly value="${escapeHtml(fullUrl)}" />
                 <button type="button" class="wx-chip" data-copy-share="${escapeHtml(fullUrl)}" style="padding:2px 8px;">复制</button>
               </div>
             </li>`;
           }).join("")}
         </ul>`;
       pop.querySelectorAll("[data-share-ttl]").forEach((b) => {
-        b.onclick = (ev) => { ev.stopPropagation(); state.shareTtl = b.dataset.shareTtl || "7d"; renderSharePopoverContent(hotToken); };
+        syncSceneTab(b, b.dataset.shareTtl === state.shareTtl);
+        b.onclick = (ev) => {
+          ev.stopPropagation();
+          state.shareTtl = b.dataset.shareTtl || "7d";
+          pop.querySelectorAll("[data-share-ttl]").forEach((item) => syncSceneTab(item, item === b));
+        };
       });
       pop.querySelector("#btnCreateAndCopyShare")?.addEventListener("click", async (ev) => {
         ev.stopPropagation();
@@ -40987,8 +41314,31 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         } else if (cmd === "toggle-theme") {
           document.querySelector('[data-huact="theme"]')?.click();
         } else if (cmd === "focus-device" && msg.deviceId) {
-          document.documentElement.classList.remove("ngx-cockpit-overlay");
-          if (typeof openDeviceDrawer === "function") {
+          if (ev.source !== window.parent || ev.origin !== window.location.origin) return;
+          if (msg.requestId) {
+            // Risk links are single-use and must match the loaded model, not a sibling scene or a share.
+            const scope = resolveEffectiveHospitalQueryScope();
+            const id = String(msg.deviceId);
+            if (state.isShareView || window.__NGX_WANT_STUDIO_OPEN || scope.scopeType !== "site" ||
+                scope.scopeId !== msg.siteId || state.dashboardId !== msg.sceneId) return;
+            let status = "unavailable";
+            if (state.runtimeCtx?.devices?.[id]?.id === id) {
+              const current = getCurrentScene();
+              const entry = glbRenderer.getActiveEntry();
+              // Failed downloads may install a generated fallback. Do not claim a real model match.
+              const model = entry && (!entry.isProceduralFallback || /^procedural:\/\//i.test(current?.modelUrl || ""));
+              if (model && resolveNodeKeyForDevice(id)) {
+                inspectDeviceById(id);
+                if (activeDrawerDeviceId === id && state._selectedNodeKey) status = "focused";
+              } else {
+                openDeviceDrawer(id, "");
+                if (activeDrawerDeviceId === id) status = "detail";
+              }
+            }
+            window.parent.postMessage({ type: "3d-visual-focus-result", requestId: msg.requestId,
+              sceneId: state.dashboardId, siteId: scope.scopeId, deviceId: id, status }, window.location.origin);
+          } else {
+            document.documentElement.classList.remove("ngx-cockpit-overlay");
             inspectDeviceById(String(msg.deviceId));
           }
         } else if (cmd === "set-weather") {
@@ -41353,12 +41703,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
     }
 
-    // === Global NgxSelect Custom Floating Dropdown Enhancer (100% Aligned with EntityAliasManagerModal) ===
+    // 统一增强静态和动态加入的下拉框，原始 select 保留值和 change 事件。
     (function initGlobalNgxSelectEnhancer() {
       if (window.__NGX_SELECT_ENHANCED__) return;
       window.__NGX_SELECT_ENHANCED__ = true;
 
-      const instances = new Map();
+      const instances = new WeakMap();
       let activeInst = null;
 
       const proto = HTMLSelectElement.prototype;
@@ -41400,9 +41750,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       popover.innerHTML = `
         <div class="ngx-select-search-wrap" style="display:none;">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6d87a8" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3" stroke-linecap="round"/></svg>
-          <input type="text" class="ngx-select-search-inp" placeholder="输入关键字筛选..." />
+          <input type="text" class="ngx-select-search-inp" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-label="筛选选项" aria-controls="sceneSelectOptions" placeholder="输入关键字筛选..." />
         </div>
-        <div class="ngx-select-list sgue-scroll"></div>
+        <div class="ngx-select-list sgue-scroll" id="sceneSelectOptions" role="listbox" tabindex="-1"></div>
       `;
       document.body.appendChild(popover);
 
@@ -41410,12 +41760,26 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const searchInp = popover.querySelector(".ngx-select-search-inp");
       const listEl = popover.querySelector(".ngx-select-list");
 
-      function closeActivePopover() {
+      function closeActivePopover(restoreFocus = false) {
         if (!activeInst) return;
         activeInst.btn.classList.remove("is-open");
         activeInst.btn.setAttribute("aria-expanded", "false");
         popover.style.display = "none";
+        const trigger = activeInst.btn;
         activeInst = null;
+        if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
+      }
+
+      function highlightOption(option) {
+        listEl.querySelector(".is-active")?.classList.remove("is-active");
+        const owner = searchWrap.style.display === "none" ? listEl : searchInp;
+        if (!option) {
+          owner.removeAttribute("aria-activedescendant");
+          return;
+        }
+        option.classList.add("is-active");
+        owner.setAttribute("aria-activedescendant", option.id);
+        option.scrollIntoView?.({ block: "nearest" });
       }
 
       function positionPopover(btn) {
@@ -41425,8 +41789,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const spaceBelow = vh - rect.bottom - 12;
         const spaceAbove = rect.top - 12;
         const placeAbove = spaceBelow < 210 && spaceAbove > spaceBelow;
-        const maxH = Math.max(140, Math.min(300, placeAbove ? spaceAbove : spaceBelow));
-        const width = Math.max(rect.width, 176);
+        const maxH = Math.min(300, Math.max(64, (placeAbove ? spaceAbove : spaceBelow) - 14));
+        const width = Math.min(vw - 16, Math.max(rect.width, 176));
+        popover.style.boxSizing = "border-box";
         const left = Math.max(8, Math.min(rect.left, vw - width - 8));
         popover.style.width = `${width}px`;
         popover.style.left = `${left}px`;
@@ -41438,7 +41803,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           popover.style.top = `${rect.bottom + 6}px`;
         }
         const showSearch = searchWrap.style.display !== "none";
-        listEl.style.maxHeight = `${showSearch ? Math.max(110, maxH - 44) : maxH}px`;
+        listEl.style.maxHeight = `${showSearch ? Math.max(32, maxH - 44) : maxH}px`;
       }
 
       function renderPopoverOptions(inst, filterText = "") {
@@ -41450,7 +41815,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           : opts;
 
         if (!filtered.length) {
-          listEl.innerHTML = `<div class="ngx-select-empty">未找到匹配项</div>`;
+          listEl.innerHTML = `<div class="ngx-select-empty" role="status">未找到匹配项</div>`;
+          highlightOption(null);
           return;
         }
 
@@ -41458,7 +41824,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const isSel = opt.value === sel.value && sel.selectedIndex >= 0;
           const badge = opt.dataset?.badge || "";
           return `
-            <button type="button" class="ngx-select-opt ${isSel ? "is-selected" : ""}" data-opt-val="${escapeHtml(opt.value)}" ${opt.disabled ? "disabled" : ""}>
+            <button type="button" class="ngx-select-opt ${isSel ? "is-selected" : ""}" id="sceneOption-${opt.index}"
+                    role="option" aria-selected="${isSel}" tabindex="-1" data-opt-val="${escapeHtml(opt.value)}" ${opt.disabled ? "disabled" : ""}>
               <span class="ngx-select-opt-txt">${escapeHtml(opt.textContent || "")}</span>
               <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
                 ${badge ? `<span class="ngx-select-badge">${escapeHtml(badge)}</span>` : ""}
@@ -41471,15 +41838,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         listEl.querySelectorAll(".ngx-select-opt").forEach((b) => {
           b.onclick = (ev) => {
             ev.stopPropagation();
-            if (b.disabled) return;
+            if (b.disabled || activeInst !== inst || sel.disabled || !sel.isConnected) return;
             const nextVal = b.getAttribute("data-opt-val") ?? "";
+            closeActivePopover(true);
             sel.value = nextVal;
-            inst.syncTrigger();
-            closeActivePopover();
             sel.dispatchEvent(new Event("input", { bubbles: true }));
             sel.dispatchEvent(new Event("change", { bubbles: true }));
           };
         });
+        highlightOption(listEl.querySelector(".is-selected:not(:disabled)") || listEl.querySelector(".ngx-select-opt:not(:disabled)"));
       }
 
       function openPopoverFor(inst) {
@@ -41496,12 +41863,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const needSearch = optCount >= 7;
         searchWrap.style.display = needSearch ? "flex" : "none";
         searchInp.value = "";
-        renderPopoverOptions(inst, "");
+        listEl.setAttribute("aria-label", inst.btn.getAttribute("aria-label") || "选项");
         popover.style.display = "block";
         positionPopover(inst.btn);
-        if (needSearch) {
-          requestAnimationFrame(() => searchInp.focus());
-        }
+        renderPopoverOptions(inst, "");
+        (needSearch ? searchInp : listEl).focus({ preventScroll: true });
       }
 
       searchInp.addEventListener("input", () => {
@@ -41517,11 +41883,26 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       });
 
       document.addEventListener("keydown", (ev) => {
-        if (ev.key === "Escape" && activeInst) {
+        if (!activeInst || ev.isComposing) return;
+        if (ev.key === "Tab" || ev.key === "Escape") {
+          if (ev.key === "Escape") ev.preventDefault();
           ev.stopPropagation();
-          closeActivePopover();
+          closeActivePopover(true);
+          return;
         }
-      });
+        if (!popover.contains(ev.target)) return;
+        if (ev.target === searchInp && ["Home", "End", " "].includes(ev.key)) return;
+        const options = [...listEl.querySelectorAll(".ngx-select-opt:not(:disabled)")];
+        const index = options.findIndex((b) => b.classList.contains("is-active"));
+        const last = options.length - 1;
+        const next = { ArrowUp: index > 0 ? index - 1 : last, ArrowDown: index < last ? index + 1 : 0,
+          Home: 0, End: last };
+        if (ev.key === "Enter" || ev.key === " ") options[index]?.click();
+        else if (Object.hasOwn(next, ev.key)) highlightOption(options[next[ev.key]]);
+        else return;
+        ev.stopPropagation();
+        ev.preventDefault();
+      }, true);
 
       window.addEventListener("resize", () => {
         if (activeInst) positionPopover(activeInst.btn);
@@ -41545,6 +41926,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         btn.type = "button";
         btn.className = "ngx-select-trigger";
         btn.setAttribute("aria-haspopup", "listbox");
+        btn.setAttribute("aria-controls", "sceneSelectOptions");
         btn.setAttribute("aria-expanded", "false");
         if (sel.title) btn.title = sel.title;
         btn.innerHTML = `
@@ -41557,6 +41939,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         host.appendChild(btn);
 
         sel.classList.add("ngx-native-select-hidden");
+        sel.tabIndex = -1;
+        sel.setAttribute("aria-hidden", "true");
+        sel.addEventListener("focus", () => btn.focus());
         sel.insertAdjacentElement("afterend", host);
 
         const labelEl = btn.querySelector(".ngx-select-label");
@@ -41574,9 +41959,17 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const syncTrigger = () => {
           syncVisibility();
           btn.disabled = Boolean(sel.disabled);
+          if (btn.disabled && activeInst?.sel === sel) closeActivePopover();
           const opt = sel.options[sel.selectedIndex] || sel.options[0] || null;
           const txt = opt ? (opt.textContent || "").trim() : "请选择...";
           labelEl.textContent = txt || "请选择...";
+          const name = sel.getAttribute("aria-label") || sel.labels?.[0]?.textContent?.trim()
+            || sel.parentElement?.querySelector(":scope > label:only-of-type:not([for]):not(:has(input, select, textarea))")?.textContent?.trim() || sel.title;
+          btn.setAttribute("aria-label", name ? name + "，" + labelEl.textContent : labelEl.textContent);
+          for (const key of ["aria-describedby", "aria-invalid", "aria-labelledby"]) {
+            if (sel.hasAttribute(key)) btn.setAttribute(key, sel.getAttribute(key));
+            else btn.removeAttribute(key);
+          }
           labelEl.classList.toggle("is-placeholder", !opt || opt.value === "");
           const b = opt?.dataset?.badge || "";
           if (b) {
@@ -41593,6 +41986,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const inst = { sel, host, btn, syncTrigger };
         instances.set(sel, inst);
 
+        btn.addEventListener("keydown", (ev) => {
+          if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          openPopoverFor(inst);
+        });
         btn.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
@@ -41631,7 +42030,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           childList: true,
           subtree: true,
           attributes: true,
-          attributeFilter: ["style", "class", "disabled", "hidden"],
+          attributeFilter: ["style", "class", "disabled", "hidden", "aria-label", "aria-labelledby", "aria-describedby", "aria-invalid"],
         });
 
         syncTrigger();
@@ -41639,6 +42038,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
       document.querySelectorAll("select").forEach(enhanceSelect);
       const bodyObs = new MutationObserver((muts) => {
+        if (activeInst && !activeInst.sel.isConnected) closeActivePopover();
         for (const m of muts) {
           m.addedNodes.forEach((n) => {
             if (n.nodeType !== 1) return;

@@ -219,7 +219,7 @@ describe("三层可观测架构：工况事件、自动告警与AI巡检处方�
         return Response.json({
           ok: true,
           siteId,
-          canSwitch: true,
+          canSwitch: true, allowRemoteSwitch: true,
           eStopActive: false,
           effectiveMode: "ADVISORY",
         });

@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { NgxSelect } from "@/components/ngx-inspector-ui";
 import type { ScenePlatformRef } from "@idt/shared-types";
 import {
   widgetScopeKey,
@@ -57,21 +59,16 @@ function ScopeBinder(props: {
     <>
       <label className={styles.field}>
         <span>{props.aggregate ? "汇总范围" : "先限定范围（可选）"}</span>
-        <select
+        <NgxSelect
           data-testid="widget-scope-select"
+          ariaLabel={props.aggregate ? "汇总范围" : "先限定范围（可选）"}
           value={scopeSelectValue(props.widget.scope)}
-          onChange={(event) => {
-            const next = options.find((item) => item.value === event.target.value);
-            props.onChange(next?.scope);
-          }}
-        >
-          <option value="">{props.aggregate ? "选择项目空间或本场景拓扑" : "不限定，直接选设备"}</option>
-          {options.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => props.onChange(options.find((item) => item.value === value)?.scope)}
+          options={[
+            { value: "", label: props.aggregate ? "选择项目空间或本场景拓扑" : "不限定，直接选设备" },
+            ...options,
+          ]}
+        />
       </label>
       {props.aggregate ? (
         <p className={styles.hint}>选中范围后，这张卡会按范围内的实时设备自动汇总。没有选范围时不会用模型上已绑的设备凑数。</p>
@@ -152,7 +149,9 @@ function SlotBinder(props: {
   onBindAsset: (assetId: string, attributeKey?: string) => void;
 }) {
   const slot = props.slot;
-  const assetMode = Boolean(slot?.assetId);
+  // 首次切换来源时还没有资产 ID，保留本槽的选择以便继续选择资产。
+  const [choosingAsset, setChoosingAsset] = useState(false);
+  const assetMode = Boolean(slot?.assetId || (!slot?.deviceId && choosingAsset));
   const assets = useCustomerAssets(props.customerId, assetMode && Boolean(props.customerId));
   const attrs = useAssetAttributeKeys(slot?.assetId, assetMode);
   const assetError = assetPickerErrorText(assets.error);
@@ -162,54 +161,49 @@ function SlotBinder(props: {
     <>
       <label className={styles.field}>
         <span>{props.label} · 来源</span>
-        <select
+        <NgxSelect
+          ariaLabel={`${props.label} · 来源`}
           value={assetMode ? "asset" : "device"}
-          onChange={(event) => {
-            /*
-             * 切到资产时先清空设备侧字段（assetId 留空 = 还没选资产）；
-             * 切回设备时清空资产侧字段。互斥由 assignWidgetAssetSlot /
-             * assignWidgetSlot 保证，这里只负责发起切换。
-             */
-            if (event.target.value === "asset") props.onBindAsset("", undefined);
+          onChange={(value) => {
+            if (assetMode === (value === "asset")) return;
+            setChoosingAsset(value === "asset");
+            if (value === "asset") props.onBindAsset("", undefined);
             else props.onBind("", undefined);
           }}
-        >
-          <option value="device">设备遥测</option>
-          <option value="asset">资产属性</option>
-        </select>
+          options={[{ value: "device", label: "设备遥测" }, { value: "asset", label: "资产属性" }]}
+        />
       </label>
 
       {assetMode ? (
         <>
           <label className={styles.field}>
             <span>资产</span>
-            <select
+            <NgxSelect
+              ariaLabel="资产"
               value={slot?.assetId ?? ""}
-              onChange={(event) => props.onBindAsset(event.target.value, undefined)}
-            >
-              <option value="">{assets.loading ? "读取中…" : "选择资产"}</option>
-              {assets.assets.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label || item.name}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => {
+                setChoosingAsset(!value);
+                props.onBindAsset(value, undefined);
+              }}
+              options={[
+                { value: "", label: assets.loading ? "读取中…" : "选择资产" },
+                ...assets.assets.map((item) => ({ value: item.id, label: item.label || item.name })),
+              ]}
+            />
           </label>
           {assetError ? <p className={styles.hint}>{assetError}</p> : null}
           {slot?.assetId ? (
             <label className={styles.field}>
               <span>属性</span>
-              <select
+              <NgxSelect
+                ariaLabel="属性"
                 value={slot.attributeKey ?? ""}
-                onChange={(event) => props.onBindAsset(slot.assetId!, event.target.value)}
-              >
-                <option value="">{attrs.loading ? "读取中…" : "选择属性"}</option>
-                {attrs.attributes.map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {item.key}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => props.onBindAsset(slot.assetId!, value)}
+                options={[
+                  { value: "", label: attrs.loading ? "读取中…" : "选择属性" },
+                  ...attrs.attributes.map((item) => ({ value: item.key, label: item.key })),
+                ]}
+              />
             </label>
           ) : null}
           {attrError ? <p className={styles.hint}>{attrError}</p> : null}
@@ -221,31 +215,27 @@ function SlotBinder(props: {
         <>
           <label className={styles.field}>
             <span>{props.label}</span>
-            <select
+            <NgxSelect
+              ariaLabel={props.label}
               value={slot?.deviceId ?? ""}
-              onChange={(event) => props.onBind(event.target.value)}
-            >
-              <option value="">选择实时设备</option>
-              {props.bindOptions.map((item) => (
-                <option key={item.deviceId} value={item.deviceId}>
-                  {item.deviceName || item.deviceId}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => props.onBind(value)}
+              options={[
+                { value: "", label: "选择实时设备" },
+                ...props.bindOptions.map((item) => ({ value: item.deviceId, label: item.deviceName || item.deviceId })),
+              ]}
+            />
           </label>
           {slot?.deviceId ? (
             <label className={styles.field}>
               <span>遥测或属性</span>
-              <select
+              <NgxSelect
+                ariaLabel="遥测或属性"
                 value={slot.telemetryKey || slot.key || ""}
-                onChange={(event) => props.onBind(slot.deviceId!, event.target.value)}
-              >
-                {(props.bindOptions.find((item) => item.deviceId === slot.deviceId)?.keys ?? []).map((item) => (
-                  <option key={item.telemetryKey} value={item.telemetryKey}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => props.onBind(slot.deviceId!, value)}
+                options={(props.bindOptions.find((item) => item.deviceId === slot.deviceId)?.keys ?? []).map(
+                  (item) => ({ value: item.telemetryKey, label: item.label }),
+                )}
+              />
             </label>
           ) : null}
         </>

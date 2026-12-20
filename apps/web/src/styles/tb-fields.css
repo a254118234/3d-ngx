@@ -1,0 +1,83 @@
+/* 共享 TB 状态。尺寸由工作台、组态编辑器及大屏各自的布局令牌决定。 */
+:root {
+  --tb-field-radius: 4px;
+  --tb-field-accent: var(--ngx-color-primary);
+  --tb-field-focus: var(--ngx-color-primary-strong);
+  --tb-field-error: var(--ngx-color-danger);
+}
+
+.tb-field {
+  box-sizing: border-box;
+  font-family: inherit;
+  max-inline-size: 100%;
+}
+
+:where(select, textarea, input:not([type]), input:is([type=text],[type=number],[type=email],[type=password],[type=tel],[type=search],[type=url],[type=date],[type=time],[type=datetime-local])).tb-field {
+  min-width: 0;
+  border-radius: var(--tb-field-radius);
+}
+
+select.tb-field {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-field:is([type=radio],[type=checkbox],[type=range]) {
+  accent-color: var(--tb-field-accent);
+}
+
+.tb-field:enabled:not([readonly]):hover {
+  border-color: var(--tb-field-focus);
+}
+
+.tb-field:focus-visible,
+button:not(.ant-btn):focus-visible,
+[role=tab]:focus-visible {
+  outline: 2px solid var(--tb-field-focus);
+  outline-offset: 2px;
+}
+
+.tb-field[readonly] { cursor: text; }
+.tb-field:disabled,
+button:not(.ant-btn):disabled {
+  cursor: not-allowed;
+  opacity: .56;
+}
+
+.tb-field[aria-invalid="true"],
+.tb-field:user-invalid {
+  outline: 2px solid var(--tb-field-error);
+  outline-offset: -2px;
+}
+
+:where(.ngx-insp-panel, .ngx-ui-select-wrap, .ngx-ui-select-menu, .ngx-insp-tabs, .ngx-insp-input, .ngx-insp-input-sm) {
+  --tb-field-radius: 9px;
+  --tb-field-accent: var(--ngx-insp-focus);
+  --tb-field-focus: var(--ngx-insp-focus);
+}
+
+.ngx-ui-select-menu [role=option] {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.ngx-ui-select-menu [role=option].is-active {
+  outline: 2px solid var(--ngx-insp-focus);
+  outline-offset: -2px;
+}
+
+@media (max-width: 768px) {
+  .page-head { flex-wrap: wrap; gap: 10px; }
+  .page-body { padding: 12px; }
+  .ant-select-dropdown, .ant-picker-dropdown, .ant-popover, .ant-dropdown {
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+  }
+  .ant-select-item-option-content, .ant-form-item-label > label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    height: auto;
+  }
+  .ant-picker-panels { flex-wrap: wrap; }
+}

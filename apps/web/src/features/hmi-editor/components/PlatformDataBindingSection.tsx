@@ -3,16 +3,16 @@
 /**
  * 对齐 ThingsBoard 4.4 `ScadaSymbolBasicConfigComponent` 的图元绑定检查器：
  *   1) Target Device：支持「指定设备 (`device`)」与「实体别名 (`entity` / EntityAlias)」双模式切换，
- *      并支持一键将当前设备注册为图纸级 `EntityAlias`（换场站/换设备只改别名池）；
+ *      并支持一键将当前设备注册为图纸级 `EntityAlias`（换项目空间/换设备只改别名池）；
  *   2) DataKeys：自动从目标实体的服务端 `measurePoints` 快照 + 实时 `timeseries/keys` 动态拉取可选测点，
  *      无需前端硬编码字段；
- *   3) Behavior：遵循 TB `GetValueSettings`（`GET_TIME_SERIES` 运行态与故障态判定）与 `SetValueSettings`（`EXECUTE_RPC` 远程控车）。
+ *   3) Behavior：遵循 TB `GetValueSettings`（`GET_TIME_SERIES` 运行态与故障态判定），检查器只展示绑定和实时值。
  */
 
+import { NgxSelect } from "./NgxSelect";
 import {
   EgLink as Link2,
   EgLiveSignal as Radio,
-  EgPlay as Play,
   EgPlus as Plus,
   EgUnlink as Unlink,
 } from "@/icons/energy-glyph";
@@ -28,7 +28,6 @@ import type { SgueObject } from "@idt/hmi-core/model";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
 import { useStudioBusStore } from "@/stores/useStudioBusStore";
 import {
-  executeTbDeviceRpc,
   fetchAllPlatformDevices,
   fetchEntityAvailableDataKeys,
   type TbSiteDevice,
@@ -55,8 +54,6 @@ const FALLBACK_STANDARD_KEYS: Array<{
 ];
 
 const FIELD_CLS = "mb-2.5 flex flex-col gap-1 text-xs text-[#98adca]";
-const SELECT_CLS =
-  "h-8 w-full rounded-[4px] border border-[#30425b] bg-[#0e1928] px-2 text-xs text-[#d6e3f4] outline-none";
 
 export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
   const auth = useStudioBusStore((s) => s.auth as AuthHeadersConfig);
@@ -71,7 +68,6 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
 
   const [devices, setDevices] = useState<TbSiteDevice[]>([]);
   const [availableKeys, setAvailableKeys] = useState(FALLBACK_STANDARD_KEYS);
-  const [rpcNotice, setRpcNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!auth.token || !siteId) {
@@ -240,17 +236,10 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
     upsertSymbol(object.id, { ...current, dataKeys: nextKeys });
   };
 
-  const handleTestRpc = async () => {
-    const rpc = current?.behavior?.controlAction?.executeRpc;
-    if (!rpc?.method || !resolvedTarget?.id) return;
-    setRpcNotice("下发中…");
-    try {
-      await executeTbDeviceRpc(auth, resolvedTarget.id, rpc.method, rpc.params ?? {});
-      setRpcNotice(`✓ RPC ${rpc.method} 已送达平台`);
-    } catch (err) {
-      setRpcNotice(err instanceof Error ? err.message : "RPC 失败");
-    }
-  };
+  const keyOptions = availableKeys.map((item) => ({
+    value: item.name,
+    label: `${item.label} (${item.name})${item.units ? ` [${item.units}]` : ""}`,
+  }));
 
   return (
     <section className="border-b border-[#2a394d] py-3.5" data-testid="tb-scada-binding-panel">
@@ -281,7 +270,7 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
 
       {!siteId ? (
         <p className="text-[11px] leading-relaxed text-[#8299b8]">
-          请先在左侧选择场站，再绑定设备或别名。
+          请先在左侧选择项目空间，再绑定设备或别名。
         </p>
       ) : (
         <>
@@ -315,11 +304,10 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
           {targetMode === "entity" ? (
             <label className={FIELD_CLS}>
               <span>实体别名 (Entity Alias)</span>
-              <select
-                className={SELECT_CLS}
+              <NgxSelect
+                ariaLabel="实体别名"
                 value={current?.targetDevice.entityAliasId ?? ""}
-                onChange={(e) => {
-                  const id = e.target.value;
+                onChange={(id) => {
                   if (!id) {
                     removeSymbol(object.id);
                     return;
@@ -331,14 +319,11 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
                     buildDefaultBinding({ type: "entity", entityAliasId: id, label }, label),
                   );
                 }}
-              >
-                <option value="">选择别名</option>
-                {aliasList.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.alias} ({a.filter.type})
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: "选择别名" },
+                  ...aliasList.map((item) => ({ value: item.id, label: `${item.alias} (${item.filter.type})` })),
+                ]}
+              />
             </label>
           ) : (
             <label className={FIELD_CLS}>
@@ -356,11 +341,10 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
                   </button>
                 ) : null}
               </span>
-              <select
-                className={SELECT_CLS}
+              <NgxSelect
+                ariaLabel="目标设备"
                 value={current?.targetDevice.deviceId ?? ""}
-                onChange={(e) => {
-                  const id = e.target.value;
+                onChange={(id) => {
                   if (!id) {
                     removeSymbol(object.id);
                     return;
@@ -372,20 +356,14 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
                     buildDefaultBinding({ type: "device", deviceId: id, label }, label),
                   );
                 }}
-              >
-                <option value="">未绑定</option>
-                {current?.targetDevice.deviceId &&
-                !devices.some((d) => d.id === current.targetDevice.deviceId) ? (
-                  <option value={current.targetDevice.deviceId}>
-                    {current.targetDevice.label || current.targetDevice.deviceId}
-                  </option>
-                ) : null}
-                {devices.map((dev) => (
-                  <option key={dev.id} value={dev.id}>
-                    {dev.label || dev.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: "未绑定" },
+                  ...(current?.targetDevice.deviceId && !devices.some((d) => d.id === current.targetDevice.deviceId)
+                    ? [{ value: current.targetDevice.deviceId, label: current.targetDevice.label || "已绑定设备（不在列表）" }]
+                    : []),
+                  ...devices.map((dev) => ({ value: dev.id, label: dev.label || dev.name })),
+                ]}
+              />
             </label>
           )}
 
@@ -393,34 +371,23 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
             <>
               <label className={FIELD_CLS}>
                 <span>主测点 (DataKey #1)</span>
-                <select
-                  className={SELECT_CLS}
+                <NgxSelect
+                  ariaLabel="主测点"
                   value={current.dataKeys[0]?.name ?? ""}
-                  onChange={(e) => handleDataKeyChange(0, e.target.value)}
-                >
-                  {availableKeys.map((item) => (
-                    <option key={item.name} value={item.name}>
-                      {item.label} ({item.name}){item.units ? ` [${item.units}]` : ""}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(value) => handleDataKeyChange(0, value)}
+                  options={keyOptions}
+                />
               </label>
 
               {object.kind === "device" ? (
                 <label className={FIELD_CLS}>
                   <span>副测点 (DataKey #2)</span>
-                  <select
-                    className={SELECT_CLS}
+                  <NgxSelect
+                    ariaLabel="副测点"
                     value={current.dataKeys[1]?.name ?? ""}
-                    onChange={(e) => handleDataKeyChange(1, e.target.value)}
-                  >
-                    <option value="">无</option>
-                    {availableKeys.map((item) => (
-                      <option key={item.name} value={item.name}>
-                        {item.label} ({item.name}){item.units ? ` [${item.units}]` : ""}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(value) => handleDataKeyChange(1, value)}
+                    options={[{ value: "", label: "无" }, ...keyOptions]}
+                  />
                 </label>
               ) : null}
 
@@ -444,20 +411,6 @@ export function PlatformDataBindingSection({ object }: { object: SgueObject }) {
                       : "等待网关上报"}
                   </span>
                 </div>
-                {current.behavior?.controlAction?.executeRpc?.method ? (
-                  <div className="mt-1.5 flex items-center justify-between border-t border-[#1e2f45] pt-1.5">
-                    <span>RPC: {current.behavior.controlAction.executeRpc.method}</span>
-                    <button
-                      type="button"
-                      onClick={() => void handleTestRpc()}
-                      className="inline-flex items-center gap-1 rounded bg-[#1d4ed8] px-2 py-0.5 text-[10px] text-white hover:bg-[#2563eb]"
-                    >
-                      <Play size={9} />
-                      执行
-                    </button>
-                  </div>
-                ) : null}
-                {rpcNotice ? <div className="mt-1 text-[10px] text-[#93c5fd]">{rpcNotice}</div> : null}
               </div>
             </>
           ) : null}

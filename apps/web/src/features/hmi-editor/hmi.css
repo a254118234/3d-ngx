@@ -112,7 +112,7 @@ main.studio {
    ★ rem 基准固化（2026-12-03 实测，非常重要）
 
    3d-ngx 的设计系统把根字号设成了 13px：
-     html, body, #root { font-size: var(--ngx-fs-body) }   /* = 13px */
+     html, body, #root { font-size: var(--ngx-fs-body) } （13px）
 
    而 2D 编辑器是从一个根字号 16px 的工程里逐像素复刻出来的。
    Tailwind 的间距/字号/圆角全部是 rem，于是合并后**整体缩小 18.75%**：
@@ -380,9 +380,8 @@ body[data-sgue-preview] .sgue-workspace > .sgue-inspector {
   box-shadow: 0 10px 35px #0005;
 }
 
-.advanced-color-picker button,
-.advanced-color-picker input,
-.advanced-color-picker select {
+.advanced-color-picker button:not(.ngx-ui-select-trigger),
+.advanced-color-picker input {
   color: #444;
   font: inherit;
   box-sizing: border-box;
@@ -475,14 +474,8 @@ body[data-sgue-preview] .sgue-workspace > .sgue-inspector {
 }
 
 .picker-values > input {
-  width: 100%;
   min-width: 0;
-  height: 32px;
-}
-
-.picker-values select {
-  width: 62px;
-  height: 32px;
+  height: 38px;
 }
 
 .advanced-color-picker .ui-field {

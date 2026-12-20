@@ -1,5 +1,6 @@
 "use client";
 
+import { TbTextArea } from "@/components/TbFields";
 import {
   useCallback,
   useEffect,
@@ -207,7 +208,7 @@ function InlineTextEditor({
   const lines = value.split("\n").length;
 
   return (
-    <textarea
+    <TbTextArea
       ref={ref}
       aria-label="直接编辑画布文字"
       className="canvas-inline-text box-border block resize-none rounded-none outline-none m-0 p-0 overflow-auto select-text caret-[#20d7ff] bg-[#1441551f] border border-dashed border-[#20d7ff]"

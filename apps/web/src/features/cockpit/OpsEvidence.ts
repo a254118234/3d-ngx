@@ -108,7 +108,7 @@ export function siteCapability(mode: OpsRow | null | undefined, siteId?: string)
   const valid = isUuid(siteId) && mode?.siteId === siteId && mode.ok === true &&
     typeof mode.eStopActive === "boolean" && typeof mode.canSwitch === "boolean" &&
     ["MONITOR_ONLY", "SHADOW", "ADVISORY", "AUTO"].includes(String(mode.effectiveMode));
-  const preview = !!valid && mode?.canSwitch === true && mode.eStopActive === false;
+  const preview = !!valid && mode?.canSwitch === true && mode.eStopActive === false && mode.allowRemoteSwitch === true;
   return { valid, preview, send: preview && (mode.effectiveMode === "ADVISORY" ||
     (mode.effectiveMode === "AUTO" && mode.edgeHeartbeatFresh === true)) };
 }

@@ -1,3 +1,4 @@
+import { TbInput, TbSelect, moveTab } from "@/components/TbFields";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { customerScopePath } from "@/auth/access";
 import type { AdoptedEnergyRoleProfile, EnergyBusinessRole } from "@/auth/adopt-session-from-url";
@@ -254,7 +255,8 @@ export function CockpitBigScreenHud({
   const effectiveRole: EnergyBusinessRole = useMemo(() => {
     const isCustomer = role === "customer" || authority === "CUSTOMER_USER";
     if (!isCustomer) return role === "tenant" || authority === "TENANT_ADMIN" || authority === "SYS_ADMIN" ? "tenant" : "viewer";
-    return roleProfile?.energyRole ?? "viewer";
+    // 账号切换时，上一账号的企业画像不应为项目用户开放企业控制台。
+    return roleProfile?.energyRole === "tenant" ? "viewer" : roleProfile?.energyRole ?? "viewer";
   }, [role, authority, roleProfile]);
 
   const allowEnergyControl = useMemo(() => {
@@ -662,43 +664,42 @@ export function CockpitBigScreenHud({
     setUserMenuOpen(false);
   };
 
+  // 能耗工作台在主站根路径。走大屏内部路由会添加 /ngx/ 前缀并重新进入默认场景。
+  const sceneBack = is2dHmi && onExit2d
+    ? { title: "返回三维孪生实景", action: onExit2d }
+    : sceneMeta?.hasBackNav && onSceneCommand
+      ? { title: "返回上级场景", action: () => onSceneCommand("back-nav") }
+      : effectiveRole === "tenant"
+        ? { title: "返回项目大屏列表", action: () => navigateTo(customerScopePath(effectiveCid ?? undefined)) }
+        : null;
+  const backLabel = <><EnergyIcon name="back" size={14} /> 返回</>;
+
   return (
     <div className={styles.hudRoot} data-testid="cockpit-nine-menu-hud">
       {/* 唯一统一单顶栏：左上角交互式天气环境控制器 + 左五功能项 | 中央棱台主标题 | 右四功能项 + 账户控制台 */}
       <header className={styles.masthead} role="navigation" aria-label="可视化大屏九大功能导航">
         <div className={styles.leftWing}>
           <div className={styles.leftCorner}>
-            <button
-              type="button"
-              data-testid="cockpit-top-back-btn"
-              className={`${styles.cornerPill} ${styles.cornerBtn}`}
-              title={
-                is2dHmi && onExit2d
-                  ? "返回三维孪生实景"
-                  : sceneMeta?.hasBackNav
-                    ? "返回上级场景"
-                    : effectiveRole === "tenant"
-                      ? "返回项目大屏列表"
-                      : "返回能耗工作台"
-              }
-              onClick={() => {
-                if (is2dHmi && onExit2d) {
-                  onExit2d();
-                  return;
-                }
-                if (sceneMeta?.hasBackNav && onSceneCommand) {
-                  onSceneCommand("back-nav");
-                  return;
-                }
-                if (effectiveRole === "tenant") {
-                  navigateTo(customerScopePath(effectiveCid ?? undefined));
-                } else {
-                  window.location.assign("/home");
-                }
-              }}
-            >
-              <EnergyIcon name="back" size={14} /> 返回
-            </button>
+            {sceneBack ? (
+              <button
+                type="button"
+                data-testid="cockpit-top-back-btn"
+                className={`${styles.cornerPill} ${styles.cornerBtn}`}
+                title={sceneBack.title}
+                onClick={sceneBack.action}
+              >
+                {backLabel}
+              </button>
+            ) : (
+              <a
+                href="/home"
+                data-testid="cockpit-top-back-btn"
+                className={`${styles.cornerPill} ${styles.cornerBtn}`}
+                title="返回能耗工作台"
+              >
+                {backLabel}
+              </a>
+            )}
 
             {is2dHmi ? (
               <span className={styles.cornerPill} title="实时孪生连接状态">
@@ -827,7 +828,7 @@ export function CockpitBigScreenHud({
                               : "实时自动"}
                         </span>
                       </div>
-                      <input
+                      <TbInput
                         type="range"
                         aria-label="24小时连续日照轨迹滑杆"
                         data-testid="cockpit-solar-slider"
@@ -1070,7 +1071,7 @@ export function CockpitBigScreenHud({
                       {formatCockpitRoleLabel(effectiveRole)}
                     </strong>
                     {siteOptions.length > 1 || (!validSite && siteOptions.length > 0) ? (
-                      <select
+                      <TbSelect
                         aria-label="数据统计关联项目空间"
                         className={styles.dropdownSelect}
                         value={selectedSiteId}
@@ -1086,7 +1087,7 @@ export function CockpitBigScreenHud({
                             项目空间：{s.label}
                           </option>
                         ))}
-                      </select>
+                      </TbSelect>
                     ) : activeSiteObj ? (
                       <span style={{ fontSize: 11.5, color: "#93c5fd" }}>项目空间：{activeSiteObj.label}</span>
                     ) : null}
@@ -1164,7 +1165,7 @@ export function CockpitBigScreenHud({
 
                   {dashboards.length > 1 ? (
                     <div style={{ padding: "4px 6px" }}>
-                      <select
+                      <TbSelect
                         aria-label="切换当前项目大屏场景实例"
                         className={styles.dropdownSelect}
                         value={activeSceneId}
@@ -1178,7 +1179,7 @@ export function CockpitBigScreenHud({
                             实例：{d.title}
                           </option>
                         ))}
-                      </select>
+                      </TbSelect>
                     </div>
                   ) : null}
 
@@ -1356,13 +1357,13 @@ export function CockpitBigScreenHud({
                     title="9 台开利机组已建档，测点来源和计量边界待现场确认，金额只作试算。">联调数据 · 未签认</span>}
                 </div>
 
-                <div className={styles.l2Bar} role="tablist">
+                <div className={styles.l2Bar} role="tablist" onKeyDown={moveTab}>
                   {currentL2Tabs.map((t) => (
                     <button
                       key={t.key}
                       type="button"
                       role="tab"
-                      aria-selected={currentL2Key === t.key}
+                      aria-selected={currentL2Key === t.key} tabIndex={currentL2Key === t.key ? 0 : -1}
                       className={`${styles.l2Tab} ${currentL2Key === t.key ? styles.l2TabActive : ""}`}
                       onClick={() => {
                         clearFocus();
@@ -1376,7 +1377,7 @@ export function CockpitBigScreenHud({
 
                 <div className={styles.subActions}>
                   {siteOptions.length > 1 || (!validSite && siteOptions.length > 0) ? (
-                    <select
+                    <TbSelect
                       aria-label="切换分析目标项目空间"
                       className={styles.inputField}
                       value={selectedSiteId}
@@ -1388,7 +1389,7 @@ export function CockpitBigScreenHud({
                           项目空间：{s.label}
                         </option>
                       ))}
-                    </select>
+                    </TbSelect>
                   ) : null}
                   <button type="button" className={styles.btn} onClick={() => setMenu("home")}>
                     {is2dHmi ? "返回二维组态" : "返回三维实景"}

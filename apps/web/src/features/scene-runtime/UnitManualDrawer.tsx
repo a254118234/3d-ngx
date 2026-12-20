@@ -1,3 +1,4 @@
+import { TbInput } from "@/components/TbFields";
 import { Drawer } from "antd";
 import { useMemo, useState } from "react";
 import { assetUrl } from "../../config/asset-base";
@@ -208,7 +209,7 @@ export function UnitManualDrawer(props: {
 
         {tab === "faults" ? (
           <div className={styles.scrollArea}>
-            <input
+            <TbInput
               type="search"
               className={styles.searchInput}
               placeholder="输入故障码或关键词筛选（如 SW754、RT823、VF115、防冻、滤网、高压）…"

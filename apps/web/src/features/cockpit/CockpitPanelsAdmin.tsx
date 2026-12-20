@@ -1,3 +1,4 @@
+import { TbInput, TbSelect } from "@/components/TbFields";
 import { useCockpitFlow } from "./CockpitFlow";
 import {
   DeviceDiagnosticTracePanel,
@@ -65,7 +66,7 @@ import type { CockpitSharedPanelProps } from "./CockpitPanelsOps";
 import styles from "./CockpitBigScreenHud.module.css";
 import {
   assignedRole, policyDiff, policyFields, policyLabels, profiles, receiptOf, sameMember,
-  scheduleKeys, siteResponse, tariffAt, validAdminId, type AdminData, type CustomerRole,
+  scheduleKeys, siteResponse, effectiveTariff, periodLabel, priceText, validAdminId, type AdminData, type CustomerRole,
 } from "./admin-fields";
 import admin from "./AdminPanels.module.css";
 
@@ -231,13 +232,14 @@ function EnergyDetail({ site, customer, tab, period }: {
         ["策略需量上限",measure(limit),"kW"],["预测余量",measure(remaining),"kW"],
       ]}/>
       <div className={styles.noticeBanner}>{measured ? "15 分钟窗口按功率样本估计，负余量表示预测超限。" : tips}
-        策略上限和分时电价可能沿用默认配置，请与供电合同核对。
+        电价跟随费率方案，需量上限请与供电合同核对。
         {canVisit("config") && <button className={styles.btn} onClick={() => go("config","policy")}>核对策略</button>}</div>
       <div className={styles.splitGrid}>
         <HudPanel title="近 24 小时进线功率" subText="只展示有记录的合格时段，单位 kW">
           {readings.length ? <BarTrendChart data={readings.map(p => ({ label: fmtTs(p.ts).slice(-5), value: numberOf(p.row.inletPowerKw)! }))} unit="kW" height={210}/> : "暂无可用功率记录"}
         </HudPanel>
-        <HudPanel title="当前策略" subText={"时段 " + String(demand?.touPeriod || "—") + " · 单价 " + measure(demand?.tariffPriceCnyPerKwh,4) + " 元/kWh"}>
+        <HudPanel title="当前策略" subText={priceText(demand?.tariffPriceCnyPerKwh) === "—" ? "当前电价不可用" :
+          periodLabel(demand?.touPeriod) + " · " + priceText(demand?.tariffPriceCnyPerKwh) + " 元/kWh"}>
           {kw != null && limit != null && limit > 0 ? <GaugeChart value={kw} max={limit} unit="kW" label="窗口均值 / 策略上限" color={kw>limit ? "#ff9774" : "#58cfff"}/> : "缺少需量或策略记录"}
           {canVisit("emc") && <button className={styles.btn} onClick={() => go("emc","demand")}>比较基本电费</button>}
         </HudPanel>
@@ -376,12 +378,12 @@ function DemandTrial({readonly}: {readonly:boolean}) {
   return <div className={styles.splitGridEqual}>
     <HudPanel title="基本电费比选" subText="手工输入当月数据，不改计费方式">
       <div className={styles.formGrid}>
-        <label className={styles.fieldLabel}>当前计费方式<select className={styles.inputField} disabled={busy || readonly} value={mode}
+        <label className={styles.fieldLabel}>当前计费方式<TbSelect className={styles.inputField} disabled={busy || readonly} value={mode}
           onChange={e => {reset();setMode(e.target.value === "capacity" ? "capacity" : "demand");}}>
           <option value="capacity">按容量</option><option value="demand">按申报需量</option>
-        </select></label>
+        </TbSelect></label>
         {keys.map(k => <label key={k} className={styles.fieldLabel}>{demandFields[k]}
-          <input type="number" step="any" min={0} className={styles.inputField} disabled={busy || readonly} value={form[k] ?? ""}
+          <TbInput type="number" step="any" min={0} className={styles.inputField} disabled={busy || readonly} value={form[k] ?? ""}
             onChange={e => {reset();setForm({...form,[k]:e.target.value});}}/></label>)}
       </div>
       {readonly ? <p>当前权限只读。</p> :
@@ -426,7 +428,7 @@ function SiteBills({site,customer}: SiteEvidenceProps) {
       ["其中基本费",measure(inletTotal(items,"basicFee")),"元"],
     ]}/>
     <HudPanel title="用电账单" subText="仅查看已有账单，独立于合同分成"
-      rightSlot={<input type="month" aria-label="账期" className={styles.inputField} value={month}
+      rightSlot={<TbInput type="month" aria-label="账期" className={styles.inputField} value={month}
         onChange={e => {setBilling(null);setNote("");setMonth(e.target.value);}}/>}>
       <p>只合计已发单或已支付的一级电表。缺少金额、一级表身份不明或同表重复时，合计显示 —。</p>
       {!items.length ? <div role="status">{note || (!month ? "请选择账期。" : billing ? "当前项目空间该账期未返回电费账单。" : "正在读取账单…")}</div> :
@@ -504,7 +506,7 @@ function EmcLedger({site,customer,label,allowShadow}: SiteEvidenceProps & { labe
     <HudPanel title="分成试算" subText="未接入合同签认凭据，暂不显示签认金额"
       rightSlot={<button className={styles.btn} disabled={!selected || (!!share && !split)} onClick={exportRow}>导出所选记录 CSV</button>}>
       <div className={evidence.toolbar}>
-        <label>服务商比例（%） <input aria-label="服务商比例" type="number" min={0} max={100} step="any" value={share}
+        <label>服务商比例（%） <TbInput aria-label="服务商比例" type="number" min={0} max={100} step="any" value={share}
           className={styles.inputField} onChange={e => setShare(e.target.value)} placeholder="按合同填写"/></label>
         {[80,70,60,50].map(r => <button key={r} className={styles.btn} onClick={() => setShare(String(r))}>{r}%</button>)}
       </div>
@@ -561,6 +563,41 @@ export function CockpitConfigPanel(props: CockpitSharedPanelProps) {
     return <SitePolicy key={adminKey(props, flow)} siteId={siteId} customerId={props.customerId} canEdit={canEdit} />;
   }
   return <AdminReference key={adminKey(props, flow)} l2Key={l2Key} canEdit={canEdit} />;
+}
+
+function CurrentTariff({ siteId, policy }: { siteId: string; policy: AdminData }) {
+  const [current, setCurrent] = useState<AdminData | null>(policy);
+  useEffect(() => {
+    let seq = 0;
+    setCurrent(policy);
+    const refresh = async () => {
+      if (document.hidden) return;
+      const request = ++seq;
+      const response = await fetchSitePolicy(siteId);
+      if (request === seq) setCurrent(siteResponse(response, siteId));
+    };
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      seq++;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [siteId, policy]);
+  const rate = effectiveTariff(current);
+  return (
+    <section aria-label="生效电价" className={admin.block}>
+      <EvidenceMetrics values={[
+        ["当前电价", priceText(rate.current), "元/kWh"],
+        ["计价方式", rate.type],
+        ["费率来源", rate.source],
+      ]}/>
+      {rate.message && <div className={admin.issue}>{rate.message}</div>}
+      {rate.configured.length > 0 &&
+        <div className={admin.hint}>当前时段 {rate.period} · 各档单价（元/kWh） {rate.configured.join("　")}</div>}
+      <div className={admin.hint}>智控与新账单共用生效电价。调价请前往空间管理的「费率方案」。</div>
+    </section>
+  );
 }
 
 function SitePolicy({ siteId, customerId, canEdit }: {
@@ -650,7 +687,6 @@ function SitePolicy({ siteId, customerId, canEdit }: {
   };
 
   const profile = String(policy?.profileArchetype ?? "");
-  const colors = { valleyPrice: "#067363", flatPrice: "#165dab", peakPrice: "#a9571d", sharpPrice: "#af3548" };
   return (
     <div className={styles.workspaceBody}>
       {feedback && <AdminNote>{feedback}</AdminNote>}
@@ -665,17 +701,17 @@ function SitePolicy({ siteId, customerId, canEdit }: {
           <AdminNote>未取得本站策略，请检查项目空间与权限后重新读取。</AdminNote> :
           <div className={admin.block}>
             <div className={styles.formGrid}>
-              <label className={styles.fieldLabel}>场站业态
-                <select className={styles.inputField} disabled={!canEdit || busy} value={draft.profileArchetype ?? profile}
+              <label className={styles.fieldLabel}>项目空间业态
+                <TbSelect className={styles.inputField} disabled={!canEdit || busy} value={draft.profileArchetype ?? profile}
                   onChange={e => edit("profileArchetype", e.target.value)}>
                   {!Object.hasOwn(profiles, profile) && <option value={profile}>{profile || "未设置"}</option>}
                   {Object.entries(profiles).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-                </select>
+                </TbSelect>
               </label>
               {policyFields.map(key => (
                 <label className={styles.fieldLabel} key={key}>
                   {policyLabels[key]}
-                  <input className={styles.inputField} type="number" name={key}
+                  <TbInput className={styles.inputField} type="number" name={key}
                     disabled={!canEdit || busy || (policy.continuous24hOperation === true && scheduleKeys.has(key))}
                     min={key === "dewpointCeilingC" && policy.hospitalDewpointGuard === true ? 5.8 : 0}
                     max={key === "workStartHour" ? 23 : key === "workEndHour" ? 24 :
@@ -690,16 +726,7 @@ function SitePolicy({ siteId, customerId, canEdit }: {
               {policy.continuous24hOperation === true && " 本站连续供能，提前停机已禁用。"}
               {policy.hospitalDewpointGuard === true && " 医疗防结露上限 5.8 至 8.5 °C。"}
             </div>
-            <div>
-              <div className={admin.hint}>策略时段 · 绿为低谷，蓝为平段，橙为高峰，红为尖峰。结算以计费档案为准。</div>
-              <div className={styles.touRibbon}>
-                {Array.from({ length: 24 }, (_, hour) => {
-                  const key = tariffAt(hour);
-                  return <div key={hour} className={styles.touCell} style={{ background: colors[key] }}
-                    title={hour + " 时 · " + policyLabels[key] + " " + (draft[key] ?? policy[key] ?? "--")}>{hour}</div>;
-                })}
-              </div>
-            </div>
+            <CurrentTariff siteId={siteId} policy={policy} />
             {canEdit && (issue || changes.length > 0) && <div className={admin.review}>
               <div>{issue ? <span role="alert" className={admin.issue}>{issue}</span> :
                 changes.map(line => <div key={line}>{line}</div>)}</div>
@@ -718,7 +745,7 @@ function SitePolicy({ siteId, customerId, canEdit }: {
         rightSlot={canEdit ? <button type="button" className={styles.btn + " " + styles.btnPrimary} disabled={busy || !titleReady}
           data-testid="cockpit-save-platform-title-btn" onClick={() => void saveTitle()}>应用抬头</button> : null}>
         <label className={styles.fieldLabel}>平台标题
-          <input type="text" data-testid="cockpit-platform-title-input" className={styles.inputField}
+          <TbInput type="text" data-testid="cockpit-platform-title-input" className={styles.inputField}
             value={title} disabled={!canEdit || busy || !titleReady} onChange={e => setTitle(e.target.value)}/>
         </label>
       </HudPanel>
@@ -732,91 +759,93 @@ function ProjectRemoteSwitchPanel({ siteId, customerId, canEdit }: {
   siteId: string; customerId?: string | null; canEdit: boolean;
 }) {
   const alive = useAdminSession();
-  const [ready, setReady] = useState(false);
+  const adminEdit = useCockpitFlow().authority === "TENANT_ADMIN" && canEdit;
+  const [current, setCurrent] = useState<Awaited<ReturnType<typeof fetchProjectRemoteSwitchConfig>>>(null);
   const [saving, setSaving] = useState(false);
-  const [resolvedCid, setResolvedCid] = useState(customerId || "");
-  const [allowRemoteSwitch, setAllowRemoteSwitch] = useState(true);
-  const [applyToAllSites, setApplyToAllSites] = useState(true);
+  const [draft, setDraft] = useState("");
+  const [applyToAllSites, setApplyToAllSites] = useState(false);
   const [note, setNote] = useState("");
+  const unset = current?.sourceScope === "default";
+  const parentLocked = !applyToAllSites && current?.sourceScope === "customer" && !current.allowRemoteSwitch;
+  const canSave = adminEdit && !saving && current && !parentLocked && (draft === "ON" || draft === "OFF") &&
+    (unset || current.allowRemoteSwitch !== (draft === "ON"));
 
   useEffect(() => {
     let cancelled = false;
-    setReady(false);
-    void fetchProjectRemoteSwitchConfig({ siteId, customerId }).then(res => {
-      if (cancelled || !res.ok || !res.data || res.data.ok !== true) return;
-      const d = res.data;
-      setAllowRemoteSwitch(d.allowRemoteSwitch !== false && d.ALLOW_REMOTE_SWITCH !== false);
-      if (typeof d.customerId === "string" && d.customerId) setResolvedCid(d.customerId);
-      setReady(true);
-    });
+    setCurrent(null);
+    setDraft("");
+    setNote("");
+    const fail = () => { if (!cancelled) setNote("无法核实远控授权或平台版本，保存已锁定。"); };
+    const load = async () => {
+      const space = await fetchProjectRemoteSwitchConfig({ siteId, customerId });
+      if (!space || cancelled) return fail();
+      const active = applyToAllSites ? await fetchProjectRemoteSwitchConfig({ customerId: space.customerId }) : space;
+      if (!active || cancelled) return fail();
+      setCurrent(active);
+      setDraft(active.sourceScope === "default" ? "" : active.allowRemoteSwitch ? "ON" : "OFF");
+    };
+    void load().catch(fail);
     return () => { cancelled = true; };
-  }, [siteId, customerId]);
+  }, [siteId, customerId, applyToAllSites]);
 
   const handleSave = async () => {
-    if (!canEdit || saving || !ready) return;
+    if (!canSave || !current) return;
     setSaving(true);
     setNote("");
-    const res = await saveProjectRemoteSwitchConfig({
-      customerId: resolvedCid || customerId || undefined,
-      siteId,
-      allowRemoteSwitch,
-      applyToAllSites,
-      reason: allowRemoteSwitch
-        ? "项目配置开启远程设备启停总开关（ALLOW_REMOTE_SWITCH=ON）"
-        : "项目配置关闭远程设备启停总开关（ALLOW_REMOTE_SWITCH=OFF）",
-    });
+    const confirmed = await saveProjectRemoteSwitchConfig(current, draft === "ON").catch(() => null);
     if (!alive.current) return;
     setSaving(false);
-    if (res.ok && res.data?.ok === true && Boolean(res.data.allowRemoteSwitch) === allowRemoteSwitch) {
-      setNote(allowRemoteSwitch
-        ? "已开启项目远程设备启停总开关（ALLOW_REMOTE_SWITCH=ON）"
-        : "已关闭项目远程设备启停总开关（ALLOW_REMOTE_SWITCH=OFF），全项目远程启停已锁定");
+    setCurrent(confirmed);
+    if (confirmed) {
+      const { allowRemoteSwitch } = confirmed;
+      setNote((applyToAllSites ? "项目远控总开关" : "项目空间远控授权") + (allowRemoteSwitch ? "已开启" : "已关闭"));
       window.dispatchEvent(new CustomEvent("energy-site-mode-changed", { detail: { siteId, allowRemoteSwitch } }));
     } else {
-      setNote(String(res.error || "保存远程启停总开关未确认，请刷新后重试"));
+      setNote("未能确认授权范围与保存结果，请刷新后核对。");
     }
   };
 
   return (
     <HudPanel
-      title="项目配置 · 远程设备启停总开关"
-      subText={ready
-        ? (allowRemoteSwitch
-          ? "当前生效：已开启（ALLOW_REMOTE_SWITCH = ON）· 允许受控远程启停"
-          : "当前生效：已关闭（ALLOW_REMOTE_SWITCH = OFF）· 全项目禁止远程启停")
-        : "平台端统一管控远程启停总开关，替代边缘网关脚本硬编码"}
-      rightSlot={canEdit ? (
+      title="项目配置 · 远程操作授权"
+      subText={!current ? (note || "正在核实远控授权…") :
+        unset ? (applyToAllSites ? "尚未设置总开关，按各项目空间的独立授权执行" : "当前项目空间尚未授权，远控已锁定") :
+        parentLocked ? "项目总开关已关闭，不可单独开启项目空间远控" :
+        current.allowRemoteSwitch ? "当前范围已开启受控启停、微调与故障复位" : "当前范围已关闭远程操作"}
+      rightSlot={adminEdit ? (
         <button type="button" className={styles.btn + " " + styles.btnPrimary}
           data-testid="cockpit-save-remote-switch-btn"
-          disabled={saving || !ready}
+          disabled={!canSave}
           onClick={() => void handleSave()}>
-          {saving ? "保存中…" : "保存启停总开关"}
+          {saving ? "保存中…" : "保存远控授权"}
         </button>
       ) : null}
     >
       <div className={admin.block}>
         <div className={styles.formGrid}>
-          <label className={styles.fieldLabel}>远程设备启停总开关（ALLOW_REMOTE_SWITCH）
-            <select className={styles.inputField}
+          <label className={styles.fieldLabel}>远程操作授权
+            <TbSelect className={styles.inputField}
               data-testid="cockpit-remote-switch-select"
-              disabled={!canEdit || saving || !ready}
-              value={allowRemoteSwitch ? "ON" : "OFF"}
-              onChange={e => setAllowRemoteSwitch(e.target.value === "ON")}>
-              <option value="ON">开启（允许授权账号远程开启/停止机组与水泵）</option>
-              <option value="OFF">关闭（全项目锁定远程启停，仅保留监测与温度/频率微调）</option>
-            </select>
+              disabled={!adminEdit || saving || !current || parentLocked}
+              value={current ? draft : ""}
+              onChange={e => setDraft(e.target.value)}>
+              {!current && <option value="" disabled>授权待核实</option>}
+              {unset && <option value="" disabled>{applyToAllSites ? "未设置，按项目空间授权" : "尚未授权"}</option>}
+              <option value="ON" disabled={parentLocked}>开启受控远程操作</option>
+              <option value="OFF">{applyToAllSites ? "全项目禁用远程操作" : "关闭远程操作，仅保留监测"}</option>
+            </TbSelect>
           </label>
           <label className={styles.fieldLabel}>生效范围
-            <select className={styles.inputField} disabled={!canEdit || saving || !ready}
-              value={applyToAllSites ? "customer" : "site"}
-              onChange={e => setApplyToAllSites(e.target.value === "customer")}>
-              <option value="customer">作为该项目全局总开关（推荐）</option>
+            <TbSelect className={styles.inputField} disabled={!adminEdit || saving || !current}
+              data-testid="cockpit-remote-switch-scope" value={applyToAllSites ? "customer" : "site"}
+              onChange={e => { setCurrent(null); setApplyToAllSites(e.target.value === "customer"); }}>
+              <option value="customer">项目总开关</option>
               <option value="site">仅应用至当前项目空间</option>
-            </select>
+            </TbSelect>
           </label>
         </div>
         <div className={admin.hint}>
-          边缘蓝蜂网关保持指令通道常通，由平台「项目配置」此总开关统一裁决是否放行远程启停命令。
+          项目总开关关闭后，所有项目空间禁止远控。重新开启总开关会保留各项目空间已有的禁用配置。
         </div>
         {note ? <AdminNote>{note}</AdminNote> : null}
       </div>
@@ -904,41 +933,41 @@ function CustomerAiPatrolPlanPanel({ siteId, customerId, canEdit }: {
       <div className={admin.block}>
         <div className={styles.formGrid}>
           <label className={styles.fieldLabel}>AI 智控运行模式
-            <select className={styles.inputField} disabled={!canEdit || saving || !ready}
+            <TbSelect className={styles.inputField} disabled={!canEdit || saving || !ready}
               value={autoEnabled ? "AUTO" : "MONITOR_ONLY"}
               onChange={e => setAutoEnabled(e.target.value === "AUTO")}>
               <option value="AUTO">开启自动（大屏展示计划并定时巡检）</option>
               <option value="MONITOR_ONLY">关闭自动（仅支持手动巡检）</option>
-            </select>
+            </TbSelect>
           </label>
           <label className={styles.fieldLabel}>生效范围
-            <select className={styles.inputField} disabled={!canEdit || saving || !ready}
+            <TbSelect className={styles.inputField} disabled={!canEdit || saving || !ready}
               value={applyToAllSites ? "customer" : "site"}
-              onChange={e => setApplyToAllSites(e.target.value === "customer")}>
+              onChange={e => { setReady(false); setApplyToAllSites(e.target.value === "customer"); }}>
               <option value="customer">同步至该项目全部项目空间（推荐）</option>
               <option value="site">仅应用至当前项目空间</option>
-            </select>
+            </TbSelect>
           </label>
           {autoEnabled ? (
             <>
               <label className={styles.fieldLabel}>自动巡检触发方式
-                <select className={styles.inputField} disabled={!canEdit || saving || !ready}
+                <TbSelect className={styles.inputField} disabled={!canEdit || saving || !ready}
                   value={scheduleType}
                   onChange={e => setScheduleType(e.target.value === "DAILY_TIMES" ? "DAILY_TIMES" : "INTERVAL")}>
                   <option value="INTERVAL">按固定间隔时间</option>
                   <option value="DAILY_TIMES">按每日定时任务</option>
-                </select>
+                </TbSelect>
               </label>
               {scheduleType === "INTERVAL" ? (
                 <label className={styles.fieldLabel}>巡检间隔（分钟，5 ~ 1440）
-                  <input type="number" min={5} max={1440} step={5} className={styles.inputField}
+                  <TbInput type="number" min={5} max={1440} step={5} className={styles.inputField}
                     disabled={!canEdit || saving || !ready}
                     value={intervalMinutes}
                     onChange={e => setIntervalMinutes(e.target.value)} />
                 </label>
               ) : (
                 <label className={styles.fieldLabel}>每日定时时刻（HH:mm，逗号分隔）
-                  <input type="text" className={styles.inputField} placeholder="08:00, 14:00, 20:00"
+                  <TbInput type="text" className={styles.inputField} placeholder="08:00, 14:00, 20:00"
                     disabled={!canEdit || saving || !ready}
                     value={dailyTimesText}
                     onChange={e => setDailyTimesText(e.target.value)} />
@@ -1139,27 +1168,27 @@ function ReportConfig({ siteId, canEdit }: { siteId: string; canEdit: boolean })
         <div className={admin.block}>
           <div className={admin.tools}>
             {Object.entries(checkboxes).map(([key, label]) => <label key={key}>
-              <input type="checkbox" disabled={!canEdit || busy} checked={cfg[key] === true}
+              <TbInput type="checkbox" disabled={!canEdit || busy} checked={cfg[key] === true}
                 onChange={e => set(key, e.target.checked)}/> {label}
             </label>)}
           </div>
           <div className={styles.formGrid}>
             <label className={styles.fieldLabel}>简报周期
-              <select className={styles.inputField} value={String(cfg.reportPeriod)} disabled={!canEdit || busy}
+              <TbSelect className={styles.inputField} value={String(cfg.reportPeriod)} disabled={!canEdit || busy}
                 onChange={e => set("reportPeriod", e.target.value)}>
                 <option value="daily">每日</option><option value="weekly">每周一</option><option value="monthly">每月一日</option>
-              </select>
+              </TbSelect>
             </label>
             <label className={styles.fieldLabel}>整点投递（0 至 23 时）
-              <input className={styles.inputField} type="number" min={0} max={23} value={String(cfg.sendHour)}
+              <TbInput className={styles.inputField} type="number" min={0} max={23} value={String(cfg.sendHour)}
                 disabled={!canEdit || busy} onChange={e => set("sendHour", e.target.value ? Number(e.target.value) : "")}/>
             </label>
             <label className={styles.fieldLabel}>收件邮箱（逗号分隔）
-              <input className={styles.inputField} value={canEdit ? String(cfg.emailRecipients ?? "") : emails ? "已配置" : "未配置"}
+              <TbInput className={styles.inputField} value={canEdit ? String(cfg.emailRecipients ?? "") : emails ? "已配置" : "未配置"}
                 disabled={!canEdit || busy} onChange={e => set("emailRecipients", e.target.value)}/>
             </label>
             <label className={styles.fieldLabel}>回调地址
-              <input className={styles.inputField} type="password" autoComplete="new-password"
+              <TbInput className={styles.inputField} type="password" autoComplete="new-password"
                 value={draft.webhookUrl === base.webhookUrl ? "" : String(draft.webhookUrl ?? "")} placeholder={webhook ? "已配置，留空保留" : "未配置"}
                 disabled={!canEdit || busy} onChange={e => set("webhookUrl", e.target.value || base.webhookUrl)}/>
             </label>
@@ -1283,7 +1312,7 @@ function OperationalEventsBook({ siteId = "", customerId, onFocus3dDevice }: Coc
       </div>
 
       <div className={admin.tools}>
-        <input
+        <TbInput
           className={styles.inputField}
           aria-label="查找工况与链路事件"
           value={search}
@@ -1648,13 +1677,13 @@ function LogBook({ l2Key, siteId = "", customerId, role }: CockpitSharedPanelPro
   const action = selected && asObj(selected.action);
   return <div className={styles.workspaceBody}>
     <div className={admin.tools}>
-      <input className={styles.inputField} aria-label="查找日志" value={search}
+      <TbInput className={styles.inputField} aria-label="查找日志" value={search}
         placeholder={isControl ? "查找命令编号、设备、操作人或拦截原因" : "查找当前记录"}
         onChange={e => setSearch(e.target.value)}/>
-      {isControl && <select className={styles.inputField} aria-label="筛选指令回执" value={filter} onChange={e => setFilter(e.target.value)}>
+      {isControl && <TbSelect className={styles.inputField} aria-label="筛选指令回执" value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="">全部回执</option><option value="issue">失败、拦截或无法核实</option>
         <option value="pending">待确认</option><option value="confirmed">已确认</option><option value="simulation">仅预演</option>
-      </select>}
+      </TbSelect>}
       {focused && <span className={admin.hint}>已定位 {focused}</span>}
       {(focused || needle || filter) && <button type="button" className={styles.btn}
         onClick={() => { setSearch(""); setFilter(""); setSelection(""); clearFocus(); }}>清除筛选</button>}
@@ -1828,12 +1857,12 @@ function TeamPanel({ role, customerId, sites, siteId, l2Key, sceneReadonly, allo
   return <div className={styles.workspaceBody}>
     <HudPanel title="企业成员与远控授权" subText="远控开关影响该成员账号，实际设备权限仍受项目空间授权限制"
       rightSlot={<div className={admin.tools}>
-        {administrator && <select aria-label="选择管理目标项目" className={styles.inputField} value={targetCid}
+        {administrator && <TbSelect aria-label="选择管理目标项目" className={styles.inputField} value={targetCid}
           onChange={event => setTargetCid(event.target.value)}>
           <option value="">选择项目</option>
           {targetCid && !customers.some(c => c.id === targetCid) && <option value={targetCid}>{title}</option>}
           {customers.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
-        </select>}
+        </TbSelect>}
         <button type="button" className={styles.btn} onClick={() => setRevision(v => v + 1)}>重新读取</button>
       </div>}>
       {validAdminId(targetCid) ?
@@ -1948,9 +1977,9 @@ function CustomerTeam({ cid, title, canChange, administrator }: {
     {feedback && <AdminNote>{feedback}</AdminNote>}
     {scope && <>
       <div className={admin.tools}>
-        <input className={styles.inputField} value={search} aria-label="查找成员" placeholder="搜索成员、邮箱或已分配项目空间"
+        <TbInput className={styles.inputField} value={search} aria-label="查找成员" placeholder="搜索成员、邮箱或已分配项目空间"
           disabled={Boolean(draft)} onChange={e => setSearch(e.target.value)}/>
-        <label><input type="checkbox" checked={onlyControl} disabled={Boolean(draft)}
+        <label><TbInput type="checkbox" checked={onlyControl} disabled={Boolean(draft)}
           onChange={e => setOnlyControl(e.target.checked)}/> 仅已授权远控</label>
         <span>已加载 {members.length} 人 · 远控授权 {members.filter(m => m.allowEnergyControl).length} 人</span>
       </div>
@@ -1971,14 +2000,14 @@ function CustomerTeam({ cid, title, canChange, administrator }: {
             return <tr key={row.userId} className={row === draft?.row ? styles.rowSelected : undefined}>
               <td className={admin.cell}><strong>{row.name}</strong><small>{row.email}</small></td>
               <td className={admin.cell}>{scopeText(row)}</td>
-              <td><select aria-label={row.name + " 的角色"} className={styles.inputField} value={row.energyRole}
+              <td><TbSelect aria-label={row.name + " 的角色"} className={styles.inputField} value={row.energyRole}
                 disabled={locked || Boolean(assignedRole(row))} onChange={e => {
                   const next = e.target.value as CustomerRole;
                   setFeedback("");
                   setDraft({ row, role: next, control: next !== "viewer" && row.allowEnergyControl });
                 }}>
                 <option value="manager">项目能源主管</option><option value="operator">项目空间值班员</option><option value="viewer">只读观察员</option>
-              </select></td>
+              </TbSelect></td>
               <td><span className={row.allowEnergyControl ? styles.stOk : styles.stInfo}>
                 {row.allowEnergyControl ? "已授权" : "未授权"}</span></td>
               <td>{editable(row) && row.energyRole !== "viewer" ?

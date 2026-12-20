@@ -14,6 +14,7 @@
  *    绑定属于第二阶段（B），这一阶段只保证「数据能读到、能落到画布上」。
  */
 
+import { TbInput } from "@/components/TbFields";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -640,7 +641,7 @@ export function PlatformLibrary({ hidden }: { hidden?: boolean }) {
 
         <label className={`${FIELD} mb-2`}>
           <Search size={14} />
-          <input
+          <TbInput
             type="text"
             className={NATIVE_INPUT}
             placeholder="搜索设备名称或类型…"

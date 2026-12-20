@@ -1,6 +1,7 @@
 "use client";
 
 
+import { TbInput } from "@/components/TbFields";
 import {
   EgLayoutGrid as LayoutGrid,
   EgSearch as Search,
@@ -457,7 +458,7 @@ export function ResourcePanel({ hidden }: { hidden?: boolean } = {}) {
 
         <label className="library-search mb-3.5 flex h-[34px] items-center gap-2 rounded-sgue border border-sgue-line-5 bg-sgue-search px-[9px] text-[#7190b5]">
           <Search size={16} />
-          <input
+          <TbInput
             type="text"
             className="w-full border-0 bg-transparent p-0 text-xs text-[#e0e9f4] outline-none"
             placeholder="搜索按钮、面板、图标…"
@@ -574,7 +575,7 @@ export function ResourcePanel({ hidden }: { hidden?: boolean } = {}) {
 
       {host
         ? createPortal(
-            <input
+            <TbInput
               ref={uploadInput}
               type="file"
               accept="image/*"

@@ -72,6 +72,7 @@
  *    buttons start disabled (`initialDisabled: {group:true, ungroup:true}`).
  */
 
+import { NgxSelect } from "./NgxSelect";
 import {
   EgChevronDown as ChevronDown,
   EgChevronUp as ChevronUp,
@@ -583,7 +584,7 @@ export function LayerLibrary({ hidden, onExportLayer }: LayerLibraryProps) {
    * The pick travels to the encoder through the export module
    * (`setGroupExportFormat`) because the `onExportLayer(id, kind)` bridge belongs
    * to another write scope this round; this local mirror exists only so the
-   * `<select>` re-renders (and survives a remount of the panel).
+   * `NgxSelect` re-renders (and survives a remount of the panel).
    */
   const [groupFormats, setGroupFormats] = useState<Record<string, SgueGroupExportFormat>>({});
   const pickGroupFormat = useCallback((id: string, format: SgueGroupExportFormat) => {
@@ -698,38 +699,21 @@ export function LayerLibrary({ hidden, onExportLayer }: LayerLibraryProps) {
                     {name}
                   </strong>
 
-                  {/*
-                    编组导出格式 — the live `<select class="group-export-format">`,
-                    verbatim in shape: no `id`, no `name`, `aria-label="编组导出格式"`,
-                    option order png/gif/frames with the three Chinese labels, and
-                    `value = dt[group.id] ?? 'gif'`. It sits BETWEEN the name and
-                    `.layer-actions`, spanning all three columns
-                    (`.group-export-format{grid-column:1/-1;width:100%;min-width:0;
-                    margin:6px 0;font-size:12px}` in the vendor sheet), which is the
-                    ONLY reason the live group row measures 123px against 66px here.
-                    The 40px box / 1px rgba(123,175,215,.28) / rgba(19,31,50,.92) /
-                    #e8f8ff / `padding:0 36px 0 12px` are the recon's computed values.
-                    Click/pointerdown stop propagation so picking a format never
-                    also selects the row (the live does the same).
-                  */}
+                  {/* Portal 点击也沿 React 树冒泡，阻止导出格式切换选中所在图层。 */}
                   {groupAnimated ? (
-                    <select
-                      className="group-export-format col-span-full my-[6px] h-10 w-full min-w-0 border border-[rgba(123,175,215,0.28)] bg-[rgba(19,31,50,0.92)] pl-3 pr-9 text-[12px] text-[#e8f8ff] disabled:cursor-not-allowed disabled:opacity-[0.42]"
-                      aria-label="编组导出格式"
-                      disabled={exportingId !== null}
-                      value={groupFormats[object.id] ?? groupExportFormatOf(object.id)}
+                    <div
+                      className="group-export-format col-span-full my-[6px] min-w-0"
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={(event) => event.stopPropagation()}
-                      onChange={(event) =>
-                        pickGroupFormat(object.id, event.target.value as SgueGroupExportFormat)
-                      }
                     >
-                      {GROUP_EXPORT_FORMATS.map((format) => (
-                        <option key={format} value={format}>
-                          {GROUP_EXPORT_FORMAT_LABELS[format]}
-                        </option>
-                      ))}
-                    </select>
+                      <NgxSelect
+                        ariaLabel="编组导出格式"
+                        disabled={exportingId !== null}
+                        value={groupFormats[object.id] ?? groupExportFormatOf(object.id)}
+                        onChange={(value) => pickGroupFormat(object.id, value as SgueGroupExportFormat)}
+                        options={GROUP_EXPORT_FORMATS.map((value) => ({ value, label: GROUP_EXPORT_FORMAT_LABELS[value] }))}
+                      />
+                    </div>
                   ) : null}
 
                   {/*

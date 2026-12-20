@@ -1,5 +1,6 @@
 "use client";
 
+import { TbInput } from "@/components/TbFields";
 import {
   importRepairNotice,
   serializeProjectToJson,
@@ -145,7 +146,7 @@ function EmptyCanvasLaunchpad({ runtimeOnly }: { runtimeOnly: boolean }) {
             : "border-sky-400/35 bg-[#0b1628]/95"
         }`}
       >
-        <input
+        <TbInput
           ref={fileRef}
           type="file"
           accept=".json,application/json"

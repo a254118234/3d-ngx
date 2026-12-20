@@ -12,6 +12,7 @@
  * 所以它们能被离线探针真跑（见 tools/ai-probe/run.mjs）。
  */
 
+import { TbInput, TbTextArea } from "@/components/TbFields";
 import {
   useCallback,
   useEffect,
@@ -826,7 +827,7 @@ export function AiPanel() {
       {/* ★★ 执行开关（方案 §11.3）—— 默认 OFF；OFF 时点「执行」只回计划模式提示 */}
       <div className="shrink-0 border-b border-sgue-line-2 bg-[#101c2c] px-2.5 py-1.5">
         <label className="flex cursor-pointer items-center gap-1.5">
-          <input
+          <TbInput
             type="checkbox"
             checked={settings.allowExecution}
             onChange={(event: ChangeEvent<HTMLInputElement>) =>
@@ -920,7 +921,7 @@ export function AiPanel() {
               </li>
             ))}
           </ul>
-          <textarea
+          <TbTextArea
             className={`${FIELD} h-[88px] resize-y font-mono`}
             value={cardDraft}
             onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setCardDraft(event.target.value)}
@@ -949,7 +950,7 @@ export function AiPanel() {
         <div className={SECTION}>
           <label className="mb-1 block">
             <span className={MUTED}>模型地址 baseUrl（留空 = 默认 DeepSeek）</span>
-            <input
+            <TbInput
               className={FIELD}
               value={settings.baseUrl}
               placeholder="https://api.deepseek.com"
@@ -958,7 +959,7 @@ export function AiPanel() {
           </label>
           <label className="mb-1 block">
             <span className={MUTED}>模型名 model（留空 = deepseek-chat）</span>
-            <input
+            <TbInput
               className={FIELD}
               value={settings.model}
               placeholder="deepseek-chat"
@@ -967,7 +968,7 @@ export function AiPanel() {
           </label>
           <label className="mb-1 block">
             <span className={MUTED}>API key（留空则用服务端 env）</span>
-            <input
+            <TbInput
               className={FIELD}
               type="password"
               value={settings.apiKey}
@@ -977,7 +978,7 @@ export function AiPanel() {
           </label>
           <label className="mb-1 block">
             <span className={MUTED}>转写模型</span>
-            <input
+            <TbInput
               className={FIELD}
               value={settings.transcribeModel}
               onChange={(event: ChangeEvent<HTMLInputElement>) =>
@@ -986,7 +987,7 @@ export function AiPanel() {
             />
           </label>
           <label className="mb-1 flex items-center gap-1.5">
-            <input
+            <TbInput
               type="checkbox"
               checked={settings.tts}
               onChange={(event: ChangeEvent<HTMLInputElement>) => saveSettings({ tts: event.target.checked })}
@@ -994,7 +995,7 @@ export function AiPanel() {
             <span>语音播报回复{ttsAvailable() ? "" : "（本环境没有 TTS）"}</span>
           </label>
           <label className="mb-1 flex items-center gap-1.5">
-            <input
+            <TbInput
               type="checkbox"
               checked={settings.directExecute}
               onChange={(event: ChangeEvent<HTMLInputElement>) =>
@@ -1004,7 +1005,7 @@ export function AiPanel() {
             <span>直接执行（跳过计划卡；⚠ 仍受上面「允许 AI 执行」约束）</span>
           </label>
           <label className="mb-1 flex items-center gap-1.5">
-            <input
+            <TbInput
               type="checkbox"
               checked={settings.transcribeEnabled}
               onChange={(event: ChangeEvent<HTMLInputElement>) =>
@@ -1042,7 +1043,7 @@ export function AiPanel() {
             {aiUnavailable}
           </p>
         ) : null}
-        <textarea
+        <TbTextArea
           className={`${FIELD} h-[62px] resize-y disabled:opacity-50`}
           value={input}
           placeholder={

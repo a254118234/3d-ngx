@@ -1,4 +1,6 @@
+import { TbSelect, TbTextArea, moveTab } from "@/components/TbFields";
 import {
+  Fragment,
   type ReactNode,
   useCallback,
   useEffect,
@@ -34,6 +36,7 @@ import { inventory, siteCapability } from "./OpsEvidence";
 import { isCarrierUnit, isTianjiao } from "./plant-inventory";
 import { receiptOf } from "./admin-fields";
 import { canControlEquipment, canDismissOrVerifyPrescription } from "./cockpit-role";
+import { RiskCalendarLink } from "../diagnosis/RiskCalendarLink";
 import styles from "./CockpitAiHarnessWorkbench.module.css";
 
 export interface CockpitAiHarnessWorkbenchProps {
@@ -1018,7 +1021,7 @@ export function CockpitAiHarnessWorkbench({
             <span>DeepSeek Energy Harness</span>
           </span>
 
-          <select
+          <TbSelect
             aria-label="选择 ThingsBoard AI 模型"
             data-testid="harness-model-select"
             className={styles.modelSelect}
@@ -1034,7 +1037,7 @@ export function CockpitAiHarnessWorkbench({
             ) : (
               <option value="">deepseek-reasoner (TB 实测算子机理引擎)</option>
             )}
-          </select>
+          </TbSelect>
 
           <button
             type="button"
@@ -1432,13 +1435,13 @@ export function CockpitAiHarnessWorkbench({
                                     className={styles.toolInspector}
                                     data-testid="harness-tool-inspector"
                                   >
-                                    <div className={styles.inspectorTabs} role="tablist">
+                                    <div className={styles.inspectorTabs} role="tablist" onKeyDown={moveTab}>
                                       {INSPECTOR_TABS.map((tb) => (
                                         <button
                                           key={tb.key}
                                           type="button"
                                           role="tab"
-                                          aria-selected={activeTab === tb.key}
+                                          aria-selected={activeTab === tb.key} tabIndex={activeTab === tb.key ? 0 : -1}
                                           data-testid={`harness-tool-tab-${tb.key}`}
                                           className={`${styles.inspectorTabBtn} ${
                                             activeTab === tb.key ? styles.inspectorTabBtnActive : ""
@@ -1546,15 +1549,17 @@ export function CockpitAiHarnessWorkbench({
                     {turn.sceneActions && turn.sceneActions.length > 0 && onFocus3dDevice ? (
                       <div className={styles.sceneActionRow}>
                         {turn.sceneActions.map((act, idx) => (
-                          <button
-                            key={`${act.deviceId}-${idx}`}
-                            type="button"
-                            data-testid="harness-3d-focus-chip"
-                            className={styles.sceneFocusBtn}
-                            onClick={() => onFocus3dDevice(act.deviceId, act.deviceName)}
-                          >
-                            🎯 {act.label || `三维定位 · ${act.deviceName}`}
-                          </button>
+                          <Fragment key={`${act.deviceId}-${idx}`}>
+                            <button
+                              type="button"
+                              data-testid="harness-3d-focus-chip"
+                              className={styles.sceneFocusBtn}
+                              onClick={() => onFocus3dDevice(act.deviceId, act.deviceName)}
+                            >
+                              🎯 {act.label || `三维定位 · ${act.deviceName}`}
+                            </button>
+                            <RiskCalendarLink siteId={siteId} deviceId={act.deviceId} at={turn.createdTime} />
+                          </Fragment>
                         ))}
                       </div>
                     ) : null}
@@ -1600,7 +1605,7 @@ export function CockpitAiHarnessWorkbench({
                               {presc.expectedSavingKw !== undefined ? (
                                 <span>
                                   预计降载：<strong>{presc.expectedSavingKw} kW</strong>
-                                  {presc.expectedSavingYuanPerHour !== undefined
+                                  {presc.expectedSavingYuanPerHour != null && Number.isFinite(presc.expectedSavingYuanPerHour)
                                     ? ` (约省 ¥${presc.expectedSavingYuanPerHour}/h)`
                                     : ""}
                                 </span>
@@ -1610,6 +1615,7 @@ export function CockpitAiHarnessWorkbench({
                             <div className={styles.prescReason}>{presc.reason}</div>
 
                             <div className={styles.prescActions}>
+                              <RiskCalendarLink siteId={siteId} deviceId={presc.deviceId} at={turn.createdTime} />
                               {onFocus3dDevice ? (
                                 <button
                                   type="button"
@@ -1701,7 +1707,7 @@ export function CockpitAiHarnessWorkbench({
               void handleSendMessage();
             }}
           >
-            <textarea
+            <TbTextArea
               aria-label="输入能源诊断或调控咨询问题"
               data-testid="harness-composer-input"
               disabled={readOnly}

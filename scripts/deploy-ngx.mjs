@@ -38,7 +38,7 @@
  * ```
  */
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import os from "node:os";
@@ -762,6 +762,21 @@ echo "  含 app-root:     $(echo "$H" | grep -c 'app-root')  （应为 0，否�
 
 try {
   console.log(`[deploy] 3d-ngx → ${SSH_TARGET}:${REMOTE_DIST}  ${DRY ? "(dry-run)" : CONFIG_ONLY ? "(APPLY · config-only)" : "(APPLY)"}\n`);
+  // 生产已有挂载只更新应用资源，配置维护和非标准目标沿用原入口。
+  if (SSH_TARGET.endsWith("@43.143.117.44") || SSH_TARGET === "43.143.117.44") {
+    if (CONFIG_ONLY && APPLY) {
+      throw new Error("生产静态发布不覆盖容器配置，请按网关维护流程单独处理");
+    }
+    if (SSH_TARGET !== "ubuntu@43.143.117.44") {
+      throw new Error("生产静态发布使用标准 ubuntu 部署账户");
+    }
+    const published = spawnSync("python3", [
+      new URL("./ngx_release.py", import.meta.url).pathname, APPLY ? "apply" : "check",
+    ], { stdio: "inherit" });
+    if (published.error) throw published.error;
+    if (published.status !== 0) throw new Error("受管静态资源发布未完成");
+    process.exit(0);
+  }
   if (!CONFIG_ONLY) {
     await checkLocal();
     uploadDist();

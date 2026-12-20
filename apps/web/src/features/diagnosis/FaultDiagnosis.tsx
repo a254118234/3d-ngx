@@ -1,3 +1,4 @@
+import { RiskCalendarLink } from "./RiskCalendarLink";
 import { Alert } from "antd";
 import type { FaultCodeEntry } from "@idt/data-adapter";
 
@@ -30,7 +31,11 @@ import type { FaultCodeEntry } from "@idt/data-adapter";
 export function FaultDiagnosis({
   entries,
   compact = false,
+  siteId, deviceId, at,
 }: {
+  siteId?: string;
+  deviceId?: string;
+  at?: number;
   entries: FaultCodeEntry[];
   compact?: boolean;
 }) {
@@ -76,6 +81,7 @@ export function FaultDiagnosis({
           }
         />
       ))}
+      <RiskCalendarLink siteId={siteId} deviceId={deviceId} at={at} />
     </div>
   );
 }

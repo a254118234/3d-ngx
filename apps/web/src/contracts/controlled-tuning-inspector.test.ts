@@ -8,6 +8,7 @@ import {
   evaluateClientTuningGuardrail,
   matchSequenceUnitForEntity,
   parseSweetSpotBounds,
+  readSandboxPreview,
   recommendTuningSpecsForDevice,
   resolveLiveValueForTuningSpec,
 } from "../features/hmi-editor/api/platform";
@@ -195,10 +196,13 @@ describe("2D/3D 运行态右侧设备检查器 · 五道工控护栏 7 项受控
     expect(html).toContain('if (!activeDrawerDeviceId || String(activeDrawerDeviceId).startsWith("bldg:") || isReadonlyLeaderView() || hasDeviceInspectionOnly(activeDrawerDeviceId))');
 
     expect(bridge).toContain('if (p === "/api/energy/control/tuning-specs" && method === "GET")');
-    expect(bridge).toContain('if (p === "/api/energy/control/tune" && method === "POST")');
+    expect(bridge).toContain('"/api/energy/control/tune"');
+    expect(bridge).toContain("remote.deviceId === body.deviceId");
     expect(bridge).toContain('if (p === "/api/energy/control/mode" && method === "GET")');
-    expect(bridge).toContain('if (p === "/api/energy/control/e-stop" && method === "POST")');
-    expect(bridge).toContain('receiptKind: "tune"');
+    expect(bridge).toContain('p === "/api/energy/control/e-stop"');
+    expect(bridge).toContain("remote.commandId === commandId");
+    expect(bridge).not.toContain('loadJsonLS("3dvisual.projectRemoteSwitch.v1"');
+    expect(bridge).not.toContain('window.__NGX_LOCAL_TUNE_RECEIPTS');
   });
 
   it("医院 10 号住院楼保留完整逐层楼板切片（RF + 9F~1F + B1 下钻）且地下机房移除底部重复启停按钮", () => {
@@ -367,11 +371,30 @@ describe("2D/3D 运行态右侧设备检查器 · 五道工控护栏 7 项受控
     expect(plant!.plantEer).toBeGreaterThan(2.0);
     expect(plant!.interlockSteps.length).toBe(7);
 
-    // 24h RC+TOU 分时电价沙箱预演输出完整 24 个整点且节电金额 >= 0
-    const sandbox = buildLocalSandboxPreviewFromPlant(plant);
+    // 只有显式给出模拟单价，离线场景才可模拟电费。
+    expect(plant?.tariffPriceCnyPerKwh).toBeUndefined();
+    expect(plant?.instantCostSavingYuanPerHour).toBeUndefined();
+    expect(buildLocalSandboxPreviewFromPlant(plant)).toBeNull();
+    const sandbox = buildLocalSandboxPreviewFromPlant(plant, 0.615);
     expect(sandbox).not.toBeNull();
     expect(sandbox!.points).toHaveLength(24);
+    expect(sandbox!.points.every(p => p.tariffPriceCny === 0.615)).toBe(true);
     expect(sandbox!.savingYuan).toBeGreaterThanOrEqual(0);
+
+    const siteId = plant!.siteId;
+    const hourly = sandbox!.points.map(p => ({
+      hour: p.hourIndex, hourLabel: p.label, outdoorTempC: p.outdoorTempC, baseLoadKw: p.thermalLoadKw,
+      baselineElecKw: p.baselineElecKw, optimalElecKw: p.optimizedElecKw, optimalUnits: p.recommendedUnits,
+      baselineCostYuan: p.baselineCostYuan, optimalCostYuan: p.optimizedCostYuan, elecPrice: p.tariffPriceCny,
+    }));
+    const response = { ...sandbox, siteId, ok: true, hourly };
+    expect(readSandboxPreview(response, siteId)?.points).toEqual(sandbox!.points);
+    expect(readSandboxPreview(response, "different")).toBeNull();
+    expect(readSandboxPreview({ ...response, ok: false }, siteId)).toBeNull();
+    hourly[0]!.elecPrice = 0;
+    expect(readSandboxPreview(response, siteId)?.points[0]?.tariffPriceCny).toBe(0);
+    hourly[1]!.elecPrice = Number.NaN;
+    expect(readSandboxPreview(response, siteId)).toBeNull();
 
     // 零假 COP 红线验证：当无实测 COP 与无冷热量表时，绝不用曲线伪造实测 COP，必须返回 0 + 「未装表 / 未接入」；停机阀开 >5% 精准识别旁通串水
     const unmeteredPlant = deriveLocalHvacSequencePlant({

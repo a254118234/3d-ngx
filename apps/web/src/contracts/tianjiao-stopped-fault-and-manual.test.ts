@@ -1,3 +1,4 @@
+import vm from "node:vm";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -11,6 +12,60 @@ import { classifyRunStateFromTelemetry } from "@/services/stats-bus/statsBus";
 const WEB_ROOT = resolve(__dirname, "../..");
 
 describe("天骄科技园停机防误报、精简全息面板、单一红色故障铭牌与原厂手册契约", () => {
+  it("五台停机系统联锁不计为单机故障，控件闭锁，独立故障仍可见", async () => {
+    const html = readFileSync(resolve(WEB_ROOT, "public/twin-visual-v3.html"), "utf-8");
+    const functions = ["equipmentFilterKey3d", "hasStandbyInterlock3d", "isStoppedPlcStandbySignal3d", "resolveDeviceVisualState",
+      "resolveTjDeviceQuickSummary", "renderTianjiaoHoloMainPanel", "renderDeviceDrawerActions",
+      "executeControlledSwitch3d", "executeTjHoloPumpReset"].map(name => {
+        const start = html.indexOf("    " + (name.startsWith("execute") ? "async " : "") + "function " + name + "(");
+        expect(start).toBeGreaterThan(0);
+        return html.slice(start, html.indexOf("\n    }", start) + 6);
+      }).join("\n");
+    const kv = { standby_fault_lock: 1, alarm_lock: 1, unit_switch: 0, alarm_code: "NONE",
+      sys_fault_level: 0, sys_run_state: 1, alarm_active: 0, running: false, plc_raw_flt: 2 };
+    const panel = { style: {}, innerHTML: "", textContent: "", querySelector: () => null, querySelectorAll: () => [] };
+    const dev = { id: "unit", name: "1# 开利风冷热泵" };
+    const state = { telemetryReady: true, alarms: [] as unknown[], telemetry: { unit: kv }, runtimeCtx: { devices: { unit: dev } } };
+    const requests: unknown[] = [];
+    const ctx = vm.createContext({
+      activeDrawerDeviceId: dev.id, state, document: { getElementById: () => panel },
+      _tjHoloState: { allowRemoteSwitch: true, switchPending: "START", resetPendingConfirm: true },
+      _ctrlReceiptTimer3d: null, _pendingSwitchConfirm3d: null,
+      classifyTjHoloCategory: () => "hp", resolveNodeKeyForDevice: () => null,
+      isTianjiaoHoloHudScene: () => true, isReadonlyLeaderView: () => false,
+      hasDeviceInspectionOnly: () => false, findTianjiaoDeviceByKeyword: () => null,
+      resolveTjEffectiveTuningContext: () => ({ applicable: [] }), shortTjDeviceTitle: () => dev.name,
+      syncActiveSceneProjectRemoteSwitch: () => true, verifyRemoteOperation3d: async () => true,
+      escapeHtml: String, formatNum: String, showToast: () => {}, api: (...args: unknown[]) => requests.push(args),
+    });
+    const view = vm.runInContext(functions + "\n({equipmentFilterKey3d,resolveDeviceVisualState,resolveTjDeviceQuickSummary," +
+      "renderTianjiaoHoloMainPanel,renderDeviceDrawerActions,executeControlledSwitch3d,executeTjHoloPumpReset})", ctx);
+    for (let i = 1; i <= 5; i++) {
+      expect(view.resolveDeviceVisualState(String(i), kv)).toMatchObject({ statusKey: "interlock", isFault: false, isRun: false });
+    }
+    expect(view.equipmentFilterKey3d("interlock")).toBe("idle");
+    expect(view.equipmentFilterKey3d("fault")).toBe("fault");
+    expect(view.resolveTjDeviceQuickSummary(dev).sub).toContain("系统联锁");
+    view.renderTianjiaoHoloMainPanel();
+    expect(panel.innerHTML).toContain("已停机 · 系统联锁");
+    expect(panel.innerHTML).toMatch(/id="btnTjSwToggle"[^>]*disabled/);
+    expect(panel.innerHTML).not.toMatch(/CARRIER_ALM_L2|btnTjResetPrompt|btnTjSwConfirmGo|btnTjResetConfirmGo|故障保护/);
+    view.renderDeviceDrawerActions();
+    expect(panel.textContent).toContain("系统联锁");
+    await view.executeControlledSwitch3d("unit", "START");
+    await view.executeTjHoloPumpReset(dev, false);
+    expect(requests).toHaveLength(0);
+    const trip = { ...kv, sys_fault_level: 2, alarm_code: "TH702", sys_run_state: 8 };
+    expect(view.resolveDeviceVisualState("unit", trip).isFault).toBe(true);
+    expect(classifyRunStateFromTelemetry(trip)).toBe("FAULT");
+    expect(classifyRunStateFromTelemetry(kv)).toBe("STOPPED");
+    expect(classifyRunStateFromTelemetry({ ...kv, standby_fault_lock: undefined })).toBe("FAULT");
+    expect(classifyRunStateFromTelemetry({ ...kv, alarm_code: "" })).toBe("FAULT");
+    expect(classifyRunStateFromTelemetry({ ...kv, unit_switch: null })).toBe("FAULT");
+    state.alarms.push({ originatorId: "unit", type: "高压保护", severity: "CRITICAL", cleared: false });
+    expect(view.resolveDeviceVisualState("unit", kv).isFault).toBe(true);
+  });
+
   it("关机备机态 (unit_switch=0, running=false) 即使旧网关携带 sys_fault_level=2 与 PLC_FLT_2，全链路一律判定为已停机而非故障", () => {
     const now = 1_765_000_000_000;
     const legacyStoppedPacket = {
@@ -152,9 +207,12 @@ describe("天骄科技园停机防误报、精简全息面板、单一红色故�
     expect(twinHtml).toContain("项目配置已关闭远程启停总开关 (ALLOW_REMOTE_SWITCH)");
     expect(bridgeJs).toContain('/api/energy/control/project-switch-config');
     expect(bridgeJs).toContain('blockedCode: "remote_switch_disabled"');
-    expect(adminTsx).toContain("项目配置 · 远程设备启停总开关");
+    expect(adminTsx).toContain("项目配置 · 远程操作授权");
     expect(adminTsx).toContain("cockpit-save-remote-switch-btn");
-    expect(opsControlsTsx).toContain("mode?.allowRemoteSwitch !== false");
-    expect(hmiHostTsx).toContain("controlModeState.allowRemoteSwitch === false");
+    expect(opsControlsTsx).toContain("mode?.allowRemoteSwitch === true");
+    expect(opsControlsTsx).toContain("check.data?.allowRemoteSwitch !== true");
+    expect(hmiHostTsx).toContain("verifyRemoteAccess(opts.dryRun)");
+    expect(hmiHostTsx).toContain("verifyRemoteAccess(false)");
+    expect(hmiHostTsx).toContain("controlModeState.allowRemoteSwitch === true");
   });
 });

@@ -1630,14 +1630,6 @@
     const rootAssetId = scope.rootAssetId || siteId;
 
     const siteAttrs = {
-      tariff: {
-        peak: 1.15,
-        flat: 0.72,
-        valley: 0.35,
-        peakHours: [[9, 12], [18, 22]],
-        valleyHours: [[23, 24], [0, 7]],
-        currency: "¥",
-      },
       carbonFactorKgPerKwh: 0.5703,
       voltageUnbalanceLimitPct: 2.0,
       currentUnbalanceLimitPct: 10.0,
@@ -2035,7 +2027,7 @@
           "inlet_water_temp_c", "outlet_water_temp_c", "compressors_running", "unit_power_kw",
           "sys_run_state",
           "sys_mode",
-          "sys_fault_level",
+          "sys_fault_level", "unit_switch", "alarm_lock", "standby_fault_lock",
           "sys_setpoint",
           "water_in_temp",
           "water_out_temp",
@@ -3222,17 +3214,8 @@
     // 4. Customers, 3-Tier Customer Assets, Customer Devices & Default Scene
     if ((p === "/api/customers" || p === "/api/tenant/customers") && method === "GET") {
       await ensureLivePlatformTopologySynced(seed);
-      const lsMap = loadJsonLS("3dvisual.projectRemoteSwitch.v1", {});
-      const rows = (liveCache.customers || []).map((c) => {
-        const cid = typeof c.id === "string" ? c.id : c.id?.id;
-        const seedId = c.seedId || "";
-        const aiAllow = c.additionalInfo && typeof c.additionalInfo.allowRemoteSwitch === "boolean"
-          ? c.additionalInfo.allowRemoteSwitch : undefined;
-        const allow = typeof lsMap[cid] === "boolean" ? lsMap[cid]
-          : typeof lsMap[seedId] === "boolean" ? lsMap[seedId]
-          : typeof aiAllow === "boolean" ? aiAllow : true;
-        return { ...c, allowRemoteSwitch: allow };
-      });
+      // 项目列表没有控制策略的权威状态，打开后由授权接口加载。
+      const rows = (liveCache.customers || []).map(c => ({ ...c, allowRemoteSwitch: undefined }));
       return jsonResponse({ data: rows, totalElements: rows.length, hasNext: false });
     }
 
@@ -4240,7 +4223,7 @@
               ? `已自动剔除 ${faultCount} 台故障机组，推荐 ${optCount} 台健康机组运行于 ${optPlr}% 甜点带`
               : `推荐 ${optCount} 台机组协同运行于 ${optPlr}% 高 COP 甜点带`,
             instantPowerSavingKw: savingKw,
-            estMonthlySavingYuan: Math.round(savingKw * 14 * 30 * 0.72),
+            estMonthlySavingYuan: null,
           },
           units,
           interlockSteps,
@@ -4249,77 +4232,20 @@
     }
 
     window.__BRIDGE_EMC_CONTROL_MODE__ = window.__BRIDGE_EMC_CONTROL_MODE__ || {};
+    // 远控策略与急停不使用本地缓存或模拟成功响应。
     if (p === "/api/energy/control/mode" && method === "GET") {
-      const remote = await tryGuardJson(`${p}${u.search}`);
-      if (remote && remote.mode) return jsonResponse(remote);
-      const sid = (u.searchParams.get("siteId") || "default").trim();
-      const cur = window.__BRIDGE_EMC_CONTROL_MODE__[sid] || {
-        ok: true,
-        siteId: sid,
-        mode: "ADVISORY",
-        estopActive: false,
-        autoDegraded: false,
-        updatedAtMs: Date.now(),
-      };
-      return jsonResponse(cur);
+      const remote = await tryGuardJson(p + u.search, { cache: "no-store" });
+      if (remote?.ok === true && remote.mode && typeof remote.estopActive === "boolean") return jsonResponse(remote);
+      return jsonResponse({ ok: false, message: "未能核实项目空间控制模式" }, 503);
     }
-
-    if (p === "/api/energy/control/mode" && method === "POST") {
-      const body = parseBody() || {};
+    if ((p === "/api/energy/control/mode" || p === "/api/energy/control/e-stop") && method === "POST") {
+      const body = parseBody();
       const remote = await tryGuardJson(p, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
-      if (remote && remote.mode) return jsonResponse(remote);
-      const sess = getSession() || {};
-      if (sess.role === "CUSTOMER_USER" && !sess.allowEnergyControl) {
-        return jsonResponse({ message: "只读观察账号禁止切换项目空间控制权状态" }, 403);
-      }
-      const sid = String(body.siteId || "default").trim();
-      const prev = window.__BRIDGE_EMC_CONTROL_MODE__[sid] || { mode: "ADVISORY", estopActive: false };
-      if (prev.estopActive) {
-        return jsonResponse({ message: "当前处于 E_STOP 硬急停锁死态，请先解除急停" }, 409);
-      }
-      const nextMode = ["MONITOR_ONLY", "SHADOW", "ADVISORY", "AUTO"].includes(body.mode) ? body.mode : "ADVISORY";
-      const next = {
-        ok: true,
-        siteId: sid,
-        mode: nextMode,
-        estopActive: false,
-        autoDegraded: false,
-        updatedAtMs: Date.now(),
-        reason: body.reason || "三维运行态切换控制权",
-      };
-      window.__BRIDGE_EMC_CONTROL_MODE__[sid] = next;
-      return jsonResponse(next);
-    }
-
-    if (p === "/api/energy/control/e-stop" && method === "POST") {
-      const body = parseBody() || {};
-      const remote = await tryGuardJson(p, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      if (remote && typeof remote.estopActive === "boolean") return jsonResponse(remote);
-      const sess = getSession() || {};
-      if (sess.role === "CUSTOMER_USER" && !sess.allowEnergyControl) {
-        return jsonResponse({ message: "只读观察账号禁止操作项目空间急停开关" }, 403);
-      }
-      const sid = String(body.siteId || "default").trim();
-      const active = body.active !== undefined ? Boolean(body.active) : Boolean(body.estopActive ?? true);
-      const next = {
-        ok: true,
-        siteId: sid,
-        mode: "MONITOR_ONLY",
-        estopActive: active,
-        autoDegraded: false,
-        updatedAtMs: Date.now(),
-        reason: body.reason || (active ? "三维大屏触发 E_STOP 一键硬急停" : "解除硬急停退回只监测态"),
-      };
-      window.__BRIDGE_EMC_CONTROL_MODE__[sid] = next;
-      return jsonResponse(next);
+      if (remote?.ok === true && remote.siteId === body.siteId && remote.mode &&
+          typeof remote.estopActive === "boolean") return jsonResponse(remote);
+      return jsonResponse({ ok: false, message: "未收到平台确认，请立即核实现场状态" }, 503);
     }
 
     if (p === "/api/energy/control/trajectories" && method === "GET") {
@@ -4341,14 +4267,6 @@
         s.includes("f25be590") ||
         s.includes("f272f000")
       );
-    }
-
-    function resolveShanxiTouSlotBridge(hour) {
-      const h = ((Number(hour) % 24) + 24) % 24;
-      if (h === 11 || h === 19) return { period: "SHARP", label: "尖峰时段", price: 1.34 };
-      if ((h >= 9 && h < 11) || (h >= 17 && h < 19) || h === 20) return { period: "PEAK", label: "高峰时段", price: 1.12 };
-      if (h < 7 || h >= 23) return { period: "VALLEY", label: "低谷时段", price: 0.34 };
-      return { period: "FLAT", label: "平时段", price: 0.71 };
     }
 
     function defaultSitePolicyBridge(siteIdRaw) {
@@ -4381,13 +4299,11 @@
           demandWarnRatio: 0.90,
           demandShedL2Ratio: 0.94,
           demandFuseL3Ratio: 0.98,
-          demandPricePerKwMonth: 38.0,
           stageUpPlrPct: 82.0,
           stageDownPlrPct: 38.0,
           startStopWearCostYuan: 4.5,
           antiShortCycleMin: 15,
           bypassValveLeakThresholdPct: 5.0,
-          touPrices: { valley: 0.34, flat: 0.71, peak: 1.12, sharp: 1.34 },
           empiricalPlrCopCurve: [
             { plrPct: 20, cop: 5.40 },
             { plrPct: 40, cop: 7.80 },
@@ -4423,13 +4339,11 @@
         demandWarnRatio: 0.90,
         demandShedL2Ratio: 0.94,
         demandFuseL3Ratio: 0.98,
-        demandPricePerKwMonth: 38.0,
         stageUpPlrPct: 85.0,
         stageDownPlrPct: 38.0,
         startStopWearCostYuan: 2.5,
         antiShortCycleMin: 15,
         bypassValveLeakThresholdPct: 5.0,
-        touPrices: { valley: 0.34, flat: 0.71, peak: 1.12, sharp: 1.34 },
         empiricalPlrCopCurve: [
           { plrPct: 20, cop: 2.85 },
           { plrPct: 40, cop: 3.35 },
@@ -4441,120 +4355,52 @@
       };
     }
 
-    window.__BRIDGE_SITE_POLICIES__ = window.__BRIDGE_SITE_POLICIES__ || {};
-
-    if (p === "/api/energy/site-policy" && method === "GET") {
-      const remote = await tryGuardJson(`${p}${u.search}`);
-      if (remote && (remote.policy || remote.contractDemandKw)) {
-        const pol = remote.policy ? { ...defaultSitePolicyBridge(u.searchParams.get("siteId")), ...remote.policy, siteId: remote.siteId || u.searchParams.get("siteId") } : remote;
-        return jsonResponse({ ok: true, source: "cloud", siteId: pol.siteId, policyKey: "hvac_emc_master", policy: pol });
-      }
-      const reqSid = (u.searchParams.get("siteId") || "default").trim();
-      const basePol = defaultSitePolicyBridge(reqSid);
-      const cached = window.__BRIDGE_SITE_POLICIES__[basePol.siteId] || basePol;
-      return jsonResponse({ ok: true, source: "local_preset", siteId: cached.siteId, policyKey: "hvac_emc_master", policy: cached });
+    // Financial operations must never resolve against the demo plant or a local preset.
+    function validEnergySiteId(value) {
+      return typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
     }
 
-    if (p === "/api/energy/site-policy" && (method === "PUT" || method === "POST")) {
+    function energyUnavailable(message) {
+      return jsonResponse({ ok: false, message }, 503);
+    }
+
+    if ((p === "/api/energy/site-policy" || p === "/api/energy/power-load/demand-window") && method === "GET") {
+      const siteId = u.searchParams.get("siteId");
+      if (!validEnergySiteId(siteId)) return energyUnavailable("请选择有效的项目空间");
+      const remote = await tryGuardJson(p + u.search, { cache: "no-store" });
+      if (remote?.ok !== true || remote.siteId !== siteId) return energyUnavailable("项目空间数据暂不可用");
+      return jsonResponse(remote);
+    }
+
+    if ((p === "/api/energy/site-policy" && (method === "PUT" || method === "POST")) ||
+        (p === "/api/energy/site-policy/calibrate-cop" && method === "POST")) {
       const body = parseBody() || {};
-      const remote = await tryGuardJson(p, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      if (remote && remote.ok) return jsonResponse(remote);
-      const sess = getSession() || {};
-      if (sess.role === "CUSTOMER_USER" && !sess.allowEnergyControl) {
-        return jsonResponse({ message: "只读观察账号禁止修改项目空间控制策略" }, 403);
-      }
-      const reqSid = String(body.siteId || "default").trim();
-      const basePol = defaultSitePolicyBridge(reqSid);
-      const incoming = body.policy && typeof body.policy === "object" ? body.policy : body;
-      const merged = { ...basePol, ...incoming, siteId: basePol.siteId, updatedAtMs: Date.now() };
-      if (merged.hospitalDewpointGuard) {
-        merged.dewpointCeilingC = Math.min(8.5, Number(merged.dewpointCeilingC || 8.5));
-        merged.maxChilledWaterSetpointC = Math.min(merged.dewpointCeilingC, Number(merged.maxChilledWaterSetpointC || 8.5));
-      }
-      window.__BRIDGE_SITE_POLICIES__[basePol.siteId] = merged;
-      return jsonResponse({ ok: true, source: "local_cache", siteId: basePol.siteId, policyKey: "hvac_emc_master", policy: merged });
-    }
-
-    if (p === "/api/energy/site-policy/calibrate-cop" && method === "POST") {
-      const body = parseBody() || {};
-      const remote = await tryGuardJson(p, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      if (remote && remote.ok) return jsonResponse(remote);
-      const basePol = window.__BRIDGE_SITE_POLICIES__[defaultSitePolicyBridge(body.siteId).siteId] || defaultSitePolicyBridge(body.siteId);
-      return jsonResponse({
-        ok: true,
-        siteId: basePol.siteId,
-        sampleCount: 0,
-        status: "INSUFFICIENT_METERED_SAMPLES",
-        message: "当前实测有功功率与热负荷配对样本不足 24 个整点窗口，已保留首套机理经验 PLR-COP 曲线（严禁无表虚构拟合）",
-        empiricalPlrCopCurve: basePol.empiricalPlrCopCurve,
-      });
-    }
-
-    if (p === "/api/energy/power-load/demand-window" && method === "GET") {
-      const remote = await tryGuardJson(`${p}${u.search}`);
-      if (remote && typeof remote.contractDemandKw === "number") return jsonResponse(remote);
-      const reqSid = (u.searchParams.get("siteId") || "default").trim();
-      const pol = window.__BRIDGE_SITE_POLICIES__[defaultSitePolicyBridge(reqSid).siteId] || defaultSitePolicyBridge(reqSid);
-      const isSx = isSx5hScopeBridge(reqSid);
-      const dashKey = isSx ? SX5H_BASEMENT_ID : TIANJIAO_CHILLER_ID;
-      const dashTsMap = (window.__TB_SEED_TELEMETRY_BY_DASH && window.__TB_SEED_TELEMETRY_BY_DASH[dashKey]) || seed.tsLatest || {};
-      const targetCust = isSx ? "customer-002" : "customer-001";
-      let sumKw = 0;
-      let meterCount = 0;
-      for (const d of Object.values(seed.devices || {})) {
-        if (!d || d.customer_id !== targetCust) continue;
-        const kv = dashTsMap[d.id] || seed.tsLatest?.[d.id] || {};
-        const kw = Number(kv.active_power_kw ?? kv.power_total ?? kv.power ?? NaN);
-        if (Number.isFinite(kw) && kw > 0.5) {
-          sumKw += kw;
-          meterCount += 1;
+      const { siteId } = body;
+      if (!validEnergySiteId(siteId)) return energyUnavailable("请选择有效的项目空间");
+      const calibrate = p.endsWith("/calibrate-cop");
+      let payload;
+      if (calibrate) {
+        payload = { siteId, samples: body.samples };
+      } else {
+        if (method !== "PUT" || (body.policyKey && body.policyKey !== "hvac_emc_master")) {
+          return jsonResponse({ ok: false, message: "不支持的策略写入" }, 400);
         }
+        // Only the settings exposed by this drawer may be edited here. Billing owns all prices.
+        const policy = {};
+        for (const key of ["contractDemandKw", "dewpointCeilingC", "maxChilledWaterSetpointC"]) {
+          if (Number.isFinite(body.policy?.[key])) policy[key] = body.policy[key];
+        }
+        if (!Object.keys(policy).length) return jsonResponse({ ok: false, message: "未提供有效的策略参数" }, 400);
+        payload = { siteId, policyKey: "hvac_emc_master", policy };
       }
-      if (sumKw < 1) {
-        sumKw = isSx ? 1740.0 : 812.5;
-      }
-      const projectedKw = Math.round(sumKw * 1.035 * 10) / 10;
-      const ratio = projectedKw / pol.contractDemandKw;
-      const guardLevel = ratio >= 0.98 ? "L3_FUSE" : ratio >= 0.94 ? "L2_SHED" : ratio >= pol.demandWarnRatio ? "L1_WARN" : "NORMAL";
-      const slot = resolveShanxiTouSlotBridge(new Date().getHours());
-      return jsonResponse({
-        siteId: pol.siteId,
-        siteName: pol.siteName,
-        windowTs: Date.now(),
-        instantPowerKw: Math.round(sumKw * 10) / 10,
-        avg15mDemandKw: Math.round(sumKw * 0.985 * 10) / 10,
-        projected15mDemandKw: projectedKw,
-        contractDemandKw: pol.contractDemandKw,
-        demandAlertThresholdKw: Math.round(pol.contractDemandKw * pol.demandWarnRatio * 10) / 10,
-        currentWindowAvgKw: Math.round(sumKw * 0.985 * 10) / 10,
-        headroomKw: Math.round((pol.contractDemandKw - projectedKw) * 10) / 10,
-        overrunRisk: ratio >= pol.demandWarnRatio,
-        warnThresholdKw: Math.round(pol.contractDemandKw * pol.demandWarnRatio * 10) / 10,
-        shedL2ThresholdKw: Math.round(pol.contractDemandKw * 0.94 * 10) / 10,
-        fuseL3ThresholdKw: Math.round(pol.contractDemandKw * 0.98 * 10) / 10,
-        utilizationPct: Math.round(ratio * 1000) / 10,
-        guardLevel,
-        shedStage: guardLevel === "L3_FUSE" ? 3 : guardLevel === "L2_SHED" ? 2 : guardLevel === "L1_WARN" ? 1 : 0,
-        demandPricePerKwMonth: pol.demandPricePerKwMonth,
-        touPeriod: slot.period,
-        touPeriodLabel: slot.label,
-        tariffPriceCnyPerKwh: slot.price,
-        meteredDeviceCount: meterCount,
-        recommendedAction:
-          guardLevel === "NORMAL"
-            ? "15min 滑窗预测需量处于安全裕度内，维持分时电价经济群控"
-            : isSx
-              ? "医疗红线保护：禁止关停手术楼/ICU冷源，优先下调行政裙楼新风并限制非医疗水泵高频段"
-              : "触发园区柔性削峰：供水设定柔性上调 1.0℃ + 循环泵限频 43Hz + 延后备机加载",
+      const remote = await tryGuardJson(p, {
+        method, cache: "no-store", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       });
+      if (remote?.ok !== true || remote.siteId !== siteId || !Number.isInteger(remote.version)) {
+        return energyUnavailable("未收到平台策略确认，请刷新核对");
+      }
+      return jsonResponse(remote);
     }
 
     if ((p === "/api/energy/features-15m/health-audit" && method === "GET") || (p === "/api/energy/features-15m/rollup" && method === "POST")) {
@@ -4626,88 +4472,20 @@
     }
 
     if (p === "/api/energy/hvac-sequence/sandbox" && (method === "POST" || method === "GET")) {
-      const body = method === "POST" ? (parseBody() || {}) : {};
-      const remote = await tryGuardJson(
-        p,
-        method === "POST"
-          ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-          : undefined,
-      );
-      if (remote && Array.isArray(remote.points) && remote.points.length > 0) return jsonResponse(remote);
-      const reqSid = String(body.siteId || u.searchParams.get("siteId") || "default").trim();
-      const pol = window.__BRIDGE_SITE_POLICIES__[defaultSitePolicyBridge(reqSid).siteId] || defaultSitePolicyBridge(reqSid);
-      const isSx = isSx5hScopeBridge(reqSid);
-      const peakLoadKw = Number(body.peakThermalLoadKw) > 50 ? Number(body.peakThermalLoadKw) : (isSx ? 4450 : 920);
-      const peakOutdoorC = Number.isFinite(Number(body.peakOutdoorTempC)) ? Number(body.peakOutdoorTempC) : (isSx ? 33.5 : 32.0);
-      const points = [];
-      let baseKwh = 0;
-      let optKwh = 0;
-      let baseYuan = 0;
-      let optYuan = 0;
-      let peakBaseKw = 0;
-      let peakOptKw = 0;
-      for (let h = 0; h < 24; h++) {
-        const slot = resolveShanxiTouSlotBridge(h);
-        const diurnal = 0.52 + 0.48 * Math.max(0, Math.sin(((h - 7) / 16) * Math.PI));
-        const inWork = pol.continuous24hOperation || (h >= pol.workStartHour && h < pol.workEndHour);
-        const loadFactor = inWork ? diurnal : 0.16;
-        const thermalKw = Math.round(peakLoadKw * loadFactor * 10) / 10;
-        const outdoorC = Math.round((peakOutdoorC - 7.5 + 7.5 * Math.sin(((h - 8) / 15) * Math.PI)) * 10) / 10;
-        const baseCop = isSx ? 5.35 : 3.08;
-        const optCop = isSx
-          ? (slot.period === "SHARP" || slot.period === "PEAK" ? 6.18 : 5.95)
-          : (slot.period === "SHARP" || slot.period === "PEAK" ? 3.58 : 3.44);
-        const coastFactor = (!pol.continuous24hOperation && h === pol.workEndHour - 1) ? 0.68 : 1.0;
-        const bKw = thermalKw > 5 ? Math.round((thermalKw / baseCop) * 10) / 10 : 12;
-        const oKw = thermalKw > 5 ? Math.round(((thermalKw * coastFactor) / optCop) * 10) / 10 : 6;
-        const setpointC = isSx
-          ? (slot.period === "SHARP" || slot.period === "PEAK" ? Math.min(pol.dewpointCeilingC, 8.2) : 7.2)
-          : (slot.period === "VALLEY" && h >= 5 && h < 8 ? 6.8 : (slot.period === "SHARP" ? 10.5 : 8.5));
-        const unitsOn = isSx
-          ? Math.max(1, Math.min(4, Math.ceil(thermalKw / 1450)))
-          : Math.max(0, Math.min(8, Math.ceil((thermalKw * coastFactor) / 130)));
-        peakBaseKw = Math.max(peakBaseKw, bKw);
-        peakOptKw = Math.max(peakOptKw, oKw);
-        baseKwh += bKw;
-        optKwh += oKw;
-        baseYuan += bKw * slot.price;
-        optYuan += oKw * slot.price;
-        points.push({
-          hourIndex: h,
-          timeLabel: `${String(h).padStart(2, "0")}:00`,
-          outdoorTempC: outdoorC,
-          thermalLoadKw: thermalKw,
-          tariffPriceCnyPerKwh: slot.price,
-          touPeriod: slot.period,
-          touPeriodLabel: slot.label,
-          baselineElecKw: bKw,
-          optimizedElecKw: oKw,
-          baselineCostYuan: Math.round(bKw * slot.price * 100) / 100,
-          optimizedCostYuan: Math.round(oKw * slot.price * 100) / 100,
-          recommendedUnits: unitsOn,
-          recommendedSetpointC: setpointC,
-        });
+      const post = method === "POST";
+      const body = post ? (parseBody() || {}) : {};
+      const siteId = post ? body.siteId : u.searchParams.get("siteId");
+      if (!validEnergySiteId(siteId)) return energyUnavailable("请选择有效的项目空间");
+      const params = new URLSearchParams(u.search);
+      if (!post) params.set("includeDemo", "false");
+      const remote = await tryGuardJson(post ? p : p + "?" + params, post ? {
+        method, cache: "no-store", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, includeDemo: false }),
+      } : { cache: "no-store" });
+      if (remote?.ok !== true || remote.siteId !== siteId || !remote.summary || !Array.isArray(remote.hourly)) {
+        return energyUnavailable("缺少有效电价或项目空间数据，暂时无法推演");
       }
-      const savingYuan = Math.max(0, Math.round((baseYuan - optYuan) * 10) / 10);
-      const savingKwh = Math.max(0, Math.round((baseKwh - optKwh) * 10) / 10);
-      return jsonResponse({
-        siteId: pol.siteId,
-        siteName: pol.siteName,
-        profileArchetype: pol.profileArchetype,
-        hospitalDewpointGuard: pol.hospitalDewpointGuard,
-        dewpointCeilingC: pol.dewpointCeilingC,
-        baselineTotalKwh: Math.round(baseKwh * 10) / 10,
-        optimizedTotalKwh: Math.round(optKwh * 10) / 10,
-        savingKwh,
-        baselineTotalYuan: Math.round(baseYuan * 10) / 10,
-        optimizedTotalYuan: Math.round(optYuan * 10) / 10,
-        savingYuan,
-        savingPct: baseYuan > 0 ? Math.round(((baseYuan - optYuan) / baseYuan) * 1000) / 10 : 0,
-        peakBaselineKw: Math.round(peakBaseKw * 10) / 10,
-        peakOptimizedKw: Math.round(peakOptKw * 10) / 10,
-        peakShavedKw: Math.max(0, Math.round((peakBaseKw - peakOptKw) * 10) / 10),
-        points,
-      });
+      return jsonResponse(remote);
     }
 
     if (p === "/api/energy/hvac-sequence/rl-shield-preview" && method === "POST") {
@@ -4718,7 +4496,7 @@
         body: JSON.stringify(body),
       });
       if (remote && typeof remote.finalSetpointC === "number") return jsonResponse(remote);
-      const pol = window.__BRIDGE_SITE_POLICIES__[defaultSitePolicyBridge(body.siteId).siteId] || defaultSitePolicyBridge(body.siteId);
+      const pol = defaultSitePolicyBridge(body.siteId);
       const l2Base = Number.isFinite(Number(body.l2BaseSetpointC)) ? Number(body.l2BaseSetpointC) : 7.2;
       const rawDelta = Number.isFinite(Number(body.rlResidualDeltaC)) ? Number(body.rlResidualDeltaC) : 0;
       const stepClamped = Math.max(-1.5, Math.min(1.5, rawDelta));
@@ -4768,27 +4546,15 @@
       });
     }
     if (p === "/api/energy/ai-patrol/shadow-ledger" && method === "GET") {
-      const remote = await tryGuardJson(`${p}${u.search}`);
-      if (remote && typeof remote.sampleCount === "number") return jsonResponse(remote);
-      const reqSid = (u.searchParams.get("siteId") || "default").trim();
-      const pol = defaultSitePolicyBridge(reqSid);
-      const isSx = isSx5hScopeBridge(reqSid);
-      const slot = resolveShanxiTouSlotBridge(new Date().getHours());
-      return jsonResponse({
-        siteId: pol.siteId,
-        siteName: pol.siteName,
-        windowHours: Number(u.searchParams.get("hours") || 168),
-        sampleCount: 0,
-        totalEstSavingKwh: 0,
-        totalEstSavingYuan: 0,
-        avgConfidencePct: 0,
-        tariffPriceCnyPerKwh: slot.price,
-        touPeriodLabel: slot.label,
-        unverifiedNote: isSx
-          ? "待云端 15min Shadow Runner 整点落库累积（严格执行零 0.92 虚报准则，无实测功率差值前不虚构历史省电金额）"
-          : "待云端 15min Shadow Runner 整点落库累积（天骄科技园已按 30RQ 实测功率接入实时处方计算）",
-        items: [],
-      });
+      const siteId = u.searchParams.get("siteId");
+      if (!validEnergySiteId(siteId)) return energyUnavailable("请选择有效的项目空间");
+      const remote = await tryGuardJson(p + u.search, { cache: "no-store" });
+      if (remote?.ok !== true || (remote.siteId && remote.siteId !== siteId) ||
+          !Array.isArray(remote.items) || remote.items.length !== remote.sampleCount ||
+          remote.items.some(row => row?.siteId !== siteId)) {
+        return energyUnavailable("影子账本暂不可用");
+      }
+      return jsonResponse(remote);
     }
 
     if (p.startsWith("/api/energy/ai-harness")) {
@@ -4833,34 +4599,6 @@
       }
     }
 
-    if (p === "/api/energy/control/reset-alarm" && method === "POST") {
-      const body = parseBody() || {};
-      const devId = String(body.deviceId || "").trim();
-      if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(devId)) {
-        const remote = await tryGuardJson(p, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        if (remote && typeof remote.ok === "boolean") return jsonResponse(remote);
-      }
-      const sess = getSession() || {};
-      if (sess.role === "CUSTOMER_USER" && !sess.allowEnergyControl) {
-        return jsonResponse({ message: "当前账号为只读监测权限，禁止执行远程故障复位" }, 403);
-      }
-      const dryRun = Boolean(body.dryRun);
-      return jsonResponse({
-        ok: true,
-        dryRun,
-        executedLive: !dryRun,
-        commandId: `rst-${Date.now().toString(36)}`,
-        deviceId: devId,
-        receiptState: dryRun ? "simulated" : "confirmed",
-        note: dryRun ? "故障复位演练预检通过：五道护栏与远程允许位校验完成" : "远程故障复位脉冲已下发",
-        issuedAtMs: Date.now(),
-      });
-    }
-
     if (p === "/api/energy/control/tuning-specs" && method === "GET") {
       const remote = await tryGuardJson(p);
       if (remote && Array.isArray(remote.specs) && remote.specs.length > 0) {
@@ -4869,430 +4607,65 @@
       return jsonResponse({ specs: LOCAL_CONTROL_TUNING_SPECS });
     }
 
-    if (p === "/api/energy/control/tune" && method === "POST") {
-      const body = parseBody() || {};
-      const devId = String(body.deviceId || "").trim();
-      if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(devId)) {
-        const remote = await tryGuardJson(p, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        if (remote && typeof remote.ok === "boolean") return jsonResponse(remote);
-      }
-      const sess = getSession() || {};
-      if (sess.role === "CUSTOMER_USER" && !sess.allowEnergyControl) {
-        return jsonResponse({ message: "当前账号为只读监测权限，禁止执行远程参数微调" }, 403);
-      }
-      if (body.sceneId === "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd") {
-        return jsonResponse({ message: "院区总览为医院领导只读视图，禁止下发微调命令" }, 403);
-      }
-      const paramKey = String(body.paramKey || "").trim();
-      const targetValue = Number(body.targetValue);
-      const dryRun = Boolean(body.dryRun);
-      const allowOfflinePlan = Boolean(body.allowOfflinePlan);
-      const cmdId = `tune-${Date.now().toString(36)}`;
-      const spec = LOCAL_CONTROL_TUNING_SPECS.find((s) => s.key === paramKey);
-      if (!spec) {
-        return jsonResponse({
-          ok: false,
-          commandId: cmdId,
-          deviceId: devId,
-          paramKey,
-          targetValue,
-          receiptState: "rejected",
-          blockedCode: "unknown_param",
-          blockedReason: `参数 ${paramKey || "--"} 不在五道护栏受控微调白名单内`,
-          issuedAtMs: Date.now(),
-        });
-      }
-      if (!Number.isFinite(targetValue) || targetValue < spec.safeMin - 1e-6 || targetValue > spec.safeMax + 1e-6) {
-        return jsonResponse({
-          ok: false,
-          commandId: cmdId,
-          deviceId: devId,
-          paramKey: spec.key,
-          paramLabel: spec.label,
-          unit: spec.unit,
-          targetValue,
-          safeMin: spec.safeMin,
-          safeMax: spec.safeMax,
-          maxStepDelta: spec.maxStepDelta,
-          receiptState: "rejected",
-          blockedCode: "out_of_bounds",
-          blockedReason: `目标值 ${targetValue}${spec.unit} 超出工控安全边界 [${spec.safeMin}, ${spec.safeMax}]${spec.unit}`,
-          issuedAtMs: Date.now(),
-        });
-      }
-
-      const dashMap = window.__TB_SEED_TELEMETRY_BY_DASH || {};
-      let kv = null;
-      for (const bucket of Object.values(dashMap)) {
-        if (bucket && bucket[devId] && Object.keys(bucket[devId]).length > 0) {
-          kv = bucket[devId];
-          break;
-        }
-      }
-      let curVal = body.currentValue !== undefined && body.currentValue !== null && Number.isFinite(Number(body.currentValue))
-        ? Number(body.currentValue)
-        : null;
-      if (curVal === null && kv) {
-        for (const alias of spec.telemetryAliases) {
-          const raw = kv[alias];
-          if (raw !== undefined && raw !== null && raw !== "" && Number.isFinite(Number(raw))) {
-            const n = Number(raw);
-            if ((spec.key === "chilled_water_setpoint" && n > 25) || (spec.key === "heating_water_setpoint" && n < 22)) {
-              continue;
-            }
-            curVal = n;
-            break;
-          }
-        }
-      }
-      if (curVal !== null && Math.abs(targetValue - curVal) > spec.maxStepDelta + 1e-6) {
-        return jsonResponse({
-          ok: false,
-          commandId: cmdId,
-          deviceId: devId,
-          paramKey: spec.key,
-          paramLabel: spec.label,
-          unit: spec.unit,
-          currentValue: curVal,
-          targetValue,
-          safeMin: spec.safeMin,
-          safeMax: spec.safeMax,
-          maxStepDelta: spec.maxStepDelta,
-          receiptState: "rejected",
-          blockedCode: "step_too_large",
-          blockedReason: `单次调整步幅 ${Math.abs(targetValue - curVal).toFixed(2)}${spec.unit} 超过防冲击上限 ±${spec.maxStepDelta}${spec.unit}（当前 ${curVal}${spec.unit}）`,
-          issuedAtMs: Date.now(),
-        });
-      }
-      const isAlarmLocked =
-        kv &&
-        (kv.alarm_lock === true ||
-          kv.alarm_lock === 1 ||
-          kv.alarm_lock === "1" ||
-          String(kv.alarm_lock || "").toLowerCase() === "true");
-      if (kv && (Number(kv.sys_fault_level || 0) >= 2 || isAlarmLocked || kv.runtime_status === "fault")) {
-        return jsonResponse({
-          ok: false,
-          commandId: cmdId,
-          deviceId: devId,
-          paramKey: spec.key,
-          paramLabel: spec.label,
-          unit: spec.unit,
-          currentValue: curVal,
-          targetValue,
-          receiptState: "rejected",
-          blockedCode: "fault_interlock",
-          blockedReason: "设备重故障联锁，已阻断调参",
-          issuedAtMs: Date.now(),
-        });
-      }
-      if (dryRun) {
-        return jsonResponse({
-          ok: true,
-          dryRun: true,
-          executedLive: false,
-          commandId: cmdId,
-          deviceId: devId,
-          paramKey: spec.key,
-          paramLabel: spec.label,
-          unit: spec.unit,
-          ...(curVal !== null ? { currentValue: curVal } : {}),
-          targetValue,
-          safeMin: spec.safeMin,
-          safeMax: spec.safeMax,
-          maxStepDelta: spec.maxStepDelta,
-          receiptState: "simulated",
-          note: `演练预检通过：${spec.label} 拟调至 ${targetValue}${spec.unit}，符合安全区间与防冲击步幅约束`,
-          issuedAtMs: Date.now(),
-        });
-      }
-      const hasRemoteBit = Boolean(kv && (kv.remote_mode === 1 || kv.remote_mode === "1" || kv.remote_mode === true));
-      if (!hasRemoteBit) {
-        if (allowOfflinePlan) {
-          return jsonResponse({
-            ok: true,
-            dryRun: false,
-            executedLive: false,
-            commandId: cmdId,
-            deviceId: devId,
-            paramKey: spec.key,
-            paramLabel: spec.label,
-            unit: spec.unit,
-            ...(curVal !== null ? { currentValue: curVal } : {}),
-            targetValue,
-            safeMin: spec.safeMin,
-            safeMax: spec.safeMax,
-            maxStepDelta: spec.maxStepDelta,
-            receiptState: "planned_offline",
-            note: "设备暂未开放远程允许位，已归档为受控调优计划单供现场闭环核验",
-            issuedAtMs: Date.now(),
-          });
-        }
-        return jsonResponse({
-          ok: false,
-          commandId: cmdId,
-          deviceId: devId,
-          paramKey: spec.key,
-          paramLabel: spec.label,
-          unit: spec.unit,
-          ...(curVal !== null ? { currentValue: curVal } : {}),
-          targetValue,
-          receiptState: "unverifiable",
-          blockedCode: "remote_disabled",
-          blockedReason: "未开启远程控制权限，已拦截",
-          issuedAtMs: Date.now(),
-        });
-      }
-
-      window.__NGX_LOCAL_TUNE_RECEIPTS = window.__NGX_LOCAL_TUNE_RECEIPTS || {};
-      window.__NGX_LOCAL_TUNE_RECEIPTS[cmdId] = {
-        receiptKind: "tune",
-        commandId: cmdId,
-        deviceId: devId,
-        paramKey: spec.key,
-        paramLabel: spec.label,
-        unit: spec.unit,
-        beforeValue: curVal,
-        targetValue,
-        issuedAtMs: Date.now(),
-        transitionWindowSec: 45,
-      };
-      if (kv) {
-        kv[spec.key] = targetValue;
-        if (spec.telemetryAliases[0]) kv[spec.telemetryAliases[0]] = targetValue;
-      }
-      if (window.__TB_APPLY_LOCAL_RPC) {
-        window.__TB_APPLY_LOCAL_RPC(devId, spec.rpcMethod, { paramKey: spec.key, targetValue });
-      }
-      return jsonResponse({
-        ok: true,
-        dryRun: false,
-        executedLive: true,
-        commandId: cmdId,
-        deviceId: devId,
-        paramKey: spec.key,
-        paramLabel: spec.label,
-        unit: spec.unit,
-        ...(curVal !== null ? { beforeValue: curVal, currentValue: curVal } : {}),
-        targetValue,
-        safeMin: spec.safeMin,
-        safeMax: spec.safeMax,
-        maxStepDelta: spec.maxStepDelta,
-        receiptState: "transitioning",
-        transitionWindowSec: 45,
-        issuedAtMs: Date.now(),
-      });
-    }
-
     if (p === "/api/energy/control/project-switch-config" && (method === "GET" || method === "POST")) {
       await ensureLivePlatformTopologySynced(seed);
-      const lsKey = "3dvisual.projectRemoteSwitch.v1";
-      const lsMap = loadJsonLS(lsKey, {});
-      if (method === "GET") {
-        const rawCid = urlObj.searchParams.get("customerId") || "";
-        const rawSid = urlObj.searchParams.get("siteId") || "";
-        const effCid = rawCid ? resolveEffectiveCustomerId(rawCid) : "";
-        if ((effCid && UUID_STRICT_RE.test(effCid)) || (rawSid && UUID_STRICT_RE.test(rawSid))) {
-          const qs = new URLSearchParams();
-          if (effCid && UUID_STRICT_RE.test(effCid)) qs.set("customerId", effCid);
-          if (rawSid && UUID_STRICT_RE.test(rawSid)) qs.set("siteId", rawSid);
-          const remote = await tryGuardJson(`${p}?${qs.toString()}`);
-          if (remote && remote.ok === true && typeof remote.allowRemoteSwitch === "boolean") {
-            if (effCid) lsMap[effCid] = remote.allowRemoteSwitch;
-            if (rawCid) lsMap[rawCid] = remote.allowRemoteSwitch;
-            if (rawSid) lsMap[`site:${rawSid}`] = remote.allowRemoteSwitch;
-            saveJsonLS(lsKey, lsMap);
-            return jsonResponse(remote);
-          }
-        }
-        const seedAlias = rawCid ? resolveSeedCustomerAlias(rawCid) : "";
-        let allow = true;
-        if (rawSid && typeof lsMap[`site:${rawSid}`] === "boolean") allow = lsMap[`site:${rawSid}`];
-        else if (effCid && typeof lsMap[effCid] === "boolean") allow = lsMap[effCid];
-        else if (rawCid && typeof lsMap[rawCid] === "boolean") allow = lsMap[rawCid];
-        else if (seedAlias && typeof lsMap[seedAlias] === "boolean") allow = lsMap[seedAlias];
-        return jsonResponse({
-          ok: true,
-          customerId: effCid || rawCid || undefined,
-          siteId: rawSid || undefined,
-          allowRemoteSwitch: allow,
-          ALLOW_REMOTE_SWITCH: allow,
-          sourceScope: "customer",
-        });
-      }
-      if (method === "POST") {
-        const body = parseBody() || {};
-        const rawCid = String(body.customerId || "").trim();
-        const rawSid = String(body.siteId || "").trim();
-        const effCid = rawCid ? resolveEffectiveCustomerId(rawCid) : "";
-        const allow = body.allowRemoteSwitch !== false && body.ALLOW_REMOTE_SWITCH !== false;
-        if ((effCid && UUID_STRICT_RE.test(effCid)) || (rawSid && UUID_STRICT_RE.test(rawSid))) {
-          const remote = await tryGuardJson(p, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              ...body,
-              customerId: effCid && UUID_STRICT_RE.test(effCid) ? effCid : undefined,
-              siteId: rawSid && UUID_STRICT_RE.test(rawSid) ? rawSid : undefined,
-              allowRemoteSwitch: allow,
-            }),
-          });
-          if (remote && remote.ok === true) {
-            if (effCid) lsMap[effCid] = remote.allowRemoteSwitch !== false;
-            if (rawCid) lsMap[rawCid] = remote.allowRemoteSwitch !== false;
-            if (rawSid) lsMap[`site:${rawSid}`] = remote.allowRemoteSwitch !== false;
-            saveJsonLS(lsKey, lsMap);
-            return jsonResponse(remote);
-          }
-        }
-        const seedAlias = rawCid ? resolveSeedCustomerAlias(rawCid) : "";
-        if (effCid) lsMap[effCid] = allow;
-        if (rawCid) lsMap[rawCid] = allow;
-        if (seedAlias) lsMap[seedAlias] = allow;
-        if (rawSid) lsMap[`site:${rawSid}`] = allow;
-        saveJsonLS(lsKey, lsMap);
-        return jsonResponse({
-          ok: true,
-          customerId: effCid || rawCid || undefined,
-          siteId: rawSid || undefined,
-          allowRemoteSwitch: allow,
-          ALLOW_REMOTE_SWITCH: allow,
-          sourceScope: rawCid ? "customer" : "site",
-          updatedAtMs: Date.now(),
-        });
-      }
+      const body = method === "POST" ? parseBody() : Object.fromEntries(u.searchParams);
+      const customerId = body?.customerId;
+      const siteId = body?.siteId;
+      const failed = () => jsonResponse({
+        ok: false, allowRemoteSwitch: false, blockedCode: "remote_switch_disabled",
+        message: "平台未确认当前范围的远控授权，请刷新核实",
+      }, 503);
+      if ((!customerId && !siteId) || (customerId !== undefined && !UUID_STRICT_RE.test(customerId)) ||
+          (siteId !== undefined && !UUID_STRICT_RE.test(siteId))) return failed();
+      const qs = new URLSearchParams();
+      if (customerId) qs.set("customerId", customerId);
+      if (siteId) qs.set("siteId", siteId);
+      const confirmed = (r) => r?.ok === true && r.supportsSiteOverride === true &&
+        UUID_STRICT_RE.test(r.customerId || "") && (!customerId || r.customerId === customerId) &&
+        r.siteId === siteId && typeof r.allowRemoteSwitch === "boolean" &&
+        (r.ALLOW_REMOTE_SWITCH === undefined || r.ALLOW_REMOTE_SWITCH === r.allowRemoteSwitch) &&
+        (r.sourceScope === "customer" || (siteId && r.sourceScope === "site") ||
+          (r.sourceScope === "default" && !r.allowRemoteSwitch));
+      const fresh = await tryGuardJson(p + "?" + qs, { cache: "no-store" });
+      if (!confirmed(fresh)) return failed();
+      if (method === "GET") return jsonResponse(fresh);
+      if (body.applyToAllSites !== !siteId || typeof body.allowRemoteSwitch !== "boolean" ||
+          (body.expectedScope !== undefined && fresh.sourceScope !== body.expectedScope) ||
+          (body.expectedAllow !== undefined && fresh.allowRemoteSwitch !== body.expectedAllow) ||
+          (body.ALLOW_REMOTE_SWITCH !== undefined && body.ALLOW_REMOTE_SWITCH !== body.allowRemoteSwitch) ||
+          (siteId && fresh.sourceScope === "customer" && !fresh.allowRemoteSwitch)) return failed();
+      const remote = await tryGuardJson(p, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customerId: fresh.customerId, siteId, applyToAllSites: !siteId,
+          allowRemoteSwitch: body.allowRemoteSwitch, reason: body.reason }),
+      });
+      if (!confirmed(remote) || fresh.customerId !== remote.customerId || remote.sourceScope !== (siteId ? "site" : "customer") ||
+          remote.allowRemoteSwitch !== body.allowRemoteSwitch) return failed();
+      return jsonResponse(remote);
     }
 
-    if (p === "/api/energy/control/switch" && method === "POST") {
-      const body = parseBody() || {};
-      const devId = String(body.deviceId || "").trim();
-      if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(devId)) {
-        const remote = await tryGuardJson(p, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        if (remote && typeof remote.ok === "boolean") return jsonResponse(remote);
+    // 设备动作只认可服务端结果。发送超时可能已经落地，禁止合成命令号、成功回执或自动重发。
+    if (method === "POST" && ["/api/energy/control/tune", "/api/energy/control/switch",
+        "/api/energy/control/reset-alarm"].includes(p)) {
+      const body = parseBody();
+      if (!UUID_STRICT_RE.test(body.deviceId || "") || body.sceneId === "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd") {
+        return jsonResponse({ ok: false, message: "目标设备或当前场景不支持远程操作" }, 403);
       }
-      const sess = getSession() || {};
-      if (sess.role === "CUSTOMER_USER" && !sess.allowEnergyControl) {
-        return jsonResponse({ message: "当前账号为只读监测权限，禁止执行远程设备启停" }, 403);
-      }
-      if (body.sceneId === "7eb44bf0-ef85-11f1-ab10-4ba0b32640cd") {
-        return jsonResponse({ message: "院区总览为医院领导只读视图，禁止下发控制命令" }, 403);
-      }
-      const targetState = String(body.targetState || "START").toUpperCase();
-      const cmdId = `cmd-${Date.now().toString(36)}`;
-      const lsSwMap = loadJsonLS("3dvisual.projectRemoteSwitch.v1", {});
-      const devSeed = seed?.devices?.[devId];
-      const devCustKey = devSeed?.customer_id || "";
-      if (devCustKey && lsSwMap[devCustKey] === false) {
-        return jsonResponse({
-          ok: false,
-          commandId: cmdId,
-          deviceId: devId,
-          targetState,
-          receiptState: "rejected",
-          blockedCode: "remote_switch_disabled",
-          allowRemoteSwitch: false,
-          blockedReason: "当前项目已在「项目配置」关闭远程启停总开关（ALLOW_REMOTE_SWITCH=OFF），禁止下发远程启停指令",
-          issuedAtMs: Date.now(),
-        });
-      }
-      const dashMap = window.__TB_SEED_TELEMETRY_BY_DASH || {};
-      let kv = null;
-      for (const bucket of Object.values(dashMap)) {
-        if (bucket && bucket[devId] && Object.keys(bucket[devId]).length > 0) { kv = bucket[devId]; break; }
-      }
-      if (!kv || kv.remote_mode === undefined) {
-        return jsonResponse({
-          ok: false,
-          commandId: cmdId,
-          deviceId: devId,
-          targetState,
-          receiptState: "unverifiable",
-          blockedReason: "仅监测模式，无法远程启停",
-          issuedAtMs: Date.now(),
-        });
-      }
-      if (!kv.remote_mode || kv.remote_mode === 0 || kv.remote_mode === "0") {
-        return jsonResponse({
-          ok: false,
-          commandId: cmdId,
-          deviceId: devId,
-          targetState,
-          receiptState: "rejected",
-          blockedReason: "设备为就地手动，禁止远程启停",
-          issuedAtMs: Date.now(),
-        });
-      }
-      window.__NGX_LOCAL_SWITCH_RECEIPTS = window.__NGX_LOCAL_SWITCH_RECEIPTS || {};
-      window.__NGX_LOCAL_SWITCH_RECEIPTS[cmdId] = {
-        commandId: cmdId,
-        deviceId: devId,
-        targetState,
-        issuedAtMs: Date.now(),
-        transitionWindowSec: 60,
-      };
-      if (window.__TB_APPLY_LOCAL_RPC) {
-        window.__TB_APPLY_LOCAL_RPC(devId, targetState === "START" ? "start" : "stop", { running: targetState === "START" });
-      }
-      return jsonResponse({
-        ok: true,
-        commandId: cmdId,
-        deviceId: devId,
-        targetState,
-        receiptState: "transitioning",
-        transitionWindowSec: 60,
-        issuedAtMs: Date.now(),
+      const remote = await tryGuardJson(p, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
+      if (remote && typeof remote.ok === "boolean" && (remote.ok === false || remote.deviceId === body.deviceId)) {
+        return jsonResponse(remote);
+      }
+      return jsonResponse({ ok: false, message: "未收到匹配的设备操作响应，请核对控制轨迹与现场状态" }, 503);
     }
 
     if (p === "/api/energy/control/receipt" && method === "GET") {
-      const cmdId = u.searchParams.get("commandId") || "";
-      const remote = await tryGuardJson(`${p}${u.search}`);
-      if (remote && remote.commandId) return jsonResponse(remote);
-      const tuneRec = (window.__NGX_LOCAL_TUNE_RECEIPTS || {})[cmdId];
-      if (tuneRec) {
-        const elapsedSec = Math.max(1, Math.round((Date.now() - tuneRec.issuedAtMs) / 1000));
-        return jsonResponse({
-          ok: true,
-          receiptKind: "tune",
-          commandId: cmdId,
-          deviceId: tuneRec.deviceId,
-          paramKey: tuneRec.paramKey,
-          paramLabel: tuneRec.paramLabel,
-          unit: tuneRec.unit,
-          ...(tuneRec.beforeValue !== null && tuneRec.beforeValue !== undefined
-            ? { beforeValue: tuneRec.beforeValue }
-            : {}),
-          targetValue: tuneRec.targetValue,
-          currentValue: tuneRec.targetValue,
-          receiptState: elapsedSec >= 2 ? "confirmed" : "transitioning",
-          transitionWindowSec: tuneRec.transitionWindowSec,
-          elapsedSec,
-          asOfTs: Date.now(),
-        });
-      }
-      const rec = (window.__NGX_LOCAL_SWITCH_RECEIPTS || {})[cmdId];
-      if (!rec) return jsonResponse({ message: "未找到回执" }, 404);
-      const elapsedSec = Math.max(1, Math.round((Date.now() - rec.issuedAtMs) / 1000));
-      return jsonResponse({
-        ok: true,
-        receiptKind: "switch",
-        commandId: cmdId,
-        deviceId: rec.deviceId,
-        targetState: rec.targetState,
-        currentRunState: rec.targetState === "START" ? "RUNNING" : "STOPPED",
-        receiptState: elapsedSec >= 2 ? "confirmed" : "transitioning",
-        transitionWindowSec: rec.transitionWindowSec,
-        elapsedSec,
-        asOfTs: Date.now(),
-      });
+      const commandId = u.searchParams.get("commandId");
+      const remote = commandId && await tryGuardJson(p + u.search, { cache: "no-store" });
+      if (remote && remote.commandId === commandId) return jsonResponse(remote);
+      return jsonResponse({ ok: false, message: "未收到匹配的设备回执，请核实现场状态" }, 503);
     }
 
     if (p === "/api/energy/site-devices" && method === "GET") {
@@ -6221,7 +5594,8 @@
           scene.name = "平台演示中心 · 兴隆湖办公楼（LCC2 高斯泼溅实景）";
           scene.lcc2Config = {
             rotateX: 270,
-            splatBudget: 6000000,
+            // 兴隆湖演示沿用种子场景的 150 万点流式预算，避免覆盖成通用场景的 600 万点。
+            splatBudget: 1500000,
             lodBaseDistance: 3,
             lodMultiplier: 0.8,
             lodUpdateDistance: 0.35,
@@ -6418,8 +5792,13 @@
             const remoteSb = await tryGuardJson(`/api/energy/topologies/${encodeURIComponent(did)}/scene-bindings`);
             const sbItems = Array.isArray(remoteSb?.bindings) ? remoteSb.bindings : Array.isArray(remoteSb) ? remoteSb : [];
             if (sbItems.length > 0 && (!cfg.objectBindings || cfg.objectBindings.length === 0)) {
-              cfg.objectBindings = sbItems.map((b, idx) => {
-                const devId = b.deviceId || b.entityId;
+              cfg.objectBindings = sbItems.flatMap((b, idx) => {
+                // Guard template slots use nodeKey + target. An asset/root is never a pump.
+                if (!b || (b.entityType && String(b.entityType).toUpperCase() !== "DEVICE") ||
+                    (b.target?.entityType && String(b.target.entityType).toUpperCase() !== "DEVICE")) return [];
+                const devId = b.deviceId || b.entityId || b.target?.entityId;
+                const nodeName = b.sceneEntityId || b.nodeName || b.nodeKey || b.objectId;
+                if (!devId || !nodeName || (b.target?.entityId && b.target.entityId !== devId)) return [];
                 const hitAlias = Object.values(cfg.entityAliases || {}).find(
                   (a) => a?.filter?.type === "singleEntity" && a?.filter?.singleEntity?.id === devId,
                 );
@@ -6433,8 +5812,8 @@
                     }))
                   : [{ name: "water_out_temp", label: "出水", units: "℃", decimals: 1, ...(hitAlias ? { entityAliasId: hitAlias.id } : {}) }];
                 return {
-                  nodeName: b.sceneEntityId || b.nodeName || String(idx + 1),
-                  label: b.deviceName || b.label || `${idx + 1}# 设备`,
+                  nodeName: String(nodeName),
+                  label: b.deviceName || b.label || b.slotLabel || `${idx + 1}# 设备`,
                   action: "role_drawer",
                   sourceMode: hitAlias ? "alias" : "device",
                   ...(hitAlias ? { entityAliasId: hitAlias.id } : {}),

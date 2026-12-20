@@ -656,6 +656,9 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
       if (url.includes("/api/energy/site-devices")) {
         return jsonResp(mockSiteDevicesPayload());
       }
+      if (url.includes("/api/energy/control/mode/site?")) {
+        return jsonResp({ ok: true, siteId: SITE_UUID, mode: "ADVISORY", canSwitch: true, estopActive: false, allowRemoteSwitch: true });
+      }
       if (url.includes("/api/energy/control/tuning-specs")) {
         return jsonResp({ specs: DEFAULT_CONTROL_TUNING_SPECS });
       }
@@ -925,6 +928,9 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
           },
         });
       }
+      if (url.includes("/api/energy/control/mode/site?")) {
+        return jsonResp({ ok: true, siteId: SITE_UUID, mode: "ADVISORY", canSwitch: true, estopActive: false, allowRemoteSwitch: true });
+      }
       if (url.includes("/api/energy/control/tuning-specs")) {
         return jsonResp({ specs: DEFAULT_CONTROL_TUNING_SPECS });
       }
@@ -1114,6 +1120,9 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
       const url = String(input);
       if (url.includes("/api/energy/site-devices")) {
         return jsonResp(mockSiteDevicesPayload());
+      }
+      if (url.includes("/api/energy/control/mode/site?")) {
+        return jsonResp({ ok: true, siteId: SITE_UUID, mode: "ADVISORY", canSwitch: true, estopActive: false, allowRemoteSwitch: true });
       }
       if (url.includes("/api/energy/control/tuning-specs")) {
         return jsonResp({ specs: DEFAULT_CONTROL_TUNING_SPECS });
@@ -1306,6 +1315,9 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
         receiptPollCount += 1;
         return jsonResp({ ok: true });
       }
+      if (url.includes("/api/energy/control/mode/site?")) {
+        return jsonResp({ ok: true, siteId: SITE_UUID, mode: "ADVISORY", canSwitch: true, estopActive: false, allowRemoteSwitch: true });
+      }
       if (url.includes("/api/energy/control/tuning-specs")) {
         return jsonResp({ specs: DEFAULT_CONTROL_TUNING_SPECS });
       }
@@ -1433,6 +1445,9 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
       const url = String(input);
       if (url.includes("/api/energy/site-devices")) {
         return jsonResp(mockSiteDevicesPayload());
+      }
+      if (url.includes("/api/energy/control/mode/site?")) {
+        return jsonResp({ ok: true, siteId: SITE_UUID, mode: "ADVISORY", canSwitch: true, estopActive: false, allowRemoteSwitch: true });
       }
       if (url.includes("/api/energy/control/tuning-specs")) {
         return jsonResp({ specs: DEFAULT_CONTROL_TUNING_SPECS });

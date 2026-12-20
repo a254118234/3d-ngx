@@ -48,7 +48,7 @@ describe("可视化大屏单顶栏、底部场景实例胶囊坞与九大深度�
       const siteId = "11111111-1111-1111-1111-111111111111";
       const deviceId = "22222222-2222-2222-2222-222222222222";
       if (url.includes("/api/energy/control/mode/site")) {
-        return Response.json({ siteId, ok:true, canSwitch:true, effectiveMode:"ADVISORY", eStopActive:false });
+        return Response.json({ siteId, ok:true, canSwitch:true, allowRemoteSwitch:true, effectiveMode:"ADVISORY", eStopActive:false });
       }
       if (url.includes("/api/entitiesQuery/find")) {
         return Response.json({data:[{entityId:{id:deviceId,entityType:"DEVICE"},
@@ -158,7 +158,7 @@ describe("可视化大屏单顶栏、底部场景实例胶囊坞与九大深度�
       "运行监控",
       "AI智控",
       "能耗能效",
-      "报警管理",
+      "告警管理",
       "EMC节能",
       "参数配置",
       "日志",

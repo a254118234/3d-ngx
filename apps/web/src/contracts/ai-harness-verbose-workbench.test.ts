@@ -72,7 +72,7 @@ describe("平台级可插拔 DeepSeek Energy AI Harness (Verbose 模式 + 五页
           data:[{ id: CHILLER_6_ID, siteId: TIANJIAO_SITE_ID }] });
       }
       if (url.includes("/api/energy/control/mode/site")) {
-        return Response.json({siteId: TIANJIAO_SITE_ID, ok:true, effectiveMode:"ADVISORY", canSwitch:true, eStopActive:false});
+        return Response.json({siteId: TIANJIAO_SITE_ID, ok:true, effectiveMode:"ADVISORY", canSwitch:true, allowRemoteSwitch:true, eStopActive:false});
       }
       if (url.includes("/api/energy/ai-harness/models")) {
         return new Response(

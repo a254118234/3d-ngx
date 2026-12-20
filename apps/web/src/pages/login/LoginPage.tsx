@@ -1,3 +1,4 @@
+import { TbInput } from "@/components/TbFields";
 import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
@@ -54,7 +55,7 @@ export function LoginPage() {
           <h1 className={styles.cardTitle}>智慧能源管理平台</h1>
           <label className={styles.field}>
             <span>账号</span>
-            <input
+            <TbInput
               type="text"
               autoComplete="username"
               value={username}
@@ -63,7 +64,7 @@ export function LoginPage() {
           </label>
           <label className={styles.field}>
             <span>密码</span>
-            <input
+            <TbInput
               type="password"
               autoComplete="current-password"
               value={password}

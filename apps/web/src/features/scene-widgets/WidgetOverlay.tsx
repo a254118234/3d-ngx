@@ -1,4 +1,5 @@
 
+import { TbInput } from "@/components/TbFields";
 import type { Device, DeviceBinding, ParsedHmiScene, ScenePlatformRef, TelemetryRecord } from "@idt/shared-types";
 import {
   canAddWidgetType,
@@ -785,7 +786,7 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
           </button>
           <label className={styles.glassControl}>
             <span>玻璃透明度 {Math.round(layoutGlassOpacity(layout) * 100)}%</span>
-            <input
+            <TbInput
               type="range"
               /* 用常量而不是写死 50：下限已在 2026-11-23 调到 25，
                  写死会让滑块拖不到真正的下限。 */
@@ -872,7 +873,7 @@ function WidgetInspector(props: {
       {usesScope ? <p className={styles.hint} data-testid="widget-binding-hint">{WIDGET_MODEL_BINDING_HINT}</p> : null}
       <label className={styles.field}>
         <span>标题</span>
-        <input
+        <TbInput
           value={widget.title ?? ""}
           onChange={(event) => props.onChange({ title: event.target.value })}
           placeholder={widget.type === "title" ? "整屏标题" : widget.type === "caption" ? "右上说明" : "卡片标题"}
@@ -880,7 +881,7 @@ function WidgetInspector(props: {
       </label>
       <label className={styles.field}>
         <span>透明度 {Math.round(glass * 100)}%{overridden ? "（已覆盖）" : "（整屏默认）"}</span>
-        <input
+        <TbInput
           type="range"
           min={Math.round(GLASS_OPACITY_MIN * 100)}
           max={Math.round(GLASS_OPACITY_MAX * 100)}
@@ -915,7 +916,7 @@ function WidgetInspector(props: {
           <>
             {slotPresets.map((preset, index) => (
               <SlotBinder
-                key={`${preset.key}-${index}`}
+                key={`${widget.id}-${preset.key}-${index}`}
                 label={preset.label || "绑定设备"}
                 slot={widget.slots?.[index]}
                 bindOptions={slotOptions}
