@@ -1,4 +1,6 @@
 """离线运行 python3 -B scripts/test_ngx_release.py，不依赖生产服务器。"""
+import fcntl
+import json
 import gzip
 import io
 import tempfile
@@ -57,6 +59,43 @@ class ReleaseTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=self.store) as work:
             app.activate(self.dist, self.store, Path(work), self.old, self.new, 'containers',
                          io.BytesIO(command))
+
+    def test_backend_guard_blocks_concurrent_and_unaccepted_releases(self):
+        lock = self.root / '.energy-server-release.lock'
+        lock.touch()
+        with lock.open('r') as handle:
+            with app.stable_backend(self.root):
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaises(BlockingIOError), app.stable_backend(self.root):
+                self.fail()
+        (self.root / '.pending-release').touch()
+        with self.assertRaises(RuntimeError), app.stable_backend(self.root):
+            self.fail()
+
+    def test_retry_only_after_verified_rollback_of_the_same_package(self):
+        package = self.root / "old.zip"
+        before = app.archive(package, self.old)
+        saved = package.rename(self.store / f"{10**18}-{before}.zip")
+        after = app.archive(self.root / "new.zip", self.new)
+        (self.store / 'active.json').write_text(json.dumps({
+            'sha': before, 'files': {k: app.digest(v) for k,v in self.old.items()}}))
+        pending = self.store / 'pending'
+        pending.write_text(before + '\n' + after)
+        def retry(sha=after):
+            app.confirm_restored(self.dist, self.store, sha, self.old, 'expected')
+        with self.assertRaises(RuntimeError):
+            retry('0'*64)
+        with patch.object(app, 'verify'), patch.object(app, 'state', return_value='changed'):
+            with self.assertRaises(RuntimeError):
+                retry()
+        self.assertTrue(pending.exists())
+        with patch.object(app, 'verify') as verified, patch.object(app, 'state', return_value='expected'):
+            retry()
+            verified.assert_called_once()
+        self.assertFalse(pending.exists())
+        self.assertTrue(saved.exists())
 
     def test_ordered_publication_keeps_model_hash_assets_and_rollback(self):
         order = []
