@@ -1,6 +1,7 @@
 """受管 /ngx/ 静态发版。标准入口为 node scripts/deploy-ngx.mjs --apply。
 在 SSH 进程中持有排他锁直到浏览器验收。回滚包只含本组件原文件，预压缩副本随包重建。
 """
+from contextlib import contextmanager
 import fcntl
 import gzip
 import hashlib
@@ -283,20 +284,55 @@ def activate(dist, folder, work, before, after, containers, commands):
     verify(dist, after, containers)
 
 
+@contextmanager
+def stable_backend(root):
+    # 与主门户共用同一把文件锁，不在前端验收中途切换 Java 容器。
+    lock = root / '.energy-server-release.lock'
+    identity = regular(lock)
+    with os.fdopen(os.open(lock, os.O_RDONLY | os.O_NOFOLLOW), 'rb') as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_SH | fcntl.LOCK_NB)
+        check(regular(lock) == identity and os.fstat(handle.fileno()).st_ino == identity[1], '后端锁已变化')
+        check(not os.path.lexists(root / '.pending-release'), '主门户还在验收')
+        yield
+
+
+def confirm_restored(dist, folder, sha, old, containers):
+    # 仅允许重试同一个包。旧文件、压缩副本、已验收记录和可解压的回滚包需完全一致。
+    pending = folder / 'pending'
+    stamp = regular(pending)
+    record = folder / 'active.json'
+    accepted = regular(record)
+    previous = json.loads(record.read_bytes())['sha']
+    check(SHA.fullmatch(previous) and previous != sha and
+          pending.read_bytes() == (previous + '\n' + sha).encode(), '上次发布与本次重试不匹配')
+    packages = list(folder.glob(f'*-{previous}.zip'))
+    check(len(packages) == 1 and HISTORY.fullmatch(packages[0].name), '缺少唯一的旧版恢复包')
+    backup = regular(packages[0])
+    check(unpack(packages[0], previous) == old == previous_files(dist, folder), '旧版未完整恢复')
+    verify(dist, old, containers)
+    check(state(dist) == containers and regular(record) == accepted and regular(pending) == stamp
+          and regular(packages[0]) == backup and previous_files(dist, folder) == old, '恢复核验期间版本变化')
+    pending.unlink()
+    print('旧版恢复已核验，全部历史包保留', previous, file=sys.stderr, flush=True)
+
+
 def serve(sha):
     dist = ROOT / 'dist'
     folder = ROOT / '.ngx-releases'
     check(ROOT.resolve() == ROOT and folder.resolve() == folder and SHA.fullmatch(sha), '发布路径或 SHA 异常')
     folder.mkdir(mode=0o700, exist_ok=True)
     lock = folder / 'release.lock'
-    with os.fdopen(os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600), 'w') as handle:
+    with stable_backend(Path('/opt/energy-app')), os.fdopen(
+            os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600), 'w') as handle:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        check(not os.path.lexists(folder / 'pending'), '上次发布未确认，请先核对运行版及恢复包')
         check(folder.stat().st_dev == dist.stat().st_dev, '跨设备无法原子切换')
         check(shutil.disk_usage(folder).free > 2 * LIMIT, '空间不足')
         containers = state(dist)
         old = previous_files(dist, folder)
-        verify(dist, old, containers)
+        if os.path.lexists(folder / 'pending'):
+            confirm_restored(dist, folder, sha, old, containers)
+        else:
+            verify(dist, old, containers)
         with tempfile.TemporaryDirectory(prefix='release-', dir=folder) as temp:
             work = Path(temp)
             print('READY', work.name, flush=True)
