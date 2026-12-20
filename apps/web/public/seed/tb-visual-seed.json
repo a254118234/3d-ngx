@@ -29939,15 +29939,84 @@
               "rootTabLabel": "兴隆湖总览",
               "lcc2Config": {
                 "rotateX": 270,
-                "splatBudget": 2500000,
-                "lodBaseDistance": 12,
-                "lodMultiplier": 2,
+                "splatBudget": 1500000,
+                "lodBaseDistance": 8,
+                "lodMultiplier": 1.25,
                 "totalSplats": 57243550,
                 "totalLevels": 7,
-                "attribution": "Data Organization Format originated from XGRIDS"
+                "attribution": "Data Organization Format originated from XGRIDS",
+                "autoTour": true,
+                "tourLoop": false,
+                "tour": [
+                  {
+                    "id": "overview",
+                    "pos": [
+                      0.0,
+                      100.0,
+                      100.0
+                    ],
+                    "target": [
+                      -20.0,
+                      30.0,
+                      -20.0
+                    ],
+                    "fov": 60,
+                    "hold": 900,
+                    "duration": 0
+                  },
+                  {
+                    "id": "skyline",
+                    "pos": [
+                      100.0,
+                      30.0,
+                      20.0
+                    ],
+                    "target": [
+                      -20.0,
+                      40.0,
+                      -30.0
+                    ],
+                    "fov": 50,
+                    "duration": 5200,
+                    "hold": 500
+                  },
+                  {
+                    "id": "closeup",
+                    "pos": [
+                      60.0,
+                      45.0,
+                      90.0
+                    ],
+                    "target": [
+                      -20.0,
+                      45.0,
+                      -30.0
+                    ],
+                    "fov": 50,
+                    "duration": 4600,
+                    "hold": 500
+                  },
+                  {
+                    "id": "overview",
+                    "pos": [
+                      0.0,
+                      100.0,
+                      100.0
+                    ],
+                    "target": [
+                      -20.0,
+                      30.0,
+                      -20.0
+                    ],
+                    "fov": 60,
+                    "duration": 5200,
+                    "hold": 0
+                  }
+                ]
               },
               "campusEnv": {
                 "geoSkyEnabled": true,
+                "skyMode": "gaussian-custom",
                 "weatherRenderer": "gsplat",
                 "weatherPresentation": "gaussian-splat",
                 "weatherSite": "demo-center",
@@ -29957,16 +30026,16 @@
               },
               "camera": {
                 "pos": [
-                  32.0,
-                  42.0,
-                  18.0
+                  0.0,
+                  100.0,
+                  100.0
                 ],
                 "target": [
-                  -11.35,
-                  8.0,
-                  -32.9
+                  -20.0,
+                  30.0,
+                  -20.0
                 ],
-                "fov": 45,
+                "fov": 60,
                 "space": "world"
               },
               "viewPresets": [
@@ -29974,16 +30043,16 @@
                   "id": "overview",
                   "label": "园区鸟瞰",
                   "pos": [
-                    32.0,
-                    42.0,
-                    18.0
+                    0.0,
+                    100.0,
+                    100.0
                   ],
                   "target": [
-                    -11.35,
-                    8.0,
-                    -32.9
+                    -20.0,
+                    30.0,
+                    -20.0
                   ],
-                  "fov": 45,
+                  "fov": 60,
                   "space": "world"
                 },
                 {

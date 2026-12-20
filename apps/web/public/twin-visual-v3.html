@@ -577,10 +577,45 @@
       -webkit-touch-callout: none;
     }
     #playcanvasCanvas:active { cursor: grabbing; }
+    #lcc2SkyCanvas { position:absolute; inset:0; width:100%; height:100%; display:none; pointer-events:none; z-index:0; }
     #lcc2AtmosphereOverlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:4; mix-blend-mode:screen; }
+    #lcc2EnergyCurtain { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:4; mix-blend-mode:screen; }
+    #lcc2CinematicScan { position:absolute; inset:0; pointer-events:none; z-index:4; opacity:0; overflow:hidden; mix-blend-mode:screen; transition:opacity .35s ease; }
+    #lcc2CinematicScan::before { content:""; position:absolute; left:-12%; right:-12%; top:0; height:2px; background:linear-gradient(90deg,transparent,rgba(103,232,249,.0) 18%,rgba(186,247,255,.75) 50%,rgba(103,232,249,.0) 82%,transparent); box-shadow:0 0 18px rgba(103,232,249,.85); animation:lcc2ScanLine 4.8s cubic-bezier(.25,.7,.35,1) infinite; }
+    #lcc2CinematicScan::after { content:""; position:absolute; inset:8% 12%; border:1px solid rgba(103,232,249,.12); clip-path:polygon(0 0,100% 0,100% 12%,88% 12%,88% 88%,100% 88%,100% 100%,0 100%,0 88%,12% 88%,12% 12%,0 12%); opacity:.8; }
+    #lcc2CinematicScan.active { opacity:1; background:radial-gradient(ellipse at center,transparent 34%,rgba(5,33,63,.08) 62%,rgba(2,12,28,.46) 100%); }
+    @keyframes lcc2ScanLine { 0% { transform:translateY(-8vh); opacity:0; } 14% { opacity:.8; } 70% { opacity:.55; } 100% { transform:translateY(108vh); opacity:0; } }
+    #lcc2CinematicHud { position:absolute; left:50%; top:74px; z-index:7; width:min(640px,48vw); transform:translateX(-50%) translateY(-14px); opacity:0; pointer-events:none; transition:opacity .45s ease, transform .55s ease; }
+    #lcc2CinematicHud.active { opacity:1; transform:translateX(-50%) translateY(0); }
+    #lcc2CinematicHud.settled { opacity:.42; transform:translateX(-50%) translateY(0); }
+    .lcc2-cine-title { position:relative; padding:10px 22px 8px; border:1px solid rgba(90,202,244,.52); background:linear-gradient(180deg,rgba(7,31,57,.88),rgba(5,22,42,.62)); clip-path:polygon(3% 0,97% 0,100% 50%,97% 100%,3% 100%,0 50%); box-shadow:0 0 24px rgba(25,160,219,.18), inset 0 0 20px rgba(81,196,242,.07); text-align:center; }
+    .lcc2-cine-title::before,.lcc2-cine-title::after { content:""; position:absolute; top:50%; width:24px; height:1px; background:#67e8f9; box-shadow:0 0 10px #67e8f9; }
+    .lcc2-cine-title::before { left:-13px; } .lcc2-cine-title::after { right:-13px; }
+    .lcc2-cine-title strong { display:block; color:#e6fbff; font-size:16px; letter-spacing:.15em; text-shadow:0 0 12px rgba(103,232,249,.38); }
+    .lcc2-cine-title span { display:block; margin-top:3px; color:#7dd3fc; font-size:10px; letter-spacing:.16em; }
+    .lcc2-cine-metrics { display:flex; justify-content:center; gap:7px; margin-top:7px; }
+    .lcc2-cine-metric { min-width:104px; padding:5px 9px; border:1px solid rgba(103,232,249,.27); background:rgba(3,18,36,.68); color:#b9eaff; text-align:center; font-size:10px; box-shadow:inset 0 0 14px rgba(56,189,248,.05); }
+    .lcc2-cine-metric b { display:block; color:#f0fdff; font-size:15px; line-height:1.1; }
+    .lcc2-cine-metric em { display:block; margin-top:2px; color:#7dd3fc; font-style:normal; }
+    #lcc2CinematicHud .lcc2-cine-corner { position:absolute; inset:-8px -36px auto; height:1px; background:linear-gradient(90deg,transparent,rgba(103,232,249,.42),transparent); }
+    @media(max-width:1100px) { #lcc2CinematicHud { width:min(570px,62vw); } .lcc2-cine-metric { min-width:86px; } }
+    @media(max-width:760px) { #lcc2CinematicHud { top:62px; width:86vw; } .lcc2-cine-title strong { font-size:12px; } .lcc2-cine-metric { min-width:0; flex:1; padding:4px; } }
+    #playcanvasCanvas.cinematic-zoom { filter:saturate(.92) brightness(.96); }
     #lcc2HotspotLayer { position:absolute; inset:0; z-index:5; pointer-events:none; }
-    .lcc2-hotspot-label { position:absolute; transform:translate(-50%, -100%); padding:5px 9px; border:1px solid rgba(125,211,252,.58); border-radius:999px; background:rgba(3,15,30,.58); color:#dff7ff; font:600 11px/1.1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:.02em; box-shadow:0 0 14px rgba(56,189,248,.18); white-space:nowrap; opacity:.86; }
-    .lcc2-hotspot-label::after { content:""; position:absolute; left:50%; top:100%; width:1px; height:12px; background:rgba(125,211,252,.55); }
+    #lcc2HotspotLayer .lcc2-hotspot-label { pointer-events:auto; cursor:pointer; }
+    .lcc2-hotspot-label { position:absolute; transform:translate(-50%, -112%); min-width:190px; padding:7px 9px 8px; border:1px solid rgba(125,211,252,.68); border-radius:10px; background:linear-gradient(180deg,rgba(3,18,36,.94),rgba(5,25,44,.82)); color:#e6f8ff; font:600 11px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:.01em; box-shadow:0 0 16px rgba(56,189,248,.20), inset 0 0 18px rgba(56,189,248,.06); white-space:nowrap; opacity:.95; transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease; overflow:hidden; }
+    .lcc2-hotspot-label::before { content:""; position:absolute; inset:0 0 auto; height:2px; background:linear-gradient(90deg,transparent,#67e8f9 28%,#d5f7ff 52%,#67e8f9 76%,transparent); opacity:.8; transform:translateX(-100%); animation:lcc2LabelSweep 3.8s linear infinite; pointer-events:none; }
+    @keyframes lcc2LabelSweep { to { transform:translateX(100%); } }
+    .lcc2-hotspot-label::after { content:""; position:absolute; left:50%; top:100%; width:2px; height:14px; background:linear-gradient(180deg,rgba(125,211,252,.90),rgba(125,211,252,.08)); box-shadow:0 8px 14px rgba(56,189,248,.42); }
+    .lcc2-hotspot-label.selected { transform:translate(-50%, -112%) scale(1.08); border-color:#f5d76e; box-shadow:0 0 0 2px rgba(245,215,110,.45), 0 0 28px rgba(245,215,110,.40), inset 0 0 18px rgba(245,215,110,.10); z-index:3; }
+    .lcc2-hotspot-label.selected::before { background:linear-gradient(90deg,transparent,#fde68a 28%,#fff7cc 52%,#fde68a 76%,transparent); }
+    .lcc2-hotspot-label.selected::after { background:linear-gradient(180deg,#f5d76e,rgba(245,215,110,.12)); box-shadow:0 8px 18px rgba(245,215,110,.46); }
+    .lcc2-hotspot-name { display:flex; align-items:center; gap:5px; font-size:12px; color:#f8fdff; }
+    .lcc2-hotspot-name .lcc2-hotspot-status { margin-left:auto; color:#86efac; font-size:10px; font-weight:500; }
+    .lcc2-hotspot-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px 10px; margin-top:5px; color:#bae6fd; font-size:10px; font-weight:500; }
+    .lcc2-hotspot-metrics span { white-space:nowrap; }
+    .lcc2-hotspot-comfort { margin-top:4px; color:#a7f3d0; font-size:10px; font-weight:600; }
+    .lcc2-hotspot-label.selected .lcc2-hotspot-comfort { color:#fde68a; }
     #lcc2AttributionBadge {
       display: none;
       position: absolute;
@@ -2756,6 +2791,19 @@
       text-shadow: 0 0 10px rgba(186, 230, 253, 0.85);
       filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.65));
     }
+    .sx5h-bldg-pill.lcc2-tour-pill {
+      background: linear-gradient(180deg, rgba(8, 68, 105, 0.94) 0%, rgba(4, 38, 63, 0.96) 100%);
+      color: #a5f3fc;
+      box-shadow: inset 0 0 0 1px rgba(103, 232, 249, 0.58), 0 0 18px rgba(34, 211, 238, 0.20);
+    }
+    .sx5h-bldg-pill.lcc2-tour-pill.active {
+      background: linear-gradient(180deg, #0891b2 0%, #0e7490 100%);
+      color: #ecfeff;
+      text-shadow: 0 0 10px rgba(165, 243, 252, 0.85);
+      filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.60));
+    }
+    .sx5h-bldg-pill.lcc2-tour-pill.inspect { border-color:rgba(167,139,250,.62); background:linear-gradient(180deg,rgba(76,49,125,.92),rgba(48,33,91,.96)); color:#ede9fe; box-shadow:inset 0 0 0 1px rgba(196,181,253,.35),0 0 18px rgba(139,92,246,.22); }
+    .sx5h-bldg-pill.lcc2-tour-pill.inspect.active { background:linear-gradient(180deg,#7c3aed,#5b21b6); filter:drop-shadow(0 0 10px rgba(167,139,250,.55)); }
 
     html.ngx-cockpit-overlay #leftGlassCol,
     html.ngx-cockpit-overlay #rightGlassCol,
@@ -13613,8 +13661,16 @@
 
     <div class="viewport-wrap" id="viewportFull">
       <canvas id="glCanvas"></canvas>
+      <canvas id="lcc2SkyCanvas" aria-hidden="true"></canvas>
       <canvas id="playcanvasCanvas" data-testid="playcanvas-lcc2-canvas"></canvas>
       <canvas id="lcc2AtmosphereOverlay" aria-hidden="true"></canvas>
+      <canvas id="lcc2EnergyCurtain" aria-hidden="true"></canvas>
+      <div id="lcc2CinematicScan" aria-hidden="true"></div>
+      <div id="lcc2CinematicHud" aria-hidden="true">
+        <div class="lcc2-cine-corner"></div>
+        <div class="lcc2-cine-title"><strong>兴隆湖办公楼数字孪生驾驶舱</strong><span>平台演示中心 · 实时运行态势</span></div>
+        <div class="lcc2-cine-metrics"><div class="lcc2-cine-metric"><b>3</b><em>栋楼</em></div><div class="lcc2-cine-metric"><b>5</b><em>个测点</em></div><div class="lcc2-cine-metric"><b>100%</b><em>在线率</em></div><div class="lcc2-cine-metric"><b>25.8℃</b><em>室外环境</em></div></div>
+      </div>
       <div id="lcc2HotspotLayer" aria-label="办公楼点击区域"></div>
       <canvas id="hudCanvas"></canvas>
       <div id="lcc2AttributionBadge">Data Organization Format originated from XGRIDS · PlayCanvas 2.24</div>
@@ -14530,7 +14586,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261219v101"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261220v119"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -28334,12 +28390,39 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const curSel = state.sx5hSelectedBldgKey || "__all__";
         bar.classList.add("visible", "sx5h-bldg-bar");
         bar.setAttribute("data-testid", "sx5h-building-switcher");
+        const lcc2TourEnabled = curScene?.modelType === "lcc2" && Array.isArray(curScene?.lcc2Config?.tour) && curScene.lcc2Config.tour.length > 1;
+        const lcc2TourActive = Boolean(window.playcanvasLcc2?.isTourActive?.());
+        const lcc2InspectActive = Boolean(window.playcanvasLcc2?.isInspectionActive?.());
+        const lcc2TourButton = lcc2TourEnabled
+          ? `<button type="button" class="sx5h-bldg-pill lcc2-tour-pill ${lcc2TourActive && !lcc2InspectActive ? "active" : ""}" data-lcc2-tour="1" title="园区巡游（拖动/滚轮可打断）">${lcc2TourActive && !lcc2InspectActive ? "■ 停止巡游" : "▶ 园区巡游"}</button><button type="button" class="sx5h-bldg-pill lcc2-tour-pill inspect ${lcc2InspectActive ? "active" : ""}" data-lcc2-inspect="1" title="逐栋空间巡检">${lcc2InspectActive ? "■ 停止巡检" : "⌁ 空间巡检"}</button>`
+          : "";
         bar.innerHTML = activeTabs.map(
           (tb) =>
             `<button type="button" class="sx5h-bldg-pill ${curSel === tb.id ? "active" : ""}" data-sx5h-bldg-tab="${escapeHtml(tb.id)}" data-state-entity-id="${escapeHtml(tb.subAssetId || resolveActiveSiteScopeId())}">${escapeHtml(tb.label)}</button>`,
-        ).join("");
+        ).join("") + lcc2TourButton;
+        const lcc2TourBtn = bar.querySelector("[data-lcc2-tour]");
+        if (lcc2TourBtn) {
+          lcc2TourBtn.onclick = () => {
+            const pc = window.playcanvasLcc2;
+            if (!pc) return;
+            if (pc.isTourActive?.()) pc.stopTour({ keepHud: true });
+            else pc.startTour(getCurrentScene());
+            updateLcc2TourButton();
+          };
+        }
+        const lcc2InspectBtn = bar.querySelector("[data-lcc2-inspect]");
+        if (lcc2InspectBtn) {
+          lcc2InspectBtn.onclick = () => {
+            const pc = window.playcanvasLcc2;
+            if (!pc) return;
+            if (pc.isInspectionActive?.()) pc.stopTour({ keepHud: true });
+            else pc.startInspection?.();
+            updateLcc2TourButton();
+          };
+        }
         bar.querySelectorAll("[data-sx5h-bldg-tab]").forEach((btn) => {
           btn.onclick = () => {
+            if (window.playcanvasLcc2?.isTourActive?.()) window.playcanvasLcc2.stopTour({ keepHud: true });
             const tabId = btn.dataset.sx5hBldgTab || "__all__";
             const tabsNow = getActiveBuildingTabs();
             const spec = tabsNow.find((t) => t.id === tabId) || tabsNow[0];
@@ -28423,6 +28506,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           renderViewPresetsBar();
         };
       });
+    }
+
+    function updateLcc2TourButton() {
+      const btn = document.querySelector("#viewPresetsBar [data-lcc2-tour]");
+      const inspect = document.querySelector("#viewPresetsBar [data-lcc2-inspect]");
+      const active = Boolean(window.playcanvasLcc2?.isTourActive?.());
+      const inspection = Boolean(window.playcanvasLcc2?.isInspectionActive?.());
+      if (btn) { btn.classList.toggle("active", active && !inspection); btn.textContent = active && !inspection ? "■ 停止巡游" : "▶ 园区巡游"; }
+      if (inspect) { inspect.classList.toggle("active", inspection); inspect.textContent = inspection ? "■ 停止巡检" : "⌁ 空间巡检"; }
     }
 
     function resolveSelectedPlantDevice() {
@@ -28920,17 +29012,39 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         this._introSpinUntil = 0;
         this._introSpinSpeed = 0;
         this._introSpinActive = false;
+        this._introStartedAt = 0;
+        this._introBaseDist = null;
+        this._hudBoostTimer = null;
+        this._tour = null;
+        this._tourActive = false;
         this._atmosphere = null;
         this._atmosphereCanvas = null;
         this._atmosphereCtx = null;
+        this._skyCanvas = null;
+        this._skyCtx = null;
+        this._customSkyMode = false;
+        this._energyCanvas = null;
+        this._energyCtx = null;
+        this._energyFrame = 0;
         this._hotspots = [];
+        this._selectedHotspotId = null;
+        this._hotspotLabelBound = false;
       }
 
       isActive() {
         return Boolean(this.app && this.activeUrl);
       }
 
-      _cancelIntroSpin() { this._introSpinActive = false; this._introSpinUntil = 0; }
+      _finishIntroSpin() {
+        if (Number.isFinite(this._introBaseDist)) this.cam.targetDist = this._introBaseDist;
+        this._introActive = false;
+        this._introSpinActive = false;
+        this._introSpinUntil = 0;
+        this._setCinematicScan(false);
+        this._setCinematicHud(false);
+      }
+
+      _cancelIntroSpin() { this._finishIntroSpin(); this.stopTour(); }
 
       _cameraLimits() {
         const cfg = getCurrentScene()?.lcc2Config || {};
@@ -28947,16 +29061,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
 
       focusHotspot(hotspot) {
-        const center = hotspot?.focus || [
-          (hotspot.min?.[0] + hotspot.max?.[0]) * 0.5,
-          (hotspot.min?.[1] + hotspot.max?.[1]) * 0.5,
-          (hotspot.min?.[2] + hotspot.max?.[2]) * 0.5,
-        ];
-        if (!Array.isArray(center) || center.length < 3) return;
         this._cancelIntroSpin();
-        this.cam.ttx = Number(center[0]); this.cam.tty = Number(center[1]); this.cam.ttz = Number(center[2]);
-        this.cam.targetDist = Math.max(this._cameraLimits().minDistance, Number(hotspot.focusDistance || 28));
-        this._clampCameraTargets();
+        this._selectedHotspotId = hotspot?.id ? String(hotspot.id) : null;
+        // 保持清晰区总览镜头。点击只改变选中态和铭牌，避免把统一点云里的代理框当成真实楼栋中心而误推进到道路或树冠。
+        this._setCinematicHud(true);
+        clearTimeout(this._hudBoostTimer);
+        this._hudBoostTimer = setTimeout(() => this._setCinematicHud(false), 1400);
       }
 
       _ensureAtmosphereCanvas() {
@@ -28972,13 +29082,122 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         return c;
       }
 
+      _ensureSkyCanvas() {
+        const c = document.getElementById("lcc2SkyCanvas");
+        if (!c) return null;
+        this._skyCanvas = c;
+        if (!this._skyCtx) this._skyCtx = c.getContext("2d");
+        const wrap = document.getElementById("viewportFull") || c.parentElement;
+        const r = wrap?.getBoundingClientRect?.();
+        const w = Math.max(1, Math.floor(r?.width || window.innerWidth || 1280));
+        const h = Math.max(1, Math.floor(r?.height || window.innerHeight || 720));
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+        c.style.display = this.app && this._customSkyMode ? "block" : "none";
+        return c;
+      }
+
+      _renderSky() {
+        const c = this._ensureSkyCanvas(), ctx = this._skyCtx, a = this._atmosphere;
+        if (!c || !ctx || !a || !this._customSkyMode) return;
+        const w = c.width, h = c.height;
+        ctx.clearRect(0, 0, w, h);
+        const zen = a.zenith || [.035, .08, .17];
+        const hor = a.horizon || [.12, .20, .34];
+        const nadir = a.nadir || [.025, .045, .075];
+        const horizonSun = a.horizonSun || a.glow || hor;
+        const day = Math.max(0, Math.min(1, Number(a.day ?? 1)));
+        const rain = Math.max(0, Math.min(1, Number(a.rain || 0)));
+        const snow = Math.max(0, Math.min(1, Number(a.snow || 0)));
+        const haze = Math.max(0, Math.min(1, Number(a.haze || 0) + Number(a.fogMurk || 0) * .35));
+        const cloud = Math.max(0, Math.min(1, Number(a.cloudAmt || 0) + Number(a.cloudStratus || 0) * .45));
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, this._rgb(zen, 1)); grad.addColorStop(.52, this._rgb(hor, 1)); grad.addColorStop(1, this._rgb(nadir, 1));
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+        const minutes = Number(a.solarMinutes), phase = Number.isFinite(minutes) ? minutes / 1440 : .5;
+        const sunX = w * (.12 + phase * .76), sunY = h * (.22 + Math.abs(phase - .5) * .18);
+        const sunGlow = Math.max(0, Math.min(1, Number(a.sunIntensity || 0) * .42)) * day;
+        if (sunGlow > .01) {
+          const g = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, Math.max(w, h) * .25);
+          g.addColorStop(0, this._rgb(horizonSun, Math.min(.58, sunGlow * .8))); g.addColorStop(.14, this._rgb(horizonSun, sunGlow * .22)); g.addColorStop(1, this._rgb(horizonSun, 0));
+          ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = this._rgb(a.sunColor || [1, .94, .78], Math.min(.78, sunGlow)); ctx.beginPath(); ctx.arc(sunX, sunY, Math.max(4, Math.min(15, w * .006)), 0, Math.PI * 2); ctx.fill();
+        }
+        const moonGlow = Math.max(0, Math.min(1, Number(a.moonIntensity || 0) * .9));
+        if (moonGlow > .01) {
+          const moonX = w * (.76 - phase * .38), moonY = h * .22;
+          const g = ctx.createRadialGradient(moonX, moonY, 0, moonX, moonY, Math.max(w, h) * .18);
+          g.addColorStop(0, `rgba(185,218,255,${Math.min(.48, moonGlow * .55)})`); g.addColorStop(.25, `rgba(125,171,230,${moonGlow * .12})`); g.addColorStop(1, "rgba(125,171,230,0)");
+          ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.fillStyle = `rgba(224,240,255,${Math.min(.86, moonGlow)})`; ctx.beginPath(); ctx.arc(moonX, moonY, Math.max(3, Math.min(9, w * .004)), 0, Math.PI * 2); ctx.fill();
+        }
+        const stars = Math.round(100 * Math.max(0, Math.min(1, Number(a.starAmt || 0))));
+        if (stars > 0) {
+          ctx.save(); ctx.fillStyle = "rgba(218,240,255,.82)";
+          for (let i = 0; i < stars; i++) { const sx = ((i * 83.17 + 19.3) % 101) / 101 * w, sy = ((i * 47.71 + 7.9) % 59) / 100 * h, r = .55 + ((i * 13) % 9) / 12; ctx.globalAlpha = .22 + ((i * 17) % 70) / 100; ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill(); }
+          ctx.restore();
+        }
+        if (cloud > .02) {
+          ctx.save(); ctx.globalAlpha = Math.min(.42, cloud * .34 + haze * .08);
+          for (let i = 0; i < 9; i++) { const cx = ((i * 137 + 90) % 120) / 100 * w - .1 * w, cy = h * (.18 + (i % 4) * .095), rx = w * (.12 + ((i * 19) % 9) / 100), ry = h * (.025 + ((i * 11) % 5) / 180); const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, rx); cg.addColorStop(0, this._rgb([.60, .72, .82], .55)); cg.addColorStop(1, this._rgb([.30, .42, .52], 0)); ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
+          ctx.restore();
+        }
+        if (rain > .01 || snow > .01 || haze > .01) { const fog = ctx.createLinearGradient(0, h * .42, 0, h); fog.addColorStop(0, this._rgb(a.fogColor || hor, 0)); fog.addColorStop(1, this._rgb(a.fogColor || hor, Math.min(.3, haze * .22 + rain * .06 + snow * .08))); ctx.fillStyle = fog; ctx.fillRect(0, h * .35, w, h * .65); }
+      }
+
+      _ensureEnergyCanvas() {
+        const c = document.getElementById("lcc2EnergyCurtain");
+        if (!c) return null;
+        this._energyCanvas = c;
+        if (!this._energyCtx) this._energyCtx = c.getContext("2d");
+        const wrap = document.getElementById("viewportFull") || c.parentElement;
+        const r = wrap?.getBoundingClientRect?.();
+        const w = Math.max(1, Math.floor(r?.width || window.innerWidth || 1280));
+        const h = Math.max(1, Math.floor(r?.height || window.innerHeight || 720));
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+        c.style.display = this.app ? "block" : "none";
+        return c;
+      }
+
+      _renderEnergyCurtain() {
+        const c = this._ensureEnergyCanvas(), ctx = this._energyCtx;
+        if (!c || !ctx || !this.isActive()) return;
+        const layer = document.getElementById("lcc2HotspotLayer"), rect = layer?.getBoundingClientRect?.();
+        if (!rect) return;
+        ctx.clearRect(0, 0, c.width, c.height);
+        const selectedId = this._selectedHotspotId;
+        const selected = selectedId ? this._hotspots.find((h) => String(h?.id) === String(selectedId)) : null;
+        const bounds = selected ? this._projectHotspotBounds(selected) : null;
+        if (!bounds) return;
+        const points = bounds.points.map((p) => ({ x: p.x - rect.left, y: p.y - rect.top }));
+        const hull = this._convexHull(points);
+        if (hull.length < 3) return;
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        const color = [253, 210, 92];
+        ctx.beginPath(); ctx.moveTo(hull[0].x, hull[0].y); for (let i = 1; i < hull.length; i++) ctx.lineTo(hull[i].x, hull[i].y); ctx.closePath();
+        ctx.fillStyle = `rgba(${color[0]},${color[1]},${color[2]},.10)`; ctx.fill();
+        ctx.save(); ctx.clip();
+        const scan = 0.5 + 0.5 * Math.sin(performance.now() * .0022);
+        ctx.fillStyle = `rgba(125,211,252,${.035 + scan * .045})`;
+        for (let y = bounds.top - 30; y < bounds.bottom + 30; y += 14) ctx.fillRect(bounds.left - rect.left - 10, y - rect.top, bounds.right - bounds.left + 20, 1);
+        ctx.restore();
+        ctx.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},.92)`; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(hull[0].x, hull[0].y); for (let i = 1; i < hull.length; i++) ctx.lineTo(hull[i].x, hull[i].y); ctx.closePath(); ctx.stroke();
+        const left = bounds.left - rect.left, right = bounds.right - rect.left, top = bounds.top - rect.top, bottom = bounds.bottom - rect.top;
+        const arm = Math.max(16, Math.min(42, (right - left) * .12));
+        ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,247,204,.96)";
+        for (const [x, y, sx, sy] of [[left, top, 1, 1], [right, top, -1, 1], [left, bottom, 1, -1], [right, bottom, -1, -1]]) {
+          ctx.beginPath(); ctx.moveTo(x, y + sy * arm); ctx.lineTo(x, y); ctx.lineTo(x + sx * arm, y); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       _rgb(v, alpha = 1) { const n = (x) => Math.round(Math.max(0, Math.min(1, Number(x) || 0)) * 255); return `rgba(${n(v?.[0])},${n(v?.[1])},${n(v?.[2])},${alpha})`; }
 
       _setAtmosphere(atm, dt) {
         if (!atm) return;
         if (!this._atmosphere) this._atmosphere = { ...atm };
         const alpha = Math.min(1, Math.max(0.03, 1 - Math.exp(-Math.max(0.001, dt) / 0.42)));
-        for (const k of ["horizon","zenith","fogColor","exposure","saturation","fogMurk","rain","snow","dust","haze","flash","wind"]) {
+        for (const k of ["horizon","zenith","nadir","horizonSun","glow","fogColor","sunColor","sunDir","moonDir","exposure","saturation","fogMurk","fogDensity","rain","snow","dust","haze","flash","wind","solarMinutes","day","starAmt","cloudAmt","cloudStratus","cloudStorm","cityGlow","sunIntensity","moonIntensity"]) {
           const a = this._atmosphere[k], b = atm[k];
           if (Array.isArray(a) && Array.isArray(b)) this._atmosphere[k] = a.map((v,i) => Number(v) + (Number(b[i]) - Number(v)) * alpha);
           else if (Number.isFinite(Number(b))) this._atmosphere[k] = Number(a ?? b) + (Number(b) - Number(a ?? b)) * alpha;
@@ -28986,19 +29205,38 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         }
         const sky = this._atmosphere.horizon || [0.04,0.08,0.16];
         const c = this.cameraEntity?.camera;
-        if (c && window.pc?.Color) c.clearColor = new window.pc.Color(Number(sky[0]) * .55, Number(sky[1]) * .55, Number(sky[2]) * .55, 1);
+        if (c && window.pc?.Color) {
+          c.clearColor = this._customSkyMode
+            ? new window.pc.Color(0, 0, 0, 0)
+            : new window.pc.Color(Number(sky[0]) * .55, Number(sky[1]) * .55, Number(sky[2]) * .55, 1);
+        }
         const gs = this.app?.scene?.gsplat;
         if (gs) {
           try { gs.useFog = true; gs.sceneDepthWrite = true; gs.antiAlias = true; gs.minContribution = .004; gs.alphaClip = .012; } catch (_) {}
+          if (this.app?.scene?.fog) {
+            try {
+              const fogDensity = Math.max(0, Number(this._atmosphere.fogDensity || 0) * .0012 + Number(this._atmosphere.fogMurk || 0) * .00035);
+              this.app.scene.fog.type = fogDensity > .00001 ? (window.pc?.FOG_EXP2 ?? 3) : (window.pc?.FOG_NONE ?? 0);
+              this.app.scene.fog.color = window.pc?.Color ? new window.pc.Color(Number((this._atmosphere.fogColor || sky)[0]), Number((this._atmosphere.fogColor || sky)[1]), Number((this._atmosphere.fogColor || sky)[2])) : this.app.scene.fog.color;
+              this.app.scene.fog.density = fogDensity;
+            } catch (_) {}
+          }
           const mat = gs.material;
           if (mat?.setParameter) {
             try { mat.setParameter("uExposure", Number(this._atmosphere.exposure || 1)); } catch (_) {}
             try { mat.setParameter("uSaturation", Number(this._atmosphere.saturation || 1)); } catch (_) {}
             try { mat.setParameter("uFogColor", this._atmosphere.fogColor || sky); } catch (_) {}
             try { mat.setParameter("uFogDensity", Number(this._atmosphere.fogMurk || 0) * .0012); } catch (_) {}
+            if (Array.isArray(this._atmosphere.sunDir)) { try { mat.setParameter("uSunDir", this._atmosphere.sunDir); } catch (_) {} }
+            if (Array.isArray(this._atmosphere.sunColor)) { try { mat.setParameter("uSunColor", this._atmosphere.sunColor); } catch (_) {} }
+            if (Number.isFinite(Number(this._atmosphere.sunIntensity))) { try { mat.setParameter("uSunIntensity", Number(this._atmosphere.sunIntensity)); } catch (_) {} }
+            if (Array.isArray(this._atmosphere.moonDir)) { try { mat.setParameter("uMoonDir", this._atmosphere.moonDir); } catch (_) {} }
+            if (Number.isFinite(Number(this._atmosphere.moonIntensity))) { try { mat.setParameter("uMoonIntensity", Number(this._atmosphere.moonIntensity)); } catch (_) {} }
           }
         }
+        this._renderSky();
         this._renderAtmosphereOverlay();
+        this._renderEnergyCurtain();
       }
 
       _renderAtmosphereOverlay() {
@@ -29013,10 +29251,61 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const flash=Math.max(0,Math.min(1,Number(a.flash||0))); if(flash>.01){ctx.fillStyle=`rgba(225,240,255,${Math.min(.42,flash*.22)})`;ctx.fillRect(0,0,w,h);}
       }
 
-      _startIntroSpin(scene) { const cfg=scene?.lcc2Config||{}, duration=Math.max(1200,Number(cfg.introSpinDurationMs||2600)); this._introSpinActive=true; this._introSpinUntil=performance.now()+duration; this._introSpinSpeed=(Number(cfg.introSpinDegrees||78)*Math.PI/180)/(duration/1000); }
+      _renderHotspotFx() {
+        const c = this._atmosphereCanvas, ctx = this._atmosphereCtx;
+        if (!c || !ctx || !this.isActive()) return;
+        const layer = document.getElementById("lcc2HotspotLayer"), layerRect = layer?.getBoundingClientRect?.();
+        if (!layerRect) return;
+        const now = performance.now() * 0.001;
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        for (const hotspot of (Array.isArray(this._hotspots) ? this._hotspots : [])) {
+          const p = this._projectHotspot(hotspot), key = String(hotspot?.id || "");
+          if (!p || p.z <= 0 || p.x < layerRect.left || p.x > layerRect.right || p.y < layerRect.top || p.y > layerRect.bottom) continue;
+          const x = p.x - layerRect.left, y = p.y - layerRect.top;
+          const selected = this._selectedHotspotId === key;
+          const pulse = 0.5 + 0.5 * Math.sin(now * (selected ? 2.7 : 1.45) + key.length);
+          const radius = selected ? 21 + pulse * 8 : 11 + pulse * 3;
+          const color = selected ? [253, 230, 138] : [103, 232, 249];
+          const glow = ctx.createRadialGradient(x, y, 0, x, y, radius * 2.8);
+          glow.addColorStop(0, `rgba(${color[0]},${color[1]},${color[2]},${selected ? .20 : .08})`);
+          glow.addColorStop(1, `rgba(${color[0]},${color[1]},${color[2]},0)`);
+          ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, radius * 2.8, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},${selected ? .78 : .34})`;
+          ctx.lineWidth = selected ? 1.8 : 1;
+          ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x, y + radius); ctx.lineTo(x, y + radius + (selected ? 22 : 13)); ctx.stroke();
+          if (selected) {
+            ctx.setLineDash([4, 5]); ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(x, y, radius + 8 + pulse * 4, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.moveTo(x - radius - 7, y); ctx.lineTo(x - radius + 2, y); ctx.moveTo(x + radius - 2, y); ctx.lineTo(x + radius + 7, y); ctx.moveTo(x, y - radius - 7); ctx.lineTo(x, y - radius + 2); ctx.moveTo(x, y + radius - 2); ctx.lineTo(x, y + radius + 7); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      _setCinematicScan(active) {
+        const el = document.getElementById("lcc2CinematicScan");
+        if (!el) return;
+        el.classList.toggle("active", Boolean(active));
+        document.getElementById("playcanvasCanvas")?.classList.toggle("cinematic-zoom", Boolean(active));
+      }
+
+      _setCinematicHud(active) {
+        const hud = document.getElementById("lcc2CinematicHud");
+        if (hud) {
+          hud.classList.toggle("active", Boolean(active));
+          hud.classList.toggle("settled", !active && Boolean(this.app));
+          hud.setAttribute("aria-hidden", active ? "false" : "true");
+        }
+      }
+
+      _startIntroSpin(scene) { const cfg=scene?.lcc2Config||{}, duration=Math.max(1200,Number(cfg.introSpinDurationMs||2600)); this._introSpinActive=true; this._introStartedAt=performance.now(); this._introBaseDist=this.cam.targetDist; this.cam.targetDist=Math.min(this._cameraLimits().maxDistance, this.cam.targetDist*1.12); this._introSpinUntil=this._introStartedAt+duration; this._introSpinSpeed=(Number(cfg.introSpinDegrees||78)*Math.PI/180)/(duration/1000); this._setCinematicScan(true); this._setCinematicHud(true); }
 
       _hotspotCenter(hotspot) {
-        const focus = hotspot?.focus;
+        const focus = hotspot?.labelFocus || hotspot?.focus;
         if (Array.isArray(focus) && focus.length >= 3) return [Number(focus[0]), Number(focus[1]), Number(focus[2])];
         const min = hotspot?.min, max = hotspot?.max;
         if (!Array.isArray(min) || !Array.isArray(max) || min.length < 3 || max.length < 3) return null;
@@ -29027,27 +29316,119 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const center = this._hotspotCenter(hotspot), camera = this.cameraEntity?.camera, c = document.getElementById("playcanvasCanvas");
         if (!center || !camera || !c || !window.pc?.Vec3) return null;
         try {
-          const pt = camera.worldToScreen(new window.pc.Vec3(center[0], center[1], center[2]));
+          const world = this._localToWorld(center) || center;
+          const pt = camera.worldToScreen(new window.pc.Vec3(world[0], world[1], world[2]));
           const rect = c.getBoundingClientRect();
           const sx = c.width ? rect.width / c.width : 1, sy = c.height ? rect.height / c.height : 1;
-          return { x: rect.left + Number(pt.x) * sx, y: rect.top + (c.height - Number(pt.y)) * sy, z: Number(pt.z), center };
+          return { x: rect.left + Number(pt.x) * sx, y: rect.top + (c.height - Number(pt.y)) * sy, z: Number(pt.z), center: world };
         } catch (_) { return null; }
       }
+
+      _projectWorldPoint(point) {
+        const camera = this.cameraEntity?.camera, c = document.getElementById("playcanvasCanvas");
+        if (!Array.isArray(point) || point.length < 3 || !camera || !c || !window.pc?.Vec3) return null;
+        try {
+          const world = this._localToWorld(point) || point;
+          const pt = camera.worldToScreen(new window.pc.Vec3(Number(world[0]), Number(world[1]), Number(world[2])));
+          const rect = c.getBoundingClientRect();
+          const sx = c.width ? rect.width / c.width : 1, sy = c.height ? rect.height / c.height : 1;
+          return { x: rect.left + Number(pt.x) * sx, y: rect.top + (c.height - Number(pt.y)) * sy, z: Number(pt.z) };
+        } catch (_) { return null; }
+      }
+
+      _localToWorld(point) {
+        if (!Array.isArray(point) || point.length < 3 || !window.pc?.Vec3 || !this.splatEntity?.getWorldTransform) return null;
+        try {
+          const v = new window.pc.Vec3(Number(point[0]), Number(point[1]), Number(point[2]));
+          this.splatEntity.getWorldTransform().transformPoint(v, v);
+          return [Number(v.x), Number(v.y), Number(v.z)];
+        } catch (_) { return null; }
+      }
+
+      _projectHotspotBounds(hotspot) {
+        const min = hotspot?.min, max = hotspot?.max;
+        if (!Array.isArray(min) || !Array.isArray(max) || min.length < 3 || max.length < 3) return null;
+        const corners = [[min[0],min[1],min[2]],[max[0],min[1],min[2]],[min[0],max[1],min[2]],[max[0],max[1],min[2]],[min[0],min[1],max[2]],[max[0],min[1],max[2]],[min[0],max[1],max[2]],[max[0],max[1],max[2]]];
+        const points = corners.map((p) => this._projectWorldPoint(p)).filter((p) => p && p.z > 0 && Number.isFinite(p.x) && Number.isFinite(p.y));
+        if (points.length < 4) return null;
+        return { points, left: Math.min(...points.map((p) => p.x)), right: Math.max(...points.map((p) => p.x)), top: Math.min(...points.map((p) => p.y)), bottom: Math.max(...points.map((p) => p.y)) };
+      }
+
+      _convexHull(points) {
+        const pts = (points || []).slice().sort((a, b) => a.x - b.x || a.y - b.y);
+        if (pts.length <= 1) return pts;
+        const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+        const lower = []; for (const p of pts) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop(); lower.push(p); }
+        const upper = []; for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop(); upper.push(p); }
+        lower.pop(); upper.pop(); return lower.concat(upper);
+      }
+
+      _hotspotMetrics(hotspot) {
+        const fallback = hotspot?.demoMetrics || {};
+        const ids = [hotspot?.sourceDeviceId, hotspot?.entityId, hotspot?.deviceId].filter(Boolean).map(String);
+        let kv = null;
+        for (const id of ids) {
+          const candidate = state.telemetry?.[id];
+          if (candidate && typeof candidate === "object" && Object.keys(candidate).length) { kv = candidate; break; }
+        }
+        const pick = (keys, fallbackValue) => {
+          for (const key of keys) {
+            const value = kv?.[key];
+            if (value !== undefined && value !== null && Number.isFinite(Number(value))) return Number(value);
+          }
+          return Number.isFinite(Number(fallbackValue)) ? Number(fallbackValue) : null;
+        };
+        const supply = pick(["water_out_temp", "outlet_water_temp_c", "supply_temp_c", "supply_temp"], fallback.supplyTempC);
+        const ret = pick(["water_in_temp", "inlet_water_temp_c", "return_temp_c", "return_temp"], fallback.returnTempC);
+        const indoor = pick(["indoor_temp_c", "room_temp_c", "ambient_temp_c", "ambient_temp", "temperature"], fallback.indoorTempC);
+        const avg = pick(["avg_room_temp_c", "average_temp_c", "mean_indoor_temp_c"], fallback.averageTempC ?? indoor);
+        const minC = Number(hotspot?.comfortMinC ?? 21), maxC = Number(hotspot?.comfortMaxC ?? 26);
+        const comfort = kv?.comfort_label || (indoor === null ? (fallback.comfort || "待核实") : (indoor >= minC && indoor <= maxC ? "舒适" : "需关注"));
+        const comfortIndex = pick(["comfort_index", "comfort_score", "comfort_pct"], fallback.comfortIndex);
+        return { supply, ret, indoor, avg, comfort, comfortIndex, live: Boolean(kv) };
+      }
+
+      _metricText(value) { return value === null || value === undefined || !Number.isFinite(Number(value)) ? "--" : `${Number(value).toFixed(1)}℃`; }
 
       _renderHotspots() {
         const layer = document.getElementById("lcc2HotspotLayer");
         if (!layer || !this.isActive()) return;
+        if (!this._hotspotLabelBound) {
+          layer.addEventListener("click", (ev) => {
+            const el = ev.target.closest?.("[data-lcc2-hotspot]");
+            const key = el?.dataset?.lcc2Hotspot;
+            const hotspot = key ? this._hotspots.find((item) => String(item?.id) === String(key)) : null;
+            if (!hotspot) return;
+            ev.preventDefault(); ev.stopPropagation();
+            this.focusHotspot(hotspot);
+            try { window.__NGX_LCC2_OPEN_HOTSPOT?.(hotspot); } catch (_) {}
+          });
+          this._hotspotLabelBound = true;
+        }
         const list = Array.isArray(this._hotspots) ? this._hotspots : [], live = new Set();
         const layerRect = layer.getBoundingClientRect();
         for (const hotspot of list) {
           if (!hotspot?.id) continue;
           const point = this._projectHotspot(hotspot), key = String(hotspot.id);
           let el = layer.querySelector(`[data-lcc2-hotspot="${CSS.escape(key)}"]`);
-          if (!el) { el = document.createElement("div"); el.className = "lcc2-hotspot-label"; el.dataset.lcc2Hotspot = key; layer.appendChild(el); }
+          if (!el) { el = document.createElement("div"); el.dataset.lcc2Hotspot = key; layer.appendChild(el); }
           live.add(key);
-          const visible = point && point.z > 0 && point.x > -80 && point.x < window.innerWidth + 80 && point.y > -80 && point.y < window.innerHeight + 80;
+          const layerW = Math.max(1, layer.clientWidth || window.innerWidth || 1280);
+          const layerH = Math.max(1, layer.clientHeight || window.innerHeight || 720);
+          const inFront = Boolean(point && point.z > 0);
+          // 铭牌只跟随楼体世界坐标。侧栏覆盖时仍保留完整铭牌，避免默认镜头或 HUD 尺寸瞬变误隐藏楼栋。
+          const visible = Boolean(inFront && point && Number.isFinite(point.x) && Number.isFinite(point.y));
+          const selected = this._selectedHotspotId === key;
+          const m = this._hotspotMetrics(hotspot);
+          el.className = `lcc2-hotspot-label${selected ? " selected" : ""}`;
           el.style.display = visible ? "block" : "none";
-          if (visible) { el.style.left = `${point.x - layerRect.left}px`; el.style.top = `${point.y - layerRect.top}px`; el.textContent = hotspot.label || hotspot.name || key; el.title = hotspot.usage || "点击查看楼栋"; }
+          if (visible) {
+            el.style.left = `${point.x - layerRect.left}px`; el.style.top = `${point.y - layerRect.top}px`;
+            const name = hotspot.name || hotspot.label || key;
+            el.innerHTML = `<div class="lcc2-hotspot-name"><span>▣ ${escapeHtml(name)}</span><span class="lcc2-hotspot-status">${selected ? "已选中" : (m.live ? "实时" : "演示")}</span></div><div class="lcc2-hotspot-metrics"><span>出水 ${this._metricText(m.supply)}</span><span>回水 ${this._metricText(m.ret)}</span><span>室内 ${this._metricText(m.indoor)}</span><span>平均 ${this._metricText(m.avg)}</span></div><div class="lcc2-hotspot-comfort">体感舒适度 · ${escapeHtml(m.comfort)}${m.comfortIndex !== null ? ` · ${this._metricText(m.comfortIndex).replace("℃","")}%` : ""}</div>`;
+            el.title = `${name} · 点击查看楼栋详情`;
+            el.setAttribute("aria-label", `${name}，出水${this._metricText(m.supply)}，回水${this._metricText(m.ret)}，室内${this._metricText(m.indoor)}，平均${this._metricText(m.avg)}，体感舒适度${m.comfort}`);
+          }
         }
         layer.querySelectorAll("[data-lcc2-hotspot]").forEach((el) => { if (!live.has(el.dataset.lcc2Hotspot)) el.remove(); });
       }
@@ -29055,17 +29436,28 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       pickHotspot(clientX, clientY, canvas) {
         if (!this.isActive() || !canvas) return null;
         const list = Array.isArray(this._hotspots) ? this._hotspots : [], x = Number(clientX), y = Number(clientY);
+        const inside = (px, py, poly) => {
+          let hit = false;
+          for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            const xi = poly[i].x, yi = poly[i].y, xj = poly[j].x, yj = poly[j].y;
+            const crossed = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / ((yj - yi) || 1e-9) + xi);
+            if (crossed) hit = !hit;
+          }
+          return hit;
+        };
         let best = null;
         for (const hotspot of list) {
           const point = this._projectHotspot(hotspot);
           if (!point || point.z <= 0) continue;
+          const bounds = this._projectHotspotBounds(hotspot);
+          const poly = bounds ? this._convexHull(bounds.points) : [];
           const radius = Math.max(44, Number(hotspot.radiusPx || 84)), dist = Math.hypot(x - point.x, y - point.y);
-          if (dist <= radius && (!best || dist < best.dist)) best = { hotspot, dist, point };
+          const hit = poly.length >= 3 ? inside(x, y, poly) : dist <= radius;
+          if (hit && (!best || dist < best.dist)) best = { hotspot, dist, point };
         }
         if (best) { this.focusHotspot(best.hotspot); try { window.__NGX_LCC2_OPEN_HOTSPOT?.(best.hotspot); } catch (_) {} return best.hotspot; }
         return null;
       }
-
       _installCosPresignHook(pc) {
         // /ngx/models/... is already edge-cached and COS-backed by energy-static nginx.
         // Keep pc.http.get synchronous so PlayCanvas XHR/octree streaming never receives null.
@@ -29119,6 +29511,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         if (attrBadge) attrBadge.style.display = active ? "block" : "none";
         const atmCanvas = document.getElementById("lcc2AtmosphereOverlay");
         if (atmCanvas) atmCanvas.style.display = active ? "block" : "none";
+        const skyCanvas = document.getElementById("lcc2SkyCanvas");
+        if (skyCanvas) skyCanvas.style.display = active && this._customSkyMode ? "block" : "none";
+        const energyCanvas = document.getElementById("lcc2EnergyCurtain");
+        if (energyCanvas) energyCanvas.style.display = active ? "block" : "none";
       }
 
       setPose(pose, instant = false) {
@@ -29143,6 +29539,146 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           this.cam.tx = tgt[0]; this.cam.ty = tgt[1]; this.cam.tz = tgt[2];
           this.cam.yaw = yaw; this.cam.pitch = pitch; this.cam.dist = dist;
           this._syncCameraTransform();
+        }
+      }
+
+      isTourActive() {
+        return Boolean(this._tourActive && this._tour);
+      }
+
+      isInspectionActive() {
+        return Boolean(this._tourActive && this._tour?.inspection);
+      }
+
+      _tourFrames(scene) {
+        const raw = Array.isArray(scene?.lcc2Config?.tour) ? scene.lcc2Config.tour : [];
+        const frames = [];
+        let prevYaw = null;
+        for (const item of raw) {
+          const pos = item?.pos || item?.position;
+          const tgt = item?.target;
+          if (!Array.isArray(pos) || pos.length < 3 || !Array.isArray(tgt) || tgt.length < 3) continue;
+          const dx = Number(pos[0]) - Number(tgt[0]);
+          const dy = Number(pos[1]) - Number(tgt[1]);
+          const dz = Number(pos[2]) - Number(tgt[2]);
+          const dist = Math.max(2, Math.min(260, Math.hypot(dx, dy, dz) || 60));
+          const pitch = Math.max(-0.18, Math.min(1.48, Math.asin(Math.max(-0.99, Math.min(0.99, dy / dist)))));
+          let yaw = Math.atan2(dx, dz);
+          if (prevYaw !== null) {
+            while (yaw - prevYaw > Math.PI) yaw -= Math.PI * 2;
+            while (yaw - prevYaw < -Math.PI) yaw += Math.PI * 2;
+          }
+          prevYaw = yaw;
+          frames.push({
+            tx: Number(tgt[0]), ty: Number(tgt[1]), tz: Number(tgt[2]),
+            yaw, pitch, dist,
+            fov: Math.max(20, Math.min(90, Number(item?.fov ?? scene?.camera?.fov ?? 45))),
+            durationMs: Math.max(0, Number(item?.duration || 0)),
+            holdMs: Math.max(0, Number(item?.hold || 0)),
+          });
+        }
+        return frames;
+      }
+
+      _applyTourPose(pose) {
+        if (!pose) return;
+        const c = this.cam;
+        c.tx = c.ttx = pose.tx; c.ty = c.tty = pose.ty; c.tz = c.ttz = pose.tz;
+        c.yaw = c.targetYaw = pose.yaw; c.pitch = c.targetPitch = pose.pitch; c.dist = c.targetDist = pose.dist;
+        if (Number.isFinite(pose.fov)) {
+          c.fov = pose.fov;
+          if (this.cameraEntity?.camera) this.cameraEntity.camera.fov = pose.fov;
+        }
+        this._syncCameraTransform();
+      }
+
+      startTour(scene = getCurrentScene()) {
+        if (!scene) return false;
+        const frames = this._tourFrames(scene);
+        if (frames.length < 2) return false;
+        this._introSpinActive = false;
+        this._introSpinUntil = 0;
+        clearTimeout(this._hudBoostTimer);
+        this._hudBoostTimer = null;
+        this._tour = {
+          frames, index: 0, phase: "hold", elapsed: 0,
+          holdMs: frames[0].holdMs, durationMs: 0,
+          from: null, loop: Boolean(scene?.lcc2Config?.tourLoop), inspection: false,
+        };
+        this._tourActive = true;
+        this._applyTourPose(frames[0]);
+        this._setCinematicScan(true);
+        this._setCinematicHud(true);
+        updateLcc2TourButton();
+        return true;
+      }
+
+      startInspection() {
+        if (!this._hotspots?.length) return false;
+        const frames = this._hotspots.slice(0, 3).map((hotspot) => {
+          const t = hotspot.focus || hotspot.labelFocus || [0, 0, 0];
+          return { tx:Number(t[0]), ty:Number(t[1]), tz:Number(t[2]), yaw:Math.atan2(70, 62), pitch:.35, dist:38, fov:48, durationMs:2200, holdMs:650 };
+        });
+        this.stopTour({ keepHud:true });
+        this._tour = { frames, index:0, phase:"hold", elapsed:0, holdMs:frames[0].holdMs, durationMs:0, from:null, loop:false, inspection:true };
+        this._tourActive = true;
+        this._applyTourPose(frames[0]);
+        this._setCinematicScan(true);
+        this._setCinematicHud(true);
+        updateLcc2TourButton();
+        return true;
+      }
+
+      stopTour(opts = {}) {
+        if (!this._tourActive && !this._tour) return;
+        this._tourActive = false;
+        this._tour = null;
+        this._setCinematicScan(false);
+        if (opts?.keepHud !== true) this._setCinematicHud(false);
+        updateLcc2TourButton();
+      }
+
+      _updateTour(dtSec) {
+        const t = this._tour;
+        if (!t) return;
+        t.elapsed += dtSec;
+        if (t.phase === "hold") {
+          if (t.elapsed < t.holdMs / 1000) return;
+          t.elapsed = 0;
+          if (t.index >= t.frames.length - 1) {
+            if (t.loop) {
+              t.index = 0;
+              t.phase = "hold";
+              t.holdMs = t.frames[0].holdMs;
+              return;
+            }
+            this.stopTour({ keepHud: true });
+            return;
+          }
+          t.from = t.frames[t.index];
+          t.index += 1;
+          t.phase = "move";
+          t.durationMs = Math.max(0, t.frames[t.index].durationMs || 0);
+          return;
+        }
+        const dur = Math.max(0.0001, t.durationMs / 1000);
+        const u = Math.min(1, t.elapsed / dur);
+        const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+        const a = t.from, b = t.frames[t.index];
+        const pose = {
+          tx: a.tx + (b.tx - a.tx) * e,
+          ty: a.ty + (b.ty - a.ty) * e,
+          tz: a.tz + (b.tz - a.tz) * e,
+          yaw: a.yaw + (b.yaw - a.yaw) * e,
+          pitch: a.pitch + (b.pitch - a.pitch) * e,
+          dist: a.dist + (b.dist - a.dist) * e,
+          fov: a.fov + (b.fov - a.fov) * e,
+        };
+        this._applyTourPose(pose);
+        if (u >= 1) {
+          t.phase = "hold";
+          t.elapsed = 0;
+          t.holdMs = b.holdMs || 0;
         }
       }
 
@@ -29240,12 +29776,14 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const tag = (e.target && e.target.tagName) || "";
           if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
           const k = e.key.toLowerCase();
-          if ("wasdqe".includes(k)) this._keys.add(k);
+          if ("wasdqe".includes(k)) {
+            if (this._tourActive) this._cancelIntroSpin();
+            this._keys.add(k);
+          }
         };
         const onKeyUp = (e) => {
           this._keys.delete(e.key.toLowerCase());
         };
-
         canvas.addEventListener("contextmenu", onContextMenu);
         canvas.addEventListener("pointerdown", onPointerDown);
         canvas.addEventListener("pointermove", onPointerMove);
@@ -29283,6 +29821,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         this.destroy();
         const seq = ++this._loadSeq;
         this._setCanvasVisibility(true);
+        this._customSkyMode = Boolean(scene?.campusEnv?.geoSkyEnabled && scene?.campusEnv?.skyMode !== "asset");
         onProgress?.(0.15, "正在加载 PlayCanvas 2.24 引擎…");
         const pc = await this._ensurePlayCanvas();
         if (seq !== this._loadSeq) return null;
@@ -29298,7 +29837,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const app = new pc.Application(canvas, {
           graphicsDeviceOptions: {
             antialias: true,
-            alpha: false,
+            alpha: true,
             preserveDrawingBuffer: false,
             powerPreference: "high-performance",
           },
@@ -29308,11 +29847,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         app.resizeCanvas(w, h);
 
         const lcc2Cfg = scene?.lcc2Config || {};
+        const autoTourRuntime = Boolean(
+          lcc2Cfg.autoTour && Array.isArray(lcc2Cfg.tour) && lcc2Cfg.tour.length > 1 &&
+          document.documentElement.classList.contains("ngx-cockpit-runtime")
+        );
         if (app.scene && app.scene.gsplat) {
           const gs = app.scene.gsplat;
           gs.splatBudget = lcc2Cfg.splatBudget || 6000000;
-          if ("lodBaseDistance" in gs) gs.lodBaseDistance = lcc2Cfg.lodBaseDistance || 8;
-          if ("lodMultiplier" in gs) gs.lodMultiplier = lcc2Cfg.lodMultiplier || 1.25;
+          if ("lodBaseDistance" in gs) gs.lodBaseDistance = lcc2Cfg.lodBaseDistance || 3;
+          if ("lodMultiplier" in gs) gs.lodMultiplier = lcc2Cfg.lodMultiplier || .8;
           if ("lodUpdateDistance" in gs) gs.lodUpdateDistance = lcc2Cfg.lodUpdateDistance || 0.35;
           if ("lodBehindPenalty" in gs) gs.lodBehindPenalty = lcc2Cfg.lodBehindPenalty || 0.15;
           if ("lodUnderfillLimit" in gs) gs.lodUnderfillLimit = lcc2Cfg.lodUnderfillLimit || 0.10;
@@ -29321,7 +29864,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
         const camera = new pc.Entity("lcc2Camera");
         camera.addComponent("camera", {
-          clearColor: new pc.Color(0.03, 0.06, 0.115, 1.0),
+          clearColor: new pc.Color(0.03, 0.06, 0.115, this._customSkyMode ? 0.0 : 1.0),
           fov: scene?.camera?.fov || 45,
           nearClip: 0.2,
           farClip: 3200,
@@ -29331,6 +29874,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         this.cameraEntity = camera;
         this.activeUrl = url;
         this._hotspots = Array.isArray(scene?.splatHotspots) ? scene.splatHotspots : [];
+        this._ensureSkyCanvas();
         this._ensureAtmosphereCanvas();
 
         const attrBadge = document.getElementById("lcc2AttributionBadge");
@@ -29359,33 +29903,38 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const atm = typeof computeActiveGeoAtmosphere === "function" ? computeActiveGeoAtmosphere() : null;
           if (atm) this._setAtmosphere(atm, clampDt);
           const nowMs = performance.now();
-          if (this._introSpinActive) {
-            if (nowMs < this._introSpinUntil) this.cam.targetYaw += clampDt * this._introSpinSpeed;
-            else this._cancelIntroSpin();
-          } else if (state.autoRotate) {
-            this.cam.targetYaw += clampDt * 0.16;
+          if (this._tourActive) {
+            this._updateTour(clampDt);
+          } else {
+            if (this._introSpinActive) {
+              if (nowMs < this._introSpinUntil) this.cam.targetYaw += clampDt * this._introSpinSpeed;
+            else this._finishIntroSpin();
+            } else if (state.autoRotate) {
+              this.cam.targetYaw += clampDt * 0.16;
+            }
+            if (this._keys.size > 0) {
+              const speed = Math.max(6.0, this.cam.dist * 0.45) * clampDt;
+              const sy = Math.sin(this.cam.yaw), cy = Math.cos(this.cam.yaw);
+              const fx = -sy, fz = -cy;
+              const rx = cy, rz = -sy;
+              if (this._keys.has("w")) { this.cam.ttx += fx * speed; this.cam.ttz += fz * speed; }
+              if (this._keys.has("s")) { this.cam.ttx -= fx * speed; this.cam.ttz -= fz * speed; }
+              if (this._keys.has("d")) { this.cam.ttx += rx * speed; this.cam.ttz += rz * speed; }
+              if (this._keys.has("a")) { this.cam.ttx -= rx * speed; this.cam.ttz -= rz * speed; }
+              if (this._keys.has("e")) { this.cam.tty += speed * 0.7; }
+              if (this._keys.has("q")) { this.cam.tty -= speed * 0.7; }
+            }
+            const k = 1 - Math.exp(-10.5 * clampDt);
+            this.cam.tx += (this.cam.ttx - this.cam.tx) * k;
+            this.cam.ty += (this.cam.tty - this.cam.ty) * k;
+            this.cam.tz += (this.cam.ttz - this.cam.tz) * k;
+            this.cam.yaw += (this.cam.targetYaw - this.cam.yaw) * k;
+            this.cam.pitch += (this.cam.targetPitch - this.cam.pitch) * k;
+            this.cam.dist += (this.cam.targetDist - this.cam.dist) * k;
           }
-          if (this._keys.size > 0) {
-            const speed = Math.max(6.0, this.cam.dist * 0.45) * clampDt;
-            const sy = Math.sin(this.cam.yaw), cy = Math.cos(this.cam.yaw);
-            const fx = -sy, fz = -cy;
-            const rx = cy, rz = -sy;
-            if (this._keys.has("w")) { this.cam.ttx += fx * speed; this.cam.ttz += fz * speed; }
-            if (this._keys.has("s")) { this.cam.ttx -= fx * speed; this.cam.ttz -= fz * speed; }
-            if (this._keys.has("d")) { this.cam.ttx += rx * speed; this.cam.ttz += rz * speed; }
-            if (this._keys.has("a")) { this.cam.ttx -= rx * speed; this.cam.ttz -= rz * speed; }
-            if (this._keys.has("e")) { this.cam.tty += speed * 0.7; }
-            if (this._keys.has("q")) { this.cam.tty -= speed * 0.7; }
-          }
-          const k = 1 - Math.exp(-10.5 * clampDt);
-          this.cam.tx += (this.cam.ttx - this.cam.tx) * k;
-          this.cam.ty += (this.cam.tty - this.cam.ty) * k;
-          this.cam.tz += (this.cam.ttz - this.cam.tz) * k;
-          this.cam.yaw += (this.cam.targetYaw - this.cam.yaw) * k;
-          this.cam.pitch += (this.cam.targetPitch - this.cam.pitch) * k;
-          this.cam.dist += (this.cam.targetDist - this.cam.dist) * k;
           this._syncCameraTransform();
           this._renderHotspots();
+          this._renderHotspotFx();
         });
 
         app.start();
@@ -29403,7 +29952,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             splatEntity.setLocalEulerAngles(typeof lcc2Cfg.rotateX === "number" ? lcc2Cfg.rotateX : 270, 0, 0);
             app.root.addChild(splatEntity);
             this.splatEntity = splatEntity;
-            this._startIntroSpin(scene);
+            if (!autoTourRuntime) this._startIntroSpin(scene);
             onProgress?.(1.0, "兴隆湖办公楼高斯泼溅实景已就绪（按需流式加载 SOG 分片）");
             resolve();
           });
@@ -29439,10 +29988,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         this.splatEntity = null;
         this.asset = null;
         this.activeUrl = null;
-        this._cancelIntroSpin(); this._hotspots = [];
+        this._cancelIntroSpin(); this._hotspots = []; this._selectedHotspotId = null; this._hotspotLabelBound = false;
         const hotspotLayer = document.getElementById("lcc2HotspotLayer");
         if (hotspotLayer) hotspotLayer.replaceChildren();
         if (this._atmosphereCanvas) this._atmosphereCanvas.style.display = "none";
+        if (this._skyCanvas) this._skyCanvas.style.display = "none";
+        if (this._energyCanvas) this._energyCanvas.style.display = "none";
+        this._customSkyMode = false;
         this._setCanvasVisibility(false);
       }
     }
@@ -29512,6 +30064,18 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         applyCameraPoseSpec(scene.camera, true);
       }
       markGt150SceneReady(loaderSeq, scene, entry, { cacheHit: wasCacheHit });
+      const lcc2AutoTour = isLcc2Scene
+        && Boolean(scene?.lcc2Config?.autoTour)
+        && Array.isArray(scene?.lcc2Config?.tour)
+        && scene.lcc2Config.tour.length > 1
+        && document.documentElement.classList.contains("ngx-cockpit-runtime");
+      if (lcc2AutoTour) {
+        const startLcc2Tour = () => {
+          if (getCurrentScene()?.id === scene.id) playcanvasLcc2.startTour(scene);
+        };
+        if (gtLoaderState.active) gtLoaderState.onDone = startLcc2Tour;
+        else startLcc2Tour();
+      }
       if (!opts.skipUrlNodeLocate && typeof applyUrlEntryNodeOnLoad === "function") {
         applyUrlEntryNodeOnLoad(scene);
       }
@@ -29988,6 +30552,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       skipRevealPose: false,
       poses: null,
       handoff: null,
+      onDone: null,
     };
 
     function _gtEaseInOut(x) {
@@ -30120,6 +30685,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         r();
       }
       const isCampus = Boolean(scene?.campusEnv && (scene.campusEnv.loaderSpec?.style || "campus-lineart") === "campus-lineart" && scene.modelType !== "splat");
+      const isLcc2 = state.activeModelType === "lcc2";
       const title = _gtResolveSceneDisplayTitle(scene);
       const campusDom = document.getElementById("gtCampusLoader");
       const plantDom = document.getElementById("gtPlantLoader");
@@ -30135,7 +30701,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       gtLoaderState.phaseElapsed = 0;
       gtLoaderState.totalElapsed = 0;
       gtLoaderState.userMoved = false;
-      gtLoaderState.skipRevealPose = Boolean(opts?.skipDefaultCam);
+      gtLoaderState.skipRevealPose = Boolean(opts?.skipDefaultCam) || isLcc2;
+      gtLoaderState.onDone = null;
 
       if (isCampus) {
         if (plantDom) plantDom.classList.remove("active", "fade-out");
@@ -30161,7 +30728,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           if (tEl) tEl.textContent = title;
           campusDom.classList.remove("done");
           campusDom.classList.add("active");
-          _syncCampusLoaderDom(0.02, "正在铺展总平路网与院区基底…");
+          _syncCampusLoaderDom(0.02, isLcc2 ? "正在加载高斯泼溅实景与八叉树索引…" : "正在铺展总平路网与院区基底…");
         }
         const linesUrl = scene.campusEnv?.loaderSpec?.linesUrl;
         const focusKeys = collectSceneFocusBuildingKeys(scene);
@@ -30197,7 +30764,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     function markGt150SceneReady(seq, scene, entry, opts = {}) {
       if (seq !== gtLoaderState.seq || !gtLoaderState.active) return;
       const elapsedMs = performance.now() - gtLoaderState.startedAtMs;
-      gtLoaderState.fast = Boolean(opts?.cacheHit || elapsedMs < 240);
+      gtLoaderState.fast = Boolean(opts?.cacheHit || elapsedMs < 240 || state.activeModelType === "lcc2");
       gtLoaderState.real = 1.0;
       gtLoaderState.ready = true;
       if (gtLoaderState.mode === "campus" && entry) {
@@ -30271,6 +30838,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     function stepGt150LoaderChoreography(dtSec, nowSec) {
       void nowSec;
       if (!gtLoaderState.active) return false;
+      const isLcc2Loader = state.activeModelType === "lcc2";
       gtLoaderState.phaseElapsed += dtSec;
       gtLoaderState.totalElapsed += dtSec;
 
@@ -30327,6 +30895,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           }
           gtLoaderState.active = false;
           gtLoaderState.phase = "done";
+          const loaderDone = gtLoaderState.onDone;
+          gtLoaderState.onDone = null;
+          if (loaderDone) { try { loaderDone(); } catch (_) {} }
         }
         return false;
       }
@@ -30347,7 +30918,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         ov.uRise = 0.0;
         ov.uKey = 0.0;
         ov.uFade = 1.0;
-        _syncCampusLoaderDom(gtLoaderState.disp, "正在铺展总平路网与院区基底…");
+        _syncCampusLoaderDom(gtLoaderState.disp, isLcc2Loader ? "正在加载高斯泼溅实景与八叉树索引…" : "正在铺展总平路网与院区基底…");
         if (canDriveCam) {
           _gtApplyPoseImmediate({ ...poses.plan, yaw: poses.plan.yaw - 0.035 * ov.uPlan });
         }
@@ -30371,14 +30942,14 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         ov.uKey = 0.0;
         ov.uFade = 1.0;
         gtLoaderState.disp = 0.70 + 0.30 * _gtEaseOutCubic(t);
-        _syncCampusLoaderDom(gtLoaderState.disp, "正在生长三维建筑群与楼层结构…");
+        _syncCampusLoaderDom(gtLoaderState.disp, isLcc2Loader ? "正在流式加载 SOG 分片与高斯点…" : "正在生长三维建筑群与楼层结构…");
         if (canDriveCam) {
           _gtApplyPoseImmediate(_gtLerpPose(poses.plan, poses.rise, _gtEaseInOut(t)));
         }
         if (t >= 1.0) {
           gtLoaderState.phase = "key";
           gtLoaderState.phaseElapsed = 0;
-          _syncCampusLoaderDom(1.0, "就绪");
+          _syncCampusLoaderDom(1.0, isLcc2Loader ? "正在校准实景相机与楼栋锚点…" : "就绪");
         }
         return canDriveCam;
       }
@@ -30435,6 +31006,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           if (campusDom) campusDom.classList.remove("active", "done");
           gtLoaderState.active = false;
           gtLoaderState.phase = "done";
+          const loaderDone = gtLoaderState.onDone;
+          gtLoaderState.onDone = null;
+          if (loaderDone) { try { loaderDone(); } catch (_) {} }
         }
         return canDriveCam;
       }
@@ -33343,6 +33917,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
 
       if (state.activeModelType === "lcc2" && playcanvasLcc2.isActive()) {
+        stepGt150LoaderChoreography(Math.min(0.05, Math.max(0.001, frameDt / 1000)), nowPerf / 1000);
         if (!_syncCap) requestAnimationFrame(renderLoop);
         return;
       }
