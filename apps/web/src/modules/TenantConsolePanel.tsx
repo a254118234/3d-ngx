@@ -1,3 +1,4 @@
+import { TbInput, TbSelect } from "@/components/TbFields";
 import { useCallback, useEffect, useState } from "react";
 import {
   studioApi,
@@ -69,13 +70,13 @@ export function StudioLoginGate({ onAuthenticated }: StudioLoginGateProps) {
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <input
+          <TbInput
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder="用户名"
             style={{ padding: "10px 12px", background: "#020617", border: "1px solid #334155", borderRadius: 8, color: "#f8fafc" }}
           />
-          <input
+          <TbInput
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -613,7 +614,7 @@ export function TenantConsolePanel({
 
                 <div style={CONFIG_FIELD}>
                   <div style={CONFIG_LABEL}>服务商</div>
-                  <select
+                  <TbSelect
                     value={settings.llm_provider}
                     onChange={(e) => setSettings({ ...settings, llm_provider: e.target.value })}
                     style={CONFIG_INPUT}
@@ -622,12 +623,12 @@ export function TenantConsolePanel({
                     <option value="qwen">qwen · 阿里百炼 DashScope</option>
                     <option value="openai">openai · OpenAI 官方</option>
                     <option value="custom">custom · 自定义兼容网关</option>
-                  </select>
+                  </TbSelect>
                 </div>
 
                 <div style={CONFIG_FIELD}>
                   <div style={CONFIG_LABEL}>API Base URL</div>
-                  <input
+                  <TbInput
                     value={settings.llm_base_url}
                     onChange={(e) => setSettings({ ...settings, llm_base_url: e.target.value })}
                     placeholder="https://api.deepseek.com/v1"
@@ -637,7 +638,7 @@ export function TenantConsolePanel({
 
                 <div style={CONFIG_FIELD}>
                   <div style={CONFIG_LABEL}>API Key</div>
-                  <input
+                  <TbInput
                     type="password"
                     value={settings.llm_api_key}
                     onChange={(e) => setSettings({ ...settings, llm_api_key: e.target.value })}
@@ -648,7 +649,7 @@ export function TenantConsolePanel({
 
                 <div style={CONFIG_FIELD}>
                   <div style={CONFIG_LABEL}>模型</div>
-                  <input
+                  <TbInput
                     value={settings.llm_model}
                     onChange={(e) => setSettings({ ...settings, llm_model: e.target.value })}
                     placeholder="deepseek-chat"
@@ -671,7 +672,7 @@ export function TenantConsolePanel({
 
                 <div style={CONFIG_FIELD}>
                   <div style={CONFIG_LABEL}>气象源</div>
-                  <select
+                  <TbSelect
                     value={settings.weather_provider}
                     onChange={(e) => setSettings({ ...settings, weather_provider: e.target.value })}
                     style={CONFIG_INPUT}
@@ -679,12 +680,12 @@ export function TenantConsolePanel({
                     <option value="qweather">qweather · 和风天气</option>
                     <option value="open_meteo">Open-Meteo</option>
                     <option value="sensor_only">sensor_only · 仅项目空间气象站 + 本地天文</option>
-                  </select>
+                  </TbSelect>
                 </div>
 
                 <div style={CONFIG_FIELD}>
                   <div style={CONFIG_LABEL}>接口地址 / API Host</div>
-                  <input
+                  <TbInput
                     value={settings.qweather_api_host}
                     onChange={(e) => setSettings({ ...settings, qweather_api_host: e.target.value })}
                     placeholder="https://devapi.qweather.com"
@@ -694,7 +695,7 @@ export function TenantConsolePanel({
 
                 <div style={CONFIG_FIELD}>
                   <div style={CONFIG_LABEL}>和风天气 API Key</div>
-                  <input
+                  <TbInput
                     type="password"
                     value={settings.qweather_api_key}
                     onChange={(e) => setSettings({ ...settings, qweather_api_key: e.target.value })}
@@ -714,7 +715,7 @@ export function TenantConsolePanel({
                     cursor: "pointer",
                   }}
                 >
-                  <input
+                  <TbInput
                     type="checkbox"
                     checked={settings.qweather_enabled}
                     onChange={(e) => setSettings({ ...settings, qweather_enabled: e.target.checked })}
@@ -750,7 +751,7 @@ export function TenantConsolePanel({
             <div style={{ fontSize: 16, fontWeight: 700 }}>新建大屏</div>
             <div>
               <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>大屏名称</div>
-              <input
+              <TbInput
                 value={wizTitle}
                 onChange={(e) => setWizTitle(e.target.value)}
                 placeholder="例如：集中冷热源与供配电运行大屏"
@@ -759,7 +760,7 @@ export function TenantConsolePanel({
             </div>
             <div>
               <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>所属项目</div>
-              <select
+              <TbSelect
                 value={wizCustomerId}
                 onChange={(e) => {
                   const nextCid = e.target.value;
@@ -774,11 +775,11 @@ export function TenantConsolePanel({
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>{c.title}</option>
                 ))}
-              </select>
+              </TbSelect>
             </div>
             <div>
               <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>选择基线模板</div>
-              <select
+              <TbSelect
                 value={wizTemplateId}
                 onChange={(e) => setWizTemplateId(e.target.value)}
                 style={{ width: "100%", padding: "7px 10px", background: "#1e293b", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }}
@@ -786,11 +787,11 @@ export function TenantConsolePanel({
                 {templates.map((t) => (
                   <option key={t.id} value={t.id}>{t.title}</option>
                 ))}
-              </select>
+              </TbSelect>
             </div>
             <div>
               <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>项目空间</div>
-              <select
+              <TbSelect
                 value={wizSite?.id ?? ""}
                 onChange={(e) => {
                   const sid = e.target.value;
@@ -803,11 +804,11 @@ export function TenantConsolePanel({
                 {wizSites.map((s) => (
                   <option key={s.id} value={s.id}>{s.name}（{s.type}）</option>
                 ))}
-              </select>
+              </TbSelect>
             </div>
             <div>
               <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>分区域</div>
-              <select
+              <TbSelect
                 value={wizRegionId}
                 onChange={(e) => {
                   const rid = e.target.value;
@@ -820,11 +821,11 @@ export function TenantConsolePanel({
                 {wizRegions.map((r) => (
                   <option key={r.id} value={r.id}>{r.name}</option>
                 ))}
-              </select>
+              </TbSelect>
             </div>
             <div>
               <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>3D 模型</div>
-              <select
+              <TbSelect
                 value={wizSceneId}
                 onChange={(e) => setWizSceneId(e.target.value)}
                 style={{ width: "100%", padding: "7px 10px", background: "#1e293b", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }}
@@ -832,7 +833,7 @@ export function TenantConsolePanel({
                 {sceneCatalog.map((sc) => (
                   <option key={sc.id} value={sc.id}>{sc.name}</option>
                 ))}
-              </select>
+              </TbSelect>
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
               <button

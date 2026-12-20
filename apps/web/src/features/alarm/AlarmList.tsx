@@ -2,6 +2,7 @@ import { Button, List, Tag, message } from "antd";
 import { useEffect, useState } from "react";
 import { getDataProvider, getProviderKind, lookupFaultCodes } from "@idt/data-adapter";
 import type { AlarmRecord } from "@idt/shared-types";
+import { useSceneStore } from "../../stores/scene.store";
 import { useTelemetryStore } from "../../stores/telemetry.store";
 import { useFaultCodes } from "../../hooks/useFaultCodes";
 import { FaultDiagnosis } from "../diagnosis/FaultDiagnosis";
@@ -31,6 +32,7 @@ import { FaultDiagnosis } from "../diagnosis/FaultDiagnosis";
  * 所以处置成功后立刻调 `refreshAlarms()`。
  */
 export function AlarmList({ compact = false }: { compact?: boolean }) {
+  const siteId = useSceneStore(s => s.document?.platform?.siteId);
   const alarms = useTelemetryStore((s) => s.alarms);
   const refreshAlarms = useTelemetryStore((s) => s.refreshAlarms);
   const demo = getProviderKind() === "mock";
@@ -118,6 +120,10 @@ export function AlarmList({ compact = false }: { compact?: boolean }) {
           return (
           <List.Item
             actions={[
+              ...(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(item.id) ? [
+                <Button key="workbench" size="small" type="link" target="_blank" rel="noopener noreferrer"
+                  href={`/alarm-management/events?alarmId=${encodeURIComponent(item.id)}`}>进入处置 ↗</Button>
+              ] : []),
               <Button
                 key="ack"
                 size="small"
@@ -161,7 +167,7 @@ export function AlarmList({ compact = false }: { compact?: boolean }) {
                */}
               {diagnosis.length ? (
                 <div style={{ marginTop: 4 }} data-testid={`alarm-diagnosis-${item.id}`}>
-                  <FaultDiagnosis entries={diagnosis} compact />
+                  <FaultDiagnosis entries={diagnosis} compact siteId={siteId} deviceId={item.deviceId} at={item.timestamp} />
                 </div>
               ) : null}
             </div>

@@ -1,3 +1,4 @@
+import { TbTextArea } from "@/components/TbFields";
 import { Button, Empty, Input, Modal, Tag, Tooltip, message } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -474,7 +475,7 @@ export function TemplateFileExplorer({ open, template, onClose }: TemplateFileEx
                       <div key={n}>{n}</div>
                     ))}
                   </div>
-                  <textarea
+                  <TbTextArea
                     ref={textRef}
                     className={styles.code}
                     value={draft}

@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CockpitConfigPanel, CockpitLogPanel, CockpitUserPanel } from "./CockpitPanelsAdmin";
 import { CockpitFlowProvider, type CockpitFlow } from "./CockpitFlow";
-import { policyDiff, receiptOf, tariffAt, type AdminData } from "./admin-fields";
+import { effectiveTariff, policyDiff, receiptOf, type AdminData } from "./admin-fields";
 import type { CockpitSharedPanelProps } from "./CockpitPanelsOps";
 
 const siteId = "11111111-1111-1111-1111-111111111111";
@@ -15,7 +15,8 @@ const other = "55555555-5555-5555-5555-555555555555";
 const defaults = {
   siteId, version: 1, ok: true, source: "industry_default", siteName: "机房甲", profileArchetype: "hospital_steady",
   hospitalDewpointGuard: true, continuous24hOperation: true, workStartHour: 0, workEndHour: 24, coastLeadMinutes: 0,
-  contractDemandKw: 800, dewpointCeilingC: 8, peakPrice: 1, valleyPrice: .3, flatPrice: .6, sharpPrice: 1.2,
+  contractDemandKw: 800, dewpointCeilingC: 8, electricityRateType: "flat", currentTouPrice: .6,
+  touPeriod: "flat", tariffSource: "ORGANIZATION",
 };
 
 describe("配置、日志与成员授权", () => {
@@ -24,6 +25,8 @@ describe("配置、日志与成员授权", () => {
   let calls: string[];
   let writes: AdminData[];
   let policy: AdminData;
+  let remoteConfig: AdminData;
+  let remoteResult: AdminData;
   let report: AdminData;
   let flow: CockpitFlow;
   let member: AdminData;
@@ -39,6 +42,8 @@ describe("配置、日志与成员授权", () => {
     calls = [];
     writes = [];
     policy = { ...defaults };
+    remoteConfig = { ok: true, customerId, sourceScope: "default", allowRemoteSwitch: false, supportsSiteOverride: true };
+    remoteResult = {};
     member = { energyRole: "operator", allowEnergyControl: false };
     bySite = {};
     restricted = false;
@@ -54,6 +59,11 @@ describe("配置、日志与成员授权", () => {
       const body = init?.body ? JSON.parse(String(init.body)) : null;
       if (body) writes.push(body);
       calls.push((init?.method || "GET") + " " + path + url.search);
+      if (path.endsWith("/project-switch-config")) {
+        if (body) return Response.json({ ...remoteConfig, siteId: body.siteId, allowRemoteSwitch: body.allowRemoteSwitch,
+          sourceScope: body.siteId ? "site" : "customer", ...remoteResult });
+        return Response.json({ ...remoteConfig, siteId: url.searchParams.get("siteId") || undefined });
+      }
       if (path.endsWith("/site-policy")) {
         if (body) {
           const next = { ...policy, ...body.policy, version: 2, source: "energy_site_policy" };
@@ -114,6 +124,57 @@ describe("配置、日志与成员授权", () => {
     });
   };
 
+  const remote = (part = "select") => node.querySelector<HTMLSelectElement>('[data-testid="cockpit-remote-switch-' + part + '"]')!;
+  const selectRemote = async (value: string, part = "select") => act(async () => {
+    remote(part).value = value;
+    remote(part).dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  it("项目未设总开关时可直接禁用全项目，提交不含项目空间 ID", async () => {
+    await render("policy");
+    await selectRemote("customer", "scope");
+    expect(remote().value).toBe("");
+    expect(button("保存远控授权")!.disabled).toBe(true);
+    await selectRemote("OFF");
+    await click("保存远控授权");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ customerId, applyToAllSites: true, allowRemoteSwitch: false });
+    expect(writes[0]).not.toHaveProperty("siteId");
+    expect(node.textContent).toContain("项目远控总开关已关闭");
+  });
+
+  it("项目明确关闭时不可提交单空间开启，仍可切换到项目总开关", async () => {
+    remoteConfig.sourceScope = "customer";
+    await render("policy");
+    expect(remote().disabled).toBe(true);
+    expect(remote("scope").disabled).toBe(false);
+    await selectRemote("ON");
+    await click("保存远控授权");
+    expect(writes).toEqual([]);
+  });
+
+  it("旧版本查询和保存前服务版本回退都禁止写入", async () => {
+    await render("policy");
+    await selectRemote("ON");
+    delete remoteConfig.supportsSiteOverride;
+    await click("保存远控授权");
+    expect(writes).toEqual([]);
+    expect(remote().disabled).toBe(true);
+    await render("push");
+    await render("policy");
+    expect(remote().disabled).toBe(true);
+  });
+
+  it.each([{ sourceScope: "customer" }, { supportsSiteOverride: false }])("单空间回包异常时锁定编辑并提示核对 %o", async result => {
+    remoteResult = result;
+    await render("policy");
+    await selectRemote("ON");
+    await click("保存远控授权");
+    expect(writes[0]).toMatchObject({ customerId, siteId, applyToAllSites: false, allowRemoteSwitch: true });
+    expect(remote().disabled).toBe(true);
+    expect(node.textContent).toContain("未能确认授权范围");
+  });
+
   it("没有明确项目空间、系统管理员、只读场景不能提交配置或盲查全企业", async () => {
     await render("control", { siteId: undefined });
     await render("policy", { siteId: "bad" });
@@ -128,17 +189,44 @@ describe("配置、日志与成员授权", () => {
     expect(button("应用抬头")).toBeUndefined();
     expect(writes).toEqual([]);
   });
-  it("医疗限值、提前停机、尖峰边界与服务端一致，白名单只显示实际返回值", async () => {
+  it("医疗限值、提前停机与服务端一致，白名单只显示实际返回值", async () => {
     expect(policyDiff(defaults, { dewpointCeilingC: "9" }).issue).toContain("8.5");
     expect(policyDiff(defaults, { coastLeadMinutes: "10" }).patch).toEqual({});
     expect(policyDiff({ ...defaults, continuous24hOperation: false }, { workStartHour: "14", workEndHour: "12" }).issue).toContain("整点");
-    expect([6, 7, 11, 12, 17, 19, 22, 23].map(tariffAt)).toEqual([
-      "valleyPrice", "flatPrice", "sharpPrice", "flatPrice", "peakPrice", "sharpPrice", "flatPrice", "valleyPrice",
-    ]);
     await render("whitelist");
     expect(node.textContent).toContain("setTemp");
     expect(node.textContent).toContain("0.10");
     expect(node.textContent).not.toContain("300 s");
+  });
+  it("电价只读，切回页面后跟随费率调价，保留正在编辑的运行参数", async () => {
+    await render("policy");
+    const view = node.querySelector('[aria-label="生效电价"]')!;
+    expect(view.textContent).toContain("继承组织费率");
+    expect(view.textContent).toContain("0.60元/kWh");
+    expect(node.querySelector('input[name$="Price"]')).toBeNull();
+    expect(policyDiff(defaults, { peakPrice: "99", fixedPrice: "1" }).patch).toEqual({});
+    await setInput('[name="contractDemandKw"]', "912");
+    policy = { ...policy, tariffSource: "SITE_CUSTOM", electricityRateType: "tou", touPeriod: "deep",
+      currentTouPrice: .0213, touPrices: { sharp: 1.38, deep: .0213 } };
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(view.textContent).toContain("项目空间自定义");
+    expect(view.textContent).toContain("当前时段 深谷");
+    expect(view.textContent).toContain("尖峰 1.38");
+    expect(view.textContent).toContain("0.0213元/kWh");
+    expect(node.textContent).toContain("800 → 912");
+    expect(writes).toEqual([]);
+  });
+  it("区分显式零价和缺价，旧策略单价不会覆盖缺价提示，也不阻断其他设置", async () => {
+    expect(effectiveTariff({ ...defaults, currentTouPrice: 0 }).current).toBe(0);
+    expect(effectiveTariff({ flatPrice: .72, peakPrice: 1.2 }).current).toBeNull();
+    policy = { ...policy, currentTouPrice: null, flatPrice: .72, electricityRateMessage: "电价未配置" };
+    await render("policy");
+    expect(node.textContent).toContain("电价未配置");
+    expect(node.textContent).not.toContain("0.72");
+    await setInput('[name="contractDemandKw"]', "910");
+    await click("核对 1 项变更");
+    await click("确认保存并回读");
+    expect(writes).toEqual([{ siteId, policy: { contractDemandKw: 910 } }]);
   });
   it("只保存确认过的差异，回读版本和值，策略保存不连带写标题", async () => {
     await render("policy");
@@ -154,7 +242,7 @@ describe("配置、日志与成员授权", () => {
   });
   it("写前阻止版本冲突，写后不把 HTTP 成功当作回读确认", async () => {
     await render("policy");
-    await setInput('[name="peakPrice"]', "2");
+    await setInput('[name="contractDemandKw"]', "920");
     await click("核对 1 项变更");
     policy.version = 3;
     await click("确认保存并回读");
@@ -162,7 +250,7 @@ describe("配置、日志与成员授权", () => {
     expect(node.textContent).toContain("未提交");
     await click("放弃修改并重读");
     apply = false;
-    await setInput('[name="peakPrice"]', "2");
+    await setInput('[name="contractDemandKw"]', "920");
     await click("核对 1 项变更");
     await click("确认保存并回读");
     expect(node.textContent).toContain("回读结果不一致");

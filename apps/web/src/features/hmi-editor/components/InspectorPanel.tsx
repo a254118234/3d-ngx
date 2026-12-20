@@ -1,5 +1,6 @@
 "use client";
 
+import { TbInput } from "@/components/TbFields";
 import {
   SGUE_FLOW_STATES,
   SGUE_PIPE_PRESET_TABLE,
@@ -35,6 +36,7 @@ import {
   NGX_CARD_CLS,
   NGX_INPUT_CLS,
   NGX_LABEL_CLS,
+  NgxInspectorTabs,
   NgxSelect,
   type NgxSelectOption,
 } from "./NgxSelect";
@@ -163,7 +165,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
 
         <label className={NGX_LABEL_CLS}>
           <span>名称</span>
-          <input
+          <TbInput
             className={NGX_INPUT_CLS}
             value={object.name}
             onChange={(e) => store.updateObject(object.id, { name: e.target.value })}
@@ -175,7 +177,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
             <span>透明</span>
             <span className="font-mono text-sky-300">{Math.round((object.opacity ?? 1) * 100)}%</span>
           </div>
-          <input
+          <TbInput
             type="range"
             min={10}
             max={100}
@@ -212,7 +214,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
           <strong className="mb-2.5 block text-[13px] font-semibold text-[#eaf2fd]">文本样式</strong>
           <label className={NGX_LABEL_CLS}>
             <span>内容</span>
-            <input
+            <TbInput
               className={NGX_INPUT_CLS}
               value={(object as SgueTextObject).content}
               onChange={(e) =>
@@ -223,7 +225,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
           <div className="grid grid-cols-2 gap-2.5">
             <label className={NGX_LABEL_CLS}>
               <span>字号</span>
-              <input
+              <TbInput
                 type="number"
                 min={10}
                 max={96}
@@ -238,7 +240,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
             </label>
             <label className={NGX_LABEL_CLS}>
               <span>字色</span>
-              <input
+              <TbInput
                 type="color"
                 className="h-[38px] w-full cursor-pointer rounded-[9px] border border-[#283d59] bg-[#0b1525] p-1"
                 value={(object as SgueTextObject).color || "#e2f1ff"}
@@ -258,7 +260,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
             <>
               <label className={NGX_LABEL_CLS}>
                 <span>文字</span>
-                <input
+                <TbInput
                   className={NGX_INPUT_CLS}
                   value={object.ui.text ?? ""}
                   onChange={(e) =>
@@ -271,7 +273,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
               <div className="mb-2 grid grid-cols-2 gap-2.5">
                 <label className={NGX_LABEL_CLS}>
                   <span>字号</span>
-                  <input
+                  <TbInput
                     type="number"
                     min={10}
                     max={96}
@@ -304,7 +306,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
           <div className="grid grid-cols-2 gap-2.5">
             <label className={NGX_LABEL_CLS}>
               <span>字色</span>
-              <input
+              <TbInput
                 type="color"
                 className="h-[38px] w-full cursor-pointer rounded-[9px] border border-[#283d59] bg-[#0b1525] p-1"
                 value={object.ui.textColor || "#e2f1ff"}
@@ -317,7 +319,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
             </label>
             <label className={NGX_LABEL_CLS}>
               <span>主色</span>
-              <input
+              <TbInput
                 type="color"
                 className="h-[38px] w-full cursor-pointer rounded-[9px] border border-[#283d59] bg-[#0b1525] p-1"
                 value={
@@ -482,7 +484,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
             <div className="mb-2.5 grid grid-cols-2 gap-2.5">
               <label className={NGX_LABEL_CLS}>
                 <span>主色</span>
-                <input
+                <TbInput
                   type="color"
                   className="h-[38px] w-full cursor-pointer rounded-[9px] border border-[#283d59] bg-[#0b1525] p-1"
                   value={pObj.style.color || "#149cff"}
@@ -532,7 +534,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
                     </button>
                   ) : null}
                 </div>
-                <input
+                <TbInput
                   type="color"
                   className="h-[38px] w-full cursor-pointer rounded-[9px] border border-[#283d59] bg-[#0b1525] p-1"
                   value={pObj.style.innerColor || "#ffffff"}
@@ -548,7 +550,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
             <div className="mb-2.5 grid grid-cols-2 gap-2.5">
               <label className={NGX_LABEL_CLS}>
                 <span>粗细</span>
-                <input
+                <TbInput
                   type="number"
                   min={2}
                   max={48}
@@ -612,7 +614,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
                     {(pObj.flow.speed ?? 1).toFixed(2)}倍
                   </span>
                 </div>
-                <input
+                <TbInput
                   type="range"
                   min={10}
                   max={300}
@@ -638,7 +640,7 @@ function CleanElementStyleTab({ object }: { object: SgueObject | undefined }) {
                     {Math.round(pObj.style.cornerRadius ?? 16)}px
                   </span>
                 </div>
-                <input
+                <TbInput
                   type="range"
                   min={0}
                   max={48}
@@ -720,44 +722,13 @@ export function InspectorPanel({
       </div>
 
       <div className="sticky top-14 z-[3] mb-4 border-b border-sgue-line-2 bg-sgue-panel py-3">
-        <div className="grid grid-cols-3 gap-1.5 rounded-[11px] border border-[#263d5b] bg-[#091322] p-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab("style")}
-            className={`flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[8px] text-[14px] font-semibold transition-all ${
-              activeTab === "style"
-                ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow-[0_2px_10px_rgba(14,165,233,0.35)]"
-                : "text-[#a4b8d4] hover:bg-[#14253d] hover:text-white"
-            }`}
-          >
-            <Palette size={20} />
-            样式
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("data")}
-            className={`flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[8px] text-[14px] font-semibold transition-all ${
-              activeTab === "data"
-                ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow-[0_2px_10px_rgba(14,165,233,0.35)]"
-                : "text-[#a4b8d4] hover:bg-[#14253d] hover:text-white"
-            }`}
-          >
-            <Database size={20} />
-            数据
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("action")}
-            className={`flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[8px] text-[14px] font-semibold transition-all ${
-              activeTab === "action"
-                ? "bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow-[0_2px_10px_rgba(14,165,233,0.35)]"
-                : "text-[#a4b8d4] hover:bg-[#14253d] hover:text-white"
-            }`}
-          >
-            <Zap size={20} />
-            动作
-          </button>
-        </div>
+        <NgxInspectorTabs<"style" | "data" | "action"> value={activeTab} onChange={setActiveTab}
+          items={[
+            { key: "style", label: "样式", icon: <Palette size={20} /> },
+            { key: "data", label: "数据", icon: <Database size={20} /> },
+            { key: "action", label: "动作", icon: <Zap size={20} /> },
+          ]}
+        />
       </div>
 
       {activeTab === "style" ? (

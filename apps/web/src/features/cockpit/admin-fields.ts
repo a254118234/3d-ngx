@@ -15,10 +15,6 @@ export const policyLabels = {
   workStartHour: "供能开始 (时)",
   workEndHour: "供能结束 (时)",
   coastLeadMinutes: "提前停机上限 (分钟)",
-  valleyPrice: "低谷电价 (元/kWh)",
-  flatPrice: "平段电价 (元/kWh)",
-  peakPrice: "高峰电价 (元/kWh)",
-  sharpPrice: "尖峰电价 (元/kWh)",
 };
 export type PolicyField = keyof typeof policyLabels;
 export const policyFields = Object.keys(policyLabels) as PolicyField[];
@@ -64,11 +60,46 @@ export function policyDiff(policy: AdminData, draft: Record<string, string>) {
   return { changes, patch, issue };
 }
 
-// Match EnergySitePolicyService.resolveTouPriceAtHour. This is the HVAC strategy, not a billed tariff.
-export function tariffAt(hour: number) {
-  if (hour < 7 || hour === 23) return "valleyPrice";
-  if (hour === 11 || hour === 19) return "sharpPrice";
-  return (hour >= 9 && hour < 12) || (hour >= 17 && hour < 21) ? "peakPrice" : "flatPrice";
+const tariffSources: Record<string, string> = {
+  SITE_CUSTOM: "项目空间自定义", ORGANIZATION: "继承组织费率", PROJECT: "继承项目费率",
+};
+const rateNames: Record<string, string> = {
+  flat: "单一制", tou: "分时电价", tier: "阶梯电价", tier_tou: "阶梯分时电价",
+};
+const periodNames: Record<string, string> = {
+  sharp: "尖峰", peak: "高峰", flat: "平段", valley: "低谷", deep: "深谷",
+};
+
+export function periodLabel(tier: unknown) {
+  return typeof tier === "string" && Object.hasOwn(periodNames, tier) ? periodNames[tier] : "—";
+}
+
+export function priceText(price: unknown) {
+  return typeof price === "number" && Number.isFinite(price) && price >= 0
+    ? price.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 8 }) : "—";
+}
+
+/** The server selects the actual tariff and time band, including holidays and seasonal switches. */
+export function effectiveTariff(policy: AdminData | null) {
+  const type = String(policy?.electricityRateType ?? "");
+  const source = String(policy?.tariffSource ?? "");
+  const valid = Object.hasOwn(tariffSources, source) && Object.hasOwn(rateNames, type);
+  const tier = valid && periodLabel(policy?.touPeriod) !== "—" ? String(policy?.touPeriod) : "unknown";
+  const price = policy?.currentTouPrice;
+  const current = tier !== "unknown" && typeof price === "number" && Number.isFinite(price) && price >= 0 ? price : null;
+  const bands = policy?.touPrices as AdminData | undefined;
+  const configured = valid && (type === "tou" || type === "tier_tou")
+    ? Object.entries(periodNames).flatMap(([key, label]) => {
+        const value = priceText(bands?.[key]);
+        return value === "—" ? [] : [label + " " + value];
+      }) : [];
+  return {
+    source: valid ? tariffSources[source]! : "待核对",
+    type: valid ? rateNames[type]! : "未取得费率",
+    period: type === "flat" ? "固定价" : periodLabel(tier),
+    tier, current, configured,
+    message: current == null ? String(policy?.electricityRateMessage || "未取得生效电价，暂不估算电费") : "",
+  };
 }
 
 const receipts: Record<string, string> = {

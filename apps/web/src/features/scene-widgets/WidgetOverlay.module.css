@@ -334,12 +334,11 @@
   margin-bottom: 8px;
 }
 
-.field span {
+.field > span {
   color: var(--ngx-color-muted);
 }
 
-.field input,
-.field select {
+.field input {
   height: 28px;
   padding: 0 8px;
   border: 1px solid var(--ngx-color-border);

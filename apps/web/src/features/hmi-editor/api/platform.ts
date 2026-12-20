@@ -883,30 +883,6 @@ export async function fetchEntitiesLatestSnapshot(
   return result;
 }
 
-/** 按 ThingsBoard 标准 RPC 通道向目标设备（含网关代理子设备）下发控制指令 */
-export async function executeTbDeviceRpc(
-  auth: AuthHeadersConfig,
-  deviceId: string,
-  method: string,
-  params: Record<string, unknown> = {},
-  timeout = 5000,
-): Promise<void> {
-  const res = await platformAuthedFetch(
-    `/api/plugins/rpc/oneway/${deviceId}`,
-    {
-      method: "POST",
-      body: JSON.stringify({ method, params, timeout }),
-    },
-    auth,
-    headers,
-  );
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`RPC 下发失败 HTTP ${res.status}${text ? `: ${text.slice(0, 160)}` : ""}`);
-  }
-}
-
-
 /** 向 Guard 平台指定设备或资产写入服务端/共享属性（用于设定点、工艺参数下发） */
 export async function writeTbEntityAttributes(
   auth: AuthHeadersConfig,
@@ -1581,7 +1557,7 @@ export interface HvacSequenceDecision {
   shouldSwitchNow: boolean;
   reason: string;
   instantPowerSavingKw: number;
-  estMonthlySavingYuan: number;
+  estMonthlySavingYuan?: number | null;
 }
 
 export interface HvacSequenceUnitStatus {
@@ -1645,6 +1621,7 @@ export interface HvacSequencePlantDetail {
   hydraulicHealthNote: string;
   bypassValveLeakCount?: number;
   bypassLeakUnitNames?: string[];
+  currentTouPrice?: number | null;
   tariffPriceCnyPerKwh?: number;
   instantCostSavingYuanPerHour?: number;
   currentRunningCount: number;
@@ -1808,12 +1785,8 @@ function interpolateCopClient(
   return Math.round(Math.max(0.5, base * liftFactor) * 100) / 100;
 }
 
-/** 根据当前时刻估算默认分时电价（元/kWh），用于省电目标函数 O2 对齐 */
-export function resolveCurrentTouTariffPriceCny(now = new Date()): number {
-  const h = now.getHours();
-  if ((h >= 10 && h < 12) || (h >= 18 && h < 21)) return 1.08;
-  if (h >= 0 && h < 7) return 0.36;
-  return 0.72;
+function validPrice(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
 /**
@@ -1863,7 +1836,7 @@ export function deriveLocalHvacSequencePlant(input: {
   const outdoorTempC = Number.isFinite(liveOutdoorTemp) ? Math.round(liveOutdoorTemp * 10) / 10 : heatingMode ? 2.5 : 30.5;
   const outdoorRhPct = Number.isFinite(liveOutdoorRh) ? Math.round(liveOutdoorRh * 10) / 10 : heatingMode ? 52 : 66;
   const wetBulbTempC = computeWetBulbStullClient(outdoorTempC, outdoorRhPct);
-  const tariffPrice = input.tariffPriceCnyPerKwh ?? resolveCurrentTouTariffPriceCny();
+  const tariffPrice = validPrice(input.tariffPriceCnyPerKwh) ? input.tariffPriceCnyPerKwh : undefined;
 
   interface LocalUnitDraft {
     id: string;
@@ -2140,9 +2113,11 @@ export function deriveLocalHvacSequencePlant(input: {
       sumElec += uLoad / Math.max(0.6, uCop) + u.auxPumpKw;
       wearPen += (u.runHours / maxRh) * 0.12;
     }
-    const objYuanPerHour = (sumElec + surgePen + wearPen) * tariffPrice + switchPenYuan;
-    if (objYuanPerHour < bestObj) {
-      bestObj = objYuanPerHour;
+    // 缺价时只比较功率，不将换机费用和 kW 相加。
+    const power = sumElec + surgePen + wearPen;
+    const objective = tariffPrice == null ? power : power * tariffPrice + switchPenYuan;
+    if (objective < bestObj) {
+      bestObj = objective;
       bestIds = ids;
       bestPlr = Math.round(Math.min(100, avgPlr) * 10) / 10;
       bestElec = Math.round(sumElec * 100) / 100;
@@ -2218,7 +2193,7 @@ export function deriveLocalHvacSequencePlant(input: {
     hasVerifiedPlantThermal && plantTotalElecKw > bestElec
       ? Math.round((plantTotalElecKw - bestElec) * 100) / 100
       : 0;
-  const instantCostSavingYuanPerHour = Math.round(savingKw * tariffPrice * 100) / 100;
+  const instantCostSavingYuanPerHour = tariffPrice == null ? undefined : Math.round(savingKw * tariffPrice * 100) / 100;
   const shouldSwitch =
     runningCount > 0 &&
     bestIds.length !== runningCount &&
@@ -2410,10 +2385,9 @@ export function deriveLocalHvacSequencePlant(input: {
         runningCount === 0
           ? `当前主机待命，满负荷需求下最优建议投运 ${bestIds.length} 台运行于 ${bestPlr}% 甜点区`
           : shouldSwitch
-            ? `切换至 ${bestIds.length} 台组合（平均 ${bestPlr}% PLR 甜点区）预计可立省 ${savingKw} kW（约 ¥${instantCostSavingYuanPerHour}/h）`
+            ? `切换至 ${bestIds.length} 台组合（平均 ${bestPlr}% PLR）预计降低功率 ${savingKw} kW`
             : `当前 ${runningCount} 台在运主机处于防短周期安全死区或甜点带，保持稳态变频跟踪`,
       instantPowerSavingKw: savingKw,
-      estMonthlySavingYuan: Math.round(savingKw * 14 * 30 * tariffPrice),
     },
     units,
     interlockSteps,
@@ -2430,6 +2404,8 @@ export interface SiteControlModeApiResponse {
   mode: SiteControlAuthorityModeApi;
   estopActive: boolean;
   allowRemoteSwitch?: boolean;
+  canSwitch?: boolean;
+  edgeHeartbeatFresh?: boolean;
   heartbeatAgeSec?: number | null;
   autoDegraded?: boolean;
   updatedAtMs?: number;
@@ -2470,20 +2446,26 @@ export async function fetchSiteControlMode(
   const realSiteId = await resolvePlatformSiteUuid(auth, siteId);
   if (isValidPlatformUuid(realSiteId)) {
     try {
-      return await getJson<SiteControlModeApiResponse>(
-        `/api/energy/control/mode?siteId=${encodeURIComponent(realSiteId)}`,
+      const status = await getJson<SiteControlModeApiResponse>(
+        `/api/energy/control/mode/site?siteId=${encodeURIComponent(realSiteId)}`,
         auth,
       );
+      if (status?.ok === true && status.siteId === realSiteId &&
+          typeof status.estopActive === "boolean" && typeof status.allowRemoteSwitch === "boolean" &&
+          typeof status.canSwitch === "boolean" && Object.hasOwn(SITE_CONTROL_MODE_META, status.mode)) {
+        return status;
+      }
     } catch {
       /* fallback below */
     }
   }
   return {
-    ok: true,
-    siteId: realSiteId || siteId || "local-plant",
-    mode: "ADVISORY",
+    ok: false,
+    siteId: realSiteId || siteId || "",
+    mode: "MONITOR_ONLY",
     estopActive: false,
-    allowRemoteSwitch: true,
+    allowRemoteSwitch: false,
+    canSwitch: false,
     heartbeatAgeSec: null,
     autoDegraded: false,
     updatedAtMs: Date.now(),
@@ -2621,6 +2603,7 @@ export async function fetchFeature15mHealthAudit(
 
 export interface DemandWindowApiResponse {
   siteId: string;
+  tariffPriceCnyPerKwh?: number | null;
   contractDemandKw: number;
   demandAlertThresholdKw: number;
   currentWindowAvgKw: number;
@@ -2638,22 +2621,27 @@ export async function fetchPowerDemandWindow(
   const realSiteId = await resolvePlatformSiteUuid(auth, siteId);
   if (!isValidPlatformUuid(realSiteId)) return null;
   try {
-    return await getJson<DemandWindowApiResponse>(
+    const result = await getJson<DemandWindowApiResponse>(
       `/api/energy/power-load/demand-window?siteId=${encodeURIComponent(realSiteId)}`,
       auth,
     );
+    return result?.siteId === realSiteId ? result : null;
   } catch {
     return null;
   }
 }
 
 export interface ShadowLedgerCardItem {
-  id: string;
+  id?: string;
+  siteId: string;
+  bucketTsMs?: number;
   tsBucketMs: number;
   baselineKw: number;
   recommendedKw: number;
-  deltaSavingKw: number;
-  tariffPriceCnyPerKwh: number;
+  expectedDeltaKw?: number;
+  deltaSavingKw?: number;
+  touPrice?: number | null;
+  tariffPriceCnyPerKwh?: number;
   estSavingYuan15m: number;
   actionCode: string;
   actionSummary: string;
@@ -2678,10 +2666,13 @@ export async function fetchShadowLedger(
   const realSiteId = await resolvePlatformSiteUuid(auth, siteId);
   if (!isValidPlatformUuid(realSiteId)) return null;
   try {
-    return await getJson<ShadowLedgerApiResponse>(
+    const result = await getJson<ShadowLedgerApiResponse>(
       `/api/energy/ai-patrol/shadow-ledger?siteId=${encodeURIComponent(realSiteId)}&hours=${hours}`,
       auth,
     );
+    return result?.sampleCount > 0 && Array.isArray(result.items) && result.items.length > 0 &&
+      result.items.every(item => item.siteId === realSiteId) && Number.isFinite(result.totalEstSavingKwh) &&
+      Number.isFinite(result.totalEstSavingYuan) ? result : null;
   } catch {
     return null;
   }
@@ -2713,6 +2704,35 @@ export interface HvacSandboxPreviewResponse {
   points: HvacSandboxPoint[];
 }
 
+/** 直接使用服务端逐小时计费结果。缺价或跨项目空间的推演不可用于展示。 */
+export function readSandboxPreview(
+  response: Record<string, unknown> | null, siteId: string,
+): HvacSandboxPreviewResponse | null {
+  if (!response || response.siteId !== siteId || response.ok !== true) return null;
+  const { baselineTotalKwh, optimizedTotalKwh, baselineTotalYuan, optimizedTotalYuan, savingKwh, savingYuan } = response;
+  if (!validPrice(baselineTotalKwh) || !validPrice(optimizedTotalKwh) ||
+      !validPrice(baselineTotalYuan) || !validPrice(optimizedTotalYuan) ||
+      typeof savingKwh !== "number" || !Number.isFinite(savingKwh) ||
+      typeof savingYuan !== "number" || !Number.isFinite(savingYuan)) return null;
+  const rows = response.hourly ?? response.points;
+  if (!Array.isArray(rows) || rows.length !== 24) return null;
+  const points: HvacSandboxPoint[] = [];
+  for (const row of rows) {
+    if (!row || row.hour !== points.length || !validPrice(row.elecPrice) ||
+        ![row.outdoorTempC, row.baseLoadKw, row.baselineElecKw, row.optimalElecKw, row.baselineCostYuan,
+          row.optimalCostYuan, row.optimalUnits].every(Number.isFinite)) return null;
+    points.push({
+      hourIndex: row.hour, label: row.hourLabel, outdoorTempC: row.outdoorTempC, tariffPriceCny: row.elecPrice,
+      thermalLoadKw: row.baseLoadKw, baselineElecKw: row.baselineElecKw, optimizedElecKw: row.optimalElecKw,
+      baselineCostYuan: row.baselineCostYuan, optimizedCostYuan: row.optimalCostYuan, recommendedUnits: row.optimalUnits,
+    });
+  }
+  return {
+    siteId, horizonHours: 24, baselineTotalKwh, optimizedTotalKwh, savingKwh, baselineTotalYuan, optimizedTotalYuan,
+    savingYuan, savingPct: baselineTotalYuan > 0 ? savingYuan / baselineTotalYuan * 100 : 0, points,
+  };
+}
+
 export async function fetchHvacSandboxPreview(
   auth: AuthHeadersConfig,
   siteId: string,
@@ -2720,10 +2740,11 @@ export async function fetchHvacSandboxPreview(
   const realSiteId = await resolvePlatformSiteUuid(auth, siteId);
   if (isValidPlatformUuid(realSiteId)) {
     try {
-      return await getJson<HvacSandboxPreviewResponse>(
+      const response = await getJson<Record<string, unknown>>(
         `/api/energy/hvac-sequence/sandbox?siteId=${encodeURIComponent(realSiteId)}`,
         auth,
       );
+      return readSandboxPreview(response, realSiteId);
     } catch {
       /* fallback below */
     }
@@ -2732,12 +2753,13 @@ export async function fetchHvacSandboxPreview(
 }
 
 /**
- * 基于当前真实机房序列状态（仅在具备实测负荷/电价基准时）本地预演 24 小时 RC+分时电价沙箱对比曲线。
+ * 仅供离线仿真，要求调用方提供模拟单一制电价。在线界面只展示服务端推演。
  */
 export function buildLocalSandboxPreviewFromPlant(
   plant: HvacSequencePlantDetail | null | undefined,
+  simulatedFixedPrice?: number,
 ): HvacSandboxPreviewResponse | null {
-  if (!plant || plant.effectiveThermalLoadKw <= 1) return null;
+  if (!plant || plant.effectiveThermalLoadKw <= 1 || !validPrice(simulatedFixedPrice)) return null;
   const baseLoad = plant.effectiveThermalLoadKw;
   const baseEer = plant.plantEer > 0.8 ? plant.plantEer : plant.heatingMode ? 2.95 : 4.15;
   const optEer = Math.max(baseEer, plant.optimalExpectedEer > 0.8 ? plant.optimalExpectedEer : baseEer * 1.12);
@@ -2752,16 +2774,15 @@ export function buildLocalSandboxPreviewFromPlant(
   for (let h = 0; h < 24; h += 1) {
     const loadFactor =
       h < 6 ? 0.52 : h < 9 ? 0.78 : h < 12 ? 0.96 : h < 15 ? 1.04 : h < 19 ? 0.92 : h < 22 ? 0.74 : 0.58;
-    const tariff = (h >= 10 && h < 12) || (h >= 18 && h < 21) ? 1.08 : h >= 0 && h < 7 ? 0.36 : 0.72;
-    const preCoolShift = tariff > 1.0 ? 0.94 : h === 9 || h === 17 ? 1.05 : 1.0;
+    const tariff = simulatedFixedPrice;
     const thermalLoadKw = Math.round(baseLoad * loadFactor * 10) / 10;
     const baselineElecKw = Math.round((thermalLoadKw / baseEer) * 100) / 100;
-    const optimizedElecKw = Math.round(((thermalLoadKw * preCoolShift) / optEer) * 100) / 100;
+    const optimizedElecKw = Math.round((thermalLoadKw / optEer) * 100) / 100;
     const baselineCostYuan = Math.round(baselineElecKw * tariff * 100) / 100;
     const optimizedCostYuan = Math.round(optimizedElecKw * tariff * 100) / 100;
     const recommendedUnits = Math.max(
       1,
-      Math.min(plant.units.length || 1, Math.ceil((thermalLoadKw * preCoolShift) / unitCap)),
+      Math.min(plant.units.length || 1, Math.ceil(thermalLoadKw / unitCap)),
     );
     baselineTotalKwh += baselineElecKw;
     optimizedTotalKwh += optimizedElecKw;

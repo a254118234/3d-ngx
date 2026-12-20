@@ -1,3 +1,4 @@
+import { TbInput } from "@/components/TbFields";
 import { useEffect, useMemo, useState } from "react";
 import type { NameplateCommandState, NameplateNumericState } from "../../hooks/useNameplateCommands";
 import type { ControlDrawerModel } from "../../utils/control-drawer";
@@ -260,7 +261,7 @@ function NumericControl({
         <b className={styles.numericValue}>{formatRangeValue(range, wireValue)}</b>
       </div>
       <div className={styles.numericRow}>
-        <input
+        <TbInput
           type="range"
           className={styles.numericSlider}
           data-testid="drawer-numeric-slider"

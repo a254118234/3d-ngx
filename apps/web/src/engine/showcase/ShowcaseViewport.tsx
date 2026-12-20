@@ -1,3 +1,4 @@
+import { TbInput } from "@/components/TbFields";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Device, TelemetryRecord } from "@idt/shared-types";
 import { getConnectedGuardClient } from "@idt/data-adapter";
@@ -1851,7 +1852,7 @@ export function ShowcaseViewport({
                   {manualSolarMinutes !== null ? formatMinutesHHMM(manualSolarMinutes) : activePeriodLabel}
                 </span>
               </div>
-              <input
+              <TbInput
                 type="range"
                 min={0}
                 max={1435}
@@ -1953,7 +1954,7 @@ export function ShowcaseViewport({
                 <span>🌬 风力等级</span>
                 <span style={{ color: "#38bdf8" }}>{effectiveWindScale} 级风</span>
               </div>
-              <input
+              <TbInput
                 type="range"
                 min={0}
                 max={10}
@@ -2039,7 +2040,7 @@ export function ShowcaseViewport({
               </button>
             ))}
           </div>
-          <input
+          <TbInput
             className={styles.dirSearch}
             placeholder={isCampusScene ? "搜索楼栋名称或医疗用途…" : "搜索设备名称、型号或编号…"}
             value={dirSearch}
@@ -2388,7 +2389,7 @@ export function ShowcaseViewport({
                     }}
                   >
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                      <input
+                      <TbInput
                         type="checkbox"
                         checked={checked}
                         onChange={(ev) => {

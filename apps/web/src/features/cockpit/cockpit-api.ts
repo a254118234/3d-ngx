@@ -1,3 +1,4 @@
+import { validAdminId } from "./admin-fields";
 import {
   isJwtExpiringSoon,
   readActivePlatformToken,
@@ -129,6 +130,8 @@ export async function cockpitRequest<T = Record<string, unknown>>(
       if (body !== undefined) headers["Content-Type"] = "application/json";
       return fetch(url, {
         method,
+        ...(/^\/api\/energy\/(control\/project-switch-config|site-policy|ai-patrol\/trend-evidence|power-load\/demand-window|hvac-sequence\/(overview|sandbox))(\?|$)/.test(url)
+          ? { cache: "no-store" as const } : {}),
         headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
@@ -440,29 +443,49 @@ export function saveAiPatrolConfig(payload: Record<string, unknown>) {
   return cockpitRequest<Record<string, unknown>>("POST", "/api/energy/ai-patrol/config", payload);
 }
 
-export function fetchProjectRemoteSwitchConfig(params: { siteId?: string; customerId?: string | null }) {
-  const qs = new URLSearchParams();
-  if (params.siteId) qs.set("siteId", params.siteId);
-  if (params.customerId) qs.set("customerId", params.customerId);
-  const q = qs.toString();
-  return cockpitRequest<Record<string, unknown>>(
-    "GET",
-    `/api/energy/control/project-switch-config${q ? `?${q}` : ""}`,
-  );
-}
-
-export function saveProjectRemoteSwitchConfig(payload: {
-  customerId?: string;
+type RemoteScope = { siteId?: string; customerId?: string | null };
+interface RemoteSwitchState {
+  customerId: string;
   siteId?: string;
   allowRemoteSwitch: boolean;
-  applyToAllSites?: boolean;
-  reason?: string;
-}) {
-  return cockpitRequest<Record<string, unknown>>(
-    "POST",
-    "/api/energy/control/project-switch-config",
-    payload,
-  );
+  sourceScope: "customer" | "site" | "default";
+}
+
+function checkedRemoteSwitch(res: CockpitApiResult, scope: RemoteScope, saved?: boolean): RemoteSwitchState | null {
+  const d = res.data;
+  if (!res.ok || d?.ok !== true || d.supportsSiteOverride !== true ||
+      typeof d.customerId !== "string" || !validAdminId(d.customerId) ||
+      (scope.customerId && scope.customerId !== d.customerId) || d.siteId !== scope.siteId ||
+      typeof d.allowRemoteSwitch !== "boolean" ||
+      (d.ALLOW_REMOTE_SWITCH !== undefined && d.ALLOW_REMOTE_SWITCH !== d.allowRemoteSwitch)) return null;
+  const source = d.sourceScope;
+  if (source !== "default" && source !== "customer" && source !== "site") return null;
+  if ((source === "default" && d.allowRemoteSwitch) || (!scope.siteId && source === "site")) return null;
+  if (saved !== undefined && (saved !== d.allowRemoteSwitch || source !== (scope.siteId ? "site" : "customer"))) return null;
+  return { customerId: d.customerId, siteId: scope.siteId, allowRemoteSwitch: d.allowRemoteSwitch, sourceScope: source };
+}
+
+export async function fetchProjectRemoteSwitchConfig(scope: RemoteScope) {
+  const qs = new URLSearchParams();
+  if (scope.siteId) qs.set("siteId", scope.siteId);
+  if (scope.customerId) qs.set("customerId", scope.customerId);
+  if ((!scope.customerId && !scope.siteId) || (scope.siteId && !validAdminId(scope.siteId)) ||
+      (scope.customerId && !validAdminId(scope.customerId))) return null;
+  const res = await cockpitRequest("GET", "/api/energy/control/project-switch-config?" + qs);
+  return checkedRemoteSwitch(res, scope);
+}
+
+export async function saveProjectRemoteSwitchConfig(current: RemoteSwitchState, allow: boolean) {
+  const { customerId, siteId } = current;
+  // 写前重新核对目标和能力，避免切换项目、版本回退或并发编辑时覆盖其他授权。
+  const fresh = await fetchProjectRemoteSwitchConfig({ customerId, siteId });
+  if (!fresh || fresh.sourceScope !== current.sourceScope || fresh.allowRemoteSwitch !== current.allowRemoteSwitch ||
+      (siteId && fresh.sourceScope === "customer" && !fresh.allowRemoteSwitch)) return null;
+  const res = await cockpitRequest("POST", "/api/energy/control/project-switch-config", {
+    customerId, ...(siteId ? { siteId } : {}), allowRemoteSwitch: allow, applyToAllSites: !siteId,
+    reason: (siteId ? "项目空间" : "项目") + (allow ? "开启受控远程操作" : "关闭受控远程操作"),
+  });
+  return checkedRemoteSwitch(res, { customerId, siteId }, allow);
 }
 
 export function actOnAiPrescription(

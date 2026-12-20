@@ -1,5 +1,6 @@
 "use client";
 
+import { TbInput } from "@/components/TbFields";
 import { useMemo, useState } from "react";
 import type { SgueGroupObject, SgueObject } from "@idt/hmi-core/model";
 import {
@@ -262,7 +263,7 @@ export function HmiElementTreePanel({
       <div className="space-y-2 border-b border-[#1c304b] p-2.5">
         <div className="flex h-[32px] items-center gap-1.5 rounded-[8px] border border-[#243b59] bg-[#08101e] px-2.5 text-[#7f9bc0] focus-within:border-sky-400">
           <Search size={14} className="shrink-0" />
-          <input
+          <TbInput
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

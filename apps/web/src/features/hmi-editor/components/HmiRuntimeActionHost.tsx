@@ -1,5 +1,6 @@
 "use client";
 
+import { TbInput } from "@/components/TbFields";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -42,7 +43,6 @@ import {
   ALARM_SEVERITY_CN,
   DEFAULT_CONTROL_TUNING_SPECS,
   SITE_CONTROL_MODE_META,
-  buildLocalSandboxPreviewFromPlant,
   deriveLocalHvacSequencePlant,
   evaluateClientTuningGuardrail,
   executeControlledSwitch,
@@ -205,17 +205,18 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
   const patchLiveValue = useHmiBindingStore((s) => s.patchLiveValue);
 
   const [accountCanControl, setAccountCanControl] = useState<boolean>(() => {
-    return (auth?.role || "TENANT_ADMIN") !== "CUSTOMER_USER";
+    return auth?.role === "TENANT_ADMIN" && !!auth?.token;
   });
 
   useEffect(() => {
     let cancelled = false;
-    if ((auth?.role || "TENANT_ADMIN") !== "CUSTOMER_USER") {
+    if (auth?.role === "TENANT_ADMIN" && auth?.token) {
       setAccountCanControl(true);
       return;
     }
+    setAccountCanControl(false);
     const tok = auth?.token || "";
-    if (!tok || tok === "local-preview-session") {
+    if (auth?.role !== "CUSTOMER_USER" || !tok || tok === "local-preview-session") {
       return;
     }
     fetch("/api/auth/user", {
@@ -224,7 +225,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
       .then((r) => (r.ok ? r.json() : null))
       .then((me) => {
         if (cancelled || !me) return;
-        setAccountCanControl(Boolean(me?.additionalInfo?.allowEnergyControl === true));
+        setAccountCanControl(me?.additionalInfo?.allowEnergyControl === true && me?.additionalInfo?.energyRole !== "viewer");
       })
       .catch(() => {});
     return () => {
@@ -261,10 +262,13 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
   const [interlockModalOpen, setInterlockModalOpen] = useState(false);
   const [drawerInterlockExpanded, setDrawerInterlockExpanded] = useState(false);
   const [controlModeState, setControlModeState] = useState<SiteControlModeApiResponse>({
-    siteId: siteId || "local-plant",
-    mode: "ADVISORY",
-    estopActive: false,
+    ok: false, siteId: "", mode: "MONITOR_ONLY", estopActive: false, allowRemoteSwitch: false,
   });
+  const remoteEnabled = !isReadonlyProfile && controlModeState.ok === true &&
+    controlModeState.canSwitch === true && controlModeState.allowRemoteSwitch === true && !controlModeState.estopActive;
+  const remoteLive = remoteEnabled && (controlModeState.mode === "ADVISORY" ||
+    (controlModeState.mode === "AUTO" && controlModeState.edgeHeartbeatFresh === true));
+  const controlEpoch = useRef(0);
   const [pendingEstopConfirm, setPendingEstopConfirm] = useState(false);
   const [demandWindow, setDemandWindow] = useState<DemandWindowApiResponse | null>(null);
   const [diagnosticLayer, setDiagnosticLayer] = useState<DiagnosticLayerKey>("none");
@@ -273,7 +277,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
     "control" | "demand" | "shadow" | "sandbox" | "health" | "trajectory"
   >("shadow");
   const [shadowLedger, setShadowLedger] = useState<ShadowLedgerApiResponse | null>(null);
-  const [remoteSandbox, setRemoteSandbox] = useState<HvacSandboxPreviewResponse | null>(null);
+  const [effectiveSandbox, setRemoteSandbox] = useState<HvacSandboxPreviewResponse | null>(null);
   const [trajectories, setTrajectories] = useState<ControlTrajectoryRecord[]>([]);
   const [healthAudit, setHealthAudit] = useState<Feature15mHealthAuditResponse | null>(null);
 
@@ -321,24 +325,52 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
     };
   }, [auth]);
 
-  // 加载场站四态控制权、15min 需量滑窗与影子节电账本
+  // 需量与推演只使用当前空间的在线费率，打开抽屉或切回窗口后重新取价。
+  useEffect(() => {
+    const space = siteId || hmiId;
+    setDemandWindow(null);
+    setRemoteSandbox(null);
+    if (!auth.token || !space) return;
+    let sequence = 0;
+    const refresh = async () => {
+      if (document.hidden) return;
+      const seq = ++sequence;
+      const [demand, sandbox] = await Promise.all([
+        fetchPowerDemandWindow(auth, space),
+        emcDrawerOpen && emcDrawerTab === "sandbox" ? fetchHvacSandboxPreview(auth, space) : null,
+      ]);
+      if (sequence !== seq) return;
+      setDemandWindow(demand);
+      setRemoteSandbox(sandbox);
+    };
+    void refresh();
+    const timer = emcDrawerOpen ? window.setInterval(refresh, 60_000) : undefined;
+    window.addEventListener("focus", refresh);
+    return () => {
+      sequence++;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [auth, siteId, hmiId, emcDrawerOpen, emcDrawerTab]);
+
+  // 加载项目空间四态控制权与影子节电账本
   useEffect(() => {
     const effSiteId = siteId || hmiId || "";
+    setControlModeState({ ok: false, siteId: "", mode: "MONITOR_ONLY", estopActive: false, allowRemoteSwitch: false });
+    setPendingSwitchConfirm(null);
+    setPendingTuneConfirm(false);
+    setShadowLedger(null);
     if (!auth.token || !effSiteId) return;
     let cancelled = false;
     void Promise.all([
       fetchSiteControlMode(auth, effSiteId),
-      fetchPowerDemandWindow(auth, effSiteId),
       fetchShadowLedger(auth, effSiteId, 168),
-      fetchHvacSandboxPreview(auth, effSiteId),
       fetchControlTrajectories(auth, effSiteId, 20),
       fetchFeature15mHealthAudit(auth, effSiteId),
-    ]).then(([modeRes, demandRes, ledgerRes, sandboxRes, trajRes, healthRes]) => {
+    ]).then(([modeRes, ledgerRes, trajRes, healthRes]) => {
       if (cancelled) return;
       setControlModeState(modeRes);
-      setDemandWindow(demandRes);
       setShadowLedger(ledgerRes);
-      setRemoteSandbox(sandboxRes);
       setTrajectories(trajRes);
       setHealthAudit(healthRes);
     });
@@ -346,6 +378,26 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
       cancelled = true;
     };
   }, [auth, hmiId, siteId]);
+
+  useEffect(() => () => { controlEpoch.current++; }, [auth, siteId, hmiId, isReadonlyProfile]);
+
+  const verifyRemoteAccess = useCallback(async (preview: boolean) => {
+    if (!remoteEnabled || (!preview && !remoteLive)) {
+      showToast("远控授权已关闭、模式不支持或状态未核实。", true);
+      return false;
+    }
+    const epoch = controlEpoch.current;
+    const fresh = await fetchSiteControlMode(auth, siteId || hmiId || "");
+    if (controlEpoch.current !== epoch) return false;
+    setControlModeState(fresh);
+    if (fresh.ok !== true || fresh.siteId !== controlModeState.siteId || fresh.estopActive !== false ||
+        fresh.allowRemoteSwitch !== true || fresh.canSwitch !== true || (!preview && fresh.mode !== "ADVISORY" &&
+        !(fresh.mode === "AUTO" && fresh.edgeHeartbeatFresh === true))) {
+      showToast("远控授权或控制模式发生变化，已取消操作。", true);
+      return false;
+    }
+    return true;
+  }, [auth, siteId, hmiId, remoteEnabled, remoteLive, controlModeState.siteId, showToast]);
 
   const handleSwitchControlMode = useCallback(
     async (nextMode: SiteControlAuthorityModeApi) => {
@@ -360,16 +412,12 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
           siteId: effSite,
           mode: nextMode,
         });
-        setControlModeState(updated);
+        if (updated?.ok !== true) throw new Error("平台未确认操作");
+        setControlModeState(await fetchSiteControlMode(auth, effSite));
         showToast(`项目空间控制权已切换为「${SITE_CONTROL_MODE_META[nextMode].label}」`);
-      } catch (err) {
-        setControlModeState((prev) => ({ ...prev, mode: nextMode, updatedAtMs: Date.now() }));
-        showToast(
-          err instanceof Error && err.message.includes("HTTP 40")
-            ? err.message
-            : `已切换本地控制权视图至「${SITE_CONTROL_MODE_META[nextMode].label}」`,
-          err instanceof Error && err.message.includes("HTTP 40"),
-        );
+      } catch {
+        setControlModeState(prev => ({ ...prev, ok: false, allowRemoteSwitch: false }));
+        showToast("平台未确认模式变更，已暂停远程操作，请刷新核实。", true);
       }
     },
     [auth, controlModeState.estopActive, hmiId, isReadonlyProfile, showToast, siteId],
@@ -385,7 +433,8 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
           siteId: effSite,
           active: nextActive,
         });
-        setControlModeState(updated);
+        if (updated?.ok !== true) throw new Error("平台未确认操作");
+        setControlModeState(await fetchSiteControlMode(auth, effSite));
         showToast(
           nextActive
             ? "已触发项目空间一键硬急停 (E_STOP)，全部自动与远程控制已硬锁死！"
@@ -393,18 +442,8 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
           nextActive,
         );
       } catch {
-        setControlModeState((prev) => ({
-          ...prev,
-          estopActive: nextActive,
-          mode: "MONITOR_ONLY",
-          updatedAtMs: Date.now(),
-        }));
-        showToast(
-          nextActive
-            ? "已激活本地 E_STOP 急停保护锁，远程指令下发已阻断"
-            : "已解除本地 E_STOP 急停保护锁，退回只监测态",
-          nextActive,
-        );
+        setControlModeState(prev => ({ ...prev, ok: false, allowRemoteSwitch: false }));
+        showToast("未收到平台急停状态确认，请立即核实现场状态。", true);
       }
     },
     [auth, hmiId, isReadonlyProfile, showToast, siteId],
@@ -428,24 +467,11 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
         showToast("项目空间处于 E_STOP 硬急停锁定态，已阻断远程启停下发", true);
         return;
       }
-      if (controlModeState.allowRemoteSwitch === false) {
-        showToast("当前项目已在「项目配置」关闭远程启停总开关（ALLOW_REMOTE_SWITCH=OFF），禁止远程启停", true);
-        return;
-      }
-      if (
-        (controlModeState.mode === "MONITOR_ONLY" || controlModeState.mode === "SHADOW") &&
-        targetState === "START"
-      ) {
-        showToast(
-          `当前控制权为「${SITE_CONTROL_MODE_META[controlModeState.mode].label}」，请切至「人工确认」后再下发开机指令`,
-          true,
-        );
-        return;
-      }
       setPendingSwitchConfirm(null);
       clearReceiptPoll();
       setBusy(true);
       try {
+        if (!(await verifyRemoteAccess(false))) return;
         const res = await executeControlledSwitch(auth, {
           deviceId,
           targetState,
@@ -545,6 +571,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
       accountCanControl,
       auth,
       clearReceiptPoll,
+      verifyRemoteAccess,
       controlModeState.estopActive,
       controlModeState.mode,
       isReadonlyProfile,
@@ -617,6 +644,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
       }
       setBusy(true);
       try {
+        if (!(await verifyRemoteAccess(opts.dryRun))) return;
         const res = await executeControlledTune(auth, {
           deviceId: opts.deviceId,
           paramKey: opts.spec.key,
@@ -774,6 +802,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
       accountCanControl,
       auth,
       clearReceiptPoll,
+      verifyRemoteAccess,
       controlModeState.estopActive,
       controlModeState.mode,
       isReadonlyProfile,
@@ -1165,6 +1194,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
     const localDerived = deriveLocalHvacSequencePlant({
       siteId: siteId || hmiId || "local-plant",
       siteTitle: screenMeta.title || "冷热源机房",
+      tariffPriceCnyPerKwh: demandWindow?.tariffPriceCnyPerKwh ?? undefined,
       candidates,
       liveValues,
     });
@@ -1172,20 +1202,19 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
       remoteSequencePlant &&
       Array.isArray(remoteSequencePlant.units) &&
       remoteSequencePlant.units.length > 0 &&
-      (!siteId || remoteSequencePlant.siteId === siteId || !localDerived)
+      siteId && remoteSequencePlant.siteId === siteId
     ) {
       return remoteSequencePlant;
     }
-    return localDerived ?? remoteSequencePlant;
-  }, [candidates, hmiId, liveValues, remoteSequencePlant, screenMeta.title, siteId]);
+    return localDerived;
+  }, [candidates, hmiId, liveValues, remoteSequencePlant, screenMeta.title, siteId, demandWindow]);
 
   const effectiveSequencePlantRef = useRef<HvacSequencePlantDetail | null>(null);
   effectiveSequencePlantRef.current = effectiveSequencePlant;
 
-  const effectiveSandbox = useMemo(
-    () => remoteSandbox ?? buildLocalSandboxPreviewFromPlant(effectiveSequencePlant),
-    [effectiveSequencePlant, remoteSandbox],
-  );
+  const currentPrice = demandWindow?.tariffPriceCnyPerKwh;
+  const priceLabel = (price: number | undefined | null) => typeof price === "number" && Number.isFinite(price) && price >= 0
+    ? "¥" + price.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 8 }) + "/kWh" : "—";
 
   const drawerSequenceUnit = useMemo(() => {
     if (!drawer || drawer.entityType !== "DEVICE") return null;
@@ -1573,7 +1602,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                   ["control", "四态控制与图层"],
                   ["demand", "15min 需量守门"],
                   ["shadow", "Shadow 影子账本"],
-                  ["sandbox", "24h 分时电价沙箱"],
+                  ["sandbox", "24h 电费推演"],
                   ["health", "15min 数据体检"],
                   ["trajectory", "控制审计轨迹"],
                 ] as const
@@ -1747,29 +1776,21 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                 <>
                   <div className="grid grid-cols-3 gap-3">
                     <div className={NGX_CARD_CLS}>
-                      <div className="text-[11.5px] text-[#8ea8cb]">7天累计影子节电量</div>
+                      <div className="text-[11.5px] text-[#8ea8cb]">影子节电量</div>
                       <div className="mt-1 font-mono text-[18px] font-bold text-emerald-300">
-                        {shadowLedger
-                          ? `${shadowLedger.totalEstSavingKwh.toFixed(1)} kW·h`
-                          : (effectiveSequencePlant?.decision.instantPowerSavingKw ?? 0) > 0
-                            ? `${((effectiveSequencePlant?.decision.instantPowerSavingKw ?? 0) * 14).toFixed(1)} kW·h/日`
-                            : "待实测累积"}
+                        {shadowLedger ? `${shadowLedger.totalEstSavingKwh.toFixed(1)} kWh` : "待实测累积"}
                       </div>
                     </div>
                     <div className={NGX_CARD_CLS}>
-                      <div className="text-[11.5px] text-[#8ea8cb]">折合分时节电金额</div>
+                      <div className="text-[11.5px] text-[#8ea8cb]">影子节费（历史单价）</div>
                       <div className="mt-1 font-mono text-[18px] font-bold text-amber-300">
-                        {shadowLedger
-                          ? `¥${shadowLedger.totalEstSavingYuan.toFixed(0)}`
-                          : effectiveSequencePlant?.instantCostSavingYuanPerHour
-                            ? `¥${effectiveSequencePlant.instantCostSavingYuanPerHour.toFixed(2)}/h`
-                            : "¥0"}
+                        {shadowLedger ? `¥${shadowLedger.totalEstSavingYuan.toFixed(2)}` : "—"}
                       </div>
                     </div>
                     <div className={NGX_CARD_CLS}>
-                      <div className="text-[11.5px] text-[#8ea8cb]">当前分时电价</div>
+                      <div className="text-[11.5px] text-[#8ea8cb]">当前生效电价</div>
                       <div className="mt-1 font-mono text-[18px] font-bold text-sky-300">
-                        ¥{(effectiveSequencePlant?.tariffPriceCnyPerKwh ?? 0.72).toFixed(2)}/kW·h
+                        {priceLabel(currentPrice)}
                       </div>
                     </div>
                   </div>
@@ -1790,18 +1811,17 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                     <div className="space-y-2">
                       {shadowLedger.items.slice(0, 8).map((item) => (
                         <div
-                          key={item.id}
+                          key={item.id ?? item.bucketTsMs ?? item.tsBucketMs}
                           className="rounded-[9px] border border-[#21354f] bg-[#0e1a2c] px-3.5 py-2.5 text-[12px]"
                         >
                           <div className="flex items-center justify-between">
                             <strong className="text-sky-300">{item.actionSummary}</strong>
                             <span className="font-mono text-emerald-300">
-                              省 {item.deltaSavingKw.toFixed(1)} kW · ¥{item.estSavingYuan15m.toFixed(2)}/15m
+                              省 {(item.expectedDeltaKw ?? item.deltaSavingKw)?.toFixed(1) ?? "—"} kW · ¥{item.estSavingYuan15m?.toFixed(2) ?? "—"}/15m
                             </span>
                           </div>
                           <div className="mt-1 text-[11px] text-[#8ea8cb]">
-                            基线 {item.baselineKw.toFixed(1)} kW → 推荐 {item.recommendedKw.toFixed(1)} kW · 电价 ¥
-                            {item.tariffPriceCnyPerKwh.toFixed(2)} · 置信度 {item.dataConfidence}
+                            基线 {item.baselineKw?.toFixed(1) ?? "—"} kW → 推荐 {item.recommendedKw?.toFixed(1) ?? "—"} kW · 当时电价 {priceLabel(item.touPrice ?? item.tariffPriceCnyPerKwh)}
                           </div>
                         </div>
                       ))}
@@ -1840,7 +1860,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                             className="flex items-center justify-between rounded-[8px] border border-[#1f3249] bg-[#0e1a2c] px-3 py-2 text-[12px]"
                           >
                             <span className="font-mono text-[#9fb5d1]">
-                              {pt.label} · 环温 {pt.outdoorTempC}℃ · 电价 ¥{pt.tariffPriceCny.toFixed(2)}
+                              {pt.label} · 环温 {pt.outdoorTempC}℃ · 电价 {priceLabel(pt.tariffPriceCny)}
                             </span>
                             <span className="font-mono text-emerald-300">
                               {pt.baselineElecKw.toFixed(0)}→{pt.optimizedElecKw.toFixed(0)} kW ({pt.recommendedUnits}台)
@@ -1851,7 +1871,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                   </>
                 ) : (
                   <div className="rounded-[10px] border border-[#21354f] bg-[#0e1a2c] p-4 text-[12.5px] text-[#9fb5d1]">
-                    当前机房缺少有效负荷基准，待采集上报后自动开放 24 小时 RC 热惰性与分时电价沙箱预演。
+                    暂无完整的 24 小时电费推演，请核对当前项目空间的费率和负荷数据。
                   </div>
                 )
               ) : trajectories.length > 0 ? (
@@ -1982,7 +2002,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                     [{promptModal.min}, {promptModal.max}] {promptModal.unit || ""}
                   </span>
                 </div>
-                <input
+                <TbInput
                   type="range"
                   min={promptModal.min}
                   max={promptModal.max}
@@ -1995,7 +2015,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
             ) : null}
 
             <div className="mb-3 flex items-center gap-2">
-              <input
+              <TbInput
                 type="text"
                 value={promptModal.value}
                 onChange={(e) => setPromptModal({ ...promptModal, value: e.target.value })}
@@ -2434,7 +2454,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                       {activeTuneSpec.unit}
                     </span>
                   </div>
-                  <input
+                  <TbInput
                     type="range"
                     min={activeTuneSpec.safeMin}
                     max={activeTuneSpec.safeMax}
@@ -2478,7 +2498,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
               <div className="mb-2.5 grid grid-cols-2 gap-2">
                 <label className="flex flex-col gap-1 text-[11.5px] text-[#9fb5d1]">
                   <span>设定数值 ({activeTuneSpec.unit || "状态"})</span>
-                  <input
+                  <TbInput
                     type="number"
                     step={activeTuneSpec.unit === "kPa" ? "5" : "0.5"}
                     aria-label="微调目标设定数值"
@@ -2492,7 +2512,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                 </label>
                 <label className="flex flex-col gap-1 text-[11.5px] text-[#9fb5d1]">
                   <span>控制审计备注</span>
-                  <input
+                  <TbInput
                     type="text"
                     aria-label="控制审计备注"
                     value={tuneReason}
@@ -2561,7 +2581,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={busy || !remoteLive}
                       onClick={() =>
                         void runGuardedTune({
                           deviceId: drawer.entityId,
@@ -2592,7 +2612,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    disabled={busy || !activeGuardrailCheck.allowed}
+                    disabled={busy || !remoteEnabled || !activeGuardrailCheck.allowed}
                     onClick={() =>
                       void runGuardedTune({
                         deviceId: drawer.entityId,
@@ -2612,7 +2632,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                   </button>
                   <button
                     type="button"
-                    disabled={busy || !activeGuardrailCheck.allowed || controlModeState.estopActive}
+                    disabled={busy || !remoteLive || !activeGuardrailCheck.allowed}
                     onClick={() => setPendingTuneConfirm(true)}
                     className="inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-gradient-to-b from-[#0ea5e9] to-[#0284c7] text-[12.5px] font-semibold text-white shadow-[0_2px_10px_rgba(14,165,233,0.3)] hover:brightness-105 disabled:opacity-45"
                   >
@@ -2671,7 +2691,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={busy || !remoteLive}
                       onClick={() =>
                         void runGuardedSwitch(
                           drawer.entityId,
@@ -2698,8 +2718,8 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
-                    disabled={busy || controlModeState.estopActive || controlModeState.allowRemoteSwitch === false}
-                    title={controlModeState.allowRemoteSwitch === false ? "项目配置已关闭远程启停总开关" : undefined}
+                    disabled={busy || !remoteLive}
+                    title={!remoteLive ? "未取得有效的远控授权或当前模式禁止实发" : undefined}
                     onClick={() => setPendingSwitchConfirm("START")}
                     className="inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-[#16a34a] text-[12.5px] font-semibold text-white hover:bg-[#15803d] disabled:opacity-50"
                   >
@@ -2707,8 +2727,8 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
                   </button>
                   <button
                     type="button"
-                    disabled={busy || controlModeState.estopActive || controlModeState.allowRemoteSwitch === false}
-                    title={controlModeState.allowRemoteSwitch === false ? "项目配置已关闭远程启停总开关" : undefined}
+                    disabled={busy || !remoteLive}
+                    title={!remoteLive ? "未取得有效的远控授权或当前模式禁止实发" : undefined}
                     onClick={() => setPendingSwitchConfirm("STOP")}
                     className="inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-[#dc2626] text-[12.5px] font-semibold text-white hover:bg-[#b91c1c] disabled:opacity-50"
                   >

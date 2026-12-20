@@ -1,3 +1,4 @@
+import { TbInput, TbSelect } from "@/components/TbFields";
 import { useEffect, useRef, useState } from "react";
 import { fetchSiteMode, sendControlledSwitch, sendControlledTune } from "./cockpit-api";
 import { useCockpitFlow } from "./CockpitFlow";
@@ -20,18 +21,21 @@ export function OpsControls({ deviceId, siteId, sceneId, name, specs, mode, enab
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const generation = useRef(0);
-  useEffect(() => () => { generation.current++; }, [enabled, recent, deviceId, siteId]);
+  useEffect(() => {
+    setResult(undefined);
+    return () => { generation.current++; };
+  }, [enabled, recent, deviceId, siteId, sceneId, mode?.allowRemoteSwitch, mode?.canSwitch, mode?.eStopActive, mode?.effectiveMode]);
   const spec = specs.find(item => item.key === key);
   const value = Number(target);
   const inRange = Boolean(spec && target.trim() && Number.isFinite(value) && value >= Number(spec.safeMin) &&
     value <= Number(spec.safeMax) && Math.abs(value - Math.round(value * 100) / 100) < 1e-8);
   const capability = siteCapability(mode, siteId);
-  const remoteSwitchAllowed = mode?.allowRemoteSwitch !== false;
-  const preview = enabled && isUuid(deviceId) && capability.preview;
+  const remoteSwitchAllowed = mode?.allowRemoteSwitch === true;
+  const preview = enabled && isUuid(deviceId) && remoteSwitchAllowed && capability.preview;
   const send = preview && recent && capability.send;
-  const token = (action: Action) => JSON.stringify([deviceId, action, key, target, reason.trim()]);
+  const token = (action: Action) => JSON.stringify([siteId, sceneId, deviceId, action, key, target, reason.trim()]);
   const allowed = (action: Action, dryRun: boolean) => !busy && preview &&
-    (action === "TUNE" ? inRange : remoteSwitchAllowed) &&
+    (action !== "TUNE" || inRange) &&
     (dryRun || (send && !!reason.trim() && result?.preview === token(action)));
 
   const run = async (action: Action, dryRun: boolean) => {
@@ -47,12 +51,12 @@ export function OpsControls({ deviceId, siteId, sceneId, name, specs, mode, enab
       const check = await fetchSiteMode(siteId);
       if (generation.current !== seq) return;
       const gate = siteCapability(check.data, siteId);
-      if (!check.ok || !gate.preview || (!dryRun && !gate.send)) {
-        setResult({ text: "项目空间权限或模式已变化，未提交指令。请刷新工况后重试。" });
+      if (check.data?.allowRemoteSwitch !== true) {
+        setResult({ text: "远控授权已关闭或无法核实，启停和微调均已锁定。" });
         return;
       }
-      if (action !== "TUNE" && check.data?.allowRemoteSwitch === false) {
-        setResult({ text: "当前项目已在「项目配置」关闭远程启停总开关（ALLOW_REMOTE_SWITCH=OFF），禁止远程启停设备。" });
+      if (!check.ok || !gate.preview || (!dryRun && !gate.send)) {
+        setResult({ text: "项目空间权限或模式已变化，未提交指令。请刷新工况后重试。" });
         return;
       }
       const common = { deviceId, sceneId, dryRun, reason: reason.trim() || "运行监控预演" };
@@ -91,9 +95,8 @@ export function OpsControls({ deviceId, siteId, sceneId, name, specs, mode, enab
   return <div className={ops.stack}>
     <div className={ops.note}>{!enabled ? "当前范围只读。仅在设备直属项目空间且获授权后可操作。" :
       !capability.valid ? "未核实项目空间权限，操作已锁定" : mode?.eStopActive ? "急停锁定" :
-      !preview ? "当前项目空间未授予控制权" : !recent ? "缺少近期测点，仅可预演" :
+      !remoteSwitchAllowed ? "远控授权已关闭或无法核实，启停和微调均已锁定。" : !preview ? "当前项目空间未授予控制权" : !recent ? "缺少近期测点，仅可预演" :
       !send ? "当前模式仅可预演" : "填写操作原因并预演，核对目标后再实发。"}</div>
-    {!remoteSwitchAllowed && <div className={ops.note}>当前项目已在「项目配置」关闭远程启停总开关（ALLOW_REMOTE_SWITCH=OFF），启机与停机已锁定（参数微调仍可执行）。</div>}
     {isCarrierUnit(deviceId) && <div className={ops.note}>天骄 1#~5#（一系统）与 6#~9#（二系统）开利热泵采用主从群控，单台备机随目标供水温自动加减载（无单机独立 PLC 启停位）。</div>}
     {result && <div className={styles.noticeBanner} role="status">{result.text}
       {result.commandId && <div className={ops.actions}>
@@ -103,20 +106,20 @@ export function OpsControls({ deviceId, siteId, sceneId, name, specs, mode, enab
       </div>}
     </div>}
     <label className={styles.fieldLabel}>操作原因
-      <input className={styles.inputField} disabled={!preview || busy} value={reason}
+      <TbInput className={styles.inputField} disabled={!preview || busy} value={reason}
         placeholder="填写本次调整的现场依据" onChange={e => { setReason(e.target.value); setResult(undefined); }} />
     </label>
     <div className={ops.actions}>{buttons("START", "启机")}{buttons("STOP", "停机")}</div>
     <div className={styles.formGrid}>
       <label className={styles.fieldLabel}>受控参数
-        <select className={styles.inputField} disabled={busy || !specs.length} value={key}
+        <TbSelect className={styles.inputField} disabled={!preview || busy || !specs.length} value={key}
           onChange={e => { setKey(e.target.value); setTarget(""); setResult(undefined); }}>
           <option value="">{specs.length ? "选择参数" : "未获取参数白名单"}</option>
           {specs.map(s => <option key={String(s.key)} value={String(s.key)}>{String(s.label || s.key)}</option>)}
-        </select>
+        </TbSelect>
       </label>
       <label className={styles.fieldLabel}>目标值 {String(spec?.unit || "")}
-        <input type="number" step="0.01" className={styles.inputField} disabled={busy || !preview || !spec}
+        <TbInput type="number" step="0.01" className={styles.inputField} disabled={busy || !preview || !spec}
           min={Number(spec?.safeMin ?? 0)} max={Number(spec?.safeMax ?? 0)}
           value={target} onChange={e => { setTarget(e.target.value); setResult(undefined); }} />
       </label>

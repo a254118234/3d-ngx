@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchDeviceTelemetryDiagnostic, isCockpitScopeUuid } from "./cockpit-api";
 import { useCockpitFlow } from "./CockpitFlow";
+import { RiskCalendarLink } from "../diagnosis/RiskCalendarLink";
 import styles from "./CockpitBigScreenHud.module.css";
 
 export type CopyViewMode = "both" | "plain" | "tech";
@@ -316,6 +317,7 @@ export function TechHelpIcon({ text }: { text?: string | null }) {
 }
 
 export function DeviceDiagnosticTracePanel({
+  siteId,
   deviceId,
   deviceName,
   customerId,
@@ -323,6 +325,7 @@ export function DeviceDiagnosticTracePanel({
   onClose,
   hideIncidents = false,
 }: {
+  siteId?: string;
   deviceId: string;
   deviceName?: string;
   customerId?: string | null;
@@ -383,7 +386,7 @@ export function DeviceDiagnosticTracePanel({
     return true;
   });
 
-  const resolvedName = String(dev.deviceLabel || deviceName || deviceId);
+  const resolvedName = String(dev.deviceLabel || (deviceName !== deviceId && deviceName) || "未命名设备");
   const laggingCount = Number(diag.gatedFrozenKeyCount || 0) + Number(diag.staleKeyCount || 0);
   const staticCount = Number(diag.staticValueKeyCount || 0);
   const dynamicCount = Number(diag.dynamicValueKeyCount || 0);
@@ -433,6 +436,7 @@ export function DeviceDiagnosticTracePanel({
               3D 定位
             </button>
           ) : null}
+          <RiskCalendarLink siteId={siteId} deviceId={deviceId} />
           {canVisit("log") && isCockpitScopeUuid(deviceId) ? (
             <button
               type="button"

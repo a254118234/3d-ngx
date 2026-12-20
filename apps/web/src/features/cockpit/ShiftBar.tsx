@@ -1,3 +1,4 @@
+import { TbInput } from "@/components/TbFields";
 import { useEffect, useRef, useState } from "react";
 import { type FlowFocus, useCockpitFlow } from "./CockpitFlow";
 import { type CockpitMenuKey } from "./cockpit-role";
@@ -113,9 +114,9 @@ export function ShiftBar({ active, report, label, backLabel, onBack, refresh, lo
         </div>
       </div>
       <div className={css.filter}>
-        <input type="search" aria-label="筛选交接记录" value={query} placeholder="查设备、报警、处方或指令编号"
+        <TbInput type="search" aria-label="筛选交接记录" value={query} placeholder="查设备、报警、处方或指令编号"
           onChange={e => setQuery(e.target.value)}/>
-        <label><input type="checkbox" checked={todo} onChange={e => setTodo(e.target.checked)}/> 只看待跟进</label>
+        <label><TbInput type="checkbox" checked={todo} onChange={e => setTodo(e.target.checked)}/> 只看待跟进</label>
         <span>{rows.length} / {entries.length} 台 · {clock(report?.updatedAt)} {stale ? "数据已过期" : ""}</span>
       </div>
       <div className={css.tableFrame}>

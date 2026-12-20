@@ -1,0 +1,19 @@
+.banner {
+  position: fixed;
+  z-index: 61;
+  inset: auto auto max(16px, env(safe-area-inset-bottom)) 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  color: #e0f2fe;
+  background: rgba(9, 22, 42, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.52);
+  border-radius: 8px;
+  font-size: 13px;
+}

@@ -272,6 +272,9 @@ PY_SEED
     --jar "$JAR_PATH" --data-dir "$DELIVERY_DATA" --expect encrypted
   ok "后端 jar 与部件物料密文校验 100% 通过"
 
+  source "$IOT_ROOT/tools/cloud-deploy/release-retention.sh"
+  retention_begin "$SSH_TARGET" "$REMOTE_BACKEND_DIR" "$JAR_PATH"
+
   step "阶段 B3 · 增量 rsync 同步 jar、docker-compose.yml 与加密物料至 ${SSH_TARGET}:${REMOTE_BACKEND_DIR}"
   ssh "${SSH_OPTS[@]}" "$SSH_TARGET" "
     set -e
@@ -285,7 +288,7 @@ PY_SEED
   fi
 
   rsync -av --partial --progress -e "ssh ${SSH_OPTS[*]}" \
-    "$JAR_PATH" "${SSH_TARGET}:${REMOTE_BACKEND_DIR}/guard-server-4.4.0.jar"
+    "$JAR_PATH" "${SSH_TARGET}:$JAR_UPLOAD_PATH"
 
   rsync -a --delete \
     --exclude '.DS_Store' \
@@ -293,9 +296,11 @@ PY_SEED
     -e "ssh ${SSH_OPTS[*]}" \
     "$DELIVERY_DATA/" "${SSH_TARGET}:${REMOTE_BACKEND_DIR}/data/"
 
-  JAR_SHA="$(shasum -a 256 "$JAR_PATH" | awk '{print $1}')"
-  ssh "${SSH_OPTS[@]}" "$SSH_TARGET" \
-    "printf 'jar_sha256=%s\nuploaded_at=%s\n' '${JAR_SHA}' '$(date -u +%FT%TZ)' > '${REMOTE_BACKEND_DIR}/.deployed-version'"
+  retention_activate
+  if [[ -z "$RETENTION_PID" ]]; then
+    ssh "${SSH_OPTS[@]}" "$SSH_TARGET" \
+      "printf 'jar_sha256=%s\nuploaded_at=%s\n' '${JAR_SHA}' '$(date -u +%FT%TZ)' > '${REMOTE_BACKEND_DIR}/.deployed-version'"
+  fi
   ok "后端产物增量同步完成（SHA-256: ${JAR_SHA:0:16}…）"
 
   step "阶段 B4 · 注入运行期密钥 (/run/guard/key) 并滚动重启 energy-server 等待 healthy"
@@ -394,7 +399,7 @@ fi
 
 if [[ "$DO_BACKEND" -eq 1 ]]; then
   ROOT_CODE="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 12 "https://${HOST_IP}/login")"
-  [[ "$ROOT_CODE" == "200" || "$ROOT_CODE" == "302" ]] || warn "线上主门户 /login 返回 HTTP ${ROOT_CODE}（请确认 gateway 反代状态）"
+  [[ "$ROOT_CODE" == "200" || "$ROOT_CODE" == "302" ]] || die "线上主门户 /login 返回 HTTP ${ROOT_CODE}（请确认 gateway 反代状态）"
   ok "线上主门户与 API 网关响应正常 (HTTP ${ROOT_CODE})"
 
   if [[ -n "$TENANT_PASS" ]]; then
@@ -411,6 +416,7 @@ if [[ "$DO_BACKEND" -eq 1 ]]; then
   else
     warn "未传入 TENANT_PASS 环境变量，已跳过线上登录态 repair-init 对账（如需执行可加 TENANT_PASS='密码'）"
   fi
+  retention_finish
 fi
 
 printf '\n\033[1;32m✓ 腾讯云部署全部完成！线上入口：https://%s/ （组态大屏：https://%s/ngx/）\033[0m\n' "$PRIMARY_DOMAIN" "$PRIMARY_DOMAIN"

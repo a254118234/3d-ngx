@@ -1,3 +1,4 @@
+import { TbSelect } from "@/components/TbFields";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { getDataProvider, lookupFaultCodes } from "@idt/data-adapter";
@@ -207,7 +208,7 @@ export function AlarmDetailDialog({
             <section className={styles.alarmAssign} data-testid="alarm-detail-assign">
               <h4>指派处理人</h4>
               <div className={styles.alarmAssignRow}>
-                <select
+                <TbSelect
                   className={styles.alarmAssignSelect}
                   data-testid="alarm-assignee-select"
                   value={picked}
@@ -234,7 +235,7 @@ export function AlarmDetailDialog({
                       {user.email && user.email !== user.name ? ` · ${user.email}` : ""}
                     </option>
                   ))}
-                </select>
+                </TbSelect>
                 <button
                   type="button"
                   className={styles.alarmAssignBtn}
@@ -272,6 +273,11 @@ export function AlarmDetailDialog({
         </div>
 
         <footer className={styles.alarmDialogFoot}>
+          {/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(alarm.id) && (
+            <a className={styles.alarmActionBtn} data-testid="alarm-detail-workbench"
+              href={`/alarm-management/events?alarmId=${encodeURIComponent(alarm.id)}`}
+              target="_blank" rel="noopener noreferrer">进入处置 ↗</a>
+          )}
           {provider.ackAlarm && !alarm.acknowledged ? (
             <button
               type="button"

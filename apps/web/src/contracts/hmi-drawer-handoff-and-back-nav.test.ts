@@ -218,7 +218,7 @@ describe("2D 新建大屏抽屉直通免二次上传 & 全场景返回项目列�
     });
     expect(navCalls).toEqual([`/customers/${custUuid}/scenes`]);
 
-    // 右上角账户下拉菜单仍完整保留返回客户大屏列表与客户列表
+    // 企业菜单保留项目大屏列表和项目列表。
     await act(async () => {
       (host.querySelector('[data-testid="cockpit-user-menu-btn"]') as HTMLButtonElement).click();
     });
@@ -226,7 +226,7 @@ describe("2D 新建大屏抽屉直通免二次上传 & 全场景返回项目列�
     expect(dropdown?.textContent).toContain("返回项目大屏列表");
     expect(dropdown?.textContent).toContain("返回项目列表");
 
-    // 切换为客户运维员角色：顶栏同样具备单一「返回」按钮（回 /runtime?pick=1），严禁暴露租户客户列表入口
+    // 旧选屏页已下线。项目顶层应直接返回主站工作台，不得经 /ngx/runtime 重入默认场景。
     const custNavCalls: string[] = [];
     await act(async () => {
       root.render(
@@ -241,12 +241,21 @@ describe("2D 新建大屏抽屉直通免二次上传 & 全场景返回项目列�
       );
     });
     expect(host.querySelector('[data-testid="cockpit-scene-dock"]')).toBeNull();
-    const custTopBack = host.querySelector('[data-testid="cockpit-top-back-btn"]') as HTMLButtonElement | null;
-    expect(custTopBack).not.toBeNull();
-    await act(async () => {
-      custTopBack?.click();
-    });
-    expect(custNavCalls).toEqual(["/runtime?pick=1"]);
+    const back = host.querySelectorAll<HTMLAnchorElement>('[data-testid="cockpit-top-back-btn"]');
+    expect(back).toHaveLength(1);
+    const custTopBack = back.item(0);
+    expect(custTopBack.tagName).toBe("A");
+    expect(custTopBack.title).toBe("返回能耗工作台");
+    expect(custTopBack.getAttribute("href")).toBe("/home");
+    // 拦截浏览器跨文档跳转，核验默认动作未被驾驶舱的内部路由接管。
+    let defaultTarget: string | undefined;
+    host.addEventListener("click", (event) => {
+      if (!event.defaultPrevented && event.target === custTopBack) defaultTarget = custTopBack.pathname;
+      event.preventDefault();
+    }, { once: true });
+    await act(async () => { custTopBack.click(); });
+    expect(defaultTarget).toBe("/home");
+    expect(custNavCalls).toEqual([]);
     await act(async () => {
       (host.querySelector('[data-testid="cockpit-user-menu-btn"]') as HTMLButtonElement).click();
     });
@@ -254,6 +263,45 @@ describe("2D 新建大屏抽屉直通免二次上传 & 全场景返回项目列�
     expect(custDropdown).not.toBeNull();
     expect(custDropdown?.textContent ?? "").not.toContain("返回项目列表");
     expect(custDropdown?.textContent ?? "").not.toContain("返回项目大屏列表");
+  });
+
+  it("切换到项目账号时不复用旧企业权限，直接打开的 2D 大屏仍回主站", async () => {
+    await act(async () => {
+      root.render(createElement(CockpitBigScreenHud, {
+        role: "customer", authority: "CUSTOMER_USER", is2dHmi: true,
+        roleProfile: { energyRole: "tenant", allowEnergyControl: true, restricted: false, visibleSiteIds: null },
+      }));
+    });
+    expect(host.querySelector('[data-testid="cockpit-top-back-btn"]')?.getAttribute("href")).toBe("/home");
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('[data-testid="cockpit-user-menu-btn"]')!.click();
+    });
+    expect(host.querySelector('[data-testid="cockpit-user-dropdown"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="cockpit-back-customers"]')).toBeNull();
+    expect(host.querySelector('[data-testid="cockpit-back-customer-scenes"]')).toBeNull();
+  });
+
+  it("项目角色从 2D 联动页先返回 3D，下钻的 3D 场景先回上级", async () => {
+    const onSceneCommand = vi.fn();
+    const onExit2d = vi.fn();
+    const onNavigate = vi.fn();
+    for (const is2dHmi of [true, false]) {
+      await act(async () => {
+        root.render(createElement(CockpitBigScreenHud, {
+          role: "customer", authority: "CUSTOMER_USER", is2dHmi,
+          sceneMeta: { sceneId: "scene", title: "实景", hasBackNav: true },
+          onSceneCommand, onExit2d, onNavigate,
+        }));
+      });
+      const back = host.querySelectorAll<HTMLButtonElement>('[data-testid="cockpit-top-back-btn"]');
+      expect(back).toHaveLength(1);
+      expect(back.item(0).title).toBe(is2dHmi ? "返回三维孪生实景" : "返回上级场景");
+      await act(async () => { back.item(0).click(); });
+      expect(onExit2d).toHaveBeenCalledTimes(1);
+      expect(onSceneCommand).toHaveBeenCalledTimes(is2dHmi ? 0 : 1);
+      expect(onNavigate).not.toHaveBeenCalled();
+    }
+    expect(onSceneCommand).toHaveBeenCalledWith("back-nav");
   });
 
   it("twin-visual-v3.html 与 twin-api-bridge-v3.js 静态契约：包含跨帧 2D 零拷贝交接与 3d-visual-open-console 双向路由监听", () => {

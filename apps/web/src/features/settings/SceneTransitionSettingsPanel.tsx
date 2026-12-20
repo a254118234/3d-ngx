@@ -1,3 +1,4 @@
+import { TbInput } from "@/components/TbFields";
 import { Button, Card, Drawer, Input, InputNumber, Modal, Select, Slider, Space, Switch, Tag, message } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { SciFiSceneTransition } from "../scene-runtime/SciFiSceneTransition";
@@ -631,7 +632,7 @@ export function SceneTransitionSettingsPanel(props: {
               ).map(([k, lbl]) => (
                 <label key={k} style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 4 }}>
                   <span>{lbl}</span>
-                  <input
+                  <TbInput
                     type="color"
                     value={draftSpec.palette[k]}
                     onChange={(e) =>

@@ -1,3 +1,4 @@
+import { TbInput, TbSelect } from "@/components/TbFields";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EnergyBusinessRole } from "@/auth/adopt-session-from-url";
 import {
@@ -566,7 +567,7 @@ function MonitorWorkspace({
         <div className={ops.stack}>
           <OpsFocus label={focus.deviceId && rows[0]?.name} />
           <div className={ops.actions}>
-            <input type="search" className={styles.inputField} value={search} placeholder="查设备名称、类型或编号"
+            <TbInput type="search" className={styles.inputField} value={search} placeholder="查设备名称、类型或编号"
               aria-label="查设备" onChange={e => setSearch(e.target.value)} />
             {["全部", "异常", "缺报或过期", "待核实", "运行中", "已停机"].map(key =>
               <button type="button" key={key} className={`${styles.btn} ${styles.btnSm} ${filter === key ? styles.btnPrimary : ""}`}
@@ -622,7 +623,7 @@ function MonitorWorkspace({
               <OpsLinks from="monitor" deviceId={current.id} />
             </div>
             {traceOpen && isUuid(current.id) && (
-              <DeviceDiagnosticTracePanel
+              <DeviceDiagnosticTracePanel siteId={scopeType === "site" ? siteId : undefined}
                 key={`trace:${current.id}`}
                 deviceId={current.id}
                 deviceName={current.name}
@@ -1003,7 +1004,7 @@ function AiWorkspace({
               <div className={styles.formGrid}>
                 <label className={styles.fieldLabel}>
                   L2 物理基线供水温 (°C)
-                  <input
+                  <TbInput
                     type="number"
                     step="0.5"
                     className={styles.inputField}
@@ -1015,7 +1016,7 @@ function AiWorkspace({
                 </label>
                 <label className={styles.fieldLabel}>
                   RL 原始残差建议 ΔT (°C)
-                  <input
+                  <TbInput
                     type="number"
                     step="0.2"
                     className={styles.inputField}
@@ -1027,7 +1028,7 @@ function AiWorkspace({
                 </label>
                 <label className={styles.fieldLabel}>
                   影子连续胜出天数 (≥7放行)
-                  <input
+                  <TbInput
                     type="number"
                     className={styles.inputField}
                     value={rlForm.shadowWinDays}
@@ -1038,7 +1039,7 @@ function AiWorkspace({
                 </label>
                 <label className={styles.fieldLabel}>
                   15min 数据质量 dq_flag
-                  <select
+                  <TbSelect
                     className={styles.inputField}
                     value={rlForm.dqFlag}
                     onChange={(e) => setRlForm((p) => ({ ...p, dqFlag: Number(e.target.value) }))}
@@ -1046,12 +1047,12 @@ function AiWorkspace({
                     <option value={0}>0 · 数据完整</option>
                     <option value={1}>1 · 数据异常</option>
                     <option value={2}>2 · 数据异常</option>
-                  </select>
+                  </TbSelect>
                 </label>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5 }}>
-                  <input
+                  <TbInput
                     type="checkbox"
                     checked={rlForm.hospitalDewpointGuard}
                     onChange={(e) =>
@@ -1455,7 +1456,7 @@ function AiWorkspace({
               {!!selectedRx.commandId && <div className={ops.note}>指令号 {String(selectedRx.commandId)}
                 {selectedRx.executionMode === "planned_offline" && " · 离线计划，未下发设备"}</div>}
               {rxTraceOpen && isUuid(selectedRx.deviceId) && (
-                <DeviceDiagnosticTracePanel
+                <DeviceDiagnosticTracePanel siteId={scopeType === "site" ? siteId : undefined}
                   key={String(selectedRx.deviceId)}
                   deviceId={String(selectedRx.deviceId)}
                   deviceName={String(selectedRx.deviceName ?? selectedRx.deviceId)}
@@ -1729,7 +1730,7 @@ function AlarmWorkspace({
           rightSlot={
             canRule ? (
               <a
-                href="/alarm-center"
+                href="/alarm-management/rules"
                 target="_blank"
                 rel="noreferrer"
                 className={`${styles.btn} ${styles.btnSm}`}
@@ -2104,6 +2105,10 @@ function AlarmWorkspace({
               })()}
 
               <div className={ops.actions}>
+                {isUuid(selectedAlarm.id) && (
+                  <a className={`${styles.btn} ${styles.btnSm}`} target="_blank" rel="noopener noreferrer"
+                    href={`/alarm-management/events?alarmId=${encodeURIComponent(String(selectedAlarm.id))}`}>进入处置 ↗</a>
+                )}
                 <OpsLinks from="alarm" deviceId={String(selectedAlarm.originatorId ?? selectedAlarm.deviceId ?? "")}
                   alarmId={String(selectedAlarm.id)} />
                 {isUuid(selectedAlarm.originatorId ?? selectedAlarm.deviceId) && (
@@ -2118,7 +2123,7 @@ function AlarmWorkspace({
                 )}
               </div>
               {alarmTraceOpen && isUuid(selectedAlarm.originatorId ?? selectedAlarm.deviceId) && (
-                <DeviceDiagnosticTracePanel
+                <DeviceDiagnosticTracePanel siteId={scopeType === "site" ? siteId : undefined}
                   key={String(selectedAlarm.originatorId ?? selectedAlarm.deviceId)}
                   deviceId={String(selectedAlarm.originatorId ?? selectedAlarm.deviceId)}
                   deviceName={String(selectedAlarm.deviceName ?? selectedAlarm.originatorLabel ?? "")}
@@ -2144,7 +2149,7 @@ function AlarmWorkspace({
               <label className={styles.fieldLabel}>
                 确认告警时附加备注
 
-                <input
+                <TbInput
                   className={styles.inputField}
                   disabled={!permitted(String(selectedAlarm.id), "ack")}
                   value={ackComment}
@@ -2156,7 +2161,7 @@ function AlarmWorkspace({
                 <div style={{ display: "flex", gap: 6, alignItems: "flex-end" }}>
                   <label className={styles.fieldLabel} style={{ flex: 1 }}>
                     指派现场运维责任人
-                    <select
+                    <TbSelect
                       className={styles.inputField}
                       disabled={busy || !canAct || asObj(alarmDetail?.actions).canAssign !== true}
                       value={assigneeId}
@@ -2171,7 +2176,7 @@ function AlarmWorkspace({
                           </option>
                         );
                       })}
-                    </select>
+                    </TbSelect>
                   </label>
                   <button
                     type="button"

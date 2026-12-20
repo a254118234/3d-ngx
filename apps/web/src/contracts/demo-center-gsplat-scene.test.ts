@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..", "..", "..");
@@ -60,19 +61,46 @@ describe("平台演示中心 · 兴隆湖办公楼 PlayCanvas LCC2 高斯泼溅�
     expect(bridgeJs).toContain("/models/xinglonghu_office_lcc2/scene.lcc2");
   });
 
-  it("4. 演示中心 3DGS 具备自动巡游、1.5M 流式预算与 LCC2 加载器收尾", () => {
+  it("4. 演示中心 3DGS 具备自动巡游、1.5M 流式预算与 LCC2 加载器收尾", async () => {
     const demoScene = seed.dashboards[DEMO_GSPLAT_DASH_ID].configuration.scene3d.scenes[0];
     expect(demoScene.lcc2Config.splatBudget).toBe(1500000);
     expect(demoScene.lcc2Config.autoTour).toBe(true);
     expect(demoScene.lcc2Config.tour.length).toBeGreaterThanOrEqual(4);
     expect(demoScene.camera.pos).toEqual([0, 100, 100]);
-    expect(bridgeJs).toContain("splatBudget: 1500000");
-    expect(bridgeJs).toContain("autoTour: true");
+
+    // 在内存里调用实际配置处理分支。仅替换传输与外部依赖，避免只匹配脚本中的常数。
+    const start = bridgeJs.indexOf("    const cfgMatch = ");
+    const end = bridgeJs.indexOf("    const rtMatch = ", start);
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    const loadConfig = runInNewContext(
+      "(async (p, seed) => {" + bridgeJs.slice(start, end) + "})",
+      {
+        method: "GET", canonicalDashId: (id: string) => id,
+        buildRuntimeContextForDashboard: async () => {},
+        jsonResponse: (value: unknown) => value,
+        DEMO_PORTALCAM_GSPLAT_ID: DEMO_GSPLAT_DASH_ID,
+        DEMO_MULTI_ENERGY_PARK_ID: DEMO_MULTI_PARK_ID,
+        DEMO_LOCAL_TELEMETRY_SNAPSHOT: {},
+      },
+    );
+    for (const id of [DEMO_GSPLAT_DASH_ID, DEMO_MULTI_PARK_ID, HOSPITAL_CAMPUS_ID]) {
+      const scene = { lcc2Config: { splatBudget: 6000000, autoTour: false } };
+      const dashboards = { [id]: { configuration: { scene3d: { scenes: [scene] } } } };
+      const result = await loadConfig(`/api/energy/topologies/${id}/config`, { dashboards });
+      const config = result.configuration.scene3d.scenes[0].lcc2Config;
+      if (id === HOSPITAL_CAMPUS_ID) {
+        expect(config).toEqual({ splatBudget: 6000000, autoTour: false });
+      } else {
+        expect(config.splatBudget).toBe(demoScene.lcc2Config.splatBudget);
+        expect(config.autoTour).toBe(true);
+        expect(config.tour.length).toBeGreaterThanOrEqual(4);
+      }
+    }
+    expect(engineHtml).toContain("gs.splatBudget = lcc2Cfg.splatBudget");
     expect(engineHtml).toContain("isTourActive()");
     expect(engineHtml).toContain("this._updateTour(clampDt)");
     expect(engineHtml).toContain("stepGt150LoaderChoreography(Math.min(0.05");
     expect(engineHtml).toContain("lcc2-tour-pill");
   });
-
-
 });

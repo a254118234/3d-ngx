@@ -10,7 +10,7 @@
  *   工程文件  自动排布设备 · 添加旧版文本 · 保存工程 JSON · 打开工程 JSON + hint
  *
  * Faithful details worth knowing:
- *   · The live 画布尺寸 control is a native <select>, NOT a grid of preset tiles.
+ *   · 画布尺寸和平台图纸统一使用 NgxSelect，保留自定义尺寸行为。
  *   · `确定` runs the bundle's `Ln()`: the size is clamped to 320–4096 × 240–2160
  *     and every object is rescaled around the new canvas centre.
  *   · Picking a preset in the select applies it immediately (same `Ln`), while
@@ -22,6 +22,7 @@
  *     exported here opens in the original app and vice versa.
  */
 
+import { TbInput } from "@/components/TbFields";
 import {
   EgCloudDownload as CloudDownload,
   EgCloudUpload as CloudUpload,
@@ -245,7 +246,7 @@ function SizeFields({
       <div className="ui-geometry grid grid-cols-2 gap-x-[10px]">
         <label className={FIELD}>
           宽度
-          <input
+          <TbInput
             type="text"
             inputMode="numeric"
             className={CONTROL}
@@ -259,7 +260,7 @@ function SizeFields({
         </label>
         <label className={FIELD}>
           高度
-          <input
+          <TbInput
             type="text"
             inputMode="numeric"
             className={CONTROL}
@@ -290,7 +291,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
   const { width, height } = store.project.canvas;
 
   /**
-   * The `<select>`'s value is DERIVED, not remembered — H118.
+   * The `NgxSelect`'s value is DERIVED, not remembered — H118.
    *
    * The live page (@441174, verbatim):
    *
@@ -403,7 +404,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
    * the status line is written AFTER the apply and UNCONDITIONALLY — a confirm
    * that lands on the size already in force still prints it, because `Ln`'s
    * same-size `return` happens inside `Ln`, before `u` runs. The text uses the
-   * DIALOG's numbers, not the clamped ones. (Picking a preset in the <select>
+   * DIALOG's numbers, not the clamped ones. (Picking a preset in the dropdown
    * applies the same `Ln` but writes NO status line — @496786's select branch
    * is `t&&Ln(t)` only — so `applySize` stays status-free for that path.)
    *
@@ -966,26 +967,20 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
           {platformBusy ? "读取中…" : "刷新平台图纸列表"}
         </button>
 
-        <select
-          className="mt-2 w-full rounded border border-[#2a394d] bg-[#141d2b] px-2 py-1.5 text-xs text-[#e0e9f4] disabled:opacity-50"
-          value={platformSelected}
-          onChange={(event) => setPlatformSelected(event.target.value)}
+        <NgxSelect
+          className="mt-2"
+          ariaLabel="选择平台图纸"
           disabled={platformBusy}
-          aria-label="选择平台图纸"
-        >
-          <option value="">
-            {platformProjects.length === 0 ? "暂无图纸" : "选择图纸"}
-          </option>
-          {platformProjects.map((item) => {
-            /* 后缀只拼**非空**的那一级，否则会出现「名字 · 」这种空尾巴 */
-            const where = item.binding?.groupName || item.binding?.siteName || "";
-            return (
-              <option key={item.id} value={item.id}>
-                {where ? `${item.name} · ${where}` : item.name}
-              </option>
-            );
-          })}
-        </select>
+          value={platformSelected}
+          onChange={setPlatformSelected}
+          options={[
+            { value: "", label: platformProjects.length === 0 ? "暂无图纸" : "选择图纸" },
+            ...platformProjects.map((item) => {
+              const where = item.binding?.groupName || item.binding?.siteName;
+              return { value: item.id, label: where ? `${item.name} · ${where}` : item.name };
+            }),
+          ]}
+        />
 
         <div className="mt-2 flex gap-1.5">
           <button
@@ -1006,7 +1001,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
           </button>
         </div>
 
-        <input
+        <TbInput
           type="text"
           className="mt-2 w-full rounded border border-[#2a394d] bg-[#141d2b] px-2 py-1.5 text-xs text-[#e0e9f4] disabled:opacity-50"
           value={platformName}
@@ -1038,7 +1033,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
       {host ? (
         <>
           {createPortal(
-            <input
+            <TbInput
               ref={backgroundInput}
               type="file"
               accept="image/*"
@@ -1048,7 +1043,7 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
             host,
           )}
           {createPortal(
-            <input
+            <TbInput
               ref={projectInput}
               type="file"
               accept="application/json,.json"

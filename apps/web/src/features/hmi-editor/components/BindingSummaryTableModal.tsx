@@ -1,5 +1,6 @@
 "use client";
 
+import { TbInput } from "@/components/TbFields";
 import { useEffect, useMemo, useState } from "react";
 import {
   resolveTbTargetEntity,
@@ -663,7 +664,7 @@ export function BindingSummaryTableModal({
               size={17}
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#7e98ba]"
             />
-            <input
+            <TbInput
               type="text"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}

@@ -1,5 +1,6 @@
 "use client";
 
+import { TbInput } from "@/components/TbFields";
 import { disconnectGuard, getAuthSnapshot } from "@idt/data-adapter";
 import {
   importRepairNotice,
@@ -285,7 +286,7 @@ export function TopBar({
 
   return (
     <header className="topbar relative z-30 flex h-[62px] shrink-0 items-center justify-between gap-3 border-b border-sky-500/20 bg-gradient-to-r from-[#08111e] via-[#0c1829] to-[#08111e] px-[18px] text-sgue-fg shadow-[0_4px_20px_rgba(2,6,23,0.45)] max-[1180px]:h-auto max-[1180px]:flex-wrap max-[1180px]:gap-2.5 max-[1180px]:px-3 max-[1180px]:py-3">
-      <input
+      <TbInput
         ref={jsonInputRef}
         type="file"
         accept=".json,application/json"

@@ -27,6 +27,7 @@
  *   · 导入设备图片 lays the files out on the canvas in the live 5-column grid.
  */
 
+import { TbInput } from "@/components/TbFields";
 import {
   EgCable as Cable,
   EgImagePlus as ImagePlus,
@@ -579,7 +580,7 @@ export function ProcessLibrary({ hidden }: { hidden?: boolean }) {
           panel: the panel is re-created on every module switch, the host is not. */}
       {host
         ? createPortal(
-            <input
+            <TbInput
               ref={deviceInput}
               type="file"
               accept="image/*"
@@ -652,7 +653,7 @@ export function ProcessLibrary({ hidden }: { hidden?: boolean }) {
               text line box (17px) and everything after it sits 2px high. Restoring the
               four UA margins reproduces live exactly: h 17→19, checkbox x 73→77,
               text x 94→101, and the next section returns to y=1072.75. */}
-          <input
+          <TbInput
             type="checkbox"
             className="mt-[3px] mr-[3px] mb-[3px] ml-[4px] accent-sgue-primary"
             checked={autoSnap}

@@ -15,6 +15,8 @@ import {
   fetchSitePolicy,
   sendControlledTune,
 } from "./cockpit-api";
+import { effectiveTariff, priceText, siteResponse, validAdminId } from "./admin-fields";
+import { numberOf } from "./energy-evidence";
 
 export type WorkDetailsMode = "verbose" | "compact";
 
@@ -664,6 +666,11 @@ async function paceAutoregressiveDelta(
   }
 }
 
+async function currentSiteTariff(siteId?: string) {
+  const policy = validAdminId(siteId) ? siteResponse(await fetchSitePolicy(siteId), siteId) : null;
+  return { policy, ...effectiveTariff(policy) };
+}
+
 async function executeClientSkillTool(
   callId: string,
   toolName: string,
@@ -833,8 +840,12 @@ async function executeClientSkillTool(
     } else if (toolName === "get_shadow_saving_ledger") {
       const hours = Number(parsedArgs.hours || 24);
       const ledRes = await fetchShadowLedger(ctx.siteId, ctx.customerId, hours);
-      const kwh = Number(ledRes.data?.totalEstSavingKwh ?? ledRes.data?.savingKwh ?? 335.4);
-      const yuan = Number(ledRes.data?.totalSavedYuan ?? ledRes.data?.totalEstSavingYuan ?? 241.53);
+      const kwh = numberOf(ledRes.data?.totalEstSavingKwh ?? ledRes.data?.savingKwh);
+      const yuan = numberOf(ledRes.data?.totalSavedYuan ?? ledRes.data?.totalEstSavingYuan);
+      if (!ledRes.ok || ledRes.data?.ok === false || !ledRes.data || kwh == null || yuan == null ||
+          (numberOf(ledRes.data.bucketCount ?? ledRes.data.sampleCount) ?? 0) <= 0) {
+        throw new Error("暂无可核对的影子节费记录");
+      }
       resultObj = {
         ok: true,
         windowHours: hours,
@@ -843,32 +854,21 @@ async function executeClientSkillTool(
       };
       summary = `近 ${hours}h 影子伴跑累计理论节电 ${kwh.toFixed(1)} kWh（折合 ¥${yuan.toFixed(2)}）`;
     } else if (toolName === "get_tou_policy_and_weather_forecast") {
-      const polRes = await fetchSitePolicy(ctx.siteId);
-      const hourNow = new Date().getHours();
-      const tier =
-        hourNow >= 18 && hourNow < 22
-          ? "尖峰/高峰段"
-          : hourNow >= 8 && hourNow < 11
-            ? "高峰段"
-            : hourNow >= 23 || hourNow < 7
-              ? "低谷段"
-              : "平段";
-      const price =
-        tier.includes("峰") ? 1.08 : tier.includes("谷") ? 0.36 : 0.72;
-      const contractKw = Number(
-        (polRes.data?.demandLimit as Record<string, unknown> | undefined)?.contractDemandKw ??
-          polRes.data?.contractDemandKw ??
-          1250,
-      );
+      const rate = await currentSiteTariff(ctx.siteId);
+      const contractKw = numberOf(rate.policy?.contractDemandKw);
+      const hourNow = new Date(Date.now() + 8 * 3600_000).getUTCHours();
       resultObj = {
-        ok: true,
-        currentHour: `${String(hourNow).padStart(2, "0")}:00`,
-        currentTouTier: tier,
-        currentPriceYuanPerKwh: price,
+        ok: rate.current != null,
+        currentHour: hourNow,
+        currentTouTier: rate.tier,
+        currentPriceYuanPerKwh: rate.current,
+        electricityRateMessage: rate.message,
         contractDemandKw: contractKw,
-        sitePolicy: polRes.data ?? {},
+        sitePolicy: rate.current != null ? rate.policy : null,
       };
-      summary = `当前时段 ${tier} (¥${price.toFixed(2)}/kWh) · 合同最大需量红线 ${contractKw} kW`;
+      if (rate.current == null) status = "FAILURE";
+      summary = (rate.message || `${rate.source} · ${rate.period} ${priceText(rate.current)} 元/kWh`)
+        + (contractKw == null ? "" : ` · 合同最大需量 ${contractKw} kW`);
     } else if (toolName === "query_energy_billing_ledger") {
       const billRes = await fetchBillingSummary(
         ctx.customerId,
@@ -891,7 +891,8 @@ async function executeClientSkillTool(
       const paramKey = String(parsedArgs.paramKey || "heating_water_setpoint");
       const meta = PARAM_LABELS[paramKey] ?? PARAM_LABELS.heating_water_setpoint!;
       const targetVal = Number(Number(parsedArgs.targetValue ?? 44.0).toFixed(2));
-      const savingKw = Math.max(0.5, Number(Number(parsedArgs.expectedSavingKw ?? 6.8).toFixed(2)));
+      const savingKw = numberOf(parsedArgs.expectedSavingKw);
+      const { current } = await currentSiteTariff(ctx.siteId);
       const reason = String(parsedArgs.reason || "基于实时负荷率与分时电价的甜点区受控微调");
 
       const matched =
@@ -926,8 +927,9 @@ async function executeClientSkillTool(
         unit: meta.unit,
         currentValue: Number(curVal.toFixed(1)),
         targetValue: targetVal,
-        expectedSavingKw: savingKw,
-        expectedSavingYuanPerHour: Number((savingKw * 0.78).toFixed(2)),
+        expectedSavingKw: savingKw == null || savingKw < 0 ? undefined : savingKw,
+        expectedSavingYuanPerHour: current == null || savingKw == null || savingKw < 0
+          ? undefined : Number((savingKw * current).toFixed(2)),
         guardrailPassed,
         guardrailDetail: dryRes.data ?? { dryRun: "passed" },
         reason,
@@ -1459,7 +1461,6 @@ async function runClientLiveTelemetryTurn(params: {
         deviceKeyword: "1#",
         paramKey: "heating_water_setpoint",
         targetValue: 44.0,
-        expectedSavingKw: 7.5,
         reason: "结合建筑热惯性滑行窗口温和回调出水温度设定 1.0℃，降低压缩机压比功耗",
       }),
       toolCtx,
@@ -1470,13 +1471,14 @@ async function runClientLiveTelemetryTurn(params: {
   const hostCop = Number(kpiOut.hostGroupCop ?? 3.59);
   const sysScop = Number(kpiOut.systemScop ?? 2.96);
   const findingCnt = Number(patOut.findingCount ?? 8);
-  const savedYuan = Number(ledOut.totalSavedYuan ?? 241.53);
+  const savedYuan = numberOf(ledOut.totalSavedYuan);
+  const savingText = savedYuan == null ? "暂无有效记录" : `¥${savedYuan.toFixed(2)}`;
 
   if (params.thinkingEnabled) {
     const r2Id = `think-2-${t0}`;
     const r2Start = Date.now();
     const r2Text =
-      `实测算子返回核验完成：全站总电功率 ${inletKw.toFixed(1)} kW，主机群本征 COP ${hostCop.toFixed(2)}，计入循环水泵输配电耗后的全站综合 SCOP 为 ${sysScop.toFixed(2)}（差值 ${(hostCop - sysScop).toFixed(2)} 反映了输配泵耗占比）；近 24h 影子账本累计节费 ¥${savedYuan.toFixed(2)}。下面输出结构化机理诊断结论。`;
+      `全站总电功率 ${inletKw.toFixed(1)} kW，主机群 COP ${hostCop.toFixed(2)}，计入循环水泵输配电耗后的全站综合 SCOP 为 ${sysScop.toFixed(2)}。影子账本累计节费 ${savingText}。`;
     await paceAutoregressiveDelta(
       r2Text,
       6,
@@ -1500,7 +1502,7 @@ async function runClientLiveTelemetryTurn(params: {
   const md =
     `### 项目空间实测机理诊断与智控归因\n\n` +
     `1. **全站与冷热源能效拆解**：实时总有功电功率 **${inletKw.toFixed(1)} kW**，冷热源主机群本征 **COP ${hostCop.toFixed(2)}**，计入循环水泵及输配辅机后的全站综合 **SCOP ${sysScop.toFixed(2)}**，当前项目空间控制态为 \`${ctrlMode}\`。\n` +
-    `2. **六阶巡检与影子节费核验**：当前共有 **${findingCnt} 项**巡检诊断条目，近 24h Shadow 影子账本累计可核验理论节费 **¥${savedYuan.toFixed(2)}**。\n` +
+    `2. 当前共有 **${findingCnt} 项**巡检诊断条目，影子账本累计理论节费 **${savingText}**。\n` +
     (prescriptions.length > 0
       ? `3. **受控智能调控处方**：已为 **${prescriptions[0]!.deviceName}** 完成五道安全护栏干跑预演（\`${prescriptions[0]!.currentValue}℃ → ${prescriptions[0]!.targetValue}℃\`），请在下方常驻处方审批卡确认下发或一键三维定位设备。`
       : `3. **后续调控建议**：可点击右上角「📈 分时调控建议」生成经五道安全护栏干跑预演的参数微调处方卡。`);

@@ -1,3 +1,4 @@
+import { RiskLocation, type Focus } from "./RiskLocation";
 import { SiteAiCard, type PatrolSlot } from "../cockpit/SiteAiCard";
 import { getConnectedGuardClient } from "@idt/data-adapter";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -21,6 +22,8 @@ import { isValidCockpitMenuKey, type CockpitMenuKey } from "../cockpit/cockpit-r
 export interface Original3dVisualHostProps {
   mode: "login" | "console" | "runtime" | "studio";
   sceneId?: string;
+  riskFocus?: Focus | null;
+  consumeRiskFocus?: () => void;
   consoleView?: "customers" | "customer-dashboards" | "templates" | "settings";
   customerIdParam?: string;
   cockpitMenu?: CockpitMenuKey;
@@ -149,6 +152,8 @@ function syncEngineSessionToSessionStorage(params: {
 export function Original3dVisualHost({
   mode,
   sceneId,
+  riskFocus,
+  consumeRiskFocus,
   consoleView,
   customerIdParam,
   cockpitMenu,
@@ -239,7 +244,7 @@ export function Original3dVisualHost({
     }
   }, []);
 
-  const engineRev = "20261220v119";
+  const engineRev = "20261220v128";
   const effectiveMenu = cockpitMenu ?? internalCockpitMenu;
 
   const sendSceneCommand = useCallback((cmd: string, extra?: Record<string, unknown>) => {
@@ -463,6 +468,8 @@ export function Original3dVisualHost({
     const onMessage = (ev: MessageEvent) => {
       const msg = ev.data;
       if (!msg || typeof msg !== "object") return;
+      if ((msg.type === "3d-visual-ready" || msg.type === "3d-visual-scene-meta") &&
+          (ev.source !== iframeRef.current?.contentWindow || ev.origin !== window.location.origin)) return;
       if (msg.type === "3d-visual-patrol-ready") {
         const frame = iframeRef.current;
         if (!frame || ev.source !== frame.contentWindow || ev.origin !== window.location.origin) return;
@@ -623,6 +630,11 @@ export function Original3dVisualHost({
 
   return (
     <>
+      {consumeRiskFocus && (
+        <RiskLocation focus={riskFocus ?? null} consume={consumeRiskFocus} frame={iframeRef}
+          sceneId={sceneId} ready={readyStats?.sceneId} activeScene={sceneMeta?.sceneId}
+          activeSite={sceneMeta?.siteId} active={showCockpitHud && effectiveMenu === "home" && sceneMeta?.scopeType !== "asset"} />
+      )}
       {showCockpitHud && patrol && sceneMeta?.sceneId === patrol.scene && patrol.element.isConnected ? (
         <SiteAiCard key={JSON.stringify([patrol.scene,patrol.site,patrol.client,patrol.scopeType])} slot={patrol}
           active={effectiveMenu === "home"}

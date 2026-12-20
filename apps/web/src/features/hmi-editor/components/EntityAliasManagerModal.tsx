@@ -1,5 +1,6 @@
 "use client";
 
+import { TbInput } from "@/components/TbFields";
 import { useEffect, useMemo, useState } from "react";
 import {
   matchConcreteEntityForAlias,
@@ -736,7 +737,7 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
                         key={d.id}
                         className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-[14px] text-[#e2ecf9] hover:bg-[#13243b]"
                       >
-                        <input
+                        <TbInput
                           type="checkbox"
                           className="h-4.5 w-4.5 accent-sky-500"
                           checked={checked}
@@ -799,7 +800,7 @@ export function EntityAliasManagerModal({ open, onClose }: EntityAliasManagerMod
                   </button>
                 ) : null}
               </div>
-              <input
+              <TbInput
                 className={NGX_INPUT_CLS}
                 placeholder="输入名称..."
                 value={aliasName}

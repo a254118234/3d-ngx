@@ -111,6 +111,17 @@ export const FRESHNESS_TIER_SECONDS: Record<MetricFreshnessTier, number> = {
   metering: 3600,
 };
 
+// 仅新版报文声明系统联锁时，停机备用机不计入单机故障。联锁仍由控制链校验。
+export function hasStandbyInterlock(tele: Record<string, unknown>): boolean {
+  return /^(1|true)$/i.test(String(tele.standby_fault_lock))
+    && String(tele.unit_switch) === "0" && String(tele.sys_fault_level) === "0"
+    && String(tele.alarm_code).trim().toUpperCase() === "NONE"
+    && /^(0|false)$/i.test(String(tele.running ?? 0))
+    && /^(0|false)$/i.test(String(tele.alarm_active ?? 0))
+    && /^(0|1)$/.test(String(tele.sys_run_state ?? 1))
+    && !/^(fault|alarm|running)$/i.test(String(tele.runtime_status ?? ""));
+}
+
 export type NormalizedRunState = "RUNNING" | "STOPPED" | "FAULT" | "UNCONNECTED";
 
 /**
@@ -139,6 +150,7 @@ export function classifyRunStateFromTelemetry(
   ) {
     return normalizedFromServer as NormalizedRunState;
   }
+  if (hasStandbyInterlock(kv)) return "STOPPED";
   const hasUnitSw = kv.unit_switch !== undefined && kv.unit_switch !== null && String(kv.unit_switch).trim() !== "";
   const acUpper = String(kv.alarm_code ?? "").trim().toUpperCase();
   const isStoppedPlcStandby =

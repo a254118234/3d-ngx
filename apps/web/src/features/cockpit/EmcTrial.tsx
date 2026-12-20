@@ -1,3 +1,4 @@
+import { TbInput, TbSelect } from "@/components/TbFields";
 import { useState } from "react";
 import { HudPanel } from "./CockpitCharts";
 import { useCockpitFlow } from "./CockpitFlow";
@@ -86,7 +87,7 @@ export function EmcTrial({ site, label, customer }: { site: string; label: strin
       <div className={styles.formGrid}>
         {(Object.keys(dateLabels) as (keyof typeof dates)[]).map(k => <label className={styles.fieldLabel} key={k}>
           {dateLabels[k]}
-          <input className={styles.inputField} disabled={busy} type="date" value={dates[k]} max={chinaDate(-1)}
+          <TbInput className={styles.inputField} disabled={busy} type="date" value={dates[k]} max={chinaDate(-1)}
             onChange={e => {setDates({...dates, [k]: e.target.value}); setMeters([]); setNote("");}}/>
         </label>)}
       </div>
@@ -95,11 +96,11 @@ export function EmcTrial({ site, label, customer }: { site: string; label: strin
           {busy ? "核对中…" : "读取两期电量"}
         </button>
         <label className={styles.fieldLabel} style={{flex:1}}>同表、同归属的计量点
-          <select className={styles.inputField} disabled={!meters.length} value={meter?.id || ""}
+          <TbSelect className={styles.inputField} disabled={!meters.length} value={meter?.id || ""}
             onChange={e => {setId(e.target.value);setNote("");clearFocus();}}>
             <option value="">请选择参与试算的电表</option>
             {meters.map(m => <option key={m.id} value={m.id}>{m.name} · {m.id.slice(-8)}</option>)}
-          </select>
+          </TbSelect>
         </label>
       </div>
       {note && <p role="status" className={styles.noticeBanner}>{note}</p>}
@@ -114,13 +115,13 @@ export function EmcTrial({ site, label, customer }: { site: string; label: strin
       rightSlot={<button className={styles.btn} disabled={!result} onClick={download}>导出试算明细 CSV</button>}>
       <div className={styles.formGrid}>
         <label className={styles.fieldLabel}>合同版本或费率依据
-          <input className={styles.inputField} value={reference} placeholder="可选，随明细导出" onChange={e => setReference(e.target.value)}/>
+          <TbInput className={styles.inputField} value={reference} placeholder="可选，随明细导出" onChange={e => setReference(e.target.value)}/>
         </label>
         <label className={styles.fieldLabel}>等效电价（元/kWh）
-          <input className={styles.inputField} type="number" min={0} step="any" value={rate} placeholder="留空只试算电量" onChange={e => setRate(e.target.value)}/>
+          <TbInput className={styles.inputField} type="number" min={0} step="any" value={rate} placeholder="留空只试算电量" onChange={e => setRate(e.target.value)}/>
         </label>
         <label className={styles.fieldLabel}>服务商分成比例（%）
-          <input className={styles.inputField} type="number" min={0} max={100} step="any" value={share} placeholder="按合同填 0 至 100" onChange={e => setShare(e.target.value)}/>
+          <TbInput className={styles.inputField} type="number" min={0} max={100} step="any" value={share} placeholder="按合同填 0 至 100" onChange={e => setShare(e.target.value)}/>
         </label>
       </div>
       <p className={styles.noticeBanner}>{invalidPrice || invalidShare ? "请检查电价和分成比例。电价不可为负，比例应在 0 至 100 之间。" :

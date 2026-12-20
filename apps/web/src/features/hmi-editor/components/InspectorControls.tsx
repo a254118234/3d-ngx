@@ -66,6 +66,7 @@
  * ---------------------------------------------------------------------------
  */
 
+import { moveTab, TbInput, TbTextArea } from "@/components/TbFields";
 import {
   EgDownload as ArrowDownToLine,
   EgDownload as Download,
@@ -573,7 +574,7 @@ function NumberEntry({ label, value, min, max, step, unit, disabled, onChange }:
   return (
     <span className={NUMBER_ENTRY}>
       <span className="live-number flex w-[116px] min-w-0 items-center gap-[3px]">
-        <input
+        <TbInput
           type="number"
           className={NUMBER_INPUT}
           aria-label={`${label}数值`}
@@ -658,7 +659,7 @@ function RangeControl({
           onChange={onChange}
         />
       </span>
-      <input
+      <TbInput
         type="range"
         className={RANGE_SLIDER}
         aria-label={label}
@@ -693,7 +694,7 @@ function OpacityControl({ label, percent, disabled, onChange }: OpacityControlPr
     <div className={`opacity-control ${FIELD}`} role="group" aria-label={label}>
       <span>{label}</span>
       <div className="opacity-control-row flex min-w-0 items-center gap-[18px]">
-        <input
+        <TbInput
           type="range"
           className={OPACITY_SLIDER}
           aria-label={`${label}滑条`}
@@ -707,7 +708,7 @@ function OpacityControl({ label, percent, disabled, onChange }: OpacityControlPr
         />
         <span className="opacity-percent flex shrink-0 grow-0 basis-[108px] items-center border-b border-[#526074]">
           <span className="live-number flex w-[94px] min-w-0 items-center gap-[3px]">
-            <input
+            <TbInput
               type="number"
               className={PERCENT_INPUT}
               aria-label={`${label}百分比`}
@@ -757,7 +758,7 @@ function SwitchRow({ label, checked, disabled, iconSize = 16, onChange }: Switch
         <Sparkles size={iconSize} className="shrink-0" />
         {label}
       </span>
-      <input
+      <TbInput
         type="checkbox"
         className="h-[18px] w-[18px] mr-[3px] accent-[#1ed7ff] disabled:cursor-not-allowed disabled:opacity-[0.42]"
         checked={checked}
@@ -810,7 +811,7 @@ function ColorField({ label, value, disabled, onChange }: ColorFieldProps) {
   return (
     <label className={FIELD}>
       <span>{label}</span>
-      <input
+      <TbInput
         type="color"
         className={COLOR_INPUT}
         aria-label={label}
@@ -1098,7 +1099,7 @@ function PipeControls({ pipe }: { pipe: SguePipeObject }) {
           so the caption sits at x 1191 (clone was 1188 with the right margin
           zeroed). Measured both ends: `h 19 / input.x 1167 / txt.x 1191`. */}
       <label className={CHECK_ROW}>
-        <input
+        <TbInput
           type="checkbox"
           className="ml-1 mr-[3px] accent-sgue-primary"
           checked={flow.snapToDevice}
@@ -1514,7 +1515,7 @@ function TextControls({ text }: { text: SgueTextObject }) {
 
       <label className={FIELD}>
         <span>文字内容</span>
-        <textarea
+        <TbTextArea
           className={TEXTAREA}
           rows={3}
           value={text.content}
@@ -1599,7 +1600,7 @@ function AnimationControls({ animation }: { animation: SgueAnimationObject }) {
     <section className="py-[15px] border-b border-sgue-divider">
       <p className={EYEBROW}>当前动画</p>
 
-      <div className="ui-inspector-tabs flex gap-[5px] pt-2.5 pb-3.5">
+      <div className="ui-inspector-tabs flex gap-[5px] pt-2.5 pb-3.5" role="tablist" aria-label="动画编辑方式" onKeyDown={moveTab}>
         {(["node", "resize"] as const).map((value) => (
           <button
             type="button"
@@ -1609,6 +1610,7 @@ function AnimationControls({ animation }: { animation: SgueAnimationObject }) {
                 ? "border-[#1ed7ff] bg-[rgba(30,215,255,0.14)] text-[#1ed7ff]"
                 : "border-sgue-line-3 bg-[#182333] text-sgue-fg-btn hover:bg-sgue-hover hover:border-sgue-hover-line"
             }`}
+            role="tab" tabIndex={mode === value ? 0 : -1} aria-selected={mode === value}
             onClick={() => setMode(value)}
           >
             {value === "node" ? "控制点编辑" : "整体缩放"}
@@ -2176,7 +2178,7 @@ export function SelectionSection({ onExport }: { onExport?: (key: string) => voi
             className="selection-background-toggle inline-flex cursor-pointer items-center gap-1.5 mb-2.5 text-[12px] whitespace-nowrap text-[#cbe9f7]"
             title="仅影响当前选择区域的单动画 GIF 导出"
           >
-            <input
+            <TbInput
               type="checkbox"
               className="m-0 h-4 w-4 accent-[#1ed7ff]"
               checked={store.animationBackground}
@@ -2537,7 +2539,7 @@ function UiNumberField({
     <div className={UI_FIELD} data-ui-field={testId}>
       <span>{label}</span>
       <span className="live-number flex w-full min-w-0 items-center gap-[3px]">
-        <input
+        <TbInput
           type="number"
           className={UI_NUMBER_INPUT}
           aria-label={label}
@@ -2610,7 +2612,7 @@ function UiOpacityControl({
       <div className={`opacity-control ${FIELD}`} role="group" aria-label={caption}>
         <span>{caption}</span>
         <div className="opacity-control-row flex min-w-0 items-center gap-[18px]">
-          <input
+          <TbInput
             type="range"
             className={OPACITY_SLIDER}
             aria-label={`${ariaBase}滑条`}
@@ -2623,7 +2625,7 @@ function UiOpacityControl({
           />
           <span className="opacity-percent flex shrink-0 grow-0 basis-[108px] items-center border-b border-[#526074]">
             <span className="live-number flex w-[94px] min-w-0 items-center gap-[3px]">
-              <input
+              <TbInput
                 type="number"
                 className={UI_PERCENT_INPUT}
                 aria-label={`${ariaBase}百分比`}
@@ -2686,11 +2688,9 @@ const PICKER_HANDLE =
   "pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-solid border-white shadow-[0_0_2px_1px_#444]";
 const PICKER_HUE =
   "picker-hue h-60 w-[18px] cursor-pointer appearance-none rounded-[5px] border-0 p-0";
-const PICKER_VALUES = "picker-values mt-[18px] flex h-8 gap-2";
-const PICKER_FORMAT =
-  "h-8 w-[62px] cursor-pointer rounded-[3px] border border-solid border-[#ddd] bg-white py-0 pr-9 pl-3 text-[13px] text-[#444]";
+const PICKER_VALUES = "picker-values mt-[18px] flex items-center gap-2";
 const PICKER_HEX =
-  "h-8 w-[252px] min-w-0 rounded-[3px] border border-solid border-[#ddd] bg-white px-0.5 py-px text-[13px] text-[#444] outline-none";
+  "h-[38px] flex-1 min-w-0 rounded-[3px] border border-solid border-[#ddd] bg-white px-0.5 py-px text-[13px] text-[#444] outline-none";
 /**
  * In RGB/HSV mode the live dialog swaps the editable HEX box for a read-only
  * span (uppercase HEX) occupying the same 252×32 slot; `flex` is added because
@@ -2859,6 +2859,9 @@ function UiColorField({
       const target = event.target as Node | null;
       if (!target) return;
       if (dialog.current?.contains(target)) return;
+      // 颜色格式菜单挂在 body，下拉选择仍属于本色板。
+      const listId = dialog.current?.querySelector(".ngx-ui-select-trigger")?.getAttribute("aria-controls");
+      if (listId && document.getElementById(listId)?.closest(".ngx-ui-select-menu")?.contains(target)) return;
       if (trigger.current?.contains(target)) return;
       setOpen(false);
     };
@@ -2919,7 +2922,7 @@ function UiColorField({
         <div key={channel.label} className={PICKER_CHANNEL_FIELD}>
           <span>{channel.label}</span>
           <span className={PICKER_LIVE_NUMBER}>
-            <input
+            <TbInput
               type="number"
               className={PICKER_CHANNEL_INPUT}
               style={PICKER_CHANNEL_SKIN}
@@ -3026,7 +3029,7 @@ function UiColorField({
                     style={{ left: `${s}%`, top: `${100 - v}%` }}
                   />
                 </div>
-                <input
+                <TbInput
                   type="range"
                   className={PICKER_HUE}
                   aria-label="色相"
@@ -3042,20 +3045,15 @@ function UiColorField({
                 />
               </div>
               <div className={PICKER_VALUES}>
-                <select
-                  className={PICKER_FORMAT}
-                  aria-label="颜色格式"
+                <NgxSelect
+                  ariaLabel="颜色格式"
+                  className="flex-[0_0_100px]"
                   value={format}
-                  onChange={(event) => setFormat(event.target.value as PickerFormat)}
-                >
-                  {PICKER_FORMATS.map((entry) => (
-                    <option key={entry} value={entry}>
-                      {entry}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(value) => setFormat(value as PickerFormat)}
+                  options={PICKER_FORMATS.map((value) => ({ value, label: value }))}
+                />
                 {format === "Hex" ? (
-                  <input
+                  <TbInput
                     className={PICKER_HEX}
                     type="text"
                     aria-label="HEX 色值"
@@ -3081,7 +3079,7 @@ function UiColorField({
               <div className="opacity-control mt-[18px] grid gap-2">
                 <span>不透明度</span>
                 <div className="opacity-control-row flex items-center gap-[18px]">
-                  <input
+                  <TbInput
                     type="range"
                     className={PICKER_OPACITY_SLIDER}
                     aria-label="不透明度滑条"
@@ -3094,7 +3092,7 @@ function UiColorField({
                   />
                   <span className="opacity-percent flex flex-[0_0_108px] items-center border-b border-solid border-[#526074]">
                     <span className="live-number flex w-[94px] items-center">
-                      <input
+                      <TbInput
                         type="number"
                         className="h-[27px] w-[41px] min-w-0 appearance-none border-0 bg-transparent px-0.5 py-[5px] text-right text-[13px] text-[#444] outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                         aria-label="不透明度百分比"
@@ -3306,18 +3304,19 @@ export function UiObjectControls({ object }: { object: SgueObject }) {
 
       <label className={UI_FIELD}>
         对象名称
-        <input
+        <TbInput
           className={UI_INPUT}
           value={object.name}
           onChange={(event) => patchObject({ name: event.target.value })}
         />
       </label>
 
-      <div className={UI_TABS}>
+      <div className={UI_TABS} role="tablist" aria-label="对象属性" onKeyDown={moveTab}>
         {tabs.map((name) => (
           <button
             type="button"
             key={name}
+            role="tab" tabIndex={activeTab === name ? 0 : -1} aria-selected={activeTab === name}
             className={activeTab === name ? UI_TAB_ACTIVE : UI_TAB_IDLE}
             onClick={() => setTab(name)}
           >
@@ -3395,17 +3394,12 @@ export function UiObjectControls({ object }: { object: SgueObject }) {
         <>
           <label className={UI_FIELD} data-ui-field="shadow">
             阴影
-            <select
-              className={UI_INPUT}
+            <NgxSelect
+              ariaLabel="阴影"
               value={String(style.shadow ?? "none")}
-              onChange={(event) => patchUi({ shadow: event.target.value })}
-            >
-              {UI_SHADOW_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              onChange={(shadow) => patchUi({ shadow })}
+              options={UI_SHADOW_OPTIONS}
+            />
           </label>
           {style.shadow && style.shadow !== "none" ? (
             <div className={UI_GEOMETRY}>
@@ -3429,7 +3423,7 @@ export function UiObjectControls({ object }: { object: SgueObject }) {
         <>
           <label className={UI_FIELD} data-ui-field="text">
             文字内容
-            <textarea
+            <TbTextArea
               className={UI_TEXTAREA}
               rows={4}
               value={String(style.text ?? "")}
@@ -3461,48 +3455,31 @@ export function UiObjectControls({ object }: { object: SgueObject }) {
           </div>
           <label className={UI_FIELD} data-ui-field="fontFamily">
             字体
-            <select
-              className={UI_INPUT}
+            <NgxSelect
+              ariaLabel="字体"
               value={String(style.fontFamily ?? "Microsoft YaHei,Arial,sans-serif")}
-              onChange={(event) => patchUi({ fontFamily: event.target.value })}
-            >
-              {UI_FONT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              onChange={(fontFamily) => patchUi({ fontFamily })}
+              options={UI_FONT_OPTIONS}
+            />
           </label>
           <div className={UI_GEOMETRY}>
             <label className={UI_FIELD} data-ui-field="fontWeight">
               字重
-              <select
-                className={UI_INPUT}
+              <NgxSelect
+                ariaLabel="字重"
                 value={String(numOr(style.fontWeight, 400))}
-                onChange={(event) => patchUi({ fontWeight: Number(event.target.value) })}
-              >
-                {UI_WEIGHT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => patchUi({ fontWeight: Number(value) })}
+                options={UI_WEIGHT_OPTIONS}
+              />
             </label>
             <label className={UI_FIELD} data-ui-field="textAlign">
               对齐
-              <select
-                className={UI_INPUT}
+              <NgxSelect
+                ariaLabel="对齐"
                 value={String(style.textAlign ?? "center")}
-                onChange={(event) =>
-                  patchUi({ textAlign: event.target.value as SgueUiStyle["textAlign"] })
-                }
-              >
-                {UI_ALIGN_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => patchUi({ textAlign: value as SgueUiStyle["textAlign"] })}
+                options={UI_ALIGN_OPTIONS}
+              />
             </label>
           </div>
         </>
@@ -3516,7 +3493,7 @@ export function UiObjectControls({ object }: { object: SgueObject }) {
               the section is 20px shorter (763.59 → 743.59) than the stacked
               version, which measured 41px tall plus a 12px field margin. */}
           <label className={UI_CHECK_ROW} data-ui-field="svgUseOriginal">
-            <input
+            <TbInput
               type="checkbox"
               className="ml-1 mr-[3px] accent-[#1ed7ff]"
               checked={style.svgUseOriginal ?? true}
@@ -3526,19 +3503,12 @@ export function UiObjectControls({ object }: { object: SgueObject }) {
           </label>
           <label className={UI_FIELD} data-ui-field="svgFillMode">
             填充方式
-            <select
-              className={UI_INPUT}
+            <NgxSelect
+              ariaLabel="填充方式"
               value={String(style.svgFillMode ?? "solid")}
-              onChange={(event) =>
-                patchUi({
-                  svgFillMode: event.target.value as SgueUiStyle["svgFillMode"],
-                  svgUseOriginal: false,
-                })
-              }
-            >
-              <option value="solid">纯色</option>
-              <option value="gradient">渐变</option>
-            </select>
+              onChange={(value) => patchUi({ svgFillMode: value as SgueUiStyle["svgFillMode"], svgUseOriginal: false })}
+              options={[{ value: "solid", label: "纯色" }, { value: "gradient", label: "渐变" }]}
+            />
           </label>
           <div className={UI_GEOMETRY}>
             <UiColorField
