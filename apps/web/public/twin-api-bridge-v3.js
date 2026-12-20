@@ -130,6 +130,16 @@
     "7e5d6d60-d2bd-11f1-b794-31725d9e3862",
     "7f1f3160-d9fd-11f1-837e-e1c373a05dd9",
   ];
+  // 本地演示快照。仅供平台演示中心渲染，不能用于真实设备控制或跨项目读取。
+  const DEMO_LOCAL_TELEMETRY_SNAPSHOT = {
+    devices: [
+      { id: "demo-office-a", templateKey: "dev-chiller-001", name: "兴隆湖办公楼 A", label: "办公楼 A", role: "heat_pump_units", telemetry: { running: true, runtime_status: "running", water_out_temp: 7.1, water_in_temp: 11.82, outlet_water_temp_c: 7.1, inlet_water_temp_c: 11.82, room_temp_c: 24.6, average_temp_c: 24.5, comfort_index: 92, comfort_label: "舒适", power_total: 31.54, load_rate: 80.5, cop: 3.32 } },
+      { id: "demo-office-b", templateKey: "dev-chiller-002", name: "兴隆湖办公楼 B", label: "办公楼 B", role: "heat_pump_units", telemetry: { running: true, runtime_status: "running", water_out_temp: 7.3, water_in_temp: 12.04, outlet_water_temp_c: 7.3, inlet_water_temp_c: 12.04, room_temp_c: 25.2, average_temp_c: 25.0, comfort_index: 88, comfort_label: "较舒适", power_total: 30.24, load_rate: 77.2, cop: 3.32 } },
+      { id: "demo-office-c", templateKey: "dev-chiller-003", name: "兴隆湖办公楼 C", label: "办公楼 C", role: "heat_pump_units", telemetry: { running: true, runtime_status: "running", water_out_temp: 6.9, water_in_temp: 11.56, outlet_water_temp_c: 6.9, inlet_water_temp_c: 11.56, room_temp_c: 23.8, average_temp_c: 24.1, comfort_index: 95, comfort_label: "舒适", power_total: 29.1, load_rate: 74.3, cop: 3.32 } },
+      { id: "demo-site-meter", templateKey: "dev-meter-001", name: "兴隆湖办公楼总表", label: "办公楼总表", role: "inlet_meter", telemetry: { running: true, active_power_kw: 468.87, load_power_kw: 468.87, power_total: 468.87, power_factor: 0.97, realtime_demand_kw: 459.5, active_energy_kwh: 184322, total_energy_kwh: 184322 } },
+      { id: "demo-site-env", templateKey: "dev-env-001", name: "兴隆湖办公楼环境站", label: "办公楼环境站", role: "env_sensor", telemetry: { running: true, ambient_temp_c: 25.8, ambient_temp: 25.8, humidity: 44, humidity_pct: 44 } },
+    ],
+  };
 
   const ALIAS_TO_CANONICAL = {
     [TIANJIAO_OBSOLETE_CAMPUS_ID]: TIANJIAO_CHILLER_ID,
@@ -1652,6 +1662,34 @@
     const legacyDeviceIds = Object.create(null);
     const devicesMap = tianjiao || basement ? {} : { ...seed.devices };
     const seedTelemetryForDash = {};
+    const demoCenter = dashId === DEMO_PORTALCAM_GSPLAT_ID;
+    const demoSnapshot = demoCenter
+      ? ((cfg.scene3d?.scenes || []).find((sc) => sc?.id === "scene-demo-xinglonghu-lcc2")?.lcc2Config?.demoTelemetrySnapshot || DEMO_LOCAL_TELEMETRY_SNAPSHOT)
+      : null;
+    // 演示中心使用本地快照设备，保证有可解释的设备数据，同时不跨项目访问天骄真实设备。
+    if (demoCenter && Array.isArray(demoSnapshot?.devices)) {
+      for (const item of demoSnapshot.devices) {
+        const template = seed.devices?.[item.templateKey] || {};
+        const id = String(item.id || "").trim();
+        if (!id) continue;
+        devicesMap[id] = {
+          ...template,
+          id,
+          customer_id: row.customer_id,
+          name: item.name || item.label || id,
+          label: item.label || item.name || id,
+          displayName: item.label || item.name || id,
+          type: item.role === "heat_pump_units" ? "HVAC_HEAT_PUMP" : item.role === "inlet_meter" ? "SMART_METER" : "ENV_SENSOR",
+          controllable: false,
+          guardEntity: false,
+          demoSnapshot: true,
+          attributes: { ...(template.attributes || {}), demoSnapshot: true, demoBuildingId: id },
+        };
+        seedTelemetryForDash[id] = { ...(item.telemetry || {}) };
+        const list = roleBindings[item.role] || (roleBindings[item.role] = []);
+        if (!list.includes(id)) list.push(id);
+      }
+    }
 
     const [scopedDevs, scopedAssets] = await Promise.all([
       tianjiao ? fetchSceneSiteDevices("ea4dfa00-ef35-11f1-ab10-4ba0b32640cd") :
@@ -3577,6 +3615,19 @@
       if (remote && remote.counts) return jsonResponse(remote);
       const reqScopeId = u.searchParams.get("scopeId") || "";
       if (reqScopeId === DEMO_PARK_ROOT_ID) {
+        // 演示中心使用隔离的本地快照，不跨项目读取天骄真实设备，也明确标记数据来源。
+        const demoSnap = DEMO_LOCAL_TELEMETRY_SNAPSHOT.devices || [];
+        const demoUnits = demoSnap.filter((d) => d.role === "heat_pump_units");
+        const demoMeter = demoSnap.find((d) => d.role === "inlet_meter")?.telemetry || {};
+        const demoEnv = demoSnap.find((d) => d.role === "env_sensor")?.telemetry || {};
+        if (demoSnap.length) {
+          return jsonResponse({
+            scopeType: "site", scopeId: DEMO_PARK_ROOT_ID, siteName: "平台演示中心 · 兴隆湖办公楼", asOfTs: Date.now(), source: "DEMO_SNAPSHOT", demoDataMode: "local-snapshot",
+            counts: { childAssets: 1, total: demoSnap.length, reporting: demoSnap.length, stale: 0, complete: true, devicesTotal: demoSnap.length, devicesOnline: demoSnap.length, running: demoUnits.length },
+            instant: { inletActivePowerKw: { value: Number(demoMeter.active_power_kw || 0), quality: "DEMO_SNAPSHOT" }, coolingPowerKw: { value: Number(demoUnits.reduce((a,d)=>a+Number(d.telemetry?.power_total||0),0).toFixed(2)), quality: "DEMO_SNAPSHOT" }, heatingPowerKw: { value: 0, quality: "DEMO_SNAPSHOT" }, systemCop: { value: 3.32, quality: "DEMO_SNAPSHOT" }, outdoorTempC: { value: Number(demoEnv.ambient_temp_c || 0), quality: "DEMO_SNAPSHOT" }, outdoorRhPct: { value: Number(demoEnv.humidity || 0), quality: "DEMO_SNAPSHOT" } },
+            benchmark: { buildingAreaM2: 66000, benchmarkEuiKwhM2: 85.0, guideEuiKwhM2: 70.0, standardBasis: "演示快照" }, alarms: { activeTotal: 0, critical: 0, major: 0, byGroup: [] },
+          });
+        }
         const subSums = (
           await Promise.all(
             DEMO_PARK_CHILD_SITE_IDS.map((sid) =>
@@ -6171,8 +6222,8 @@
           scene.lcc2Config = {
             rotateX: 270,
             splatBudget: 6000000,
-            lodBaseDistance: 8,
-            lodMultiplier: 1.25,
+            lodBaseDistance: 3,
+            lodMultiplier: 0.8,
             lodUpdateDistance: 0.35,
             lodBehindPenalty: 0.15,
             lodUnderfillLimit: 0.10,
@@ -6186,13 +6237,23 @@
             totalSplats: 57243550,
             totalLevels: 7,
             attribution: "Data Organization Format originated from XGRIDS",
+            autoTour: true,
+            tourLoop: false,
+            tour: [
+              { id: "overview", pos: [0.0, 180.0, 0.0], target: [-10.0, 5.0, -42.0], fov: 58, hold: 900, duration: 0 },
+              { id: "skyline", pos: [100.0, 30.0, 20.0], target: [-20.0, 40.0, -30.0], fov: 50, duration: 5200, hold: 500 },
+              { id: "closeup", pos: [60.0, 45.0, 90.0], target: [-20.0, 45.0, -30.0], fov: 50, duration: 4600, hold: 500 },
+              { id: "overview", pos: [0.0, 180.0, 0.0], target: [-10.0, 5.0, -42.0], fov: 58, duration: 5200, hold: 0 },
+            ],
+            demoDataMode: "local-snapshot",
+            // 本地演示快照沿用天骄科技园的暖通口径，仅用于演示中心展示，不跨项目读取或控制真实设备。
+            demoTelemetrySnapshot: DEMO_LOCAL_TELEMETRY_SNAPSHOT,
           };
-          // LCC2 is a unified splat without semantic building nodes. These calibrated
-          // proxy boxes provide the same click/focus contract as hospital GLB scenes.
+          // LCC2 资源没有楼栋语义。这里仅保留用户指定清晰区内的三个交互候选，AABB 是视图交互代理框；若要物理裁剪或精确分层，需要重导出分层 LCC2 资源。
           scene.splatHotspots = [
-            { id: "xinglonghu-office-a", label: "办公楼 A", name: "兴隆湖办公楼 A", usage: "办公楼", floorsLabel: "办公楼 · A区", min: [-114, 36, -112], max: [-14, 119, 16], focus: [-64, 66, -48], focusDistance: 32, radiusPx: 92 },
-            { id: "xinglonghu-office-b", label: "办公楼 B", name: "兴隆湖办公楼 B", usage: "办公楼", floorsLabel: "办公楼 · B区", min: [-13, 36, -112], max: [89, 119, 16], focus: [38, 66, -48], focusDistance: 32, radiusPx: 92 },
-            { id: "xinglonghu-office-c", label: "办公楼 C", name: "兴隆湖办公楼 C", usage: "办公楼", floorsLabel: "办公楼 · C区", min: [-114, -44, -16], max: [-12, 36, 50], focus: [-63, 8, 17], focusDistance: 28, radiusPx: 86 },
+            { id: "xinglonghu-office-center", sourceDeviceId: "demo-office-b", label: "中央办公楼", name: "兴隆湖中央办公楼", usage: "办公楼", floorsLabel: "办公楼 · 已确认", min: [-42, 12, -78], max: [42, 92, -20], focus: [0, 52, -49], labelFocus: [0, 92, -49], focusDistance: 32, radiusPx: 96, demoMetrics: { supplyTempC: 7.3, returnTempC: 12.0, indoorTempC: 25.2, averageTempC: 25.0, comfort: "较舒适" } },
+            { id: "xinglonghu-office-left", sourceDeviceId: "demo-office-a", label: "左侧办公楼", name: "兴隆湖左侧办公楼", usage: "办公楼", floorsLabel: "办公楼 · 左侧", min: [-118, 8, -72], max: [-44, 86, -18], focus: [-81, 48, -45], labelFocus: [-81, 86, -45], focusDistance: 34, radiusPx: 92, demoMetrics: { supplyTempC: 7.1, returnTempC: 11.8, indoorTempC: 24.6, averageTempC: 24.5, comfort: "舒适" } },
+            { id: "xinglonghu-office-right", sourceDeviceId: "demo-office-c", label: "右侧办公楼", name: "兴隆湖右侧办公楼", usage: "办公楼", floorsLabel: "办公楼 · 右侧", min: [48, 8, -70], max: [124, 92, -12], focus: [86, 50, -41], labelFocus: [86, 92, -41], focusDistance: 34, radiusPx: 92, demoMetrics: { supplyTempC: 6.9, returnTempC: 11.6, indoorTempC: 23.8, averageTempC: 24.1, comfort: "舒适" } },
           ];
           scene.campusEnv = {
             ...(scene.campusEnv || {}),
@@ -6203,17 +6264,18 @@
             weatherProvider: "qweather",
             qweatherEnabled: true,
           };
+          // 默认镜头按三栋楼的真实铭牌锚点布置，铭牌贴着楼体投影，不做屏幕边缘吸附。
           scene.camera = {
-            pos: [32.0, 42.0, 18.0],
-            target: [-11.35, 8.0, -32.9],
-            fov: 45,
+            pos: [0.0, 180.0, 0.0],
+            target: [-10.0, 5.0, -42.0],
+            fov: 58,
             space: "world",
           };
           scene.viewPresets = [
-            { id: "overview", label: "园区鸟瞰", pos: [32.0, 42.0, 18.0], target: [-11.35, 8.0, -32.9], fov: 45, space: "world" },
+            { id: "overview", label: "清晰建筑组", pos: [0.0, 180.0, 0.0], target: [-10.0, 5.0, -42.0], fov: 58, space: "world" },
             { id: "front", label: "主楼正立面", pos: [-15.0, 14.0, 12.0], target: [-11.35, 10.0, -30.0], fov: 45, space: "world" },
             { id: "courtyard", label: "中庭漫游", pos: [-22.8, 3.2, -4.8], target: [-15.0, 6.0, -32.0], fov: 50, space: "world" },
-            { id: "aerial", label: "高空全景", pos: [0.0, 58.0, -10.0], target: [-11.35, 6.0, -32.9], fov: 48, space: "world" },
+            { id: "aerial", label: "清晰区高空", pos: [0.0, 180.0, 0.0], target: [-10.0, 5.0, -42.0], fov: 58, space: "world" },
           ];
         }
       }

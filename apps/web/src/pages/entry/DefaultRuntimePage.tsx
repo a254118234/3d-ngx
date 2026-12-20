@@ -277,7 +277,7 @@ export function DefaultRuntimePage() {
             {siteNames.length > 0
               ? `已关联项目空间「${siteNames.join("、")}」，但尚未发布对应的 3D 数字孪生或 2D 工艺组态画面。`
               : "当前账号名下尚未发布 3D 数字孪生或 2D 工艺组态画面。"}
-            请联系平台运维管理员在《组态大屏工坊》完成场景模型与设备测点绑定发布后，即可在此实时查看。
+            请联系平台运维管理员在《组态大屏》完成场景模型与设备测点绑定发布后，即可在此实时查看。
           </p>
           <div className={styles.actions}>
             <a
@@ -293,7 +293,7 @@ export function DefaultRuntimePage() {
                 to={routes.selectCustomer}
                 style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
               >
-                前往组态大屏工坊
+                前往组态大屏
               </Link>
             ) : null}
           </div>

@@ -59,4 +59,20 @@ describe("平台演示中心 · 兴隆湖办公楼 PlayCanvas LCC2 高斯泼溅�
     expect(engineHtml).toContain('id="playcanvasCanvas"');
     expect(bridgeJs).toContain("/models/xinglonghu_office_lcc2/scene.lcc2");
   });
+
+  it("4. 演示中心 3DGS 具备自动巡游、1.5M 流式预算与 LCC2 加载器收尾", () => {
+    const demoScene = seed.dashboards[DEMO_GSPLAT_DASH_ID].configuration.scene3d.scenes[0];
+    expect(demoScene.lcc2Config.splatBudget).toBe(1500000);
+    expect(demoScene.lcc2Config.autoTour).toBe(true);
+    expect(demoScene.lcc2Config.tour.length).toBeGreaterThanOrEqual(4);
+    expect(demoScene.camera.pos).toEqual([0, 100, 100]);
+    expect(bridgeJs).toContain("splatBudget: 1500000");
+    expect(bridgeJs).toContain("autoTour: true");
+    expect(engineHtml).toContain("isTourActive()");
+    expect(engineHtml).toContain("this._updateTour(clampDt)");
+    expect(engineHtml).toContain("stepGt150LoaderChoreography(Math.min(0.05");
+    expect(engineHtml).toContain("lcc2-tour-pill");
+  });
+
+
 });
