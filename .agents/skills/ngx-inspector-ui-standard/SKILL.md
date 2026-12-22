@@ -76,7 +76,7 @@ Import shared React primitives from `@/components/ngx-inspector-ui` (or apply th
 ## Gotchas
 
 - **Tailwind `@source` boundary in `hmi.css`**: `apps/web/src/features/hmi-editor/hmi.css` restricts Tailwind scanning via `@source`. Any shared React component outside `features/hmi-editor` that uses Tailwind classes must either be registered via `@source` in `hmi.css` or backed by plain CSS rules in `apps/web/src/styles/ngx-inspector.css` so styles never silently vanish outside `/studio/hmi`.
-- **Dual-file sync for embedded 3D engine**: `apps/web/public/twin-visual-v3.html` and `apps/web/public/twin-engine.html` are mirrored runtime bundles. Whenever updating styles, icons, or `#studioRightCol` markup in `twin-visual-v3.html`, copy it to `twin-engine.html` and bump `engineRev` in `Original3dVisualHost.tsx` so browser iframe caches refresh immediately.
+- **Embedded 3D engine `engineRev` dual-lock**: `apps/web/public/twin-visual-v3.html` (paired with `apps/web/public/twin-api-bridge-v3.js`) is the single authoritative 3D runtime bundle (`twin-engine.html` has been retired). Whenever updating styles, icons, or `#studioRightCol` markup in `twin-visual-v3.html`, increment both `engineRev` in `Original3dVisualHost.tsx` and `twin-api-bridge-v3.js?_v=` in `twin-visual-v3.html` so browser iframe caches refresh atomically.
 - **Preserve tab & test contracts**: Keep the three inspector tab labels as `样式`, `数据`, `动作` (`hmi-route-and-design.test.ts` asserts these exact Chinese strings).
 
 ## Verification
@@ -86,6 +86,6 @@ Import shared React primitives from `@/components/ngx-inspector-ui` (or apply th
    ../../node_modules/.bin/tsc -b --pretty false
    ../../node_modules/.bin/vitest run
    ```
-2. Audit icon sizes and dual-bundle parity:
+2. Audit icon sizes and `engineRev` parity:
    - Confirm zero `<EnergyGlyph` or `.eg-ico` call sites use `size <= 13` next to `>= 12px` Chinese text.
-   - Confirm `shasum -a 256 apps/web/public/twin-visual-v3.html apps/web/public/twin-engine.html` match identically.
+   - Confirm `engineRev` in `apps/web/src/features/scene-runtime/Original3dVisualHost.tsx` matches `twin-api-bridge-v3.js?_v=` in `apps/web/public/twin-visual-v3.html`.
