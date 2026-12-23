@@ -133,4 +133,38 @@ describe("巡检记录分流回放", () => {
     expect(container.textContent).toContain("设备未就绪");
     expect(container.textContent).not.toContain("已完成预演");
   });
+
+  it("跨场景同步渲染曲面巡检大屏墙与无标题 1:1 动态视窗矩阵", async () => {
+    const select = vi.fn();
+    await act(async () =>
+      root.render(
+        createElement(PatrolFlow, {
+          scope: "普陀中心医院 · 冷热源机房",
+          items,
+          note: "公用巡检视图校验",
+          onSelect: select,
+        }),
+      ),
+    );
+    const arenaEl = container.querySelector('[aria-label="巡检动态分析矩阵"]');
+    expect(arenaEl).toBeTruthy();
+    const arenaText = arenaEl?.textContent || "";
+    for (const unwantedTitle of [
+      "Trend意图分析",
+      "因果分析",
+      "统计学",
+      "深度学习",
+      "机器学习",
+      "自回顾优化",
+      "强化学习",
+    ]) {
+      expect(arenaText).not.toContain(unwantedTitle);
+    }
+    expect(container.querySelector("canvas")).toBeTruthy();
+    expect(container.querySelectorAll("svg path").length).toBeGreaterThan(40);
+    const clueBtn = arenaEl?.querySelector<HTMLButtonElement>("button");
+    expect(clueBtn).toBeTruthy();
+    await act(async () => clueBtn!.click());
+    expect(select).toHaveBeenCalled();
+  });
 });
