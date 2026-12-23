@@ -39,7 +39,9 @@ export function PatrolPlayback({ siteId, siteName, customerId, overview, selectR
     return () => { cancelled = true; };
   }, [siteId, customerId, overview]);
 
-  return <PatrolFlow key={batch.version} items={batch.items} scope={siteName || "当前项目空间"}
+  return <PatrolFlow key={batch.version} siteId={siteId} overview={overview}
+    prescriptions={Array.isArray(overview?.prescriptions) ? (overview.prescriptions as Record<string, unknown>[]) : undefined}
+    items={batch.items} scope={siteName || "当前项目空间"}
     note={batch.note} onSelect={item => {
       if (item.prescriptionId && Array.isArray(overview?.prescriptions) &&
           overview.prescriptions.some(p => p.id === item.prescriptionId)) selectRx(item.prescriptionId);

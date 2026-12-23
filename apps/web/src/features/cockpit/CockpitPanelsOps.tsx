@@ -1262,7 +1262,7 @@ function AiWorkspace({
           联调数据，非实测节费{!unitsOnly && " · 其他设备仅可查阅"}</span>
       </div>}
       <div className={styles.patrolLayout}>
-        <PatrolFlow key={String(request.current) + "/" + String(unitsOnly) + "/" + String(patrolReplaySeq)} siteId={siteId} trendEvidence={trendEvidence} items={visibleItems}
+        <PatrolFlow key={String(request.current) + "/" + String(unitsOnly) + "/" + String(patrolReplaySeq)} siteId={siteId} trendEvidence={trendEvidence} overview={overview} prescriptions={prescriptions} items={visibleItems}
           scope={(siteName || "当前项目空间") + (unitsOnly ? " · 开利机组" : "")}
           note={!siteId ? "请先选择项目空间" : !batch ? "正在读取本批巡检记录…" :
             unitsOnly && !visibleItems.length ? "暂未匹配到已授权的开利机组" : batch.note}
