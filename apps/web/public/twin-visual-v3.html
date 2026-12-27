@@ -21950,10 +21950,37 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       return h;
     }
 
+    const API_DEFAULT_TIMEOUT_MS = 15000;
     async function api(url, opts = {}) {
-      const res = await fetch(url, { ...opts, headers: { ...authHeaders(), ...(opts.headers || {}) } });
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-      return res.json();
+      const timeoutMs = Math.max(1000, Number(opts.timeoutMs) || API_DEFAULT_TIMEOUT_MS);
+      const externalSignal = opts.signal;
+      const controller = new AbortController();
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
+      const relayAbort = () => controller.abort();
+      if (externalSignal) {
+        if (externalSignal.aborted) controller.abort();
+        else externalSignal.addEventListener("abort", relayAbort, { once: true });
+      }
+      const { timeoutMs: _ignoredTimeout, signal: _ignoredSignal, ...fetchOpts } = opts;
+      try {
+        const res = await fetch(url, {
+          ...fetchOpts,
+          signal: controller.signal,
+          headers: { ...authHeaders(), ...(opts.headers || {}) },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        return res.json();
+      } catch (err) {
+        if (timedOut) throw new Error(`请求超时（${Math.round(timeoutMs / 1000)}秒）：${url}`);
+        throw err;
+      } finally {
+        clearTimeout(timer);
+        externalSignal?.removeEventListener("abort", relayAbort);
+      }
     }
 
     function getActiveConfig() {
