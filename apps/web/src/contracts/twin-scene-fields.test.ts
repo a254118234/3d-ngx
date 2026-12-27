@@ -82,4 +82,14 @@ describe("3D iframe 表单", () => {
     expect(trigger.disabled).toBe(true);
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
+
+  it("实时 WebSocket 断开立即清零遥测状态并保留重连入口", () => {
+    expect(html).toContain("function markTelemetryUnavailable(ws, reason = \"closed\")");
+    expect(html).toContain("state.telemetryReady = false;");
+    expect(html).toContain("state.telemetry = {};");
+    expect(html).toContain("state._liveWsDevices = new Set();");
+    expect(html).toContain('ws.onerror = () => markTelemetryUnavailable(ws, "error");');
+    expect(html).toContain('ws.onclose = () => markTelemetryUnavailable(ws, "closed");');
+    expect(html).toContain("syncRuntimeUxStatus();");
+  });
 });
