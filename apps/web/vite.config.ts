@@ -180,61 +180,26 @@ export default defineConfig(({ mode, command }) => {
       tailwindcss(),
     ],
     build: {
-      rolldownOptions: {
+      // PlayCanvas 2.x 生产发行包约 2.2 MiB，保持完整包可避免跨模块初始化错误。
+      // 3D 路由本身已懒加载，因此首屏不会下载该引擎包。
+      chunkSizeWarningLimit: 2200,
+      rollupOptions: {
         output: {
-          codeSplitting: {
-            includeDependenciesRecursively: true,
-            groups: [
-              {
-                name: "playcanvas",
-                test: /node_modules[\\/]playcanvas[\\/]/,
-                maxSize: 600 * 1024,
-                minSize: 64 * 1024,
-                priority: 3,
-              },
-              {
-                name: "echarts",
-                test: /node_modules[\\/]echarts[\\/]/,
-                maxSize: 600 * 1024,
-                minSize: 64 * 1024,
-                priority: 3,
-              },
-              {
-                name: "antd",
-                test: /node_modules[\\/]antd[\\/]/,
-                maxSize: 600 * 1024,
-                minSize: 64 * 1024,
-                priority: 2,
-              },
-              {
-                name: "echarts-react",
-                test: /node_modules[\\/]echarts-for-react[\\/]/,
-                maxSize: 600 * 1024,
-                minSize: 64 * 1024,
-                priority: 4,
-              },
-              {
-                name: "scene-runtime",
-                test: /src[\\/]features[\\/]scene-runtime[\\/]/,
-                maxSize: 600 * 1024,
-                minSize: 64 * 1024,
-                priority: 4,
-              },
-              {
-                name: "scene-widgets",
-                test: /src[\\/]features[\\/]scene-widgets[\\/]/,
-                maxSize: 600 * 1024,
-                minSize: 64 * 1024,
-                priority: 4,
-              },
-              {
-                name: "hmi-editor",
-                test: /src[\\/]features[\\/]hmi-editor[\\/]/,
-                maxSize: 600 * 1024,
-                minSize: 64 * 1024,
-                priority: 4,
-              },
-            ],
+          manualChunks(id: string) {
+            const normalizedId = id.replaceAll("\\", "/");
+            if (normalizedId.includes("/packages/data-adapter/")) return "data-adapter";
+            if (normalizedId.includes("/packages/hmi-core/")) return "hmi-core";
+            if (normalizedId.includes("/packages/engine-adapter/")) return "engine-adapter";
+            if (normalizedId.includes("/node_modules/echarts/")) return "echarts";
+            if (normalizedId.includes("/node_modules/zrender/")) return "zrender";
+            if (normalizedId.includes("/node_modules/echarts-for-react/")) return "echarts-react";
+            if (normalizedId.includes("/node_modules/@playcanvas/react/")) return "playcanvas-react";
+            if (normalizedId.includes("/node_modules/playcanvas/")) return "playcanvas";
+            if (normalizedId.includes("/node_modules/antd/")) return "antd";
+            if (normalizedId.includes("/node_modules/@rc-component/")) return "antd-rc";
+            if (normalizedId.includes("/node_modules/@ant-design/")) return "antd-design";
+            if (normalizedId.includes("/node_modules/react/")) return "react";
+            return undefined;
           },
         },
       },
