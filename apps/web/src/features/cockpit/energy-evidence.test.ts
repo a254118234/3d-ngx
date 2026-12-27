@@ -109,4 +109,22 @@ describe("驾驶舱只读入口", () => {
       expect(requests[0]).toContain("scopeType=asset");
     } finally { await act(async()=>root.unmount()); }
   });
+
+  it("能耗汇总请求超时后显示可重试状态，不永久停留在加载中", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+    const el = document.createElement("div");
+    const root = createRoot(el);
+    const flow: CockpitFlow = {go:vi.fn(),clearFocus:vi.fn(),focus:{},scopeType:"site",canVisit:()=>true};
+    try {
+      await act(async()=>root.render(createElement(CockpitFlowProvider,{value:flow},
+        createElement(CockpitEnergyPanel,{l2Key:"overview",siteId:site,customerId:customer,role:"viewer",allowEnergyControl:false}))));
+      await act(async()=>{ await vi.advanceTimersByTimeAsync(10_000); });
+      expect(el.textContent).toContain("超时");
+      expect(Array.from(el.querySelectorAll("button")).some((button) => button.textContent?.includes("重试"))).toBe(true);
+    } finally {
+      await act(async()=>root.unmount());
+      vi.useRealTimers();
+    }
+  });
 });

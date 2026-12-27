@@ -590,6 +590,21 @@ describe("可视化大屏单顶栏、底部场景实例胶囊坞与九大深度�
     expect(fetchMock.mock.calls.some(([u]) => /alarm-events|site-devices|scope-summary|patrol/.test(String(u)))).toBe(false);
   });
 
+  it("模板预览明确要求选择项目空间，不把首个可见项目空间当成已绑定范围", async () => {
+    fetchMock.mockClear();
+    await mount(createElement(CockpitBigScreenHud, {
+      role: "tenant", authority: "TENANT_ADMIN",
+      sceneMeta: { sceneId: "tpl-industrial-park-campus", title: "工业园区模板", siteId: "" },
+    }));
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="cockpit-menu-energy"]')?.click();
+    });
+    expect(container.querySelector('[data-testid="cockpit-unbound-scene-notice"]')?.textContent)
+      .toContain("模板预览，尚未绑定项目空间");
+    expect(container.textContent).toContain("选择项目空间查看数据");
+    expect(fetchMock.mock.calls.some(([u]) => /alarm-events|site-devices|scope-summary|comprehensive/.test(String(u)))).toBe(false);
+  });
+
   it("只读总览逐页访问不触发写入、主动补算或创建会话", async () => {
     fetchMock.mockClear();
     await mount(createElement(CockpitBigScreenHud, {

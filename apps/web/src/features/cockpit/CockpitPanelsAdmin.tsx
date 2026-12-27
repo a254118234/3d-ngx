@@ -102,6 +102,24 @@ function fmtTime(val: unknown): string {
   return new Date(n).toLocaleString("zh-CN", { hour12: false });
 }
 
+const ENERGY_PANEL_TIMEOUT_MS = 10_000;
+
+function withEnergyTimeout<T>(promise: Promise<T>, message = "能耗数据读取超时，请稍后重试。") {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error(message)), ENERGY_PANEL_TIMEOUT_MS);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        window.clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 /* ==================== 5. 能耗能效（综合能耗 / 分项区域 / 峰谷需量 / 15m体检 / 同源主站看板） ==================== */
 export function CockpitEnergyPanel(props: CockpitSharedPanelProps) {
   const flow = useCockpitFlow();
@@ -152,17 +170,23 @@ function EnergyDetail({ site, customer, tab, period }: {
   const [summary, setSummary] = useState<EnergyRow | null>(null);
   const [demand, setDemand] = useState<EnergyRow | null>(null);
   const [features, setFeatures] = useState<EnergyRow | null>(null);
-  const [state, setState] = useState("正在核对计量范围…");
+  const [loadState, setLoadState] = useState<{ phase: "loading" | "ready" | "error"; message: string }>({
+    phase: "loading",
+    message: "正在核对计量范围…",
+  });
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
+    setLoadState({ phase: "loading", message: "正在核对计量范围…" });
     async function read() {
       if (scopeType === "asset" || tab === "efficiency" || tab === "tou") {
-        const [summaryRes, dq, power] = await Promise.all([
+        const [summaryRes, dq, power] = await withEnergyTimeout(Promise.all([
           fetchScopeSummary(site, customer, scopeType),
           scopeType === "site" ? fetchCleanFeatures(site) : null,
           scopeType === "site" && tab === "tou" ? fetchDemandWindow(site) : null,
-        ]);
+        ]), "项目空间能耗范围读取超时，请检查权限或稍后重试。");
         if (!active) return;
+        if (!summaryRes.ok) throw new Error(summaryRes.error || "项目空间能耗范围读取失败，请检查权限或稍后重试。");
         const scope = asObj(summaryRes.data?.scope);
         if (summaryRes.ok && (scope.id === site || scope.requestedId === site) &&
             scope.type === scopeType && !summaryRes.data?.offlineFallback) {
@@ -171,16 +195,32 @@ function EnergyDetail({ site, customer, tab, period }: {
         setFeatures(dq);
         if (power?.ok && power.data?.siteId === site && power.data.ok === true) setDemand(power.data);
       } else {
-        const report = await fetchRollup(site, periodWindow(period));
+        const report = await withEnergyTimeout(
+          fetchRollup(site, periodWindow(period)),
+          "项目空间能耗汇总超时，请检查权限或稍后重试。",
+        );
         if (!active) return;
         setComp(report);
       }
-      setState("");
+      setLoadState({ phase: "ready", message: "" });
     }
-    void read().catch(e => { if (active) setState(e instanceof Error ? e.message : "计量读取失败，请重试。"); });
+    void read().catch(e => {
+      if (active) setLoadState({
+        phase: "error",
+        message: e instanceof Error ? e.message : "计量读取失败，请重试。",
+      });
+    });
     return () => {active = false;};
-  }, [site, customer, tab, scopeType, period]);
-  if (state) return <div className={styles.noticeBanner} role="status">{state}</div>;
+  }, [site, customer, tab, scopeType, period, retry]);
+  if (loadState.phase === "loading") {
+    return <div className={styles.noticeBanner} role="status">{loadState.message}<span> 最长等待 10 秒</span></div>;
+  }
+  if (loadState.phase === "error") {
+    return <div className={styles.noticeBanner} role="status">
+      {loadState.message}
+      <button className={styles.btn} onClick={() => setRetry(value => value + 1)}>重试</button>
+    </div>;
+  }
 
   const detail = asObj(summary?.instant);
   const instant = (key:string) => {

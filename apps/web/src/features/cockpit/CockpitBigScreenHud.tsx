@@ -270,6 +270,7 @@ export function CockpitBigScreenHud({
   const activeSceneId = sceneMeta?.sceneId || "";
   const effectiveCid = sceneMeta?.customerId || customerId || null;
   const sceneSiteId = sceneMeta?.siteId || "";
+  const templatePreview = Boolean(sceneMeta?.sceneId?.startsWith("tpl-") && !sceneSiteId);
   const scopeKey = JSON.stringify([effectiveCid, activeSceneId, sceneSiteId, sceneMeta?.scopeType, sceneMeta?.scopeLabel]);
   const [siteList, setSiteList] = useState<{ customerId: string | null; sites: CockpitSiteItem[] }>();
   const [selection, setSelection] = useState<{ scopeKey: string; id: string }>();
@@ -1402,7 +1403,7 @@ export function CockpitBigScreenHud({
                       value={selectedSiteId}
                       onChange={(e) => setSelectedSiteId(e.target.value)}
                     >
-                      {!validSite && <option value={selectedSiteId}>请选择分析项目空间</option>}
+                      {!validSite && <option value={selectedSiteId}>{templatePreview ? "选择项目空间查看数据" : "请选择分析项目空间"}</option>}
                       {siteOptions.map((s) => (
                         <option key={s.id} value={s.id}>
                           项目空间：{s.label}
@@ -1417,7 +1418,11 @@ export function CockpitBigScreenHud({
               </div>
 
               {!validSite ? (
-                <div className={styles.noticeBanner} role="status">当前场景未绑定有效项目空间。请先完成资产绑定，或选择可见项目空间进行只读分析。</div>
+                <div className={styles.noticeBanner} role="status" data-testid="cockpit-unbound-scene-notice">
+                  {templatePreview
+                    ? "当前为模板预览，尚未绑定项目空间。请选择一个可见项目空间后查看项目数据。"
+                    : "当前场景未绑定有效项目空间。请先完成资产绑定，或选择可见项目空间进行只读分析。"}
+                </div>
               ) : <>
               <ShiftBar active={activeMenu} report={badges?.scope === badgeScope ? badges.report : undefined}
                 label={activeSiteObj?.label || sceneMeta?.scopeLabel || selectedSiteId}
