@@ -21782,6 +21782,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const id = btn.dataset.sceneDevice;
           const dev = state.runtimeCtx?.devices?.[id];
           if (id && typeof openDeviceDrawer === "function") {
+            const lcc2Hotspot = state.activeModelType === "lcc2"
+              ? playcanvasLcc2.findHotspotByDeviceId?.(id)
+              : null;
+            if (lcc2Hotspot) {
+              playcanvasLcc2.focusHotspot(lcc2Hotspot);
+              window.__NGX_LCC2_OPEN_HOTSPOT?.(lcc2Hotspot);
+              renderSceneContextRail();
+              return;
+            }
             openDeviceDrawer(id, dev?.displayName || dev?.label || dev?.name || id);
             const nodeKey = resolveNodeKeyForDevice(id);
             const node = nodeKey && glbRenderer.getActiveBuildings().find((item) => item.nodeName === nodeKey);
@@ -29757,6 +29766,14 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         this._setCinematicHud(true);
         clearTimeout(this._hudBoostTimer);
         this._hudBoostTimer = setTimeout(() => this._setCinematicHud(false), 1400);
+      }
+
+      findHotspotByDeviceId(deviceId) {
+        const id = String(deviceId || "");
+        if (!id) return null;
+        return (Array.isArray(this._hotspots) ? this._hotspots : []).find((hotspot) =>
+          String(hotspot?.sourceDeviceId || "") === id || String(hotspot?.id || "") === id,
+        ) || null;
       }
 
       _ensureAtmosphereCanvas() {

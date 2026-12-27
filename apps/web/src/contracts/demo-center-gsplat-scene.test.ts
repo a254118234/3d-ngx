@@ -110,4 +110,10 @@ describe("平台演示中心 · 兴隆湖办公楼 PlayCanvas LCC2 高斯泼溅�
     expect(engineHtml).toContain("stepGt150LoaderChoreography(Math.min(0.05");
     expect(engineHtml).toContain("lcc2-tour-pill");
   });
+
+  it("5. 设备树点击楼栋代理时复用 LCC2 热点聚焦", () => {
+    expect(engineHtml).toContain("findHotspotByDeviceId(deviceId)");
+    expect(engineHtml).toContain("playcanvasLcc2.findHotspotByDeviceId?.(id)");
+    expect(engineHtml).toContain("window.__NGX_LCC2_OPEN_HOTSPOT?.(lcc2Hotspot)");
+  });
 });

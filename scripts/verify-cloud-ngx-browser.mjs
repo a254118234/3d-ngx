@@ -321,6 +321,14 @@ try {
     button?.click();
     return Boolean(button);
   }`);
+  const clickCompanionFromFreshPage = async () => evaluatePageDirect(`(() => {
+    const frame = [...document.querySelectorAll("iframe")].find((node) => /twin-visual-v3/.test(node.src || ""));
+    const root = frame?.contentDocument || document;
+    const button = root.querySelector("#btnCompanion2d") ||
+      [...root.querySelectorAll("button")].find((node) => /工艺组态/.test(node.textContent || ""));
+    button?.click();
+    return Boolean(button);
+  })()`);
   let hmiState = null;
   for (let i = 0; i < 60; i += 1) {
     await sleep(500);
@@ -342,6 +350,9 @@ try {
           hostPathname: directPathname || (await evaluateHost("() => location.pathname")),
         }
       : frameState;
+    if (i > 0 && i % 10 === 0 && !hmiState?.hostPathname?.startsWith(expectedHmiPathPrefix)) {
+      await clickCompanionFromFreshPage();
+    }
     if (
       (hmiState?.hostPathname?.startsWith(expectedHmiPathPrefix) || hmiState?.pathname?.startsWith(expectedHmiPathPrefix)) &&
       (hmiState?.scadaHuds ?? 0) >= 9
