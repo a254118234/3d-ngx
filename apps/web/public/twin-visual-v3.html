@@ -14829,7 +14829,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261227v144"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261227v145"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -21406,6 +21406,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       alarms: [],
       trendHistory: [],
       ws: null,
+      _reconnectTimer: null,
+      _reconnectAttempt: 0,
+      _reconnectReason: "",
+      _autoReconnectPending: false,
       cmdMap: {},
       codeOverrides: [],
       codeRevisions: [],
@@ -21455,6 +21459,38 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     const glbRenderer = new WebGLGlbRenderer(glCtx, glCanvasEl);
     const sandboxFrames = new Map(); // frameKey -> { iframe, sig }
     let _toastTimer = null;
+    const TELEMETRY_RECONNECT_BASE_MS = 1500;
+    const TELEMETRY_RECONNECT_MAX_MS = 30000;
+
+    function cancelTelemetryReconnect({ resetAttempt = false } = {}) {
+      if (state._reconnectTimer) {
+        clearTimeout(state._reconnectTimer);
+        state._reconnectTimer = null;
+      }
+      state._autoReconnectPending = false;
+      if (resetAttempt) state._reconnectAttempt = 0;
+    }
+
+    function scheduleTelemetryReconnect(reason = "closed") {
+      if (state.telemetryReady || state.isShareView || !state.dashboardId || state._reconnectTimer) return;
+      const attempt = Math.min(state._reconnectAttempt, 5);
+      const base = Math.min(TELEMETRY_RECONNECT_MAX_MS, TELEMETRY_RECONNECT_BASE_MS * (2 ** attempt));
+      const jitter = Math.round(base * (0.1 + Math.random() * 0.2));
+      const delay = Math.min(TELEMETRY_RECONNECT_MAX_MS, base + jitter);
+      state._reconnectAttempt = Math.min(state._reconnectAttempt + 1, 6);
+      state._reconnectReason = reason;
+      state._autoReconnectPending = true;
+      syncRuntimeUxStatus();
+      state._reconnectTimer = setTimeout(async () => {
+        state._reconnectTimer = null;
+        state._autoReconnectPending = false;
+        if (state.telemetryReady || state.isShareView || !state.dashboardId) return;
+        try {
+          await connectDataBus({ source: "auto" });
+        } catch (_) {}
+        if (!state.telemetryReady && !state.ws) scheduleTelemetryReconnect("retry");
+      }, delay);
+    }
 
     function syncRuntimeUxStatus() {
       const modeEl = document.getElementById("runtimeModeBadge");
@@ -21478,15 +21514,18 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         reconnectBtn.style.display = needsReconnect ? "inline-flex" : "none";
         reconnectBtn.disabled = state._reconnectingData === true;
         reconnectBtn.textContent = state._reconnectingData ? "连接中…" : "重新连接";
-        reconnectBtn.title = connected ? "实时通道已建立，等待设备首条测点" : "重新连接 guard-server 实时测点";
+        reconnectBtn.title = state._autoReconnectPending
+          ? "系统正在自动重连，点击可立即重试"
+          : connected ? "实时通道已建立，等待设备首条测点" : "重新连接 guard-server 实时测点";
         if (!reconnectBtn.dataset.bound) {
           reconnectBtn.dataset.bound = "1";
           reconnectBtn.addEventListener("click", async () => {
             if (state._reconnectingData) return;
+            cancelTelemetryReconnect({ resetAttempt: true });
             state._reconnectingData = true;
             syncRuntimeUxStatus();
             try {
-              await connectDataBus();
+              await connectDataBus({ source: "manual" });
               showToast("已发起实时测点重连，请等待数据回传");
             } catch (_) {
               showToast("实时测点重连失败，请检查网络或权限", true);
@@ -32467,10 +32506,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
     function markTelemetryUnavailable(ws, reason = "closed") {
       if (ws && state.ws !== ws) return;
-      if (state.ws === ws) state.ws = null;
+      const activeWs = ws ? (state.ws === ws ? ws : null) : state.ws;
+      if (activeWs) state.ws = null;
       state.telemetryReady = false;
       state.telemetry = {};
       state._liveWsDevices = new Set();
+      if (activeWs) try { activeWs.close(); } catch (_) {}
       const badge = document.getElementById("wsBadge");
       if (badge) badge.textContent = "离线";
       renderOverlays();
@@ -32479,9 +32520,21 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       renderSceneContextRail();
       syncRuntimeUxStatus();
       if (reason === "error") showToast("实时测点连接异常，请点击重新连接", true);
+      scheduleTelemetryReconnect(reason);
     }
 
-    async function connectDataBus() {
+    window.addEventListener("offline", () => {
+      if (state.dashboardId && !state.isShareView) markTelemetryUnavailable(state.ws, "offline");
+    });
+    window.addEventListener("online", () => {
+      if (!state.telemetryReady && state.dashboardId && !state.isShareView) {
+        cancelTelemetryReconnect();
+        scheduleTelemetryReconnect("online");
+      }
+    });
+
+    async function connectDataBus({ source = "initial" } = {}) {
+      if (source !== "auto") cancelTelemetryReconnect({ resetAttempt: true });
       if (state.ws) { state.ws.close(); state.ws = null; }
       const cfg = getActiveConfig();
       if (!cfg) return;
@@ -32598,6 +32651,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const ws = new WebSocket(`${proto}//${location.host}/api/ws${tokenQs}`);
       state.ws = ws;
       ws.onopen = () => {
+        cancelTelemetryReconnect({ resetAttempt: true });
         document.getElementById("wsBadge").textContent = "● 在线";
         state.cmdMap = {};
         const cmds = bindings.map((b, i) => {
@@ -32704,6 +32758,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           }
         }
         if (changed) {
+          cancelTelemetryReconnect({ resetAttempt: true });
           state._liveWsDevices?.add(eid);
           state.telemetryReady = true;
           document.getElementById("wsBadge").textContent = "● 在线";
@@ -32766,6 +32821,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           return;
         }
         if (anyChanged) {
+          cancelTelemetryReconnect({ resetAttempt: true });
           state.telemetryReady = true;
           document.getElementById("wsBadge").textContent = "● 在线";
           onTelemetryTick();

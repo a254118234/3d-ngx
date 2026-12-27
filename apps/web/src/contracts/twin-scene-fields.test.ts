@@ -92,6 +92,12 @@ describe("3D iframe 表单", () => {
     expect(html).toContain('ws.onclose = () => markTelemetryUnavailable(ws, "closed");');
     expect(html).toContain("let failureCount = 0;");
     expect(html).toContain('markTelemetryUnavailable(null, "poll");');
+    expect(html).toContain("function scheduleTelemetryReconnect(reason = \"closed\")");
+    expect(html).toContain("TELEMETRY_RECONNECT_BASE_MS");
+    expect(html).toContain("state._reconnectTimer = setTimeout(async () => {");
+    expect(html).toContain('window.addEventListener("offline"');
+    expect(html).toContain('window.addEventListener("online"');
+    expect(html).toContain('connectDataBus({ source: "auto" })');
     expect(html).toContain("const live = state.telemetryReady && Boolean(state.telemetry?.[id]");
     expect(html).toContain("syncRuntimeUxStatus();");
   });
