@@ -14838,7 +14838,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261227v146"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261227v147"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -21426,6 +21426,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       _lastTelemetrySource: "",
       _telemetryIssue: null,
       _telemetryFreshnessTimer: null,
+      _reconnectCoordinator: null,
       cmdMap: {},
       codeOverrides: [],
       codeRevisions: [],
@@ -21479,6 +21480,118 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     const TELEMETRY_RECONNECT_MAX_MS = 30000;
     const TELEMETRY_FRESH_MS = 8000;
     const TELEMETRY_STALE_MS = 15000;
+    const TELEMETRY_COORDINATOR_KEY = "__NGX_TELEMETRY_RECONNECT_COORDINATOR__";
+
+    function createTelemetryReconnectCoordinator() {
+      const existing = window[TELEMETRY_COORDINATOR_KEY];
+      if (existing?.version === 1) return existing;
+      const listeners = new Set();
+      const coordinator = {
+        version: 1,
+        pending: false,
+        paused: false,
+        attempt: 0,
+        dueAt: 0,
+        delayMs: 0,
+        reason: "",
+        remainingMs: 0,
+        _timer: null,
+        _run: null,
+        _canRun: null,
+        subscribe(listener) {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+        emit() {
+          const snapshot = {
+            pending: this.pending,
+            paused: this.paused,
+            attempt: this.attempt,
+            dueAt: this.dueAt,
+            delayMs: this.delayMs,
+            reason: this.reason,
+            remainingMs: this.remainingMs,
+          };
+          listeners.forEach((listener) => {
+            try { listener(snapshot); } catch (_) {}
+          });
+        },
+        arm(delay) {
+          if (this._timer) clearTimeout(this._timer);
+          this.remainingMs = Math.max(0, delay);
+          this.dueAt = Date.now() + this.remainingMs;
+          this._timer = setTimeout(async () => {
+            this._timer = null;
+            this.pending = false;
+            this.dueAt = 0;
+            this.remainingMs = 0;
+            this.emit();
+            if (this.paused || !this._canRun || !this._canRun() || !this._run) return;
+            await this._run();
+          }, this.remainingMs);
+          this.emit();
+        },
+        schedule({ reason = "closed", canRun, run, baseMs, maxMs }) {
+          if (this.pending || this.paused || !canRun()) return false;
+          const attempt = Math.min(this.attempt, 5);
+          const base = Math.min(maxMs, baseMs * (2 ** attempt));
+          const jitter = Math.round(base * (0.1 + Math.random() * 0.2));
+          const delay = Math.min(maxMs, base + jitter);
+          this.attempt = Math.min(this.attempt + 1, 6);
+          this.reason = reason;
+          this.delayMs = delay;
+          this.pending = true;
+          this._canRun = canRun;
+          this._run = run;
+          this.arm(delay);
+          return true;
+        },
+        cancel({ resetAttempt = false } = {}) {
+          if (this._timer) clearTimeout(this._timer);
+          this._timer = null;
+          this.pending = false;
+          this.dueAt = 0;
+          this.delayMs = 0;
+          this.remainingMs = 0;
+          if (resetAttempt) this.attempt = 0;
+          this.emit();
+        },
+        pause() {
+          if (this.paused) return;
+          if (this.pending) {
+            this.remainingMs = Math.max(0, this.dueAt - Date.now());
+            if (this._timer) clearTimeout(this._timer);
+            this._timer = null;
+          }
+          this.paused = true;
+          this.emit();
+        },
+        resume() {
+          if (!this.paused) return;
+          this.paused = false;
+          if (this.remainingMs > 0 && this._canRun && this._canRun()) {
+            this.pending = true;
+            this.arm(this.remainingMs);
+          } else {
+            this.emit();
+          }
+        },
+      };
+      window[TELEMETRY_COORDINATOR_KEY] = coordinator;
+      return coordinator;
+    }
+
+    const telemetryReconnectCoordinator = createTelemetryReconnectCoordinator();
+    state._reconnectCoordinator = telemetryReconnectCoordinator;
+    telemetryReconnectCoordinator.subscribe((snapshot) => {
+      state._reconnectTimer = telemetryReconnectCoordinator._timer;
+      state._autoReconnectPending = snapshot.pending;
+      state._reconnectAttempt = snapshot.attempt;
+      state._reconnectDueAt = snapshot.dueAt;
+      state._reconnectDelayMs = snapshot.delayMs;
+      state._reconnectReason = snapshot.reason;
+      syncRuntimeUxStatus();
+    });
 
     function resolveTelemetryIssue(reason = "closed", event = null) {
       const code = Number(event?.code || 0);
@@ -21504,10 +21617,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
 
     function cancelTelemetryReconnect({ resetAttempt = false } = {}) {
-      if (state._reconnectTimer) {
-        clearTimeout(state._reconnectTimer);
-        state._reconnectTimer = null;
-      }
+      telemetryReconnectCoordinator.cancel({ resetAttempt });
+      state._reconnectTimer = null;
       if (state._reconnectProgressTimer) {
         clearInterval(state._reconnectProgressTimer);
         state._reconnectProgressTimer = null;
@@ -21519,29 +21630,23 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
 
     function scheduleTelemetryReconnect(reason = "closed") {
-      if (state.telemetryReady || state.isShareView || !state.dashboardId || state._reconnectTimer) return;
-      const attempt = Math.min(state._reconnectAttempt, 5);
-      const base = Math.min(TELEMETRY_RECONNECT_MAX_MS, TELEMETRY_RECONNECT_BASE_MS * (2 ** attempt));
-      const jitter = Math.round(base * (0.1 + Math.random() * 0.2));
-      const delay = Math.min(TELEMETRY_RECONNECT_MAX_MS, base + jitter);
-      state._reconnectAttempt = Math.min(state._reconnectAttempt + 1, 6);
-      state._reconnectReason = reason;
-      state._reconnectDelayMs = delay;
-      state._reconnectDueAt = Date.now() + delay;
-      state._autoReconnectPending = true;
-      syncRuntimeUxStatus();
+      const scheduled = telemetryReconnectCoordinator.schedule({
+        reason,
+        baseMs: TELEMETRY_RECONNECT_BASE_MS,
+        maxMs: TELEMETRY_RECONNECT_MAX_MS,
+        canRun: () => !state.telemetryReady && !state.isShareView && Boolean(state.dashboardId),
+        run: async () => {
+          if (state.telemetryReady || state.isShareView || !state.dashboardId) return;
+          try {
+            await connectDataBus({ source: "auto" });
+          } catch (_) {}
+          if (!state.telemetryReady && !state.ws) scheduleTelemetryReconnect("retry");
+        },
+      });
+      if (!scheduled) return;
       if (!state._reconnectProgressTimer) {
         state._reconnectProgressTimer = setInterval(() => syncRuntimeUxStatus(), 250);
       }
-      state._reconnectTimer = setTimeout(async () => {
-        state._reconnectTimer = null;
-        state._autoReconnectPending = false;
-        if (state.telemetryReady || state.isShareView || !state.dashboardId) return;
-        try {
-          await connectDataBus({ source: "auto" });
-        } catch (_) {}
-        if (!state.telemetryReady && !state.ws) scheduleTelemetryReconnect("retry");
-      }, delay);
     }
 
     function syncRuntimeUxStatus() {
@@ -32641,6 +32746,23 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         scheduleTelemetryReconnect("online");
       }
     });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        telemetryReconnectCoordinator.pause();
+        return;
+      }
+      telemetryReconnectCoordinator.resume();
+      if (!state.telemetryReady && state.dashboardId && !state.isShareView && !telemetryReconnectCoordinator.pending) {
+        scheduleTelemetryReconnect("visible");
+      }
+    });
+    window.addEventListener("pagehide", () => telemetryReconnectCoordinator.pause());
+    window.addEventListener("pageshow", () => {
+      telemetryReconnectCoordinator.resume();
+      if (!state.telemetryReady && state.dashboardId && !state.isShareView && !telemetryReconnectCoordinator.pending) {
+        scheduleTelemetryReconnect("pageshow");
+      }
+    });
 
     async function connectDataBus({ source = "initial" } = {}) {
       if (source !== "auto") cancelTelemetryReconnect({ resetAttempt: true });
@@ -42082,6 +42204,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         runtimeReconnectProgress: document.getElementById("runtimeReconnectProgress")?.textContent || null,
         telemetryIssue: state?._telemetryIssue?.kind || null,
         telemetryAgeMs: state?._lastTelemetryAt ? Math.max(0, Date.now() - state._lastTelemetryAt) : null,
+        reconnectCoordinator: state?._reconnectCoordinator ? {
+          pending: Boolean(state._reconnectCoordinator.pending),
+          paused: Boolean(state._reconnectCoordinator.paused),
+          attempt: Number(state._reconnectCoordinator.attempt || 0),
+          reason: state._reconnectCoordinator.reason || null,
+        } : null,
         buildingsCount: bldgs.length,
         sampleBuildings: bldgs.slice(0, 6).map((b) => b.name || b.nodeName),
         gtCampusLoaderClass: document.getElementById("gtCampusLoader")?.className || "",

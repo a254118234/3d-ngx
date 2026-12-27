@@ -94,7 +94,7 @@ describe("3D iframe 表单", () => {
     expect(html).toContain('markTelemetryUnavailable(null, "poll");');
     expect(html).toContain("function scheduleTelemetryReconnect(reason = \"closed\")");
     expect(html).toContain("TELEMETRY_RECONNECT_BASE_MS");
-    expect(html).toContain("state._reconnectTimer = setTimeout(async () => {");
+    expect(html).toContain("_timer = setTimeout(async () => {");
     expect(html).toContain('window.addEventListener("offline"');
     expect(html).toContain('window.addEventListener("online"');
     expect(html).toContain('cancelTelemetryReconnect({ resetAttempt: true });');
@@ -102,6 +102,12 @@ describe("3D iframe 表单", () => {
     expect(html).toContain('connectDataBus({ source: "auto" })');
     expect(html).toContain("function resolveTelemetryIssue(reason = \"closed\", event = null)");
     expect(html).toContain("function markTelemetryFresh(source = \"ws\")");
+    expect(html).toContain("function createTelemetryReconnectCoordinator()");
+    expect(html).toContain("const TELEMETRY_COORDINATOR_KEY = \"__NGX_TELEMETRY_RECONNECT_COORDINATOR__\"");
+    expect(html).toContain("telemetryReconnectCoordinator.schedule({");
+    expect(html).toContain('document.addEventListener("visibilitychange"');
+    expect(html).toContain('window.addEventListener("pagehide"');
+    expect(html).toContain('window.addEventListener("pageshow"');
     expect(html).toContain("runtimeFreshnessBadge");
     expect(html).toContain("runtimeReconnectProgress");
     expect(html).toContain("TELEMETRY_FRESH_MS");
