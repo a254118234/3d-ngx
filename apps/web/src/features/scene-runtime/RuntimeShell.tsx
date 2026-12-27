@@ -661,7 +661,9 @@ export function RuntimeShell() {
               onSelectDevice={(device) => {
                 const binding = effectiveBindings.find((item) => item.deviceId === device.id);
                 const entity = resolveSceneEntity(document, binding?.sceneEntityId ?? device.id);
-                select(entity?.id ?? binding?.sceneEntityId ?? device.id, entity?.nodeName ?? binding?.sceneEntityId ?? device.name);
+                const nodeName = entity?.nodeName ?? binding?.sceneEntityId ?? device.name;
+                select(entity?.id ?? binding?.sceneEntityId ?? device.id, nodeName);
+                if (nodeName) EngineManager.instance.focusNode(nodeName);
               }}
             />
             <ViewportFrame variant="hud" />

@@ -4448,6 +4448,10 @@
     .scene-context-head button{height:24px;padding:0 6px;border:1px solid rgba(56,189,248,.35);border-radius:5px;background:rgba(14,165,233,.12);color:#bae6fd;font-size:10px;cursor:pointer;}
     .scene-context-path{margin-top:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#bae6fd;font-size:11px;}
     .scene-context-hint{margin-top:4px;color:#7893ae;font-size:10px;line-height:1.4;}
+    .scene-context-search{width:100%;height:29px;margin-top:8px;padding:0 8px;border:1px solid rgba(125,211,252,.24);border-radius:7px;background:rgba(15,23,42,.76);color:#e0f2fe;font-size:10.5px;outline:none;}
+    .scene-context-search::placeholder{color:#6f879f;}
+    .scene-context-search:focus{border-color:rgba(56,189,248,.72);box-shadow:0 0 0 2px rgba(14,165,233,.16);}
+    .scene-context-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:5px;color:#7893ae;font-size:9.5px;font-variant-numeric:tabular-nums;}
     .scene-context-list{min-height:0;margin-top:8px;overflow:auto;}
     .scene-context-empty{padding:14px 5px;color:#94a3b8;font-size:11px;text-align:center;}
     .scene-context-item{display:grid;grid-template-columns:7px minmax(0,1fr) auto;align-items:center;gap:7px;width:100%;min-height:32px;padding:5px 7px;border:1px solid transparent;border-radius:7px;background:transparent;color:#cbd5e1;text-align:left;cursor:pointer;}
@@ -4457,6 +4461,9 @@
     .scene-context-dot.live{background:#34d399;box-shadow:0 0 7px rgba(52,211,153,.75);}
     .scene-context-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;}
     .scene-context-type{max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7893ae;font-size:9px;}
+    .runtime-reconnect{height:25px;padding:0 8px;border:1px solid rgba(251,191,36,.58);border-radius:999px;background:rgba(146,64,14,.25);color:#fde68a;font-size:10.5px;font-weight:700;cursor:pointer;}
+    .runtime-reconnect:hover,.runtime-reconnect:focus-visible{border-color:#fbbf24;background:rgba(146,64,14,.42);outline:none;}
+    .runtime-reconnect[disabled]{cursor:wait;opacity:.72;}
     @media (max-width:900px){.scene-context-rail{left:8px;top:52px;width:190px;}.scene-context-type{display:none;}.runtime-state-chip{display:none;}}
   </style>
 </head>
@@ -13820,6 +13827,7 @@
     <span class="badge" id="wsBadge" style="color:#4ade80;">连接中</span>
     <span class="runtime-state-chip runtime-state-ops" id="runtimeModeBadge" data-testid="runtime-mode">运维运行</span>
     <span class="runtime-state-chip runtime-state-offline" id="runtimeDataBadge" data-testid="runtime-data-state">等待测点</span>
+    <button type="button" class="runtime-reconnect" id="btnRuntimeReconnect" data-testid="runtime-reconnect" style="display:none;" title="重新连接实时测点">重新连接</button>
     <span class="runtime-state-chip" id="runtimePermissionBadge" data-testid="runtime-permission-state">仅监测</span>
     <div class="ngx-user-wrap" id="hdrUserMenuWrap">
       <button type="button" class="ngx-user-trigger" id="btnHdrUserMenu" style="height:32px;padding:2px 10px 2px 4px;" title="登录账号与系统快捷菜单">
@@ -13972,6 +13980,8 @@
         <div class="scene-context-head"><strong>场景设备</strong><button type="button" id="btnToggleSceneContext" aria-label="收起场景设备树" title="收起场景设备树">收起</button></div>
         <div id="sceneContextPath" class="scene-context-path">当前场景</div>
         <div class="scene-context-hint">点击设备可定位并打开检查器</div>
+        <input id="sceneContextSearch" class="scene-context-search" type="search" placeholder="搜索设备名称、编号或类型" aria-label="搜索场景设备" autocomplete="off">
+        <div id="sceneContextMeta" class="scene-context-meta" aria-live="polite"><span>设备列表</span><span>0/0</span></div>
         <div id="sceneContextList" class="scene-context-list" role="tree"></div>
       </aside>
 
@@ -14819,7 +14829,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261227v141"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261227v142"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -21420,6 +21430,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       peekRightCollapsed: false,
       leftPanelTab: "widgets",
       dirSearchText: "",
+      sceneContextSearchText: "",
       dirCategory: "all",
       labelsVisible: true,
       autoRotate: false,
@@ -21449,6 +21460,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const modeEl = document.getElementById("runtimeModeBadge");
       const dataEl = document.getElementById("runtimeDataBadge");
       const permEl = document.getElementById("runtimePermissionBadge");
+      const reconnectBtn = document.getElementById("btnRuntimeReconnect");
       const cfg = getActiveConfig?.() || state.config || {};
       const showcase = Boolean(state.peekLeftCollapsed && state.peekRightCollapsed);
       const setChip = (el, text, tone) => {
@@ -21461,6 +21473,30 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const connected = Boolean(state.ws && state.ws.readyState === WebSocket.OPEN);
       setChip(dataEl, state.telemetryReady ? "实时在线" : connected ? "等待测点" : cfg.meta?.readonly ? "演示数据" : "未接入平台", state.telemetryReady ? "live" : "offline");
       setChip(permEl, state.role === "TENANT_ADMIN" ? "项目管理" : "仅监测", null);
+      if (reconnectBtn) {
+        const needsReconnect = !state.telemetryReady && !cfg.meta?.readonly && !state.isShareView;
+        reconnectBtn.style.display = needsReconnect ? "inline-flex" : "none";
+        reconnectBtn.disabled = state._reconnectingData === true;
+        reconnectBtn.textContent = state._reconnectingData ? "连接中…" : "重新连接";
+        reconnectBtn.title = connected ? "实时通道已建立，等待设备首条测点" : "重新连接 guard-server 实时测点";
+        if (!reconnectBtn.dataset.bound) {
+          reconnectBtn.dataset.bound = "1";
+          reconnectBtn.addEventListener("click", async () => {
+            if (state._reconnectingData) return;
+            state._reconnectingData = true;
+            syncRuntimeUxStatus();
+            try {
+              await connectDataBus();
+              showToast("已发起实时测点重连，请等待数据回传");
+            } catch (_) {
+              showToast("实时测点重连失败，请检查网络或权限", true);
+            } finally {
+              state._reconnectingData = false;
+              syncRuntimeUxStatus();
+            }
+          });
+        }
+      }
     }
 
     function renderSceneContextRail() {
@@ -21471,9 +21507,23 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const cfg = getActiveConfig?.() || state.config || {};
       const scope = state.runtimeCtx?.scopeSummary || state.runtimeCtx?.scope || cfg.scope || {};
       if (path) path.textContent = scope.siteName || cfg.meta?.name || "当前场景";
-      const devices = Object.entries(state.runtimeCtx?.devices || {}).slice(0, 80);
-      if (!devices.length) {
+      const allDevices = Object.entries(state.runtimeCtx?.devices || {});
+      const query = String(state.sceneContextSearchText || "").trim().toLowerCase();
+      const searchInput = document.getElementById("sceneContextSearch");
+      if (searchInput && document.activeElement !== searchInput && searchInput.value !== state.sceneContextSearchText) searchInput.value = state.sceneContextSearchText;
+      const devices = allDevices.filter(([id, dev]) => {
+        if (!query) return true;
+        const item = dev || {};
+        return `${id} ${item.displayName || ""} ${item.label || ""} ${item.name || ""} ${item.typeLabel || ""} ${item.type || ""}`.toLowerCase().includes(query);
+      });
+      const meta = document.getElementById("sceneContextMeta");
+      if (meta) meta.innerHTML = `<span>${query ? "匹配设备" : "设备列表"}</span><span>${devices.length}/${allDevices.length}</span>`;
+      if (!allDevices.length) {
         list.innerHTML = '<div class="scene-context-empty">暂无已绑定设备</div>';
+        return;
+      }
+      if (!devices.length) {
+        list.innerHTML = '<div class="scene-context-empty">没有匹配设备，换个关键词试试</div>';
         return;
       }
       list.innerHTML = devices.map(([id, dev]) => {
@@ -21493,12 +21543,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const dev = state.runtimeCtx?.devices?.[id];
           if (id && typeof openDeviceDrawer === "function") {
             openDeviceDrawer(id, dev?.displayName || dev?.label || dev?.name || id);
+            const nodeKey = resolveNodeKeyForDevice(id);
+            const node = nodeKey && glbRenderer.getActiveBuildings().find((item) => item.nodeName === nodeKey);
+            if (node) focus3dBuildingNode(node, node.isCampusBldg ? 3.2 : 2.1);
             renderSceneContextRail();
           }
         });
       }
       if (!rail.dataset.bound) {
         rail.dataset.bound = "1";
+        searchInput?.addEventListener("input", () => {
+          state.sceneContextSearchText = searchInput.value || "";
+          renderSceneContextRail();
+        });
         document.getElementById("btnToggleSceneContext")?.addEventListener("click", () => {
           rail.classList.toggle("collapsed");
           const btn = document.getElementById("btnToggleSceneContext");
@@ -30475,6 +30532,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       state.activeViewPresetId = scene.viewPresets?.[0]?.id || null;
       state.dirCategory = "all";
       state.dirSearchText = "";
+      state.sceneContextSearchText = "";
       state.hiddenPipeMedia.clear();
       if (pipeBtn) {
         pipeBtn.style.display = (!isLcc2Scene && !isSplatScene && glbRenderer.hasActivePipes()) ? "inline-flex" : "none";

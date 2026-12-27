@@ -52,9 +52,14 @@
   box-shadow: 0 14px 38px rgba(0, 0, 0, .3);
   backdrop-filter: blur(12px);
 }
+.contextRailHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .contextRailTitle { font-size: 13px; font-weight: 700; color: #e0f2fe; }
+.contextRailCount { color: #7dd3fc; font-size: 10px; font-variant-numeric: tabular-nums; }
 .contextRailScene { margin-top: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #bae6fd; font-size: 12px; }
 .contextRailHint { margin-top: 5px; color: #7893ae; font-size: 10px; line-height: 1.4; }
+.contextRailSearch { width: 100%; min-height: 30px; margin-top: 8px; padding: 0 9px; border: 1px solid rgba(125, 211, 252, .24); border-radius: 7px; background: rgba(15, 23, 42, .72); color: #e0f2fe; font-size: 11px; outline: none; }
+.contextRailSearch::placeholder { color: #6f879f; }
+.contextRailSearch:focus { border-color: rgba(56, 189, 248, .7); box-shadow: 0 0 0 2px rgba(14, 165, 233, .16); }
 .contextRailList { min-height: 0; margin-top: 9px; overflow: auto; }
 .contextRailEmpty { padding: 16px 6px; color: #94a3b8; font-size: 12px; text-align: center; }
 .contextRailItem {
