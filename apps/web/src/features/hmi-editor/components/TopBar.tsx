@@ -145,6 +145,8 @@ export function TopBar({
     : screenMeta.id
       ? routes.twinHmiRuntime(screenMeta.id)
       : null;
+  const workflowStage = preview ? 4 : pendingPrimaryCount > 0 || bindingDirty ? 2 : boundCount > 0 ? 3 : 1;
+  const workflowStages = ["设计", "绑定", "验证", "发布"] as const;
 
   const goPath = (path: string) => {
     setUserMenuOpen(false);
@@ -317,6 +319,29 @@ export function TopBar({
           </span>
         </div>
       </div>
+
+      <ol
+        className="hidden shrink-0 items-center gap-1 rounded-[9px] border border-slate-700/80 bg-slate-950/55 px-2 py-1.5 lg:flex"
+        aria-label="组态工作流"
+        data-testid="editor-workflow"
+      >
+        {workflowStages.map((stage, index) => {
+          const active = index + 1 === workflowStage;
+          const done = index + 1 < workflowStage;
+          return (
+            <li
+              key={stage}
+              className={`flex items-center gap-1 text-[10.5px] ${active ? "font-semibold text-sky-200" : done ? "text-emerald-300" : "text-slate-500"}`}
+            >
+              <span className={`grid h-4 w-4 place-items-center rounded-full text-[9px] ${active ? "bg-sky-500/35" : done ? "bg-emerald-500/25" : "bg-slate-800"}`}>
+                {done ? "✓" : index + 1}
+              </span>
+              <span>{stage}</span>
+              {index < workflowStages.length - 1 ? <span className="mx-0.5 text-slate-700">/</span> : null}
+            </li>
+          );
+        })}
+      </ol>
 
       <div className="project-breadcrumb flex h-[30px] min-w-0 flex-1 items-center gap-2 overflow-hidden text-[13px] text-slate-400 max-[1180px]:hidden">
         {inRouter ? (

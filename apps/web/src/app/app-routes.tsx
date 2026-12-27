@@ -3,6 +3,7 @@ import { Outlet, type RouteObject } from "react-router-dom";
 import { GuestOnly, HomeRedirect, RequireAuth, RequireTenant } from "../auth/AuthSession";
 import { RETIRED_APP_PATHS, routes } from "../constants/routes";
 import { AppErrorPage } from "./AppErrorPage";
+import { PageLoading } from "../components/PageLoading";
 
 const StudioEditorPage = lazy(() =>
   import("../pages/studio/StudioEditorPage").then((m) => ({ default: m.StudioEditorPage })),
@@ -55,16 +56,7 @@ function RouteSuspense({ children }: { children: ReactNode }) {
   return (
     <Suspense
       fallback={
-        <div
-          className="page"
-          style={{
-            minHeight: "100vh",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "#070b12",
-            color: "var(--ngx-color-muted, #94a3b8)",
-          }}
-        />
+        <PageLoading />
       }
     >
       {children}

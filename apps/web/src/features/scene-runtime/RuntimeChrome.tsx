@@ -55,6 +55,12 @@ export function RuntimeChrome(props: {
   weatherPlace?: string | null;
   weatherPlaceSource?: PlaceSource | null;
   latest?: Record<string, TelemetryRecord> | Map<string, TelemetryRecord> | null;
+  modeLabel?: string;
+  modeTone?: "ops" | "showcase";
+  telemetryLabel?: string;
+  telemetryTone?: "live" | "delayed" | "offline" | "simulated";
+  permissionLabel?: string;
+  onToggleShowcase?: () => void;
 }) {
   const ct = props.chillerToolbar;
   return (
@@ -64,6 +70,17 @@ export function RuntimeChrome(props: {
         {props.crumbs ?? (props.title ? <b>{props.title}</b> : null)}
       </div>
       {props.showDataLabel && props.dataLabel ? <span className="idt-demo-tag">{props.dataLabel}</span> : null}
+      {props.modeLabel ? (
+        <span className={`${styles.stateChip} ${props.modeTone === "showcase" ? styles.stateChipShowcase : ""}`} data-testid="runtime-mode">
+          {props.modeLabel}
+        </span>
+      ) : null}
+      {props.telemetryLabel ? (
+        <span className={`${styles.stateChip} ${styles[`stateChip-${props.telemetryTone ?? "offline"}`]}`} data-testid="runtime-telemetry-state">
+          {props.telemetryLabel}
+        </span>
+      ) : null}
+      {props.permissionLabel ? <span className={styles.stateChip} data-testid="runtime-permission">{props.permissionLabel}</span> : null}
       <span className={styles.grow} />
       {ct ? (
         <div className={styles.hvacToolbar} data-testid="chiller-hud-toolbar">
@@ -162,6 +179,11 @@ export function RuntimeChrome(props: {
         ) : null}
         {props.onOverview ? (
           <Button data-testid="camera-overview" onClick={props.onOverview}>视角复位</Button>
+        ) : null}
+        {props.onToggleShowcase ? (
+          <Button data-testid="toggle-showcase-mode" onClick={props.onToggleShowcase}>
+            {props.modeTone === "showcase" ? "返回运维视图" : "展示视图"}
+          </Button>
         ) : null}
         {props.onToggleFullscreen ? (
           <Button onClick={props.onToggleFullscreen}>{props.fullscreen ? "退出全屏布局" : "全屏展示"}</Button>

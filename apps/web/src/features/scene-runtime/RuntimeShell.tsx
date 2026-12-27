@@ -54,6 +54,7 @@ import {
 import { UnitManualDrawer } from "./UnitManualDrawer";
 import { useWeatherPlace } from "./useWeatherPlace";
 import { ViewportFrame } from "./ViewportFrame";
+import { SceneContextRail } from "./SceneContextRail";
 import {
   pushSceneNav,
   readSceneNav,
@@ -573,6 +574,12 @@ export function RuntimeShell() {
           crumbs={crumbNodes}
           dataLabel={dataLabel}
           showDataLabel={Boolean(dataLabel)}
+          modeLabel={pureScene ? "展示视图" : "运维运行"}
+          modeTone={pureScene ? "showcase" : "ops"}
+          telemetryLabel={platformConnected ? (hasTelemetry ? "实时在线" : "暂无测点") : "未接入平台"}
+          telemetryTone={platformConnected ? (hasTelemetry ? "live" : "offline") : "offline"}
+          permissionLabel={role === "tenant" ? "项目管理" : "仅监测"}
+          onToggleShowcase={() => setPureScene((value) => !value)}
           weatherPlace={weatherPlace.place}
           weatherPlaceSource={weatherPlace.source}
           latest={latest}
@@ -588,7 +595,7 @@ export function RuntimeShell() {
           }
           showManualButton={isChillerScene}
           onOpenManual={() => setManualOpen(true)}
-          chillerToolbar={null}
+          chillerToolbar={chillerToolbar}
           showReturnToStudio={surface.showReturnToStudio}
           onReturnToStudio={() => nav(customerScopePath(customerId))}
           showLogout={surface.showLogout}
@@ -644,6 +651,17 @@ export function RuntimeShell() {
                   return;
                 }
                 select(entityId ?? nodeName, nodeName);
+              }}
+            />
+            <SceneContextRail
+              sceneName={sceneName}
+              devices={devices}
+              bindings={effectiveBindings}
+              selectedNode={selectedNode}
+              onSelectDevice={(device) => {
+                const binding = effectiveBindings.find((item) => item.deviceId === device.id);
+                const entity = resolveSceneEntity(document, binding?.sceneEntityId ?? device.id);
+                select(entity?.id ?? binding?.sceneEntityId ?? device.id, entity?.nodeName ?? binding?.sceneEntityId ?? device.name);
               }}
             />
             <ViewportFrame variant="hud" />

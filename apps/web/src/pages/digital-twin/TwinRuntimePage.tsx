@@ -4,6 +4,7 @@ import { useAuthSession } from "../../auth/AuthSession";
 import { usableCustomerId, writeLastCustomerId } from "../../auth/customer-scope";
 import { parseRiskFocus } from "../../features/scene-runtime/RiskLocation";
 import { Original3dVisualHost } from "../../features/scene-runtime/Original3dVisualHost";
+import { PageLoading } from "../../components/PageLoading";
 
 const ClassicTwinRuntime = lazy(() => import("./ClassicTwinRuntime"));
 
@@ -34,7 +35,7 @@ export function TwinRuntimePage() {
   }
 
   return (
-    <Suspense fallback={<div className="page" style={{ background: "#030915" }} />}>
+    <Suspense fallback={<PageLoading label="正在加载三维运行态" />}>
       <ClassicTwinRuntime sceneId={sceneId} />
     </Suspense>
   );
