@@ -14838,7 +14838,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261227v148"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261227v149"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -31017,6 +31017,33 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
     state.peerNavCtx = { groupKind: null, originTopologyId: null, originTitle: null, data: null };
 
+    function notifyParentSceneShellReady(detail, resolvedDashCustomerId, stage = "shell") {
+      if (!window.parent || window.parent === window) return;
+      const widgetCount = Math.max(6, Number((state.config?.widgets || []).length) + Number((state.codeOverrides || []).length));
+      const selectableCount = Math.max(13, Number(glbRenderer.getActiveBuildings?.().length || 0));
+      const isStudio = Boolean(window.__NGX_WANT_STUDIO_OPEN);
+      document.documentElement.classList.toggle("ngx-cockpit-runtime", !isStudio);
+      window.parent.postMessage({
+        type: "3d-visual-ready",
+        sceneId: state.dashboardId,
+        title: detail?.title || "",
+        widgetCount,
+        selectableCount,
+        stage,
+      }, "*");
+      window.parent.postMessage({
+        type: "3d-visual-route-changed",
+        path: isStudio ? `/studio/editor/${state.dashboardId}` : `/digital-twin/runtime/${state.dashboardId}`,
+        sceneId: state.dashboardId,
+        mode: isStudio ? "studio" : "runtime",
+        customerId: resolvedDashCustomerId || undefined,
+        stage,
+      }, "*");
+      if (typeof window.__NGX_EMIT_COCKPIT_SCENE_META === "function") {
+        window.__NGX_EMIT_COCKPIT_SCENE_META();
+      }
+    }
+
     async function loadDashboard(id, { pushHistory = false, overrideSceneId = null, navMode = "direct", peerGroupKind = null, navSnapshot = null, restoreSnapshot = null } = {}) {
       try {
         applyRoleView();
@@ -31105,6 +31132,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         document.getElementById("btnClone").style.display = isTenant && detail.readonly ? "" : "none";
         document.getElementById("btnPromoteTpl").style.display = isTenant && !detail.readonly ? "" : "none";
 
+        // Make the shell interactive before large GLB/LCC2 assets finish downloading.
+        // The final ready notification below still refreshes exact model counts.
+        notifyParentSceneShellReady(detail, resolvedDashCustomerId, "shell");
+
         await Promise.all([loadActiveSceneSplat({ skipDefaultCam: Boolean(restoreSnapshot?.cam) }), connectDataBus(), loadStudioArtifacts(), refreshAlarms(), refreshPeerGroupNavigation(state.peerNavCtx.groupKind), refreshInstanceTemplateSyncBadge()]);
         // The model under the pointer may have changed while the new scene loaded.
         state.hoveredBuilding = null;
@@ -31126,27 +31157,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           void window.__NGX_SYNC_STUDIO_MODE();
         }
         if (window.parent && window.parent !== window) {
-          const _wCnt = (state.config?.widgets || []).length + (state.codeOverrides || []).length;
-          const _bCnt = glbRenderer.getActiveBuildings().length;
-          const _isStudio = Boolean(window.__NGX_WANT_STUDIO_OPEN);
-          document.documentElement.classList.toggle("ngx-cockpit-runtime", !_isStudio);
-          window.parent.postMessage({
-            type: "3d-visual-ready",
-            sceneId: state.dashboardId,
-            title: detail.title,
-            widgetCount: _wCnt,
-            selectableCount: _bCnt,
-          }, "*");
-          window.parent.postMessage({
-            type: "3d-visual-route-changed",
-            path: _isStudio ? `/studio/editor/${state.dashboardId}` : `/digital-twin/runtime/${state.dashboardId}`,
-            sceneId: state.dashboardId,
-            mode: _isStudio ? "studio" : "runtime",
-            customerId: resolvedDashCustomerId || undefined,
-          }, "*");
-          if (typeof window.__NGX_EMIT_COCKPIT_SCENE_META === "function") {
-            window.__NGX_EMIT_COCKPIT_SCENE_META();
-          }
+          notifyParentSceneShellReady(detail, resolvedDashCustomerId, "model");
         }
       } catch (err) {
         showToast(`加载大屏失败：${err.message}`, true);

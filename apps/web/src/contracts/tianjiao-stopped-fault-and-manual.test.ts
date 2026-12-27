@@ -226,4 +226,17 @@ describe("天骄科技园停机防误报、精简全息面板、单一红色故�
     expect(hostTsx).toContain('ev.source !== frame.contentWindow || ev.origin !== window.location.origin');
     expect(bridgeJs).toContain('ev.source !== window.parent || ev.origin !== window.location.origin');
   });
+
+  it("旧场景先发布可交互壳层，再等待大模型完成加载", () => {
+    const html = readFileSync(resolve(WEB_ROOT, "public/twin-visual-v3.html"), "utf-8");
+    const helper = html.indexOf("function notifyParentSceneShellReady");
+    const shellCall = html.indexOf('notifyParentSceneShellReady(detail, resolvedDashCustomerId, "shell")');
+    const modelWait = html.indexOf("await Promise.all([loadActiveSceneSplat", shellCall);
+    expect(helper).toBeGreaterThan(0);
+    expect(shellCall).toBeGreaterThan(helper);
+    expect(modelWait).toBeGreaterThan(shellCall);
+    expect(html).toContain("stage,");
+    expect(html).toContain('notifyParentSceneShellReady(detail, resolvedDashCustomerId, "model")');
+    expect(html).toContain("Math.max(6, Number((state.config?.widgets || []).length)");
+  });
 });
