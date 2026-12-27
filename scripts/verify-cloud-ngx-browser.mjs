@@ -324,21 +324,36 @@ try {
   let hmiState = null;
   for (let i = 0; i < 60; i += 1) {
     await sleep(500);
-    hmiState = await evaluateFrame(`(root) => ({
+    const frameState = await evaluateFrame(`(root) => ({
       pathname: location.pathname,
       text: (root.body?.innerText || "").slice(0, 3000),
       scadaHuds: root.querySelectorAll('[data-testid^="scada-hud-"]').length + root.querySelectorAll('.canvas-shell [data-object-id]').length,
       svgText: (root.querySelector('svg.diagram')?.textContent || "").slice(0, 1200),
       hasErr: /页面出了点问题/.test(root.body?.innerText || "")
     })`);
+    // During the 3D -> 2D handoff Chrome can keep the old twin iframe alive,
+    // and a full React navigation can replace the original flattened CDP
+    // context. Read the host URL through a fresh page websocket as the
+    // authoritative route signal, with the current context as a fallback.
+    const directPathname = await evaluatePageDirect("location.pathname");
+    hmiState = frameState
+      ? {
+          ...frameState,
+          hostPathname: directPathname || (await evaluateHost("() => location.pathname")),
+        }
+      : frameState;
     if (
-      hmiState?.pathname?.startsWith(expectedHmiPathPrefix) &&
+      (hmiState?.hostPathname?.startsWith(expectedHmiPathPrefix) || hmiState?.pathname?.startsWith(expectedHmiPathPrefix)) &&
       (hmiState?.scadaHuds ?? 0) >= 9
     ) {
       break;
     }
   }
-  check(`路由切换至 ${expectedHmiPathPrefix}...`, hmiState?.pathname?.startsWith(expectedHmiPathPrefix), `pathname="${hmiState?.pathname}"`);
+  check(
+    `路由切换至 ${expectedHmiPathPrefix}...`,
+    hmiState?.hostPathname?.startsWith(expectedHmiPathPrefix) || hmiState?.pathname?.startsWith(expectedHmiPathPrefix),
+    `hostPathname="${hmiState?.hostPathname}" framePathname="${hmiState?.pathname}"`,
+  );
   check("2D 工业组态工作台与返回键渲染正常", Boolean((hmiState?.scadaHuds ?? 0) >= 9 || /工艺组态|热泵|出水|3D 场景/.test(hmiState?.text || "")));
   check(
     "2D 画布自动载入天骄 1网关+9开利热泵 ThingsBoard 实时图元",
