@@ -4,7 +4,6 @@ import type { PropsWithChildren } from "react";
 import { useEffect } from "react";
 import { restoreGuardConnection } from "@idt/data-adapter";
 import { adoptSessionFromUrl } from "../../auth/adopt-session-from-url";
-import { readEngineSessionFallback } from "../../auth/AuthSession";
 import { listDevices } from "../../services/device/deviceService";
 import { useAppStore } from "../../stores/app.store";
 import { useDeviceStore } from "../../stores/device.store";
@@ -39,11 +38,6 @@ export function AppProviders({ children }: PropsWithChildren) {
       setReady(true);
     };
 
-    // 若当前已有 3dngx_session 会话（如从控制台点击进入 2D 大屏或刷新页面），立即解除加载遮罩，后台异步恢复连接与设备缓存
-    if (readEngineSessionFallback().active) {
-      finish();
-    }
-
     void (async () => {
       let adoptedFromUrl = false;
       try {
@@ -59,7 +53,8 @@ export function AppProviders({ children }: PropsWithChildren) {
       } catch {
         /* 恢复失败保持未登录，由登录页承接 */
       }
-      // 鉴权快照就绪后立即挂载路由视图（2D / 3D / 控制台），绝不因远端设备列表慢请求卡在「加载中」
+      // 鉴权快照就绪后再挂载路由视图。已有 session 也必须先完成一次恢复校验，
+      // 避免过期会话先渲染出看似已登录的 2D/3D 页面。
       finish();
 
       try {

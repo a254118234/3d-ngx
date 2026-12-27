@@ -2953,7 +2953,7 @@
               refreshToken: data.refreshToken || "",
               authority,
               customerId: usableCid,
-            }, "*");
+            }, window.location.origin);
           }
           const rawTid = typeof user?.tenantId === "string" ? user.tenantId : (user?.tenantId?.id || decodeJwtBasic(data.token)?.tenantId || null);
           if (isValidRealUuid(rawTid)) liveCache.tenantId = rawTid;
@@ -3092,7 +3092,7 @@
       try {
         window.dispatchEvent(new Event("3dvisual-tenant-attrs-changed"));
         if (window.parent && window.parent !== window) {
-          window.parent.postMessage({ type: "3d-visual-tenant-attrs-updated", patch }, "*");
+          window.parent.postMessage({ type: "3d-visual-tenant-attrs-updated", patch }, window.location.origin);
         }
       } catch (_) {}
       return jsonResponse({ ok: true, attrs: cur });
@@ -6906,6 +6906,8 @@
 
   // Listen for parent React route/mode updates without reloading WebGL2 context
   window.addEventListener("message", (ev) => {
+    if (window.parent !== window &&
+        (ev.source !== window.parent || ev.origin !== window.location.origin)) return;
     const msg = ev.data;
     if (!msg || typeof msg !== "object") return;
     if (msg.type === "3d-visual-set-mode") {

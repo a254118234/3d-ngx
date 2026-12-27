@@ -200,7 +200,10 @@ export function classifyRunStateFromTelemetry(
     return activeKw > 0.2 ? "RUNNING" : "STOPPED";
   }
   if (kv.ambient_temp_c !== undefined || kv.ambient_temp !== undefined) {
-    return "RUNNING";
+    // 环境温度只说明传感器有数据，不能推断机组正在运行。
+    // 没有运行态、功率或明确启停位时保持未接入语义，避免天骄项目把室外传感器
+    // 的在线误报成热泵运行。
+    return "UNCONNECTED";
   }
   return "STOPPED";
 }

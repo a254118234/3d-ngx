@@ -11,7 +11,7 @@ import type {
   TelemetryRecord,
 } from "@idt/shared-types";
 import { GuardClient, GuardHttpError, type GuardAuthState } from "./guard-client";
-import { parseCommands, RealtimeDeviceError, toCommandError } from "./commands";
+import { parseCommands, RealtimeDeviceError } from "./commands";
 import { isVirtualAdditionalInfo } from "./device-virtual";
 import { WsTelemetryChannel, type WsTelemetryStatus } from "./ws-telemetry";
 import { toGuardDevice } from "./guard-device";
@@ -827,14 +827,11 @@ export class GuardServerProvider implements DeviceDataProvider, DeviceCommandPro
     if (isVirtualAdditionalInfo(device.additionalInfo)) {
       throw new RealtimeDeviceError("virtual");
     }
-    try {
-      await this.client.requestJson("POST", `/api/rpc/oneway/${deviceId}`, {
-        method: commandId,
-        params: params ?? {},
-      });
-    } catch (error) {
-      throw toCommandError(error);
-    }
+    void commandId;
+    void params;
+    // 真实设备不能再从通用 rpcMethods 直穿 one-way RPC。这个接口没有项目范围、
+    // 远控授权、联锁、幂等键和物理回执，调用方必须改用 /api/energy/control/*。
+    throw new Error("真实设备命令已锁定：请通过受控控制接口核验项目空间、远控授权和设备回执");
   }
 
   private async fetchRawDevice(deviceId: string): Promise<TbDevice | null> {

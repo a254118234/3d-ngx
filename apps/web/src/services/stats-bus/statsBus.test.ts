@@ -84,6 +84,8 @@ describe("WP2.3 TwinStatsBus & Honest Telemetry Semantics", () => {
     expect(classifyRunStateFromTelemetry({ sys_run_state: "1" })).toBe("STOPPED");
     expect(classifyRunStateFromTelemetry({ sys_run_state: 2 })).toBe("RUNNING");
     expect(classifyRunStateFromTelemetry({ sys_run_state: 2, sys_fault_level: 2 })).toBe("FAULT");
+    expect(classifyRunStateFromTelemetry({ ambient_temp_c: 18.5 })).toBe("UNCONNECTED");
+    expect(classifyRunStateFromTelemetry({ ambient_temp: 18.5 })).toBe("UNCONNECTED");
 
     const now = 1_765_000_000_000;
     // 180s old: stale for realtime (90s), fresh for sensor (600s) and metering (3600s)

@@ -1,7 +1,6 @@
 import { TbInput } from "@/components/TbFields";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Device, TelemetryRecord } from "@idt/shared-types";
-import { getConnectedGuardClient } from "@idt/data-adapter";
 import { assetUrl } from "../../config/asset-base";
 import {
   CANVAS_ENV_THEMES,
@@ -1522,12 +1521,12 @@ export function ShowcaseViewport({
     };
   }, [selectedNodeKey, isCampusScene, activeBuildings, catalogByNode, bindingByNode, nodeDeviceMap, resolveNodeStatus]);
 
-  // Execute RPC command (ThingsBoard one-way RPC + immediate visual feedback)
-  const triggerEquipmentCommand = async (
+  // 三维展示层只允许本地预演。真实启停必须从带项目空间、远控位、联锁和回执
+  // 的受控操作面板下发，禁止从展示层绕过护栏直穿插件 RPC。
+  const triggerEquipmentCommand = (
     nodeName: string,
     action: "start" | "stop" | "reset_fault" | "standby" | "maint",
   ) => {
-    const dev = nodeDeviceMap.get(nodeName);
     const nextVisual =
       action === "start"
         ? "running"
@@ -1539,32 +1538,10 @@ export function ShowcaseViewport({
               ? "maint"
               : "running";
     setManualStatusMap((prev) => ({ ...prev, [nodeName]: nextVisual }));
-
-    const client = getConnectedGuardClient();
-    if (!client || !dev?.id) {
-      setRpcToast(
-        `已切换 ${nodeName}# 本地孪生工况：${STATUS_BADGE_META[nextVisual]?.label || nextVisual}（待现场网关上线后直发 Modbus）`,
-      );
-      return;
-    }
-    setRpcBusy(true);
-    try {
-      const rpcMethod = action === "reset_fault" ? "resetUnitFault" : "setSystemPower";
-      const rpcParams =
-        action === "reset_fault"
-          ? { register: 40057, reset: 1, unitNode: nodeName }
-          : { register: 40051, power: action === "start" ? 1 : 0, mode: nextVisual, unitNode: nodeName };
-      await client.requestJson("POST", `/api/plugins/rpc/oneway/${dev.id}`, {
-        method: rpcMethod,
-        params: rpcParams,
-        timeout: 5000,
-      });
-      setRpcToast(`已向平台设备「${dev.label || dev.name}」下发 Modbus RPC 指令：${rpcMethod}`);
-    } catch {
-      setRpcToast(`平台已记录指令（现场网关离线缓存中），三维状态已同步为「${STATUS_BADGE_META[nextVisual]?.label}」`);
-    } finally {
-      setRpcBusy(false);
-    }
+    setRpcBusy(false);
+    setRpcToast(
+      `已切换 ${nodeName}# 本地孪生预演：${STATUS_BADGE_META[nextVisual]?.label || nextVisual}。真实控制请进入受控操作面板核验项目空间、远控授权与设备回执。`,
+    );
   };
 
   // Bottom dock status counts (for plant / chiller scenes)

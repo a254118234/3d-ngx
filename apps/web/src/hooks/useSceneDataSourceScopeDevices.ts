@@ -32,12 +32,15 @@ export interface ScopeDeviceResolution {
   scopeDeviceIds: Record<string, string[]>;
   /** 同样的 key → 设备显示名。面板要展示「是哪几台」，不能只有数量。 */
   names: Record<string, string[]>;
+  /** 解析失败的范围 key → 可向用户展示的错误。空数组代表真实为空，不能与失败混淆。 */
+  errors: Record<string, string>;
   loading: boolean;
 }
 
 export function useSceneDataSourceScopeDevices(document: SceneDocument | null | undefined): ScopeDeviceResolution {
   const [scopeDeviceIds, setScopeDeviceIds] = useState<Record<string, string[]>>({});
   const [names, setNames] = useState<Record<string, string[]>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
 
   /**
@@ -68,6 +71,7 @@ export function useSceneDataSourceScopeDevices(document: SceneDocument | null | 
     if (!requested.size) {
       setScopeDeviceIds({});
       setNames({});
+      setErrors({});
       return;
     }
     let cancelled = false;
@@ -76,6 +80,7 @@ export function useSceneDataSourceScopeDevices(document: SceneDocument | null | 
     void (async () => {
       const ids: Record<string, string[]> = {};
       const display: Record<string, string[]> = {};
+      const failures: Record<string, string> = {};
 
       for (const [key, query] of requested) {
         try {
@@ -86,22 +91,20 @@ export function useSceneDataSourceScopeDevices(document: SceneDocument | null | 
           });
           ids[key] = list.map((item) => item.id);
           display[key] = list.map((item) => displayNameOf(item));
-        } catch {
-          /*
-           * 单范围失败不拖垮其他范围。
-           *
-           * <p>注意：这里落成空数组会让面板显示「范围内暂无设备」——
-           * 分辨不出「查询失败」。所以**不缓存失败结果**（不进 state 之外的任何缓存），
-           * 下次签名变化会重试。
-           */
+        } catch (error) {
+          /* 单范围失败不拖垮其他范围，但必须保留失败态，不能伪装成真实空范围。 */
           ids[key] = [];
           display[key] = [];
+          failures[key] = error instanceof Error && error.message.trim()
+            ? error.message.slice(0, 160)
+            : "范围设备查询失败";
         }
       }
 
       if (!cancelled) {
-        setScopeDeviceIds((prev) => ({ ...prev, ...ids }));
-        setNames((prev) => ({ ...prev, ...display }));
+        setScopeDeviceIds(ids);
+        setNames(display);
+        setErrors(failures);
         setLoading(false);
       }
     })();
@@ -111,5 +114,5 @@ export function useSceneDataSourceScopeDevices(document: SceneDocument | null | 
     };
   }, [signature]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { scopeDeviceIds, names, loading };
+  return { scopeDeviceIds, names, errors, loading };
 }

@@ -43,6 +43,8 @@ interface GlbNodeBounds {
   max: [number, number, number];
 }
 
+const GLB_PICK_ROOT_RE = /^(?:Bldg_[A-Za-z0-9_-]+|[1-9]|立式管道离心泵(?:_\d+)?|PLC控制柜(?:_\d+)?)$/;
+
 function collectEntityAabb(root: pc.Entity): { min: [number, number, number]; max: [number, number, number] } | null {
   let found = false;
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
@@ -91,6 +93,9 @@ export class PlayCanvas3DGSEngine {
   private dragging = false;
   private dragMoved = false;
   private lastMouse = { x: 0, y: 0 };
+  private loadGeneration = 0;
+  private destroyed = false;
+  private activeGlbAsset: pc.Asset | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -172,6 +177,7 @@ export class PlayCanvas3DGSEngine {
   }
 
   loadScene(scene: Scene3DItem): string[] {
+    const generation = ++this.loadGeneration;
     const { activeList } = this.lru.touch(scene.id);
 
     while (this.sceneRoot.children.length > 0) {
@@ -179,6 +185,8 @@ export class PlayCanvas3DGSEngine {
       if (!firstChild) break;
       firstChild.destroy();
     }
+    this.activeGlbAsset?.unload();
+    this.activeGlbAsset = null;
     this.proxies = [];
     this.glbPickTargets = [];
     this.glbByName.clear();
@@ -190,6 +198,12 @@ export class PlayCanvas3DGSEngine {
     if (isGlb && modelUrl) {
       this.app.assets.loadFromUrl(assetUrl(stripUrlHash(modelUrl)), "container", (err, asset) => {
         if (err || !asset || !asset.resource) return;
+        // 场景切换后旧请求可能晚到。忽略并卸载迟到资源，避免旧模型重新挂回新场景。
+        if (this.destroyed || generation !== this.loadGeneration) {
+          asset.unload();
+          return;
+        }
+        this.activeGlbAsset = asset;
         const container = asset.resource as pc.ContainerResource;
         const glbEntity = container.instantiateRenderEntity();
         this.sceneRoot.addChild(glbEntity);
@@ -211,6 +225,11 @@ export class PlayCanvas3DGSEngine {
 
         // Wait 1 frame for world matrices & mesh AABBs to settle, then auto-fit camera & index pickable nodes
         requestAnimationFrame(() => {
+          if (this.destroyed || generation !== this.loadGeneration || !glbEntity.parent) {
+            if (glbEntity.parent) glbEntity.destroy();
+            asset.unload();
+            return;
+          }
           const fullBox = collectEntityAabb(glbEntity);
           if (fullBox) {
             const cx = (fullBox.min[0] + fullBox.max[0]) * 0.5;
@@ -232,12 +251,7 @@ export class PlayCanvas3DGSEngine {
 
           this.glbPickTargets = [];
           for (const [name, ent] of this.glbByName.entries()) {
-            if (
-              name.startsWith("Bldg_") ||
-              /^[1-9]$/.test(name) ||
-              name.startsWith("立式管道离心泵") ||
-              name.startsWith("PLC控制柜")
-            ) {
+            if (GLB_PICK_ROOT_RE.test(name)) {
               const b = collectEntityAabb(ent);
               if (b) this.glbPickTargets.push({ nodeName: name, entity: ent, min: b.min, max: b.max });
             }
@@ -434,12 +448,16 @@ export class PlayCanvas3DGSEngine {
   };
 
   destroy(): void {
+    this.destroyed = true;
+    this.loadGeneration += 1;
     this.canvas.removeEventListener("mousedown", this.handleMouseDown);
     window.removeEventListener("mousemove", this.handleMouseMove);
     window.removeEventListener("mouseup", this.handleMouseUp);
     this.canvas.removeEventListener("wheel", this.handleWheel);
     this.canvas.removeEventListener("click", this.handleCanvasClick);
     this.resizeObserver.disconnect();
+    this.activeGlbAsset?.unload();
+    this.activeGlbAsset = null;
     this.app.destroy();
   }
 }

@@ -14778,7 +14778,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261220v131"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261227v138"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -21961,6 +21961,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
   }
 
   window.addEventListener("message", (ev) => {
+    // sandbox iframe 使用 opaque origin，只能依赖父窗口 source 校验。
+    if (window.parent !== window && ev.source !== window.parent) return;
     if (!ev.data || ev.data.type !== "NGX_CTX_UPDATE" || !mod) return;
     try {
       const ctx = makeCtx(ev.data.payload);
@@ -24391,7 +24393,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const aiDrawerBtn = ev.target.closest("[data-open-ai-drawer]");
         if (aiDrawerBtn) {
           if (window.parent && window.parent !== window) {
-            window.parent.postMessage({ type: "3d-visual-open-ai-drawer" }, "*");
+            window.parent.postMessage({ type: "3d-visual-open-ai-drawer" }, location.origin);
           }
           return;
         }
@@ -41157,7 +41159,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       document.getElementById("loginScreen").style.display = "none";
       sessionStorage.setItem("3dngx_session", JSON.stringify(session));
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: "3d-visual-session-ready", session }, "*");
+        window.parent.postMessage({ type: "3d-visual-session-ready", session }, location.origin);
       }
       const attrs = await safeApiOrNull(`/api/plugins/telemetry/TENANT/${encodeURIComponent(state.tenantId)}/values/attributes/SERVER_SCOPE?keys=sceneTransitionConfig`);
       const hit = (attrs || []).find((a) => a.key === "sceneTransitionConfig");
@@ -41385,6 +41387,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     window.addEventListener("message", (ev) => {
       const msg = ev?.data;
       if (!msg || typeof msg !== "object") return;
+      if (window.parent !== window &&
+          (ev.source !== window.parent || ev.origin !== window.location.origin)) return;
       if (msg.type === "3d-visual-open-console") {
         const targetView = String(msg.view || "customers");
         window.__NGX_WANT_STUDIO_OPEN = false;
@@ -41661,7 +41665,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     document.getElementById("btnLogout").onclick = () => {
       sessionStorage.removeItem("3dngx_session");
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: "3d-visual-logout" }, "*");
+        window.parent.postMessage({ type: "3d-visual-logout" }, location.origin);
       }
       state.token = null;
       if (state.ws) { state.ws.close(); state.ws = null; }

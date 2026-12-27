@@ -134,7 +134,10 @@ export async function listRealtimeDevicesFrom(
   /* 空串与纯空白都当「没给」；分组可能给多个（多选场景） */
   const roots = (query?.roots ?? []).map((r) => r.trim()).filter((r) => r.length > 0);
   if (!siteId && !topologyId && roots.length === 0) return realtime;
-  if (!client) return realtime;
+  // 客户项目范围是授权边界。范围接口不可用、ID 非法或未连接时不能退化成
+  // 该客户下的全量实时设备。租户级兼容场景仍保留历史宽容行为。
+  const strictScope = Boolean(customerId && (siteId || topologyId || roots.length > 0));
+  if (!client) return strictScope ? [] : realtime;
 
   let allowed: Set<string> | null = null;
   if (siteId && isPlatformEntityUuid(siteId)) {
@@ -146,8 +149,10 @@ export async function listRealtimeDevicesFrom(
       allowed = new Set(ids);
     } catch (error) {
       if (!isSiteDevicesUnavailable(error)) throw error;
-      allowed = null;
+      allowed = strictScope ? new Set() : null;
     }
+  } else if (siteId && strictScope) {
+    allowed = new Set();
   }
   if (topologyId && isPlatformEntityUuid(topologyId)) {
     try {
@@ -158,7 +163,10 @@ export async function listRealtimeDevicesFrom(
       if (!(error instanceof GuardHttpError && (error.status === 404 || error.status === 400))) {
         throw error;
       }
+      if (strictScope) allowed = new Set();
     }
+  } else if (topologyId && strictScope) {
+    allowed = new Set();
   }
   /*
    * 分组（资产子树）。多个分组取**并集**：用户勾两个分项时想看的是这两块的合集，
@@ -177,8 +185,11 @@ export async function listRealtimeDevicesFrom(
       if (!(error instanceof GuardHttpError && (error.status === 404 || error.status === 400))) {
         throw error;
       }
-      /* 关系接口不可用：保持 allowed 不变（退化成场站级），不静默返回空列表 */
+      /* 客户范围关系接口不可用时保持空集合，不能退化成客户全量设备。 */
+      if (strictScope) allowed = new Set();
     }
+  } else if (roots.length > 0 && strictScope) {
+    allowed = new Set();
   }
   if (!allowed) {
     if (query?.nameFilter) {

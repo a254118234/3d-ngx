@@ -37,6 +37,14 @@ function ngxDevLiveInspectorPlugin(rootDir: string): Plugin {
           return;
         }
 
+        // Inspector 会写入命令和截图，不能随 Vite host:true 暴露给局域网。
+        const remoteAddress = String(req.socket?.remoteAddress || "").replace(/^::ffff:/, "");
+        if (remoteAddress !== "127.0.0.1" && remoteAddress !== "::1") {
+          res.statusCode = 403;
+          res.end(JSON.stringify({ ok: false, error: "仅允许本机开发检查器" }));
+          return;
+        }
+
         res.setHeader("Content-Type", "application/json; charset=utf-8");
         res.setHeader("Cache-Control", "no-store");
 
@@ -132,15 +140,14 @@ function ngxCosBridgeRewritePlugin(rootDir: string, cosBase: string): Plugin {
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   const tbBase = env.VITE_TB_BASE_URL || "https://43.143.117.44";
-  if (command === "serve" && tbBase.startsWith("https://")) {
-    process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
-  }
 
   const apiProxy = {
     "/api": {
       target: tbBase,
       changeOrigin: true,
       ws: true,
+      // 仅让 Vite 代理接受现场自签名证书。不要修改 NODE_TLS_REJECT_UNAUTHORIZED，
+      // 否则同一开发进程里的所有 HTTPS 请求都会失去证书校验。
       secure: false,
     },
   };

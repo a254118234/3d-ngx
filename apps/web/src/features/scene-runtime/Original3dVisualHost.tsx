@@ -229,7 +229,7 @@ export function Original3dVisualHost({
       });
       iframeRef.current?.contentWindow?.postMessage(
         { type: "3d-visual-role-updated", roleProfile: prof },
-        "*",
+        window.location.origin,
       );
     });
     return () => {
@@ -244,13 +244,13 @@ export function Original3dVisualHost({
     }
   }, []);
 
-  const engineRev = "20261220v131";
+  const engineRev = "20261227v138";
   const effectiveMenu = cockpitMenu ?? internalCockpitMenu;
 
   const sendSceneCommand = useCallback((cmd: string, extra?: Record<string, unknown>) => {
     iframeRef.current?.contentWindow?.postMessage(
       { type: "3d-visual-scene-cmd", cmd, ...(extra ?? {}) },
-      "*",
+      window.location.origin,
     );
   }, []);
 
@@ -265,7 +265,7 @@ export function Original3dVisualHost({
         enabled: liveMode === "runtime",
         overlayOpen: liveMode === "runtime" && effectiveMenu !== "home",
       },
-      "*",
+      window.location.origin,
     );
   }, [liveMode, effectiveMenu]);
 
@@ -322,7 +322,7 @@ export function Original3dVisualHost({
             customerId: qCid || null,
             fromRouterSync: true,
           },
-          "*",
+          window.location.origin,
         );
         handledInEngine = true;
       } else if (pathname === routes.templates || pathname === routes.settings) {
@@ -335,7 +335,7 @@ export function Original3dVisualHost({
             customerId: null,
             fromRouterSync: true,
           },
-          "*",
+          window.location.origin,
         );
         handledInEngine = true;
       } else {
@@ -357,7 +357,7 @@ export function Original3dVisualHost({
               customerId: cid || null,
               fromRouterSync: true,
             },
-            "*",
+            window.location.origin,
           );
           handledInEngine = true;
         } else if (studioMatch || runtimeMatch) {
@@ -366,7 +366,7 @@ export function Original3dVisualHost({
           const sid = rawMatchedId ? decodeURIComponent(rawMatchedId) : "";
           setLiveMode(nextMode);
           setInternalCockpitMenu("home");
-          win?.postMessage({ type: "3d-visual-set-mode", mode: nextMode }, "*");
+          win?.postMessage({ type: "3d-visual-set-mode", mode: nextMode }, window.location.origin);
           if (sid) {
             if (lastLoadedSceneRef.current && lastLoadedSceneRef.current !== sid) {
               twinStatsBus.disposeScene(lastLoadedSceneRef.current);
@@ -379,7 +379,7 @@ export function Original3dVisualHost({
                 trail: qs.get("trail") || "",
                 viewProfile: qs.get("viewProfile") || "",
               },
-              "*",
+              window.location.origin,
             );
           }
           handledInEngine = true;
@@ -439,13 +439,13 @@ export function Original3dVisualHost({
           customerId: customerIdParam || null,
           fromRouterSync: true,
         },
-        "*",
+        window.location.origin,
       );
       return;
     }
     if (mode === "runtime" || mode === "studio") {
       const searchParams = new URLSearchParams(location.search);
-      win.postMessage({ type: "3d-visual-set-mode", mode }, "*");
+      win.postMessage({ type: "3d-visual-set-mode", mode }, window.location.origin);
       if (sceneId && sceneId !== lastLoadedSceneRef.current) {
         if (lastLoadedSceneRef.current) {
           twinStatsBus.disposeScene(lastLoadedSceneRef.current);
@@ -458,7 +458,7 @@ export function Original3dVisualHost({
             trail: searchParams.get("trail") || "",
             viewProfile: searchParams.get("viewProfile") || "",
           },
-          "*",
+          window.location.origin,
         );
       }
     }
@@ -468,11 +468,11 @@ export function Original3dVisualHost({
     const onMessage = (ev: MessageEvent) => {
       const msg = ev.data;
       if (!msg || typeof msg !== "object") return;
-      if ((msg.type === "3d-visual-ready" || msg.type === "3d-visual-scene-meta") &&
-          (ev.source !== iframeRef.current?.contentWindow || ev.origin !== window.location.origin)) return;
+      const frame = iframeRef.current;
+      // 所有宿主消息都必须来自当前三维 iframe。只校验 ready/meta 会让导航、登出
+      // 和会话事件被任意同源窗口伪造，进而污染路由和权限状态。
+      if (!frame || ev.source !== frame.contentWindow || ev.origin !== window.location.origin) return;
       if (msg.type === "3d-visual-patrol-ready") {
-        const frame = iframeRef.current;
-        if (!frame || ev.source !== frame.contentWindow || ev.origin !== window.location.origin) return;
         const host = frame.contentDocument?.getElementById("aiPatrolLiveCardHost");
         const element = host?.querySelector<HTMLElement>('[data-sx5h-card="ai-patrol-live"]');
         if (!host || !element) { setPatrol(null); return; }

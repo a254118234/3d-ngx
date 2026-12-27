@@ -112,6 +112,8 @@ function buildSandboxHtml(sourceCode: string, frameKey: string): string {
   }
 
   window.addEventListener("message", (ev) => {
+    // sandbox="allow-scripts" 产生 opaque origin，source 校验是这里的主边界。
+    if (ev.source !== parent) return;
     if (!ev.data || ev.data.type !== "NGX_CTX_UPDATE" || !mod) return;
     try {
       const ctx = makeCtx(ev.data.payload);
@@ -186,7 +188,14 @@ export function SandboxedWidgetFrame({
       } else if (data.type === "NGX_SANDBOX_RESIZE") {
         setHeight(Math.min(260, Math.max(48, Number(data.height) || 68)));
       } else if (data.type === "NGX_SANDBOX_ACTION" && onAction) {
-        onAction(data);
+        if (typeof data.action !== "string" || data.action.length > 80) return;
+        onAction({
+          action: data.action,
+          role: typeof data.role === "string" ? data.role.slice(0, 80) : null,
+          index: Number.isInteger(data.index) ? data.index : 0,
+          deviceId: typeof data.deviceId === "string" ? data.deviceId.slice(0, 128) : null,
+          sceneId: typeof data.sceneId === "string" ? data.sceneId.slice(0, 128) : null,
+        });
       }
     };
     window.addEventListener("message", onMsg);

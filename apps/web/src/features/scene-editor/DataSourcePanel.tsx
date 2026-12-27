@@ -263,8 +263,10 @@ export function DataSourcePanel(props: DataSourcePanelProps) {
                 ) : null}
 
                 {source.kind === "scope" ? (
-                  <div style={{ fontSize: 11, color: "var(--ngx-color-muted)" }}>
-                    {source.entityIds.length ? (
+                  <div style={{ fontSize: 11, color: scopeResolution.errors[widgetScopeKeyOf(source)] ? "var(--ngx-color-danger)" : "var(--ngx-color-muted)" }}>
+                    {scopeResolution.errors[widgetScopeKeyOf(source)] ? (
+                      `范围查询失败：${scopeResolution.errors[widgetScopeKeyOf(source)]}`
+                    ) : source.entityIds.length ? (
                       <>
                         范围设备 {source.entityIds.length} 台：
                         {scopeResolution.names[widgetScopeKeyOf(source)]?.slice(0, 6).join("、") ?? ""}

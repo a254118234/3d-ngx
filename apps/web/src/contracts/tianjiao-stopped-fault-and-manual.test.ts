@@ -191,10 +191,15 @@ describe("天骄科技园停机防误报、精简全息面板、单一红色故�
     );
     const twinHtml = readFileSync(resolve(WEB_ROOT, "public/twin-visual-v3.html"), "utf-8");
     const bridgeJs = readFileSync(resolve(WEB_ROOT, "public/twin-api-bridge-v3.js"), "utf-8");
+    const showcaseTsx = readFileSync(resolve(WEB_ROOT, "src/engine/showcase/ShowcaseViewport.tsx"), "utf-8");
     const adminTsx = readFileSync(resolve(WEB_ROOT, "src/features/cockpit/CockpitPanelsAdmin.tsx"), "utf-8");
     const opsControlsTsx = readFileSync(resolve(WEB_ROOT, "src/features/cockpit/OpsControls.tsx"), "utf-8");
     const hmiHostTsx = readFileSync(
       resolve(WEB_ROOT, "src/features/hmi-editor/components/HmiRuntimeActionHost.tsx"),
+      "utf-8",
+    );
+    const guardProviderTs = readFileSync(
+      resolve(WEB_ROOT, "../../packages/data-adapter/src/guard-provider.ts"),
       "utf-8",
     );
 
@@ -214,5 +219,11 @@ describe("天骄科技园停机防误报、精简全息面板、单一红色故�
     expect(hmiHostTsx).toContain("verifyRemoteAccess(opts.dryRun)");
     expect(hmiHostTsx).toContain("verifyRemoteAccess(false)");
     expect(hmiHostTsx).toContain("controlModeState.allowRemoteSwitch === true");
+    expect(showcaseTsx).not.toContain("/api/plugins/rpc/oneway/");
+    expect(showcaseTsx).toContain("真实控制请进入受控操作面板");
+    expect(guardProviderTs).not.toContain("/api/rpc/oneway/");
+    expect(guardProviderTs).toContain("真实设备命令已锁定");
+    expect(hostTsx).toContain('ev.source !== frame.contentWindow || ev.origin !== window.location.origin');
+    expect(bridgeJs).toContain('ev.source !== window.parent || ev.origin !== window.location.origin');
   });
 });

@@ -103,6 +103,7 @@ async function resolveEnergyRoleProfile(
 
   let restricted = false;
   let visibleSiteIds: string[] | null = null;
+  let scopeProbeFailed = false;
   try {
     const vsRes = await fetch("/api/energy/visible-sites", {
       headers: { "X-Authorization": `Bearer ${token}` },
@@ -117,9 +118,22 @@ async function resolveEnergyRoleProfile(
           .filter(Boolean);
         visibleSiteIds = restricted ? ids : ids.length > 0 ? ids : null;
       }
+    } else {
+      scopeProbeFailed = true;
     }
   } catch {
-    /* ignore visible-sites probe error */
+    scopeProbeFailed = true;
+  }
+
+  // CUSTOMER_USER 的可见项目是授权边界。探针失败时必须收敛到只读空范围，
+  // 不能把网络错误解释成“无限制”，否则会在列表和控制面板形成越权窗口。
+  if (scopeProbeFailed) {
+    return {
+      energyRole: "viewer",
+      allowEnergyControl: false,
+      restricted: true,
+      visibleSiteIds: [],
+    };
   }
 
   const ai = user.additionalInfo ?? {};

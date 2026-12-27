@@ -6,6 +6,12 @@ dist/
 **/dist/
 apps/web/dist/
 .openidea/
+.obsidian/
+**/.obsidian/
+.backups/
+**/.backups/
+.llm-wiki/
+**/.llm-wiki/
 
 # 排除本地远端服务器 SSH 密钥套件、超大草稿 JSON 与已废弃的高斯泼溅大文件
 150-server-skill/

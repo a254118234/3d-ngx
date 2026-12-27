@@ -140,6 +140,31 @@ describe("adoptSessionFromUrl & 4-role guardrails", () => {
     expect(canDismissOrVerifyAiPrescription(null)).toBe(false);
     expect(canDismissOrVerifyAiPrescription(undefined)).toBe(false);
   });
+
+  it("fails closed when CUSTOMER_USER visible-site scope cannot be verified", async () => {
+    window.localStorage.setItem("jwt_token", "valid.jwt.token");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === "/api/auth/user") {
+        return Response.json({
+          email: "operator@tianjiao.cn",
+          authority: "CUSTOMER_USER",
+          additionalInfo: { energyRole: "operator", allowEnergyControl: true },
+        });
+      }
+      if (url === "/api/energy/visible-sites") return new Response("scope unavailable", { status: 503 });
+      return Response.json({});
+    });
+
+    const result = await adoptSessionFromUrl();
+    expect(result.adopted).toBe(true);
+    expect(result.roleProfile).toEqual({
+      energyRole: "viewer",
+      allowEnergyControl: false,
+      restricted: true,
+      visibleSiteIds: [],
+    });
+  });
 });
 
 describe("UUID guards & Tianjiao 2D placeholder auto-heal", () => {

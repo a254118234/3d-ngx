@@ -101,6 +101,15 @@ describe("医院 B1 三维设备映射", () => {
 });
 
 describe("天骄设备点击映射", () => {
+  it("PlayCanvas GLB 场景切换丢弃迟到加载，并只给设备根节点建拾取框", () => {
+    const engine = fs.readFileSync(path.resolve(__dirname, "../engines/playcanvas3dgsEngine.ts"), "utf8");
+    expect(engine).toContain("generation !== this.loadGeneration");
+    expect(engine).toContain("asset.unload()");
+    expect(engine).toContain("GLB_PICK_ROOT_RE");
+    expect(engine).not.toContain('name.startsWith("立式管道离心泵")');
+    expect(engine).not.toContain('name.startsWith("PLC控制柜")');
+  });
+
   it("模型编号只定位机组，缺报时不借用模板遥测、铭牌和总线站号", async () => {
     const { ctx, telemetry } = await load([3]);
     const attrs = ctx.devices[id(3)].attributes;
