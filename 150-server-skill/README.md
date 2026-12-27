@@ -116,8 +116,6 @@ ssh -i "$d\150-access-cuijinlong-20261227" relay150
 ├── SKILL.md               ← mesh-network skill 正文（结论/决策树/命令速查）
 ├── check-150.sh           ← macOS/Linux 连通性自检
 ├── check-150.ps1          ← Windows 连通性自检
-├── keys/
-│   └── ssh/config.snippet  ← 只记录别名，不携带私钥
 ├── ssh/
 │   ├── config.snippet     ← 追加到 ~/.ssh/config 的配置
 │   └── known_hosts-150    ← 150 的主机公钥（免首次确认）
