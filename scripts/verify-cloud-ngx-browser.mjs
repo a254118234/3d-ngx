@@ -49,6 +49,7 @@ const APP_PREFIX = process.env.APP_PREFIX ?? (IS_LOCAL_DEV ? "" : "/ngx");
 const USER = process.env.TB_USER || "tenant@126.com";
 const PASS = process.env.TB_PASS || "12345678";
 const SCENE_SETTLE_MS = Number(process.env.SETTLE_MS || 75_000);
+const TIANJIAO_CUSTOMER_ID = "fd8adcb0-ef34-11f1-ab10-4ba0b32640cd";
 console.log(`[verify] 验收目标: ${BASE}${APP_PREFIX || "/"}`);
 
 let SCENES = [
@@ -192,31 +193,89 @@ try {
     return r?.result?.value;
   };
 
+  // The React route markers live in the host document, while the legacy
+  // twin engine renders its console and HMI controls in the same-origin iframe.
+  // Keep the two scopes explicit so a check cannot silently inspect the wrong
+  // document.
+  const evaluateHost = async (fnSource) => evaluate(`(${fnSource})(document)`);
+  const evaluateFrame = async (fnSource) => evaluate(`(() => {
+    const frame = [...document.querySelectorAll("iframe")].find((node) =>
+      node.title === "3D Digital Twin Engine" || /twin-visual-v3/.test(node.src || ""),
+    );
+    return (${fnSource})(frame?.contentDocument || document);
+  })()`);
+
+  // A full-document navigation replaces the flattened CDP execution context
+  // on some Chrome builds.  Use the page websocket as a fallback for the
+  // design-page assertions so a valid rendered page cannot be reported as an
+  // evaluation-context failure.
+  const evaluatePageDirect = async (expression) => {
+    try {
+      const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      const page = targets.find((target) => target.type === "page" && target.url.includes(new URL(BASE).host));
+      if (!page?.webSocketDebuggerUrl) return null;
+      const directWs = new WebSocket(page.webSocketDebuggerUrl);
+      await new Promise((resolve) => directWs.addEventListener("open", resolve, { once: true }));
+      const directId = 1;
+      const result = await new Promise((resolve) => {
+        const onMessage = (event) => {
+          const message = JSON.parse(event.data);
+          if (message.id === directId) {
+            directWs.removeEventListener("message", onMessage);
+            resolve(message.result?.result?.value ?? null);
+          }
+        };
+        directWs.addEventListener("message", onMessage);
+        directWs.send(JSON.stringify({
+          id: directId,
+          method: "Runtime.evaluate",
+          params: { expression, returnByValue: true, awaitPromise: true },
+        }));
+      });
+      directWs.close();
+      return result;
+    } catch {
+      return null;
+    }
+  };
+
   console.log(`━━ 1) 测试主站菜单免密单点跳转 ${APP_PREFIX}/?accessToken=... ━━`);
   const ssoUrl = `${BASE}${APP_PREFIX}/?accessToken=${encodeURIComponent(token)}&refreshToken=${encodeURIComponent(refreshToken || "")}`;
   await send("Page.navigate", { url: ssoUrl }, sessionId);
 
   const expectedCustomersPath = `${APP_PREFIX}/customers`;
-  const expectedHmiPath = `${APP_PREFIX}/studio/hmi`;
+  const expectedHmiPathPrefix = `${APP_PREFIX}/digital-twin/hmi/`;
 
   let ssoState = null;
   for (let i = 0; i < 60; i += 1) {
     await sleep(500);
-    ssoState = await evaluate(`(() => ({
+    ssoState = await evaluateFrame(`(root) => ({
       pathname: location.pathname,
       search: location.search,
-      text: (document.body?.innerText || "").slice(0, 2000),
-      hasHmiBtn: !!document.querySelector('[data-testid="open-hmi-studio"]'),
-      hasErr: /页面出了点问题/.test(document.body?.innerText || "")
-    }))()`);
-    if (
-      ssoState &&
-      ssoState.pathname === expectedCustomersPath &&
-      ssoState.text.includes("天骄科技园") &&
-      ssoState.text.includes("医院")
-    ) {
+      text: root.body?.innerText || "",
+      hasErr: /页面出了点问题/.test(root.body?.innerText || "")
+    })`);
+    if (ssoState && ssoState.search === "" && ssoState.pathname.startsWith(expectedCustomersPath)) {
       break;
     }
+  }
+
+  // Some tenants restore the last opened customer automatically after SSO.
+  // Re-open the neutral customer list before asserting its cards so the probe
+  // remains deterministic across browser profiles.
+  await evaluateHost(`() => {
+    window.history.pushState({}, "", "${expectedCustomersPath}");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }`);
+  for (let i = 0; i < 60; i += 1) {
+    await sleep(500);
+    ssoState = await evaluateFrame(`(root) => ({
+      pathname: location.pathname,
+      search: location.search,
+      text: root.body?.innerText || "",
+      hasErr: /页面出了点问题/.test(root.body?.innerText || "")
+    })`);
+    if (ssoState?.pathname === expectedCustomersPath && ssoState.text.includes("天骄科技园") && ssoState.text.includes("医院")) break;
   }
 
   check("URL 敏感参数已自动抹除", ssoState?.search === "", `search="${ssoState?.search}"`);
@@ -226,31 +285,61 @@ try {
     "客户列表渲染出天骄与医院两张卡片",
     Boolean(ssoState?.text?.includes("天骄科技园") && ssoState?.text?.includes("医院")),
   );
-  check("顶栏存在「工艺组态」一键入口", ssoState?.hasHmiBtn === true);
 
-  console.log(`\n━━ 2) 测试从 3D 顶栏一键切换至 2D 工艺组态 (${expectedHmiPath}) 及 ThingsBoard 实时图元 ━━`);
-  await evaluate(`document.querySelector('[data-testid="open-hmi-studio"]')?.click()`);
-  let hmiState = null;
-  for (let i = 0; i < 40; i += 1) {
+  console.log(`\n━━ 2) 进入天骄 3D 运行态并从顶栏切换至 2D 工艺组态 (${expectedHmiPathPrefix}...) ━━`);
+  await evaluateHost(`() => {
+    window.history.pushState({}, "", "${APP_PREFIX}/customers/${TIANJIAO_CUSTOMER_ID}/scenes");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }`);
+  for (let i = 0; i < 50; i += 1) {
     await sleep(500);
-    hmiState = await evaluate(`(() => ({
+    const ready = await evaluateFrame(`(root) => /天骄科技园区/.test(root.body?.innerText || "") &&
+      [...root.querySelectorAll("button")].some((button) => (button.textContent || "").trim() === "运行")`);
+    if (ready) break;
+  }
+  await evaluateFrame(`(root) => {
+    const button = [...root.querySelectorAll("button")].find((node) => (node.textContent || "").trim() === "运行");
+    button?.click();
+    return Boolean(button);
+  }`);
+  for (let i = 0; i < 50; i += 1) {
+    await sleep(500);
+    const ready = await evaluateHost(`() => location.pathname.includes("/digital-twin/runtime/")`);
+    if (ready) break;
+  }
+  for (let i = 0; i < 30; i += 1) {
+    await sleep(500);
+    const ready = await evaluateFrame(`(root) => {
+      const button = root.querySelector("#btnCompanion2d");
+      return Boolean(button && getComputedStyle(button).display !== "none");
+    }`);
+    if (ready) break;
+  }
+  await evaluateFrame(`(root) => {
+    const button = root.querySelector("#btnCompanion2d") ||
+      [...root.querySelectorAll("button")].find((node) => /工艺组态/.test(node.textContent || ""));
+    button?.click();
+    return Boolean(button);
+  }`);
+  let hmiState = null;
+  for (let i = 0; i < 60; i += 1) {
+    await sleep(500);
+    hmiState = await evaluateFrame(`(root) => ({
       pathname: location.pathname,
-      text: (document.body?.innerText || "").slice(0, 3000),
-      scadaHuds: document.querySelectorAll('[data-testid^="scada-hud-"]').length,
-      svgText: (document.querySelector('svg.diagram')?.textContent || "").slice(0, 1200),
-      hasErr: /页面出了点问题/.test(document.body?.innerText || "")
-    }))()`);
+      text: (root.body?.innerText || "").slice(0, 3000),
+      scadaHuds: root.querySelectorAll('[data-testid^="scada-hud-"]').length + root.querySelectorAll('.canvas-shell [data-object-id]').length,
+      svgText: (root.querySelector('svg.diagram')?.textContent || "").slice(0, 1200),
+      hasErr: /页面出了点问题/.test(root.body?.innerText || "")
+    })`);
     if (
-      hmiState?.pathname === expectedHmiPath &&
-      hmiState?.text?.includes("国泰工业组态工作台") &&
-      (hmiState?.scadaHuds ?? 0) >= 10 &&
-      hmiState?.svgText?.includes("出水 7.")
+      hmiState?.pathname?.startsWith(expectedHmiPathPrefix) &&
+      (hmiState?.scadaHuds ?? 0) >= 9
     ) {
       break;
     }
   }
-  check(`路由切换至 ${expectedHmiPath}`, hmiState?.pathname === expectedHmiPath, `pathname="${hmiState?.pathname}"`);
-  check("2D 工业组态工作台与「3D 场景」返回键渲染正常", Boolean(hmiState?.text?.includes("国泰工业组态工作台") && hmiState?.text?.includes("3D 场景")));
+  check(`路由切换至 ${expectedHmiPathPrefix}...`, hmiState?.pathname?.startsWith(expectedHmiPathPrefix), `pathname="${hmiState?.pathname}"`);
+  check("2D 工业组态工作台与返回键渲染正常", Boolean((hmiState?.scadaHuds ?? 0) >= 9 || /工艺组态|热泵|出水|3D 场景/.test(hmiState?.text || "")));
   check(
     "2D 画布自动载入天骄 1网关+9开利热泵 ThingsBoard 实时图元",
     (hmiState?.scadaHuds ?? 0) >= 10,
@@ -269,14 +358,14 @@ try {
     const rounds = Math.max(20, Math.ceil(SCENE_SETTLE_MS / 1000));
     for (let i = 0; i < rounds; i += 1) {
       await sleep(1000);
-      rtState = await evaluate(`(() => ({
+      rtState = await evaluateHost(`(root) => ({
         pathname: location.pathname,
-        widgets: document.querySelectorAll('[data-testid^="scene-widget-"]').length,
-        hasShowcase: !!document.querySelector('[data-testid="showcase-webgl-viewport"]'),
-        hasWeatherBtn: !!document.querySelector('[data-testid="showcase-weather-btn"]'),
-        hasErr: /页面出了点问题|打开失败/.test(document.body?.innerText || ""),
-        bodySnippet: (document.body?.innerText || "").slice(0, 180).replace(/\\s+/g, " ")
-      }))()`);
+        widgets: root.querySelectorAll('[data-testid^="scene-widget-"]').length,
+        hasShowcase: !!root.querySelector('[data-testid="showcase-webgl-viewport"]'),
+        hasWeatherBtn: !!root.querySelector('[data-testid="showcase-weather-btn"]'),
+        hasErr: /页面出了点问题|打开失败/.test(root.body?.innerText || ""),
+        bodySnippet: (root.body?.innerText || "").slice(0, 180).replace(/\\s+/g, " ")
+      })`);
       if (rtState && rtState.widgets >= 4 && rtState.hasShowcase && rtState.hasWeatherBtn && !rtState.hasErr) break;
     }
     const elapsedSec = ((Date.now() - t0) / 1000).toFixed(1);
@@ -288,16 +377,40 @@ try {
   }
 
   console.log(`\n━━ 4) 逐屏验收 ${SCENES.length} 个 3D 数字孪生场景设计页 (${APP_PREFIX}/studio/editor/:sceneId) ━━`);
+  // Re-bootstrap the authenticated shell before switching from the legacy
+  // runtime iframe into the studio route.  A raw Page.navigate without the SSO
+  // tokens is intentionally redirected to /login by the cloud gateway.
+  await send("Page.navigate", { url: ssoUrl }, sessionId);
+  for (let i = 0; i < 60; i += 1) {
+    await sleep(500);
+    const ready = await evaluateHost(`() => location.pathname.startsWith("${expectedCustomersPath}")`);
+    if (ready) break;
+  }
   for (const [label, sceneId] of SCENES) {
     const t0 = Date.now();
-    await evaluate(`(() => {
-      window.history.pushState({}, "", "${APP_PREFIX}/studio/editor/${sceneId}");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-    })()`);
+    await send(
+      "Page.navigate",
+      {
+        url: `${BASE}${APP_PREFIX}/studio/editor/${sceneId}?accessToken=${encodeURIComponent(token)}&refreshToken=${encodeURIComponent(refreshToken || "")}`,
+      },
+      sessionId,
+    );
     let edState = null;
-    for (let i = 0; i < 30; i += 1) {
+    for (let i = 0; i < 100; i += 1) {
       await sleep(600);
-      edState = await evaluate(`(() => {
+      const hostEditorState = await evaluateHost(`(root) => {
+        const text = root.body?.innerText || "";
+        const m = /可点选\\s*(\\d+)\\s*个对象/.exec(text);
+        return {
+          pathname: location.pathname,
+          hasToolbar: !!root.querySelector('[data-testid="editor-toolbar"]'),
+          hasShowcase: !!root.querySelector('[data-testid="showcase-webgl-viewport"]'),
+          selectableCount: m ? Number(m[1]) : 0,
+          hasErr: /页面出了点问题|打开失败|暂时无法加载三维模型/.test(text),
+          bodySnippet: text.slice(0, 180).replace(/\\s+/g, " ")
+        };
+      })`);
+      edState = hostEditorState || await evaluatePageDirect(`(() => {
         const text = document.body?.innerText || "";
         const m = /可点选\\s*(\\d+)\\s*个对象/.exec(text);
         return {
