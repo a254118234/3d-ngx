@@ -90,6 +90,9 @@ describe("3D iframe 表单", () => {
     expect(html).toContain("state._liveWsDevices = new Set();");
     expect(html).toContain('ws.onerror = () => markTelemetryUnavailable(ws, "error");');
     expect(html).toContain('ws.onclose = () => markTelemetryUnavailable(ws, "closed");');
+    expect(html).toContain("let failureCount = 0;");
+    expect(html).toContain('markTelemetryUnavailable(null, "poll");');
+    expect(html).toContain("const live = state.telemetryReady && Boolean(state.telemetry?.[id]");
     expect(html).toContain("syncRuntimeUxStatus();");
   });
 });

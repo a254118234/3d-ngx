@@ -14829,7 +14829,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261227v143"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261227v144"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -21530,7 +21530,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const item = dev || {};
         const name = item.displayName || item.label || item.name || id;
         const type = item.typeLabel || item.type || "设备";
-        const live = Boolean(state.telemetry?.[id] && Object.keys(state.telemetry[id]).length);
+        const live = state.telemetryReady && Boolean(state.telemetry?.[id] && Object.keys(state.telemetry[id]).length);
         const active = String(activeDrawerDeviceId || "") === String(id);
         return `<button type="button" role="treeitem" aria-selected="${active}" class="scene-context-item${active ? " active" : ""}" data-scene-device="${escapeHtml(id)}" title="${escapeHtml(name)}"><span class="scene-context-dot${live ? " live" : ""}"></span><span class="scene-context-name">${escapeHtml(name)}</span><span class="scene-context-type">${escapeHtml(type)}</span></button>`;
       }).join("");
@@ -32717,12 +32717,18 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const pull3dHealSnapshot = async () => {
         if (document.hidden || !state.dashboardId || bindings.length === 0) return;
         let anyChanged = false;
+        let requestCount = 0;
+        let failureCount = 0;
         await Promise.all(
           bindings.slice(0, 36).map(async (b) => {
+            requestCount += 1;
             try {
               const keysQs = b.keys && b.keys.length ? `?keys=${encodeURIComponent(b.keys.join(","))}` : "";
               const tsRows = await api(`/api/plugins/telemetry/${b.entityType}/${encodeURIComponent(b.entityId)}/values/timeseries${keysQs}`);
-              if (!tsRows || typeof tsRows !== "object") return;
+              if (!tsRows || typeof tsRows !== "object") {
+                failureCount += 1;
+                return;
+              }
               state.telemetry[b.entityId] = state.telemetry[b.entityId] || {};
               const bucket = state.telemetry[b.entityId];
               for (const [k, arr] of Object.entries(tsRows)) {
@@ -32750,9 +32756,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               if (Number.isFinite(Number(bucket.cop_realtime))) bucket.cop = Number(bucket.cop_realtime);
               if (Number.isFinite(Number(bucket.load_rate))) bucket.load_capacity_pct = Number(bucket.load_rate);
               state._liveWsDevices?.add(b.entityId);
-            } catch {}
+            } catch {
+              failureCount += 1;
+            }
           }),
         );
+        if (requestCount > 0 && failureCount === requestCount) {
+          markTelemetryUnavailable(null, "poll");
+          return;
+        }
         if (anyChanged) {
           state.telemetryReady = true;
           document.getElementById("wsBadge").textContent = "● 在线";
