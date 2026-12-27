@@ -97,6 +97,7 @@ describe("3D iframe 表单", () => {
     expect(html).toContain("state._reconnectTimer = setTimeout(async () => {");
     expect(html).toContain('window.addEventListener("offline"');
     expect(html).toContain('window.addEventListener("online"');
+    expect(html).toContain('cancelTelemetryReconnect({ resetAttempt: true });\n        scheduleTelemetryReconnect("online");');
     expect(html).toContain('connectDataBus({ source: "auto" })');
     expect(html).toContain("const live = state.telemetryReady && Boolean(state.telemetry?.[id]");
     expect(html).toContain("syncRuntimeUxStatus();");

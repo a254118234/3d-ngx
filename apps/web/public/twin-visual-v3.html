@@ -32528,7 +32528,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     });
     window.addEventListener("online", () => {
       if (!state.telemetryReady && state.dashboardId && !state.isShareView) {
-        cancelTelemetryReconnect();
+        cancelTelemetryReconnect({ resetAttempt: true });
         scheduleTelemetryReconnect("online");
       }
     });
