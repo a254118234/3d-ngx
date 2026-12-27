@@ -26,15 +26,14 @@
 ```bash
 # ① 放钥匙（权限必须 600）
 mkdir -p ~/.ssh
-cp ~/.ssh/150-access-cuijinlong-20261227 ~/.ssh/150-access-cuijinlong-20261227
-chmod 600 ~/.ssh/150-access
+chmod 600 ~/.ssh/150-access-cuijinlong-20261227
 
 # ② 写配置（追加到 ~/.ssh/config，已有内容别覆盖）
 cat ssh/config.snippet >> ~/.ssh/config
 chmod 600 ~/.ssh/config
 
 # ③ 连
-ssh -i ~/.ssh/150-access relay150
+ssh -i ~/.ssh/150-access-cuijinlong-20261227 relay150
 ```
 
 第一次连会问 host key。不想手动确认就把包里的指纹表并进去（可选）：
@@ -45,7 +44,7 @@ cat ssh/known_hosts-150 >> ~/.ssh/known_hosts
 
 **自检**：`sh check-150.sh` —— 依次测 ping / 22 端口 / 免密登录，输出 ✅ 才算通。
 
-> 想省掉每次 `-i`：把 `IdentityFile ~/.ssh/150-access` 写进 `relay150` 那段配置即可。
+> 想省掉每次 `-i`：把 `IdentityFile ~/.ssh/150-access-cuijinlong-20261227` 写进 `relay150` 那段配置即可。
 
 ---
 
@@ -56,14 +55,14 @@ PowerShell 里执行：
 ```powershell
 # ① 放钥匙并收紧权限（Windows 权限不严 OpenSSH 会拒绝用这把钥匙）
 $d = "$env:USERPROFILE\.ssh"; New-Item -ItemType Directory -Force -Path $d | Out-Null
-Copy-Item .\keys\150-access "$d\150-access"
-icacls "$d\150-access" /inheritance:r /grant:r "$($env:USERNAME):(R)"
+Copy-Item "$env:USERPROFILE\.ssh\150-access-cuijinlong-20261227" "$d\150-access-cuijinlong-20261227"
+icacls "$d\150-access-cuijinlong-20261227" /inheritance:r /grant:r "$($env:USERNAME):(R)"
 
 # ② 配置
 Get-Content .\ssh\config.snippet | Add-Content "$d\config"
 
 # ③ 连
-ssh -i "$d\150-access" relay150
+ssh -i "$d\150-access-cuijinlong-20261227" relay150
 ```
 
 **自检**：`powershell -ExecutionPolicy Bypass -File .\check-150.ps1`
@@ -118,8 +117,7 @@ ssh -i "$d\150-access" relay150
 ├── check-150.sh           ← macOS/Linux 连通性自检
 ├── check-150.ps1          ← Windows 连通性自检
 ├── keys/
-│   ├── 150-access         ← 专用私钥（600，无口令）
-│   └── external-ssh-public-key     ← 对应公钥
+│   └── ssh/config.snippet  ← 只记录别名，不携带私钥
 ├── ssh/
 │   ├── config.snippet     ← 追加到 ~/.ssh/config 的配置
 │   └── known_hosts-150    ← 150 的主机公钥（免首次确认）
