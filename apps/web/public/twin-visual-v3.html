@@ -21491,7 +21491,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           if (!btn) return;
           const id = btn.dataset.sceneDevice;
           const dev = state.runtimeCtx?.devices?.[id];
-          if (id && typeof openDeviceDrawer === "function") openDeviceDrawer(id, dev?.displayName || dev?.label || dev?.name || id);
+          if (id && typeof openDeviceDrawer === "function") {
+            openDeviceDrawer(id, dev?.displayName || dev?.label || dev?.name || id);
+            renderSceneContextRail();
+          }
         });
       }
       if (!rail.dataset.bound) {
