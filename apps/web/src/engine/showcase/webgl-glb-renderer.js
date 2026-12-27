@@ -1,5 +1,6 @@
 /* eslint-disable */
 // @ts-nocheck
+import { pipeBranchIsActive, resolvePipeFlowActivity } from "./flow-activity";
     function mat4Perspective(fovRad, aspect, near, far) {
       const f = 1.0 / Math.tan(fovRad / 2);
       const nf = 1 / (near - far);
@@ -5367,8 +5368,9 @@
           return st;
         };
 
-        if (pipeFlowEnabled && anyUnitRunning) {
-          this._flowPhase = (this._flowPhase + dt * 1.15) % 520.0;
+        const flowActivity = resolvePipeFlowActivity(unitStates, state.telemetryReady, pipeFlowEnabled);
+        if (flowActivity.active) {
+          this._flowPhase = (this._flowPhase + dt * (flowActivity.running ? 1.15 : 0.48)) % 520.0;
         }
 
         const nt = entry.normTransform || { cx: 0, cy: 0, cz: 0, s: 1 };
@@ -5557,7 +5559,7 @@
             gl.uniform1f(this.uRoofMaskOn, 0.0);
           }
 
-          const branchActive = d.pipeUnitIdx >= 0 ? Boolean(unitStates[d.pipeUnitIdx]?.isRun) : anyUnitRunning;
+          const branchActive = pipeBranchIsActive(unitStates[d.pipeUnitIdx], d.pipeUnitIdx, flowActivity);
           const effFlowMode = (pipeFlowEnabled && branchActive && isPipe) ? (d.flowMode || 0) : 0;
           gl.uniform1f(this.uFlowMode, effFlowMode);
           gl.uniform1f(this.uPipeLen, d.pipeLen || 1.5);

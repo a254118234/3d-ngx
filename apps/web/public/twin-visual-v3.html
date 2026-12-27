@@ -20585,8 +20585,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           return st;
         };
 
-        if (pipeFlowEnabled && anyUnitRunning) {
-          this._flowPhase = (this._flowPhase + dt * 1.15) % 520.0;
+        const flowActivity = resolvePipeFlowActivity3d(unitStates, state.telemetryReady, pipeFlowEnabled);
+        if (flowActivity.active) {
+          this._flowPhase = (this._flowPhase + dt * (flowActivity.running ? 1.15 : 0.48)) % 520.0;
         }
 
         const nt = entry.normTransform || { cx: 0, cy: 0, cz: 0, s: 1 };
@@ -20775,7 +20776,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             gl.uniform1f(this.uRoofMaskOn, 0.0);
           }
 
-          const branchActive = d.pipeUnitIdx >= 0 ? Boolean(unitStates[d.pipeUnitIdx]?.isRun) : anyUnitRunning;
+          const branchActive = pipeBranchIsActive3d(unitStates[d.pipeUnitIdx], d.pipeUnitIdx, flowActivity);
           const effFlowMode = (pipeFlowEnabled && branchActive && isPipe) ? (d.flowMode || 0) : 0;
           gl.uniform1f(this.uFlowMode, effFlowMode);
           gl.uniform1f(this.uPipeLen, d.pipeLen || 1.5);
@@ -21821,6 +21822,22 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const dev = hpDevs[unitIdx];
       if (!dev) return { isFault: false, isRun: false, statusKey: state.telemetryReady ? "idle" : "unknown", faultCode: "", devId: null };
       return { ...resolveDeviceVisualState(dev.id, dev), devId: dev.id, displayName: dev.displayName || `${unitIdx + 1}# 模块机` };
+    }
+
+    // Telemetry loss must not make the plant water animation disappear. This
+    // is a visual heartbeat only. Explicit idle/standby/alarm/fault states
+    // remain authoritative and continue to stop their own pipe branches.
+    function resolvePipeFlowActivity3d(unitStates, telemetryReady, pipeFlowEnabled) {
+      const running = unitStates.some((unit) => unit && unit.isRun === true);
+      const hasReliableState = unitStates.some((unit) => unit && unit.statusKey && !["unknown", "unconnected"].includes(unit.statusKey));
+      const fallback = !telemetryReady || !hasReliableState;
+      return { active: pipeFlowEnabled && (running || fallback), fallback, running };
+    }
+
+    function pipeBranchIsActive3d(unit, index, activity) {
+      if (index < 0) return activity.active;
+      if (unit && unit.isRun === true) return true;
+      return activity.fallback && (!unit || !unit.statusKey || ["unknown", "unconnected"].includes(unit.statusKey));
     }
 
     function roleFirst(roleName) {
@@ -30389,6 +30406,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           flowBtn.style.background = state.pipeFlowEnabled ? "rgba(16,185,129,0.24)" : "transparent";
           flowBtn.style.borderColor = state.pipeFlowEnabled ? "#10b981" : "#475569";
           flowBtn.style.color = state.pipeFlowEnabled ? "#6ee7b7" : "#94a3b8";
+          flowBtn.title = state.pipeFlowEnabled
+            ? "切换管网介质流动动画 (快捷键 F)。实时测点缺失时显示低速可视化心跳，不代表实际流量。"
+            : "水流动画已关闭 (快捷键 F)";
         };
         syncFlowBtn();
         flowBtn.onclick = () => {

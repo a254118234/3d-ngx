@@ -1,0 +1,44 @@
+export interface FlowUnitStateLike {
+  isRun?: boolean;
+  statusKey?: string;
+}
+
+export interface PipeFlowActivity {
+  active: boolean;
+  fallback: boolean;
+  running: boolean;
+}
+
+const UNKNOWN_FLOW_STATES = new Set(["unknown", "unconnected"]);
+
+/**
+ * Keeps the plant pipe animation visible while telemetry is unavailable.
+ * The fallback is a visual heartbeat only. Explicit idle, standby, alarm, or
+ * fault states remain authoritative and stop the corresponding branch.
+ */
+export function resolvePipeFlowActivity(
+  unitStates: readonly FlowUnitStateLike[],
+  telemetryReady: boolean,
+  pipeFlowEnabled: boolean,
+): PipeFlowActivity {
+  const running = unitStates.some((unit) => unit?.isRun === true);
+  const hasReliableState = unitStates.some(
+    (unit) => unit?.statusKey && !UNKNOWN_FLOW_STATES.has(unit.statusKey),
+  );
+  const fallback = !telemetryReady || !hasReliableState;
+  return {
+    active: pipeFlowEnabled && (running || fallback),
+    fallback,
+    running,
+  };
+}
+
+export function pipeBranchIsActive(
+  unit: FlowUnitStateLike | undefined,
+  index: number,
+  activity: PipeFlowActivity,
+): boolean {
+  if (index < 0) return activity.active;
+  if (unit?.isRun === true) return true;
+  return activity.fallback && (!unit?.statusKey || UNKNOWN_FLOW_STATES.has(unit.statusKey));
+}
