@@ -25,7 +25,7 @@ import type {
 } from "../model";
 import { findAnimationDef } from "../animations";
 import { exportScale, objectBox, pipeBox, pixelBox } from "./geometry";
-import { downloadBlob, keyOutTransparent, rasterizeSvg, canvasToPngBlob } from "./raster";
+import { canvasToPngBlob, compositeOver, downloadBlob, keyOutTransparent, rasterizeSvg, svgToImage } from "./raster";
 import { encodeGif, frameFromCanvas, type GifFrame } from "./gif";
 import { buildZip, frameName } from "./zip";
 import { animationInner, animationBox, pipeInner, sceneSvg, svgDocument } from "./svg";
@@ -125,7 +125,7 @@ export async function exportAnimationGif(
   let backdrop: HTMLImageElement | null = null;
   if (withBackground) {
     const sceneSvgText = sceneSvg(project, "all");
-    backdrop = await import("./raster").then((m) => m.svgToImage(sceneSvgText));
+    backdrop = await svgToImage(sceneSvgText);
   }
 
   const frames: GifFrame[] = [];
@@ -136,10 +136,7 @@ export async function exportAnimationGif(
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (ctx) {
       if (backdrop) {
-        const { compositeOver } = await import("./raster");
-        const overlay = await import("./raster").then((m) =>
-          m.svgToImage(svgDocument(box, animationInner(anim, time), false)),
-        );
+        const overlay = await svgToImage(svgDocument(box, animationInner(anim, time), false));
         compositeOver(ctx, overlay, backdrop, canvas.width, canvas.height);
       }
       keyOutTransparent(ctx, canvas.width, canvas.height);

@@ -34,7 +34,7 @@ import {
   summarizeWiringReport,
 } from "@idt/data-adapter";
 import { ThemeToggle } from "../../theme/ThemeToggle";
-import { importAssetFile, importPublicModel, resolveAssetUrl, readAssetBuffer } from "../../services/asset/assetService";
+import { getAsset, importAssetFile, importPublicModel, resolveAssetUrl, readAssetBuffer } from "../../services/asset/assetService";
 import { emptyGsplatHmiScene, isGsplatPathOrName } from "../../utils/gsplat-converter";
 import { attachHmiSnapshot } from "../../services/scene/sceneService";
 import { useAppStore } from "../../stores/app.store";
@@ -395,7 +395,6 @@ export function EditorShell() {
     let cancelled = false;
     (async () => {
       try {
-        const { getAsset } = await import("../../services/asset/assetService");
         const asset = await getAsset(id);
         if (!asset || cancelled) {
           if (isBuiltinShowcase && !cancelled) {

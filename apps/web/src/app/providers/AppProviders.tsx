@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { restoreGuardConnection } from "@idt/data-adapter";
 import { adoptSessionFromUrl } from "../../auth/adopt-session-from-url";
 import { listDevices } from "../../services/device/deviceService";
+import { ensureBaselineModelAssets } from "../../services/asset/assetService";
 import { useAppStore } from "../../stores/app.store";
 import { useDeviceStore } from "../../stores/device.store";
 import { AuthSessionProvider } from "../../auth/AuthSession";
@@ -58,7 +59,6 @@ export function AppProviders({ children }: PropsWithChildren) {
       finish();
 
       try {
-        const { ensureBaselineModelAssets } = await import("../../services/asset/assetService");
         await ensureBaselineModelAssets();
         await listDevices();
         await useDeviceStore.getState().refresh();

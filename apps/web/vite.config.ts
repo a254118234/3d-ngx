@@ -179,6 +179,66 @@ export default defineConfig(({ mode, command }) => {
       react(),
       tailwindcss(),
     ],
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            includeDependenciesRecursively: true,
+            groups: [
+              {
+                name: "playcanvas",
+                test: /node_modules[\\/]playcanvas[\\/]/,
+                maxSize: 600 * 1024,
+                minSize: 64 * 1024,
+                priority: 3,
+              },
+              {
+                name: "echarts",
+                test: /node_modules[\\/]echarts[\\/]/,
+                maxSize: 600 * 1024,
+                minSize: 64 * 1024,
+                priority: 3,
+              },
+              {
+                name: "antd",
+                test: /node_modules[\\/]antd[\\/]/,
+                maxSize: 600 * 1024,
+                minSize: 64 * 1024,
+                priority: 2,
+              },
+              {
+                name: "echarts-react",
+                test: /node_modules[\\/]echarts-for-react[\\/]/,
+                maxSize: 600 * 1024,
+                minSize: 64 * 1024,
+                priority: 4,
+              },
+              {
+                name: "scene-runtime",
+                test: /src[\\/]features[\\/]scene-runtime[\\/]/,
+                maxSize: 600 * 1024,
+                minSize: 64 * 1024,
+                priority: 4,
+              },
+              {
+                name: "scene-widgets",
+                test: /src[\\/]features[\\/]scene-widgets[\\/]/,
+                maxSize: 600 * 1024,
+                minSize: 64 * 1024,
+                priority: 4,
+              },
+              {
+                name: "hmi-editor",
+                test: /src[\\/]features[\\/]hmi-editor[\\/]/,
+                maxSize: 600 * 1024,
+                minSize: 64 * 1024,
+                priority: 4,
+              },
+            ],
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         "@": path.resolve(import.meta.dirname, "src"),
