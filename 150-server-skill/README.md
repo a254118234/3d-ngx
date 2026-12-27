@@ -26,7 +26,7 @@
 ```bash
 # ① 放钥匙（权限必须 600）
 mkdir -p ~/.ssh
-cp external-ssh-key ~/.ssh/150-access
+cp ~/.ssh/150-access-cuijinlong-20261227 ~/.ssh/150-access-cuijinlong-20261227
 chmod 600 ~/.ssh/150-access
 
 # ② 写配置（追加到 ~/.ssh/config，已有内容别覆盖）
@@ -92,20 +92,9 @@ ssh -i "$d\150-access" relay150
 
 ## 4. 安全须知（重要）
 
-- `external-ssh-key` 是一把**无口令的 root 私钥**。它**只能进 150**，进不了 124/49（已实测 `Permission denied`）。
-- 别把它传到公网、别提交进 Git、别丢在共享盘里长期放着。拷到目标机、验证连通后，本包可以删。
-- 钥匙注释：`old-key-revoked`
-  指纹：`SHA256:REDACTED-OLD-KEY-FINGERPRINT`
-- **随时吊销**（任意一台能进 150 的机器上执行）：
-
-  ```bash
-  ssh relay150 "sed -i '/old-key-revoked/d' /root/.ssh/authorized_keys"
-  ```
-
-  吊销后本包里的私钥立即作废。
-- 需要新钥匙时按同样方式重做：`ssh-keygen -t ed25519 -C "150-access-<机器名>-<日期>"`，公钥追加到 150 的 `/root/.ssh/authorized_keys`。
-
----
+- 本技能目录不携带私钥。使用本机 `~/.ssh/150-access-cuijinlong-20261227`，并保持文件权限为 `600`。
+- 旧私钥已轮换并从 150 服务器的 `authorized_keys` 移除。仓库不记录旧指纹、私钥内容或授权文件行。
+- 新钥匙需要按最小权限原则单独生成，并在验证连通后保留可回滚的轮换记录。
 
 ## 5. 排障
 
