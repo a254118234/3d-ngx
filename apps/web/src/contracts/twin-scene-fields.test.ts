@@ -84,12 +84,12 @@ describe("3D iframe 表单", () => {
   });
 
   it("实时 WebSocket 断开立即清零遥测状态并保留重连入口", () => {
-    expect(html).toContain("function markTelemetryUnavailable(ws, reason = \"closed\")");
+    expect(html).toContain("function markTelemetryUnavailable(ws, reason = \"closed\", event = null)");
     expect(html).toContain("state.telemetryReady = false;");
     expect(html).toContain("state.telemetry = {};");
     expect(html).toContain("state._liveWsDevices = new Set();");
     expect(html).toContain('ws.onerror = () => markTelemetryUnavailable(ws, "error");');
-    expect(html).toContain('ws.onclose = () => markTelemetryUnavailable(ws, "closed");');
+    expect(html).toContain('ws.onclose = (event) => markTelemetryUnavailable(ws, "closed", event);');
     expect(html).toContain("let failureCount = 0;");
     expect(html).toContain('markTelemetryUnavailable(null, "poll");');
     expect(html).toContain("function scheduleTelemetryReconnect(reason = \"closed\")");
@@ -97,8 +97,18 @@ describe("3D iframe 表单", () => {
     expect(html).toContain("state._reconnectTimer = setTimeout(async () => {");
     expect(html).toContain('window.addEventListener("offline"');
     expect(html).toContain('window.addEventListener("online"');
-    expect(html).toContain('cancelTelemetryReconnect({ resetAttempt: true });\n        scheduleTelemetryReconnect("online");');
+    expect(html).toContain('cancelTelemetryReconnect({ resetAttempt: true });');
+    expect(html).toContain('scheduleTelemetryReconnect("online");');
     expect(html).toContain('connectDataBus({ source: "auto" })');
+    expect(html).toContain("function resolveTelemetryIssue(reason = \"closed\", event = null)");
+    expect(html).toContain("function markTelemetryFresh(source = \"ws\")");
+    expect(html).toContain("runtimeFreshnessBadge");
+    expect(html).toContain("runtimeReconnectProgress");
+    expect(html).toContain("TELEMETRY_FRESH_MS");
+    expect(html).toContain("数据已过期");
+    expect(html).toContain("自动重连 ${remaining}s");
+    expect(html).toContain("登录已过期");
+    expect(html).toContain("服务异常");
     expect(html).toContain("const live = state.telemetryReady && Boolean(state.telemetry?.[id]");
     expect(html).toContain("syncRuntimeUxStatus();");
   });

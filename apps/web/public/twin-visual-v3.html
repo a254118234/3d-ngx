@@ -4441,6 +4441,13 @@
     .runtime-state-delayed{border-color:rgba(251,191,36,.55);color:#fde68a;}
     .runtime-state-delayed::before{background:#fbbf24;}
     .runtime-state-offline{border-color:rgba(148,163,184,.35);color:#cbd5e1;}
+    .runtime-state-fault{border-color:rgba(251,113,133,.58);color:#fecdd3;}
+    .runtime-state-fault::before{background:#fb7185;box-shadow:0 0 7px rgba(251,113,133,.6);}
+    .runtime-freshness,.runtime-reconnect-progress{display:inline-flex;align-items:center;min-height:22px;padding:0 7px;border:1px solid rgba(125,211,252,.24);border-radius:999px;background:rgba(15,23,42,.72);color:#93c5fd;font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums;}
+    .runtime-freshness.fresh{border-color:rgba(52,211,153,.45);color:#a7f3d0;}
+    .runtime-freshness.delayed{border-color:rgba(251,191,36,.55);color:#fde68a;}
+    .runtime-freshness.stale{border-color:rgba(251,113,133,.55);color:#fecdd3;}
+    .runtime-reconnect-progress{border-color:rgba(56,189,248,.48);color:#bae6fd;}
     .scene-context-rail{position:absolute;left:14px;top:58px;z-index:24;width:224px;max-height:calc(100% - 112px);display:flex;flex-direction:column;padding:11px;border:1px solid rgba(125,211,252,.3);border-radius:10px;background:rgba(5,15,28,.9);box-shadow:0 14px 38px rgba(0,0,0,.32);backdrop-filter:blur(12px);pointer-events:auto;}
     .scene-context-rail.collapsed{width:34px;padding:7px;}
     .scene-context-rail.collapsed>*:not(.scene-context-head){display:none;}
@@ -13827,7 +13834,9 @@
     <span class="badge" id="wsBadge" style="color:#4ade80;">连接中</span>
     <span class="runtime-state-chip runtime-state-ops" id="runtimeModeBadge" data-testid="runtime-mode">运维运行</span>
     <span class="runtime-state-chip runtime-state-offline" id="runtimeDataBadge" data-testid="runtime-data-state">等待测点</span>
+    <span class="runtime-freshness" id="runtimeFreshnessBadge" data-testid="runtime-freshness" style="display:none;">数据新鲜度 --</span>
     <button type="button" class="runtime-reconnect" id="btnRuntimeReconnect" data-testid="runtime-reconnect" style="display:none;" title="重新连接实时测点">重新连接</button>
+    <span class="runtime-reconnect-progress" id="runtimeReconnectProgress" data-testid="runtime-reconnect-progress" style="display:none;"></span>
     <span class="runtime-state-chip" id="runtimePermissionBadge" data-testid="runtime-permission-state">仅监测</span>
     <div class="ngx-user-wrap" id="hdrUserMenuWrap">
       <button type="button" class="ngx-user-trigger" id="btnHdrUserMenu" style="height:32px;padding:2px 10px 2px 4px;" title="登录账号与系统快捷菜单">
@@ -14829,7 +14838,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261227v145"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261227v146"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -21410,6 +21419,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       _reconnectAttempt: 0,
       _reconnectReason: "",
       _autoReconnectPending: false,
+      _reconnectDueAt: 0,
+      _reconnectDelayMs: 0,
+      _reconnectProgressTimer: null,
+      _lastTelemetryAt: 0,
+      _lastTelemetrySource: "",
+      _telemetryIssue: null,
+      _telemetryFreshnessTimer: null,
       cmdMap: {},
       codeOverrides: [],
       codeRevisions: [],
@@ -21461,13 +21477,44 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     let _toastTimer = null;
     const TELEMETRY_RECONNECT_BASE_MS = 1500;
     const TELEMETRY_RECONNECT_MAX_MS = 30000;
+    const TELEMETRY_FRESH_MS = 8000;
+    const TELEMETRY_STALE_MS = 15000;
+
+    function resolveTelemetryIssue(reason = "closed", event = null) {
+      const code = Number(event?.code || 0);
+      if (reason === "auth" || code === 1008 || code === 4001) {
+        return { kind: "auth", label: "登录已过期", tone: "fault", detail: "实时通道拒绝了当前凭证，请重新登录后再试" };
+      }
+      if (reason === "permission" || code === 1003) {
+        return { kind: "permission", label: "权限不足", tone: "fault", detail: "当前账号没有读取该项目实时测点的权限" };
+      }
+      if (reason === "online") {
+        return { kind: "network", label: "网络已恢复", tone: "delayed", detail: "网络已恢复，正在自动重连实时测点" };
+      }
+      if (reason === "offline" || (!navigator.onLine && ["error", "closed", "poll", "retry"].includes(reason))) {
+        return { kind: "network", label: "网络断开", tone: "offline", detail: "浏览器检测到网络不可用，系统会自动重连" };
+      }
+      return { kind: "service", label: "服务异常", tone: "fault", detail: "实时数据服务暂时不可用，系统会自动重连" };
+    }
+
+    function markTelemetryFresh(source = "ws") {
+      state._lastTelemetryAt = Date.now();
+      state._lastTelemetrySource = source;
+      state._telemetryIssue = null;
+    }
 
     function cancelTelemetryReconnect({ resetAttempt = false } = {}) {
       if (state._reconnectTimer) {
         clearTimeout(state._reconnectTimer);
         state._reconnectTimer = null;
       }
+      if (state._reconnectProgressTimer) {
+        clearInterval(state._reconnectProgressTimer);
+        state._reconnectProgressTimer = null;
+      }
       state._autoReconnectPending = false;
+      state._reconnectDueAt = 0;
+      state._reconnectDelayMs = 0;
       if (resetAttempt) state._reconnectAttempt = 0;
     }
 
@@ -21479,8 +21526,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const delay = Math.min(TELEMETRY_RECONNECT_MAX_MS, base + jitter);
       state._reconnectAttempt = Math.min(state._reconnectAttempt + 1, 6);
       state._reconnectReason = reason;
+      state._reconnectDelayMs = delay;
+      state._reconnectDueAt = Date.now() + delay;
       state._autoReconnectPending = true;
       syncRuntimeUxStatus();
+      if (!state._reconnectProgressTimer) {
+        state._reconnectProgressTimer = setInterval(() => syncRuntimeUxStatus(), 250);
+      }
       state._reconnectTimer = setTimeout(async () => {
         state._reconnectTimer = null;
         state._autoReconnectPending = false;
@@ -21495,6 +21547,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     function syncRuntimeUxStatus() {
       const modeEl = document.getElementById("runtimeModeBadge");
       const dataEl = document.getElementById("runtimeDataBadge");
+      const freshnessEl = document.getElementById("runtimeFreshnessBadge");
+      const progressEl = document.getElementById("runtimeReconnectProgress");
       const permEl = document.getElementById("runtimePermissionBadge");
       const reconnectBtn = document.getElementById("btnRuntimeReconnect");
       const cfg = getActiveConfig?.() || state.config || {};
@@ -21502,21 +21556,62 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const setChip = (el, text, tone) => {
         if (!el) return;
         el.textContent = text;
-        el.classList.remove("runtime-state-ops", "runtime-state-showcase", "runtime-state-live", "runtime-state-delayed", "runtime-state-offline");
+        el.classList.remove("runtime-state-ops", "runtime-state-showcase", "runtime-state-live", "runtime-state-delayed", "runtime-state-offline", "runtime-state-fault");
         if (tone) el.classList.add(`runtime-state-${tone}`);
       };
       setChip(modeEl, showcase ? "展示视图" : "运维运行", showcase ? "showcase" : "ops");
       const connected = Boolean(state.ws && state.ws.readyState === WebSocket.OPEN);
-      setChip(dataEl, state.telemetryReady ? "实时在线" : connected ? "等待测点" : cfg.meta?.readonly ? "演示数据" : "未接入平台", state.telemetryReady ? "live" : "offline");
-      setChip(permEl, state.role === "TENANT_ADMIN" ? "项目管理" : "仅监测", null);
+      const ageMs = state._lastTelemetryAt ? Math.max(0, Date.now() - state._lastTelemetryAt) : null;
+      let dataText = "未接入平台";
+      let dataTone = "offline";
+      if (state.telemetryReady && ageMs !== null && ageMs > TELEMETRY_STALE_MS) {
+        dataText = "数据已过期";
+        dataTone = "delayed";
+      } else if (state.telemetryReady && ageMs !== null && ageMs > TELEMETRY_FRESH_MS) {
+        dataText = "数据延迟";
+        dataTone = "delayed";
+      } else if (state.telemetryReady) {
+        dataText = "实时在线";
+        dataTone = "live";
+      } else if (state._telemetryIssue) {
+        dataText = state._telemetryIssue.label;
+        dataTone = state._telemetryIssue.tone;
+      } else if (connected) {
+        dataText = "等待测点";
+      } else if (cfg.meta?.readonly) {
+        dataText = "演示数据";
+      }
+      setChip(dataEl, dataText, dataTone);
+      if (dataEl) dataEl.title = state._telemetryIssue?.detail || (ageMs === null ? "尚未收到实时测点" : `最近一帧数据于 ${Math.round(ageMs / 1000)} 秒前收到`);
+      if (freshnessEl) {
+        const showFreshness = Boolean(state._lastTelemetryAt && (state.telemetryReady || state._telemetryIssue));
+        freshnessEl.style.display = showFreshness ? "inline-flex" : "none";
+        freshnessEl.classList.remove("fresh", "delayed", "stale");
+        if (showFreshness) {
+          const seconds = Math.max(0, Math.floor((ageMs || 0) / 1000));
+          freshnessEl.textContent = seconds > 15 ? `数据已过期 ${seconds}s` : seconds > 8 ? `数据延迟 ${seconds}s` : `数据 ${seconds}s 前`;
+          freshnessEl.classList.add(seconds > 15 ? "stale" : seconds > 8 ? "delayed" : "fresh");
+          freshnessEl.title = `最近一帧实时测点：${new Date(state._lastTelemetryAt).toLocaleTimeString("zh-CN", { hour12: false })} · 来源 ${state._lastTelemetrySource || "实时通道"}`;
+        }
+      }
+      if (progressEl) {
+        const pending = state._autoReconnectPending && state._reconnectDueAt;
+        progressEl.style.display = pending || state._reconnectingData ? "inline-flex" : "none";
+        if (pending) {
+          const remaining = Math.max(0, Math.ceil((state._reconnectDueAt - Date.now()) / 1000));
+          progressEl.textContent = `自动重连 ${remaining}s`;
+          progressEl.title = `第 ${state._reconnectAttempt} 次自动重连，${remaining} 秒后尝试`;
+        } else if (state._reconnectingData) {
+          progressEl.textContent = "正在连接…";
+          progressEl.title = "正在建立实时测点连接";
+        }
+      }
+      const needsReconnect = !state.telemetryReady && !cfg.meta?.readonly && !state.isShareView;
       if (reconnectBtn) {
-        const needsReconnect = !state.telemetryReady && !cfg.meta?.readonly && !state.isShareView;
         reconnectBtn.style.display = needsReconnect ? "inline-flex" : "none";
         reconnectBtn.disabled = state._reconnectingData === true;
         reconnectBtn.textContent = state._reconnectingData ? "连接中…" : "重新连接";
-        reconnectBtn.title = state._autoReconnectPending
-          ? "系统正在自动重连，点击可立即重试"
-          : connected ? "实时通道已建立，等待设备首条测点" : "重新连接 guard-server 实时测点";
+        reconnectBtn.title = state._telemetryIssue?.detail || (state._autoReconnectPending ? "系统正在自动重连，点击可立即重试" : connected ? "实时通道已建立，等待设备首条测点" : "重新连接 guard-server 实时测点");
         if (!reconnectBtn.dataset.bound) {
           reconnectBtn.dataset.bound = "1";
           reconnectBtn.addEventListener("click", async () => {
@@ -21536,6 +21631,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           });
         }
       }
+      if (!state._telemetryFreshnessTimer) state._telemetryFreshnessTimer = setInterval(() => syncRuntimeUxStatus(), 1000);
     }
 
     function renderSceneContextRail() {
@@ -30827,6 +30923,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         state.trendHistory = [];
         state.telemetry = {};
         state.telemetryReady = false;
+        state._lastTelemetryAt = 0;
+        state._lastTelemetrySource = "";
+        state._telemetryIssue = null;
+        cancelTelemetryReconnect({ resetAttempt: true });
         state.equipStatusFilter = "all";
         if (id !== state.dashboardId) {
           state.sx5hSelectedBldgKey = "__all__";
@@ -32504,22 +32604,30 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }).join("");
     }
 
-    function markTelemetryUnavailable(ws, reason = "closed") {
+    function markTelemetryUnavailable(ws, reason = "closed", event = null) {
       if (ws && state.ws !== ws) return;
       const activeWs = ws ? (state.ws === ws ? ws : null) : state.ws;
       if (activeWs) state.ws = null;
       state.telemetryReady = false;
       state.telemetry = {};
       state._liveWsDevices = new Set();
+      state._lastTelemetryAt = 0;
+      state._lastTelemetrySource = "";
+      state._telemetryIssue = resolveTelemetryIssue(reason, event);
       if (activeWs) try { activeWs.close(); } catch (_) {}
       const badge = document.getElementById("wsBadge");
       if (badge) badge.textContent = "离线";
+      if (badge) badge.title = state._telemetryIssue.detail;
       renderOverlays();
       renderGlassColumns();
       renderDeviceDrawerContent();
       renderSceneContextRail();
       syncRuntimeUxStatus();
-      if (reason === "error") showToast("实时测点连接异常，请点击重新连接", true);
+      if (reason === "error" || reason === "auth" || reason === "permission") showToast(`${state._telemetryIssue.label}：${state._telemetryIssue.detail}`, true);
+      if (state._telemetryIssue.kind === "auth" || state._telemetryIssue.kind === "permission") {
+        cancelTelemetryReconnect({ resetAttempt: true });
+        return;
+      }
       scheduleTelemetryReconnect(reason);
     }
 
@@ -32529,6 +32637,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     window.addEventListener("online", () => {
       if (!state.telemetryReady && state.dashboardId && !state.isShareView) {
         cancelTelemetryReconnect({ resetAttempt: true });
+        state._telemetryIssue = resolveTelemetryIssue("online");
         scheduleTelemetryReconnect("online");
       }
     });
@@ -32635,7 +32744,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                 state.token = s2.token;
                 void connectDataBus();
               }
-            }).catch(() => {});
+            }).catch(() => {
+              markTelemetryUnavailable(null, "auth");
+            });
             return;
           }
         } catch {}
@@ -32652,6 +32763,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       state.ws = ws;
       ws.onopen = () => {
         cancelTelemetryReconnect({ resetAttempt: true });
+        state._telemetryIssue = null;
         document.getElementById("wsBadge").textContent = "● 在线";
         state.cmdMap = {};
         const cmds = bindings.map((b, i) => {
@@ -32759,6 +32871,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         }
         if (changed) {
           cancelTelemetryReconnect({ resetAttempt: true });
+          markTelemetryFresh("ws");
           state._liveWsDevices?.add(eid);
           state.telemetryReady = true;
           document.getElementById("wsBadge").textContent = "● 在线";
@@ -32766,12 +32879,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         }
       };
       ws.onerror = () => markTelemetryUnavailable(ws, "error");
-      ws.onclose = () => markTelemetryUnavailable(ws, "closed");
+      ws.onclose = (event) => markTelemetryUnavailable(ws, "closed", event);
 
       if (state._healPollTimer) clearInterval(state._healPollTimer);
       const pull3dHealSnapshot = async () => {
         if (document.hidden || !state.dashboardId || bindings.length === 0) return;
         let anyChanged = false;
+        let responseCount = 0;
         let requestCount = 0;
         let failureCount = 0;
         await Promise.all(
@@ -32784,6 +32898,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                 failureCount += 1;
                 return;
               }
+              responseCount += 1;
               state.telemetry[b.entityId] = state.telemetry[b.entityId] || {};
               const bucket = state.telemetry[b.entityId];
               for (const [k, arr] of Object.entries(tsRows)) {
@@ -32820,11 +32935,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           markTelemetryUnavailable(null, "poll");
           return;
         }
-        if (anyChanged) {
+        if (responseCount > 0) {
           cancelTelemetryReconnect({ resetAttempt: true });
+          markTelemetryFresh("http-heal");
           state.telemetryReady = true;
           document.getElementById("wsBadge").textContent = "● 在线";
-          onTelemetryTick();
+          if (anyChanged) onTelemetryTick();
+          else syncRuntimeUxStatus();
         }
       };
       void pull3dHealSnapshot();
@@ -41960,6 +42077,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         activeSceneId: state?.activeSceneId || null,
         splatBadge: document.getElementById("splatInfoBadge")?.textContent || null,
         wsBadge: document.getElementById("wsBadge")?.textContent || null,
+        runtimeDataBadge: document.getElementById("runtimeDataBadge")?.textContent || null,
+        runtimeFreshnessBadge: document.getElementById("runtimeFreshnessBadge")?.textContent || null,
+        runtimeReconnectProgress: document.getElementById("runtimeReconnectProgress")?.textContent || null,
+        telemetryIssue: state?._telemetryIssue?.kind || null,
+        telemetryAgeMs: state?._lastTelemetryAt ? Math.max(0, Date.now() - state._lastTelemetryAt) : null,
         buildingsCount: bldgs.length,
         sampleBuildings: bldgs.slice(0, 6).map((b) => b.name || b.nodeName),
         gtCampusLoaderClass: document.getElementById("gtCampusLoader")?.className || "",
