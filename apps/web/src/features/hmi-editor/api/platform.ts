@@ -1654,6 +1654,24 @@ export interface HvacSequenceOverviewResponse {
 }
 
 /**
+ * 后端在未接入电表、热量表时会保留主机矩阵，但把综合能效字段返回为 null。
+ * 这类响应仍可用于展示设备清单，却不能直接驱动需要数值格式化的运行态 HUD。
+ * 由页面回退到本地“未装表”推演，避免 null.toFixed 让整个路由进入错误边界。
+ */
+export function isRenderableHvacSequencePlant(
+  plant: HvacSequencePlantDetail | null | undefined,
+): plant is HvacSequencePlantDetail {
+  if (!plant || !Array.isArray(plant.units) || plant.units.length === 0) return false;
+  return [
+    plant.effectiveThermalLoadKw,
+    plant.supplyWaterTempC,
+    plant.returnWaterTempC,
+    plant.waterDeltaTC,
+    plant.climateCompensatedSetpointC,
+  ].every((value) => typeof value === "number" && Number.isFinite(value));
+}
+
+/**
  * 拉取后端 `HvacSequenceController` 冷热源机房实时序列群控、GB 50189 综合能效、软表冷热负荷与七步阀泵机联锁票。
  */
 export async function fetchHvacSequenceOverview(

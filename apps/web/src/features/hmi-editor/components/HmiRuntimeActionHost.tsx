@@ -54,6 +54,7 @@ import {
   fetchHvacSequenceOverview,
   fetchFeature15mHealthAudit,
   fetchPowerDemandWindow,
+  isRenderableHvacSequencePlant,
   type Feature15mHealthAuditResponse,
   fetchScopedPlatformAlarms,
   fetchScopedPlatformAssets,
@@ -1199,10 +1200,9 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
       liveValues,
     });
     if (
-      remoteSequencePlant &&
-      Array.isArray(remoteSequencePlant.units) &&
-      remoteSequencePlant.units.length > 0 &&
-      siteId && remoteSequencePlant.siteId === siteId
+      siteId &&
+      remoteSequencePlant?.siteId === siteId &&
+      isRenderableHvacSequencePlant(remoteSequencePlant)
     ) {
       return remoteSequencePlant;
     }
