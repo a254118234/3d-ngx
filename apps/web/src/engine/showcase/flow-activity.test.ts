@@ -8,8 +8,19 @@ describe("pipe flow activity", () => {
       false,
       true,
     );
-    expect(activity).toMatchObject({ active: true, fallback: true, running: false });
+    expect(activity).toMatchObject({ active: true, fallback: true, running: false, telemetryReady: false });
     expect(pipeBranchIsActive({ statusKey: "unknown" }, 0, activity)).toBe(true);
+  });
+
+  it("keeps every branch alive when only a stale idle snapshot remains", () => {
+    const activity = resolvePipeFlowActivity(
+      [{ statusKey: "idle", isRun: false }, { statusKey: "standby", isRun: false }],
+      false,
+      true,
+    );
+    expect(activity).toMatchObject({ active: true, fallback: true, telemetryReady: false });
+    expect(pipeBranchIsActive({ statusKey: "idle", isRun: false }, 0, activity)).toBe(true);
+    expect(pipeBranchIsActive({ statusKey: "standby", isRun: false }, 1, activity)).toBe(true);
   });
 
   it("stops known idle branches instead of inventing live flow", () => {

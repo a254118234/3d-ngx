@@ -116,4 +116,13 @@ describe("平台演示中心 · 兴隆湖办公楼 PlayCanvas LCC2 高斯泼溅�
     expect(engineHtml).toContain("playcanvasLcc2.findHotspotByDeviceId?.(id)");
     expect(engineHtml).toContain("window.__NGX_LCC2_OPEN_HOTSPOT?.(lcc2Hotspot)");
   });
+
+  it("6. 离开 LCC2 后必须隐藏全部高斯专属层，避免污染后续 GLB 场景", () => {
+    expect(engineHtml).toContain('id="lcc2CinematicScan" aria-hidden="true" style="display:none"');
+    expect(engineHtml).toContain('id="lcc2CinematicHud" aria-hidden="true" style="display:none"');
+    expect(engineHtml).toContain('id="lcc2HotspotLayer" aria-label="办公楼点击区域" style="display:none"');
+    expect(engineHtml).toContain('const cineHud = document.getElementById("lcc2CinematicHud");');
+    expect(engineHtml).toContain('const hotspotLayer = document.getElementById("lcc2HotspotLayer");');
+    expect(engineHtml).toContain('if (!isLcc2Scene) {\n        playcanvasLcc2.destroy();');
+  });
 });

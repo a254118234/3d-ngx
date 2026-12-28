@@ -7,6 +7,7 @@ export interface PipeFlowActivity {
   active: boolean;
   fallback: boolean;
   running: boolean;
+  telemetryReady: boolean;
 }
 
 const UNKNOWN_FLOW_STATES = new Set(["unknown", "unconnected"]);
@@ -30,6 +31,7 @@ export function resolvePipeFlowActivity(
     active: pipeFlowEnabled && (running || fallback),
     fallback,
     running,
+    telemetryReady,
   };
 }
 
@@ -40,5 +42,8 @@ export function pipeBranchIsActive(
 ): boolean {
   if (index < 0) return activity.active;
   if (unit?.isRun === true) return true;
+  // A disconnected stream cannot safely use a materialized `idle` snapshot.
+  // Keep the plant heartbeat visible until live telemetry is available again.
+  if (activity.fallback && !activity.telemetryReady) return true;
   return activity.fallback && (!unit?.statusKey || UNKNOWN_FLOW_STATES.has(unit.statusKey));
 }

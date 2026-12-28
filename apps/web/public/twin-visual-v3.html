@@ -13925,13 +13925,13 @@
       <canvas id="playcanvasCanvas" data-testid="playcanvas-lcc2-canvas"></canvas>
       <canvas id="lcc2AtmosphereOverlay" aria-hidden="true"></canvas>
       <canvas id="lcc2EnergyCurtain" aria-hidden="true"></canvas>
-      <div id="lcc2CinematicScan" aria-hidden="true"></div>
-      <div id="lcc2CinematicHud" aria-hidden="true">
+      <div id="lcc2CinematicScan" aria-hidden="true" style="display:none"></div>
+      <div id="lcc2CinematicHud" aria-hidden="true" style="display:none">
         <div class="lcc2-cine-corner"></div>
         <div class="lcc2-cine-title"><strong>兴隆湖办公楼数字孪生驾驶舱</strong><span>平台演示中心 · 实时运行态势</span></div>
         <div class="lcc2-cine-metrics"><div class="lcc2-cine-metric"><b>3</b><em>栋楼</em></div><div class="lcc2-cine-metric"><b>5</b><em>个测点</em></div><div class="lcc2-cine-metric"><b>100%</b><em>在线率</em></div><div class="lcc2-cine-metric"><b>25.8℃</b><em>室外环境</em></div></div>
       </div>
-      <div id="lcc2HotspotLayer" aria-label="办公楼点击区域"></div>
+      <div id="lcc2HotspotLayer" aria-label="办公楼点击区域" style="display:none"></div>
       <canvas id="hudCanvas"></canvas>
       <div id="lcc2AttributionBadge">Data Organization Format originated from XGRIDS · PlayCanvas 2.24</div>
       <div id="labelLayer3d"></div>
@@ -21469,6 +21469,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       slowWindowStreak: 0,
       canvasTheme: localStorage.getItem("ngx_canvas_theme") || "industrial-dark",
       lastHoverPos: null,
+      _sceneLoadSeq: 0,
     };
 
     const glCanvasEl = document.getElementById("glCanvas");
@@ -22271,12 +22272,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const running = unitStates.some((unit) => unit && unit.isRun === true);
       const hasReliableState = unitStates.some((unit) => unit && unit.statusKey && !["unknown", "unconnected"].includes(unit.statusKey));
       const fallback = !telemetryReady || !hasReliableState;
-      return { active: pipeFlowEnabled && (running || fallback), fallback, running };
+      return { active: pipeFlowEnabled && (running || fallback), fallback, running, telemetryReady };
     }
 
     function pipeBranchIsActive3d(unit, index, activity) {
       if (index < 0) return activity.active;
       if (unit && unit.isRun === true) return true;
+      if (activity.fallback && !activity.telemetryReady) return true;
       return activity.fallback && (!unit || !unit.statusKey || ["unknown", "unconnected"].includes(unit.statusKey));
     }
 
@@ -30249,6 +30251,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         if (skyCanvas) skyCanvas.style.display = active && this._customSkyMode ? "block" : "none";
         const energyCanvas = document.getElementById("lcc2EnergyCurtain");
         if (energyCanvas) energyCanvas.style.display = active ? "block" : "none";
+        const scan = document.getElementById("lcc2CinematicScan");
+        if (scan) scan.style.display = active ? "block" : "none";
+        const cineHud = document.getElementById("lcc2CinematicHud");
+        if (cineHud) cineHud.style.display = active ? "block" : "none";
+        const hotspotLayer = document.getElementById("lcc2HotspotLayer");
+        if (hotspotLayer) hotspotLayer.style.display = active ? "block" : "none";
       }
 
       setPose(pose, instant = false) {
@@ -30766,7 +30774,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       glbRenderer.setMaxLru(maxLru);
       const isLcc2Scene = scene.modelType === "lcc2" || /\.lcc2($|\?)/i.test(scene.splatUrl || scene.modelUrl || "");
       const isSplatScene = !isLcc2Scene && (scene.modelType === "splat" || /\.splat($|\?)/i.test(scene.splatUrl || scene.modelUrl || ""));
-      if (!isLcc2Scene && playcanvasLcc2.isActive()) {
+      // Always restore the non-LCC2 layer when changing to a GLB/splat scene.
+      // `isActive()` can already be false after a failed/partial PlayCanvas load,
+      // while the cinematic DOM layers may still be visible.
+      if (!isLcc2Scene) {
         playcanvasLcc2.destroy();
       }
       const rawSceneUrl = (isLcc2Scene || isSplatScene) ? (scene.splatUrl || scene.modelUrl) : scene.modelUrl;
@@ -31089,6 +31100,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
 
     async function loadDashboard(id, { pushHistory = false, overrideSceneId = null, navMode = "direct", peerGroupKind = null, navSnapshot = null, restoreSnapshot = null } = {}) {
+      const sceneLoadSeq = ++state._sceneLoadSeq;
       try {
         applyRoleView();
         closeDeviceDrawer();
@@ -31133,6 +31145,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           api(`/api/energy/topologies/${encodeURIComponent(resolvedId)}/config`),
           api(`/api/energy/topologies/${encodeURIComponent(resolvedId)}/runtime-context`),
         ]);
+        if (sceneLoadSeq !== state._sceneLoadSeq) return;
         state.dashboardId = detail.id;
         state.config = detail.configuration;
         state.runtimeCtx = runtimeCtx;
@@ -31181,6 +31194,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         notifyParentSceneShellReady(detail, resolvedDashCustomerId, "shell");
 
         await Promise.all([loadActiveSceneSplat({ skipDefaultCam: Boolean(restoreSnapshot?.cam) }), connectDataBus(), loadStudioArtifacts(), refreshAlarms(), refreshPeerGroupNavigation(state.peerNavCtx.groupKind), refreshInstanceTemplateSyncBadge()]);
+        if (sceneLoadSeq !== state._sceneLoadSeq) return;
         // The model under the pointer may have changed while the new scene loaded.
         state.hoveredBuilding = null;
         state.hoveredProxyId = null;
@@ -35607,7 +35621,40 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
     }
 
+    function resetSceneRuntimeForConsole() {
+      // A console view is a hard boundary. Invalidate an in-flight scene load
+      // before clearing the model layers so a late promise cannot resurrect the
+      // previous scene after the user has already chosen another project.
+      state._sceneLoadSeq += 1;
+      cancelTelemetryReconnect({ resetAttempt: true });
+      if (state.ws) {
+        try { state.ws.close(); } catch (_) {}
+        state.ws = null;
+      }
+      if (state._healPollTimer) {
+        clearInterval(state._healPollTimer);
+        state._healPollTimer = null;
+      }
+      state.dashboardId = "";
+      state.activeSceneId = "";
+      state.activeModelType = "glb";
+      state.config = null;
+      state.runtimeCtx = null;
+      state.telemetry = {};
+      state.telemetryReady = false;
+      state.navStack = [];
+      state.externalTrail = [];
+      state.hoveredBuilding = null;
+      state.hoveredProxyId = null;
+      state._selectedNodeKey = null;
+      state.floorPanelState = null;
+      state.activeFloorSlice = null;
+      playcanvasLcc2.destroy();
+      document.documentElement.classList.remove("ngx-hospital-hud", "ngx-tianjiao-hud", "ngx-cockpit-runtime", "ngx-cockpit-overlay");
+    }
+
     async function openTenantConsole(view = "customers", opts = {}) {
+      resetSceneRuntimeForConsole();
       tenantState.view = view;
       window.__NGX_WANT_STUDIO_OPEN = false;
       document.documentElement.classList.remove("ngx-cockpit-runtime", "ngx-cockpit-overlay");
