@@ -18,8 +18,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path('/opt/demo-app/3d-ngx')
-ORIGIN = 'https://www.nyws.site'
-HOST = 'ubuntu@43.143.117.44'
+ORIGIN = os.environ.get('GUARD_DOMAIN', 'https://emc.guotai.work').rstrip('/')
+HOST = os.environ.get('GUARD_SSH_TARGET', 'ngxdev@43.143.117.44')
 INDEX = 'index.html'
 TWIN = 'twin-visual-v3.html'
 BRIDGE = 'twin-api-bridge-v3.js'
@@ -387,12 +387,30 @@ def client(apply):
             check(proc.wait() == 0, '静态发布未完成，请检查验收信息及回滚包')
 
 
+def package_command(output):
+    """Build the same allow-listed release archive used by the managed server flow."""
+    root = Path(__file__).resolve().parents[1] / 'apps/web'
+    dist = root / 'dist'
+    files = read_tree(dist, names_in(dist))
+    package = Path(output).expanduser().resolve()
+    package.parent.mkdir(parents=True, exist_ok=True)
+    if package.exists():
+        package.unlink()
+    sha = archive(package, files)
+    print(f'静态包 {entry(files)}，{len(files)} 个文件，SHA-256 {sha}', flush=True)
+    print(package, flush=True)
+
+
 if __name__ == '__main__':
     if sys.argv[1] == 'serve':
         try:
             serve(sys.argv[2])
         finally:
             subprocess.run(['df', '-h', str(ROOT)], stdout=sys.stderr)
+    elif sys.argv[1] == 'package':
+        if len(sys.argv) != 3:
+            raise SystemExit('用法：python3 scripts/ngx_release.py package /tmp/3d-ngx-upload.zip')
+        package_command(sys.argv[2])
     elif sys.argv[1] in ('check', 'apply'):
         client(sys.argv[1] == 'apply')
     else:
