@@ -1,0 +1,110 @@
+[
+  {
+    "asset": "polyfills-22ERSN6A.js",
+    "status": "200",
+    "contentType": "text/javascript",
+    "bytes": 89808
+  },
+  {
+    "asset": "scripts-HV4CFAKB.js",
+    "status": "200",
+    "contentType": "text/javascript",
+    "bytes": 117707
+  },
+  {
+    "asset": "main-U5UOMLIL.js",
+    "status": "200",
+    "contentType": "text/javascript",
+    "bytes": 255197
+  },
+  {
+    "asset": "assets/fonts/material-icons.css",
+    "status": "200",
+    "contentType": "text/css",
+    "bytes": 1145
+  },
+  {
+    "asset": "app-theme-PB7TPRPI.css",
+    "status": "200",
+    "contentType": "text/css",
+    "bytes": 120387
+  },
+  {
+    "asset": "login-theme-B2QWBJH3.css",
+    "status": "200",
+    "contentType": "text/css",
+    "bytes": 159899
+  },
+  {
+    "asset": "report-component-ZUBWHU44.css",
+    "status": "200",
+    "contentType": "text/css",
+    "bytes": 3836
+  },
+  {
+    "asset": "styles-PYJX55SI.css",
+    "status": "200",
+    "contentType": "text/css",
+    "bytes": 408651
+  },
+  {
+    "asset": "chunk-ZKIE74SO.js",
+    "status": "200",
+    "contentType": "text/javascript",
+    "bytes": 7708
+  },
+  {
+    "asset": "chunk-WOFI763K.js",
+    "status": "200",
+    "contentType": "text/javascript",
+    "bytes": 5479982
+  },
+  {
+    "asset": "chunk-UWBZEL5O.js",
+    "status": "200",
+    "contentType": "text/javascript",
+    "bytes": 1875
+  },
+  {
+    "asset": "chunk-QGCDV3NE.js",
+    "status": "200",
+    "contentType": "text/javascript",
+    "bytes": 412
+  },
+  {
+    "asset": "chunk-3REGXZ3N.js",
+    "status": "200",
+    "contentType": "text/javascript",
+    "bytes": 29749
+  },
+  {
+    "asset": "chunk-NWE6T5TB.js",
+    "status": "200",
+    "contentType": "text/javascript",
+    "bytes": 56153
+  },
+  {
+    "asset": "chunk-HOELTGFH.js",
+    "status": "200",
+    "contentType": "text/javascript",
+    "bytes": 1060993
+  },
+  {
+    "asset": "chunk-WMETJZ7I.js",
+    "status": "200",
+    "contentType": "text/javascript",
+    "bytes": 43486
+  },
+  {
+    "asset": "chunk-ZZH6QJDG.js",
+    "status": "200",
+    "contentType": "text/javascript",
+    "bytes": 1548031
+  },
+  {
+    "asset": "chunk-J44PFFGB.js",
+    "status": "200",
+    "contentType": "text/javascript",
+    "bytes": 19238
+  }
+]

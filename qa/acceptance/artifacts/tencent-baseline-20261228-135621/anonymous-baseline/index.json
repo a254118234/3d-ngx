@@ -1,0 +1,353 @@
+{
+  "schema": "tencent-cloud-anonymous-visual-baseline/v1",
+  "generatedAt": "2026-12-28T06:00:24.177Z",
+  "mode": "read-only-anonymous",
+  "target": "https://43.143.117.44",
+  "certificate": "Chrome --ignore-certificate-errors used because target IP certificate SAN does not include 43.143.117.44",
+  "viewports": [
+    {
+      "id": "wide",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "compact",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "id": "laptop",
+      "width": 1024,
+      "height": 768
+    },
+    {
+      "id": "tablet",
+      "width": 768,
+      "height": 1024
+    }
+  ],
+  "routes": [
+    {
+      "id": "static-root",
+      "path": "/"
+    },
+    {
+      "id": "login",
+      "path": "/login"
+    },
+    {
+      "id": "overview",
+      "path": "/digital-twin"
+    },
+    {
+      "id": "runtime",
+      "path": "/digital-twin/hmi/030ab280-f126-11f1-8347-5f38497ea076"
+    },
+    {
+      "id": "studio",
+      "path": "/studio/hmi/030ab280-f126-11f1-8347-5f38497ea076"
+    }
+  ],
+  "artifacts": [
+    {
+      "route": "static-root",
+      "viewport": "1600x900",
+      "url": "https://43.143.117.44/",
+      "screenshot": "static-root/1600x900/screenshot.png",
+      "domCss": "static-root/1600x900/dom-css.json",
+      "domHtml": "static-root/1600x900/dom.html",
+      "bodyText": "502 Bad Gateway\nnginx",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 8
+      }
+    },
+    {
+      "route": "static-root",
+      "viewport": "1280x800",
+      "url": "https://43.143.117.44/",
+      "screenshot": "static-root/1280x800/screenshot.png",
+      "domCss": "static-root/1280x800/dom-css.json",
+      "domHtml": "static-root/1280x800/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 36
+      }
+    },
+    {
+      "route": "static-root",
+      "viewport": "1024x768",
+      "url": "https://43.143.117.44/",
+      "screenshot": "static-root/1024x768/screenshot.png",
+      "domCss": "static-root/1024x768/dom-css.json",
+      "domHtml": "static-root/1024x768/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 39
+      }
+    },
+    {
+      "route": "static-root",
+      "viewport": "768x1024",
+      "url": "https://43.143.117.44/",
+      "screenshot": "static-root/768x1024/screenshot.png",
+      "domCss": "static-root/768x1024/dom-css.json",
+      "domHtml": "static-root/768x1024/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 39
+      }
+    },
+    {
+      "route": "login",
+      "viewport": "1600x900",
+      "url": "https://43.143.117.44/login",
+      "screenshot": "login/1600x900/screenshot.png",
+      "domCss": "login/1600x900/dom-css.json",
+      "domHtml": "login/1600x900/dom.html",
+      "bodyText": "智慧能源管理平台\nAIOT 物联网 · 智慧能源\n🌧️ 能源管理 AIOT 物联网\n能源管理 AIOT 物联网\n让每一份能源更智慧\n\n以能源管理为底座，融合 AIOT 物联网、人工智能与能源大数据， 构建从环境感知、能耗监测到诊断优化的智慧能源管理平台， 让节能降碳有据可依，让环境与能源协同更清晰。\n\n☁\n环境感知\n气象、环境与能耗多源采集，实时掌握运行态势\n⌁\nAIOT 智联\n设备互联与边缘计",
+      "counts": {
+        "inputs": 2,
+        "buttons": 3,
+        "links": 0,
+        "all": 136
+      }
+    },
+    {
+      "route": "login",
+      "viewport": "1280x800",
+      "url": "https://43.143.117.44/login",
+      "screenshot": "login/1280x800/screenshot.png",
+      "domCss": "login/1280x800/dom-css.json",
+      "domHtml": "login/1280x800/dom.html",
+      "bodyText": "智慧能源管理平台\nAIOT 物联网 · 智慧能源\n🌧️ 能源管理 AIOT 物联网\n能源管理 AIOT 物联网\n让每一份能源更智慧\n\n以能源管理为底座，融合 AIOT 物联网、人工智能与能源大数据， 构建从环境感知、能耗监测到诊断优化的智慧能源管理平台， 让节能降碳有据可依，让环境与能源协同更清晰。\n\n☁\n环境感知\n气象、环境与能耗多源采集，实时掌握运行态势\n⌁\nAIOT 智联\n设备互联与边缘计",
+      "counts": {
+        "inputs": 2,
+        "buttons": 3,
+        "links": 0,
+        "all": 136
+      }
+    },
+    {
+      "route": "login",
+      "viewport": "1024x768",
+      "url": "https://43.143.117.44/login",
+      "screenshot": "login/1024x768/screenshot.png",
+      "domCss": "login/1024x768/dom-css.json",
+      "domHtml": "login/1024x768/dom.html",
+      "bodyText": "智慧能源管理平台\nAIOT 物联网 · 智慧能源\n🌧️ 能源管理 AIOT 物联网\n能源管理 AIOT 物联网\n让每一份能源更智慧\n\n以能源管理为底座，融合 AIOT 物联网、人工智能与能源大数据， 构建从环境感知、能耗监测到诊断优化的智慧能源管理平台， 让节能降碳有据可依，让环境与能源协同更清晰。\n\n☁\n环境感知\n气象、环境与能耗多源采集，实时掌握运行态势\n⌁\nAIOT 智联\n设备互联与边缘计",
+      "counts": {
+        "inputs": 2,
+        "buttons": 3,
+        "links": 0,
+        "all": 136
+      }
+    },
+    {
+      "route": "login",
+      "viewport": "768x1024",
+      "url": "https://43.143.117.44/login",
+      "screenshot": "login/768x1024/screenshot.png",
+      "domCss": "login/768x1024/dom-css.json",
+      "domHtml": "login/768x1024/dom.html",
+      "bodyText": "智慧能源管理平台\nAIOT 物联网 · 智慧能源\n欢迎登录\n\n登录智慧能源管理平台，开启环境能源智慧管理\n\n用户名（Email）\n密码\nvisibility_off\n忘记密码？\n登录\n→\n● 能源管理 AIOT 物联网 · 安全加密连接",
+      "counts": {
+        "inputs": 2,
+        "buttons": 3,
+        "links": 0,
+        "all": 136
+      }
+    },
+    {
+      "route": "overview",
+      "viewport": "1600x900",
+      "url": "https://43.143.117.44/digital-twin",
+      "screenshot": "overview/1600x900/screenshot.png",
+      "domCss": "overview/1600x900/dom-css.json",
+      "domHtml": "overview/1600x900/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 39
+      }
+    },
+    {
+      "route": "overview",
+      "viewport": "1280x800",
+      "url": "https://43.143.117.44/digital-twin",
+      "screenshot": "overview/1280x800/screenshot.png",
+      "domCss": "overview/1280x800/dom-css.json",
+      "domHtml": "overview/1280x800/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 39
+      }
+    },
+    {
+      "route": "overview",
+      "viewport": "1024x768",
+      "url": "https://43.143.117.44/digital-twin",
+      "screenshot": "overview/1024x768/screenshot.png",
+      "domCss": "overview/1024x768/dom-css.json",
+      "domHtml": "overview/1024x768/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 39
+      }
+    },
+    {
+      "route": "overview",
+      "viewport": "768x1024",
+      "url": "https://43.143.117.44/digital-twin",
+      "screenshot": "overview/768x1024/screenshot.png",
+      "domCss": "overview/768x1024/dom-css.json",
+      "domHtml": "overview/768x1024/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 39
+      }
+    },
+    {
+      "route": "runtime",
+      "viewport": "1600x900",
+      "url": "https://43.143.117.44/digital-twin/hmi/030ab280-f126-11f1-8347-5f38497ea076",
+      "screenshot": "runtime/1600x900/screenshot.png",
+      "domCss": "runtime/1600x900/dom-css.json",
+      "domHtml": "runtime/1600x900/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 39
+      }
+    },
+    {
+      "route": "runtime",
+      "viewport": "1280x800",
+      "url": "https://43.143.117.44/digital-twin/hmi/030ab280-f126-11f1-8347-5f38497ea076",
+      "screenshot": "runtime/1280x800/screenshot.png",
+      "domCss": "runtime/1280x800/dom-css.json",
+      "domHtml": "runtime/1280x800/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 39
+      }
+    },
+    {
+      "route": "runtime",
+      "viewport": "1024x768",
+      "url": "https://43.143.117.44/digital-twin/hmi/030ab280-f126-11f1-8347-5f38497ea076",
+      "screenshot": "runtime/1024x768/screenshot.png",
+      "domCss": "runtime/1024x768/dom-css.json",
+      "domHtml": "runtime/1024x768/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 39
+      }
+    },
+    {
+      "route": "runtime",
+      "viewport": "768x1024",
+      "url": "https://43.143.117.44/digital-twin/hmi/030ab280-f126-11f1-8347-5f38497ea076",
+      "screenshot": "runtime/768x1024/screenshot.png",
+      "domCss": "runtime/768x1024/dom-css.json",
+      "domHtml": "runtime/768x1024/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 39
+      }
+    },
+    {
+      "route": "studio",
+      "viewport": "1600x900",
+      "url": "https://43.143.117.44/studio/hmi/030ab280-f126-11f1-8347-5f38497ea076",
+      "screenshot": "studio/1600x900/screenshot.png",
+      "domCss": "studio/1600x900/dom-css.json",
+      "domHtml": "studio/1600x900/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 39
+      }
+    },
+    {
+      "route": "studio",
+      "viewport": "1280x800",
+      "url": "https://43.143.117.44/studio/hmi/030ab280-f126-11f1-8347-5f38497ea076",
+      "screenshot": "studio/1280x800/screenshot.png",
+      "domCss": "studio/1280x800/dom-css.json",
+      "domHtml": "studio/1280x800/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 39
+      }
+    },
+    {
+      "route": "studio",
+      "viewport": "1024x768",
+      "url": "https://43.143.117.44/studio/hmi/030ab280-f126-11f1-8347-5f38497ea076",
+      "screenshot": "studio/1024x768/screenshot.png",
+      "domCss": "studio/1024x768/dom-css.json",
+      "domHtml": "studio/1024x768/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 39
+      }
+    },
+    {
+      "route": "studio",
+      "viewport": "768x1024",
+      "url": "https://43.143.117.44/studio/hmi/030ab280-f126-11f1-8347-5f38497ea076",
+      "screenshot": "studio/768x1024/screenshot.png",
+      "domCss": "studio/768x1024/dom-css.json",
+      "domHtml": "studio/768x1024/dom.html",
+      "bodyText": "  ",
+      "counts": {
+        "inputs": 0,
+        "buttons": 0,
+        "links": 0,
+        "all": 39
+      }
+    }
+  ]
+}

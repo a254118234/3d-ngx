@@ -1,4 +1,4 @@
-import { getConnectedGuardClient, readDefaultSceneDraft } from "@idt/data-adapter";
+import { getConnectedGuardClient } from "@idt/data-adapter";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
@@ -17,12 +17,37 @@ export interface RuntimeScreenItem {
   siteId?: string;
 }
 
+export const RUNTIME_SELECTION_MISSING = "missing_selection" as const;
+
+export type RuntimeSelectionStatus = "ready" | typeof RUNTIME_SELECTION_MISSING;
+
+export interface RuntimeSelectionResolution {
+  status: RuntimeSelectionStatus;
+  screen?: RuntimeScreenItem;
+}
+
 interface RawAssetRow {
   id?: { id?: string } | string;
   name?: string;
   label?: string;
   type?: string;
   additionalInfo?: Record<string, unknown> | null;
+}
+
+interface DefaultSceneResponse {
+  status?: string;
+  topologyId?: string;
+  defaultSceneId?: string;
+}
+
+export function resolveDefaultRuntimeSelection(
+  screens: RuntimeScreenItem[],
+  defaultSceneId: string,
+): RuntimeSelectionResolution {
+  const normalizedId = defaultSceneId.trim();
+  if (!normalizedId) return { status: RUNTIME_SELECTION_MISSING };
+  const screen = screens.find((item) => item.id === normalizedId);
+  return screen ? { status: "ready", screen } : { status: RUNTIME_SELECTION_MISSING };
 }
 
 export function extractAuthorizedRuntimeScreens(rows: RawAssetRow[]): RuntimeScreenItem[] {
@@ -100,7 +125,7 @@ export function DefaultRuntimePage() {
   const [screens, setScreens] = useState<RuntimeScreenItem[]>([]);
   const [siteNames, setSiteNames] = useState<string[]>([]);
   const [customerTitle, setCustomerTitle] = useState<string>("");
-  const [preferredId, setPreferredId] = useState<string>("");
+  const [defaultSceneId, setDefaultSceneId] = useState<string>("");
 
   useEffect(() => {
     if (explicitSceneId || explicitHmiId) {
@@ -147,8 +172,8 @@ export function DefaultRuntimePage() {
                 `/api/customer/${cid}`,
               )
               .catch(() => null),
-            client
-              .requestJson<{ topologyId?: string; defaultSceneId?: string }>(
+              client
+              .requestJson<DefaultSceneResponse>(
                 "GET",
                 `/api/energy/customers/${cid}/default-scene`,
               )
@@ -156,23 +181,16 @@ export function DefaultRuntimePage() {
           ]);
           assetRows = Array.isArray(assetsResp?.data) ? assetsResp.data : [];
           if (defaultSceneResp) {
+            if (defaultSceneResp.status === RUNTIME_SELECTION_MISSING) {
+              custDefaultId = "";
+            }
             const rawDef = String(
               defaultSceneResp.topologyId || defaultSceneResp.defaultSceneId || "",
             ).trim();
-            if (rawDef) custDefaultId = rawDef;
+            if (rawDef && defaultSceneResp.status !== RUNTIME_SELECTION_MISSING) custDefaultId = rawDef;
           }
           if (custResp) {
             setCustomerTitle(String(custResp.title || custResp.name || "").trim());
-            const ai = custResp.additionalInfo ?? {};
-            if (!custDefaultId && typeof ai.defaultSceneId === "string") {
-              custDefaultId = ai.defaultSceneId.trim();
-            }
-          }
-          if (!custDefaultId) {
-            const localDraft = readDefaultSceneDraft(cid);
-            if (localDraft?.topologyId) {
-              custDefaultId = localDraft.topologyId;
-            }
           }
         } else {
           // CUSTOMER_USER 的 customerId 可能因旧会话缺失。此时仍必须使用
@@ -206,9 +224,9 @@ export function DefaultRuntimePage() {
         setScreens(parsedScreens);
         setSiteNames(parsedSites);
         if (custDefaultId && parsedScreens.some((s) => s.id === custDefaultId)) {
-          setPreferredId(custDefaultId);
-        } else if (custDefaultId && parsedScreens.length === 0) {
-          setPreferredId(custDefaultId);
+          setDefaultSceneId(custDefaultId);
+        } else {
+          setDefaultSceneId("");
         }
       } finally {
         if (!cancelled) {
@@ -245,19 +263,13 @@ export function DefaultRuntimePage() {
     );
   }
 
-  // 废弃旧选屏画廊页（含 ?pick=1）：始终优先进入项目配置的默认大屏，否则自动进入首个可用大屏。
-  const autoTarget =
-    (preferredId ? screens.find((s) => s.id === preferredId) : undefined) ?? screens[0];
+  const selection = resolveDefaultRuntimeSelection(screens, defaultSceneId);
 
-  if (autoTarget) {
-    if (autoTarget.kind === "2d") {
-      return <Navigate to={routes.twinHmiRuntime(autoTarget.id)} replace />;
+  if (selection.screen) {
+    if (selection.screen.kind === "2d") {
+      return <Navigate to={routes.twinHmiRuntime(selection.screen.id)} replace />;
     }
-    return <Original3dVisualHost mode="runtime" sceneId={autoTarget.id} />;
-  }
-
-  if (preferredId) {
-    return <Original3dVisualHost mode="runtime" sceneId={preferredId} />;
+    return <Original3dVisualHost mode="runtime" sceneId={selection.screen.id} />;
   }
 
   return (
@@ -272,13 +284,44 @@ export function DefaultRuntimePage() {
     >
       <div className={styles.empty}>
         <div className={styles.card} style={{ width: "min(500px, calc(100% - 48px))" }}>
-          <h1>当前项目暂未发布组态监控大屏</h1>
+          <h1>{screens.length > 0 ? "请选择默认组态监控大屏" : "当前项目暂未发布组态监控大屏"}</h1>
+          <div
+            data-runtime-selection-status={selection.status}
+            role="status"
+            style={{ marginBottom: 12, color: "var(--ngx-color-muted, #94a3b8)" }}
+          >
+            {selection.status}
+          </div>
           <p style={{ lineHeight: 1.65 }}>
-            {siteNames.length > 0
+            {screens.length > 0
+              ? "管理员尚未指定默认画面，请从已授权的画面中选择一个进入。"
+              : siteNames.length > 0
               ? `已关联项目空间「${siteNames.join("、")}」，但尚未发布对应的 3D 数字孪生或 2D 工艺组态画面。`
               : "当前账号名下尚未发布 3D 数字孪生或 2D 工艺组态画面。"}
-            请联系平台运维管理员在《组态大屏》完成场景模型与设备测点绑定发布后，即可在此实时查看。
+            {screens.length === 0
+              ? "请联系平台运维管理员在《组态大屏》完成场景模型与设备测点绑定发布后，即可在此实时查看。"
+              : null}
           </p>
+          {screens.length > 0 ? (
+            <div style={{ display: "grid", gap: 8, margin: "16px 0" }}>
+              {screens.map((screen) => {
+                const target =
+                  screen.kind === "2d"
+                    ? routes.twinHmiRuntime(screen.id)
+                    : `${routes.runtime}?sceneId=${encodeURIComponent(screen.id)}`;
+                return (
+                  <Link
+                    key={`${screen.kind}:${screen.id}`}
+                    className={entryStyles.ghost}
+                    to={target}
+                    style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
+                  >
+                    {screen.title} · {screen.kind === "2d" ? "二维" : "三维"}
+                  </Link>
+                );
+              })}
+            </div>
+          ) : null}
           <div className={styles.actions}>
             <a
               className={entryStyles.ghost}

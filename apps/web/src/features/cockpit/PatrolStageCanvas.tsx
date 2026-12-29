@@ -85,22 +85,25 @@ export function PatrolStageCanvas({
   reduced,
   spotlightVisible,
   spotlightMode,
+  lockedCoords = [],
 }: {
   paused: boolean;
   reduced: boolean;
   spotlightVisible: boolean;
-  spotlightMode: "intercept" | "patch" | "pass";
+  spotlightMode: "intercept" | "diagnose" | "patch" | "pass";
+  lockedCoords?: ReadonlyArray<{ nx: number; ny: number; nw: number; nh: number; tone: "cyan" | "amber" | "coral" | "emerald" | "violet" }>;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stateRef = useRef({
     paused,
     spotlightVisible,
     spotlightMode,
+    lockedCoords,
   });
 
   useEffect(() => {
-    stateRef.current = { paused, spotlightVisible, spotlightMode };
-  }, [paused, spotlightVisible, spotlightMode]);
+    stateRef.current = { paused, spotlightVisible, spotlightMode, lockedCoords };
+  }, [paused, spotlightVisible, spotlightMode, lockedCoords]);
 
   useEffect(() => {
     if (reduced) return;
@@ -240,17 +243,19 @@ export function PatrolStageCanvas({
       }
     };
 
-    const drawSpotlightVortex = (mix: number, mode: "intercept" | "patch" | "pass", time: number) => {
+    const drawSpotlightVortex = (mix: number, mode: "intercept" | "diagnose" | "patch" | "pass", time: number) => {
       if (mix <= 0.015) return;
       const toneRgb: readonly [number, number, number] =
         mode === "intercept"
           ? [251, 113, 133]
-          : mode === "patch"
-            ? [251, 191, 36]
-            : [52, 211, 153];
+          : mode === "diagnose"
+            ? [129, 140, 248]
+            : mode === "patch"
+              ? [251, 191, 36]
+              : [52, 211, 153];
       const [r, g, b] = toneRgb;
 
-      const startY = 152;
+      const startY = 172;
       const endX = width * 0.492;
       const endY = height - 25;
 
@@ -304,7 +309,7 @@ export function PatrolStageCanvas({
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
-      const { paused: isPaused, spotlightVisible: spotVis, spotlightMode: spotMd } = stateRef.current;
+      const { paused: isPaused, spotlightVisible: spotVis, spotlightMode: spotMd, lockedCoords: locks } = stateRef.current;
       if (!isPaused) {
         clock += dt;
         const targetMix = spotVis ? 1 : 0;
@@ -344,6 +349,60 @@ export function PatrolStageCanvas({
         ctx.strokeStyle = `rgba(125, 211, 252, ${(0.045 * (1 - spotMix * 0.5)).toFixed(4)})`;
         ctx.lineWidth = 0.8;
         ctx.stroke();
+      }
+
+      // Draw 60fps AI Patrol Target Lock Reticles + Internal Card Laser Scan Sweep on Locked Curved Monitors
+      const lockVis = 1 - spotMix * 0.85;
+      if (lockVis > 0.04 && locks.length > 0) {
+        const pulse = 0.72 + 0.28 * Math.sin(clock * 5.4);
+        const sweepFrac = (clock * 0.95) % 1;
+        for (let l = 0; l < locks.length; l += 1) {
+          const lk = locks[l]!;
+          const cx = lk.nx * width;
+          const cy = lk.ny * height;
+          const hw = lk.nw * width * 0.52;
+          const hh = lk.nh * height * 0.52;
+          const rgb =
+            lk.tone === "coral"
+              ? "251, 113, 133"
+              : lk.tone === "amber"
+                ? "251, 191, 36"
+                : lk.tone === "emerald"
+                  ? "52, 211, 153"
+                  : "56, 189, 248";
+
+          // Vertical laser scanline sweeping inside the locked card
+          const scanY = cy - hh + sweepFrac * (hh * 2);
+          ctx.strokeStyle = `rgba(${rgb}, ${(0.58 * lockVis * pulse).toFixed(3)})`;
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.moveTo(cx - hw + 2, scanY);
+          ctx.lineTo(cx + hw - 2, scanY);
+          ctx.stroke();
+
+          // Glowing corner lock brackets [ ⌜ ⌝ ⌞ ⌟ ]
+          const arm = Math.min(7, hw * 0.34);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.88 * lockVis * pulse).toFixed(3)})`;
+          ctx.lineWidth = 1.35;
+          ctx.beginPath();
+          // Top-left
+          ctx.moveTo(cx - hw, cy - hh + arm);
+          ctx.lineTo(cx - hw, cy - hh);
+          ctx.lineTo(cx - hw + arm, cy - hh);
+          // Top-right
+          ctx.moveTo(cx + hw - arm, cy - hh);
+          ctx.lineTo(cx + hw, cy - hh);
+          ctx.lineTo(cx + hw, cy - hh + arm);
+          // Bottom-left
+          ctx.moveTo(cx - hw, cy + hh - arm);
+          ctx.lineTo(cx - hw, cy + hh);
+          ctx.lineTo(cx - hw + arm, cy + hh);
+          // Bottom-right
+          ctx.moveTo(cx + hw - arm, cy + hh);
+          ctx.lineTo(cx + hw, cy + hh);
+          ctx.lineTo(cx + hw, cy + hh - arm);
+          ctx.stroke();
+        }
       }
 
       // Advance & render silky 60fps curved meteors
@@ -484,19 +543,19 @@ export function PatrolFunnelCanvas({
       ctx.lineTo(w * 0.95, cy);
       ctx.stroke();
 
-      // 3 Concentric 3D Wireframe Golden Rings
+      // 3 Concentric 3D Gyroscopic Golden Wireframe Rings with axial precession
       const rings = [
-        { x: w * 0.42, rx: 5.5, ry: h * 0.36, a: 0.38 },
-        { x: w * 0.49, rx: 4.2, ry: h * 0.24, a: 0.52 },
-        { x: neckX, rx: 3.0, ry: h * 0.12, a: 0.78 },
+        { x: w * 0.40, rx: 6.2, ry: h * 0.39, a: 0.44, tilt: Math.sin(time * 1.7) * 0.22 },
+        { x: w * 0.48, rx: 4.6, ry: h * 0.26, a: 0.60, tilt: -Math.cos(time * 2.1) * 0.26 },
+        { x: neckX, rx: 3.2, ry: h * 0.13, a: 0.88, tilt: Math.sin(time * 2.8) * 0.18 },
       ];
       for (let i = 0; i < rings.length; i += 1) {
         const rg = rings[i]!;
-        const breathe = 1 + Math.sin(time * 2.4 + i) * 0.05;
+        const breathe = 1 + Math.sin(time * 2.8 + i) * 0.07;
         ctx.strokeStyle = `rgba(251, 191, 36, ${rg.a})`;
-        ctx.lineWidth = 1.1;
+        ctx.lineWidth = 1.15;
         ctx.beginPath();
-        ctx.ellipse(rg.x, cy, rg.rx, rg.ry * breathe, 0, 0, Math.PI * 2);
+        ctx.ellipse(rg.x, cy, rg.rx, rg.ry * breathe, rg.tilt, 0, Math.PI * 2);
         ctx.stroke();
       }
 

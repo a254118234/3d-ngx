@@ -17,7 +17,6 @@ import {
   fetchScopeSummary,
   fetchShadowLedger,
   fetchSiteDevices,
-  fetchTuningSpecs,
   previewRlShield,
   switchSiteMode,
   triggerAiPatrolRun,
@@ -468,10 +467,9 @@ export function CockpitMonitorPanel(props: CockpitSharedPanelProps) {
 }
 
 async function monitorSnapshot(siteId: string, scopeType: "site" | "asset", customerId?: string | null) {
-  const [sum, devices, settings, control, alarms] = await Promise.all([
+  const [sum, devices, control, alarms] = await Promise.all([
     fetchScopeSummary(siteId, customerId, scopeType),
     fetchSiteDevices(siteId, customerId),
-    fetchTuningSpecs(),
     scopeType === "site" ? fetchSiteMode(siteId) : null,
     fetchAlarmEvents({ customerId, tab: "active", pageSize: 200 }),
   ]);
@@ -488,8 +486,6 @@ async function monitorSnapshot(siteId: string, scopeType: "site" | "asset", cust
   }
   return {
     list, alerts, alarmsComplete, latest, summary: sum.ok ? sum.data : null,
-    specs: settings.ok ? asArray(settings.data?.specs).filter(s => typeof s?.key === "string" && s.key &&
-      Number.isFinite(s.safeMin) && Number.isFinite(s.safeMax)) : [],
     mode: control?.ok && siteCapability(control.data, siteId).valid ? control.data : null,
     now: Date.now(),
   };
@@ -522,6 +518,14 @@ function MonitorWorkspace({
   const list = snapshot?.list;
   const now = Date.now();
   const summary = snapshot?.summary;
+  const rawFresh = asObj(summary?.freshnessPolicy);
+  const freshnessPolicy = Number.isFinite(Number(rawFresh.realtimeSec))
+    ? {
+        realtimeSec: Number(rawFresh.realtimeSec),
+        envSec: Number(rawFresh.envSec || 600),
+        meterSec: Number(rawFresh.meterSec || 3600),
+      }
+    : null;
   const coverage = siteId && inspectCoverage({ id: siteId, type: scopeType }, summary, now);
   const instant = asObj(summary?.instant);
   const mode = snapshot?.mode;
@@ -530,7 +534,7 @@ function MonitorWorkspace({
   const unitsOnly = tianjiao && l2Key === "hvac" && !focus.deviceId;
   const inventoryRows = (list?.rows ?? []).map(device => {
     const id = String(device.id);
-    const evidence = deviceEvidence(device, snapshot?.latest.get(id), now);
+    const evidence = deviceEvidence(device, snapshot?.latest.get(id), now, freshnessPolicy);
     const count = snapshot?.alerts.get(id);
     const abnormal = !!count || evidence.fault || evidence.warning;
     const name = String(device.label || device.name || id);
@@ -659,7 +663,7 @@ function MonitorWorkspace({
               />
             )}
             <OpsControls key={current.id} deviceId={current.id} siteId={siteId} sceneId={sceneId} name={current.name}
-              specs={snapshot?.specs ?? []} mode={mode ?? null} recent={current.evidence.fresh}
+              mode={mode ?? null} recent={current.evidence.fresh}
               enabled={!sceneReadonly && scopeType === "site" && !!list?.complete && (!tianjiao || isCarrierUnit(current.id)) &&
                 current.device.siteId === siteId && canControlEquipment(role, allowEnergyControl)} />
           </div>}
@@ -1262,7 +1266,7 @@ function AiWorkspace({
           联调数据，非实测节费{!unitsOnly && " · 其他设备仅可查阅"}</span>
       </div>}
       <div className={styles.patrolLayout}>
-        <PatrolFlow key={String(request.current) + "/" + String(unitsOnly) + "/" + String(patrolReplaySeq)} siteId={siteId} trendEvidence={trendEvidence} overview={overview} prescriptions={prescriptions} items={visibleItems}
+        <PatrolFlow key={String(request.current) + "/" + String(unitsOnly) + "/" + String(patrolReplaySeq)} siteId={siteId} trendEvidence={trendEvidence} overview={overview} prescriptions={prescriptions} devices={list?.rows} items={visibleItems}
           scope={(siteName || "当前项目空间") + (unitsOnly ? " · 开利机组" : "")}
           note={!siteId ? "请先选择项目空间" : !batch ? "正在读取本批巡检记录…" :
             unitsOnly && !visibleItems.length ? "暂未匹配到已授权的开利机组" : batch.note}

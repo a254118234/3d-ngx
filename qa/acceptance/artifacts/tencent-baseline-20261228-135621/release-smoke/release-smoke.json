@@ -1,0 +1,52 @@
+{
+  "schema": "wave2-release-smoke/v1",
+  "startedAt": "2026-12-28T05:56:21.433Z",
+  "mode": "read-only",
+  "methods": [
+    "GET"
+  ],
+  "target": {
+    "status": "configured",
+    "url": "https://43.143.117.44/"
+  },
+  "checks": [
+    {
+      "name": "target",
+      "status": "passed",
+      "url": "https://43.143.117.44/"
+    },
+    {
+      "name": "health",
+      "status": "failed",
+      "route": "/health",
+      "reason": "fetch failed"
+    },
+    {
+      "name": "version",
+      "status": "failed",
+      "route": "/version",
+      "reason": "fetch failed"
+    },
+    {
+      "name": "static-entry",
+      "status": "failed",
+      "route": "/",
+      "reason": "fetch failed"
+    },
+    {
+      "name": "rollback-version-consistency",
+      "status": "skipped",
+      "reason": "both before and after version values are required; BLOCKED",
+      "beforeProvided": false,
+      "afterProvided": false
+    }
+  ],
+  "status": "failed",
+  "blockingChecks": [
+    "health",
+    "version",
+    "static-entry",
+    "rollback-version-consistency"
+  ],
+  "finishedAt": "2026-12-28T05:56:21.785Z"
+}

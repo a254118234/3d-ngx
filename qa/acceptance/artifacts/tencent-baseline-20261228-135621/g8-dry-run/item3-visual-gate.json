@@ -1,0 +1,219 @@
+{
+  "generatedAt": "2026-12-28T05:57:00.911Z",
+  "securityAssertions": [
+    "data.auth",
+    "customerId/siteId 范围隔离",
+    "Trend 生产拒绝",
+    "只读写拒绝",
+    "CSV 公式中和"
+  ],
+  "target": {
+    "url": "https://43.143.117.44",
+    "allowLocalFallback": false
+  },
+  "config": "scripts/acceptance/runtime-matrix.json",
+  "mode": "dry-run",
+  "status": "blocked",
+  "preflight": {
+    "checks": [
+      {
+        "id": "architectureBlueprint",
+        "label": "平台架构负责人框架蓝图",
+        "status": "FAIL",
+        "pass": false,
+        "blocking": true,
+        "detail": "平台架构负责人框架蓝图 未配置",
+        "evidence": ""
+      },
+      {
+        "id": "frontendRefactorNodes",
+        "label": "平台前端工程师改造节点",
+        "status": "FAIL",
+        "pass": false,
+        "blocking": true,
+        "detail": "平台前端工程师改造节点 未配置",
+        "evidence": ""
+      },
+      {
+        "id": "previewAddress",
+        "label": "预览地址",
+        "status": "PASS",
+        "pass": true,
+        "blocking": true,
+        "detail": "预览地址=https://43.143.117.44",
+        "evidence": "https://43.143.117.44"
+      },
+      {
+        "id": "browser",
+        "label": "Chrome 浏览器",
+        "status": "PASS",
+        "pass": true,
+        "blocking": true,
+        "detail": "可执行文件=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "evidence": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+      },
+      {
+        "id": "node",
+        "label": "Node.js 运行时",
+        "status": "PASS",
+        "pass": true,
+        "blocking": true,
+        "detail": "Node.js 22.12.0",
+        "evidence": null
+      },
+      {
+        "id": "dependencies",
+        "label": "验收运行依赖",
+        "status": "PASS",
+        "pass": true,
+        "blocking": true,
+        "detail": "fetch/WebSocket 可用",
+        "evidence": null
+      },
+      {
+        "id": "account-sys-admin",
+        "label": "SYS_ADMIN 系统管理员账号",
+        "status": "FAIL",
+        "pass": false,
+        "blocking": true,
+        "detail": "SYS_ADMIN 系统管理员账号缺失 (SYS_ADMIN/SYS_ADMIN_USER/TB_SYS_ADMIN_USER, SYS_ADMIN_PASS/SYS_ADMIN_PASSWORD/TB_SYS_ADMIN_PASS)",
+        "evidence": null
+      },
+      {
+        "id": "account-tenant-admin",
+        "label": "TENANT_ADMIN 租户管理员账号",
+        "status": "PASS",
+        "pass": true,
+        "blocking": true,
+        "detail": "账号来源=TB_TENANT_USER/TB_TENANT_PASS",
+        "evidence": null
+      },
+      {
+        "id": "account-customer-user",
+        "label": "CUSTOMER_USER 客户观察员账号",
+        "status": "PASS",
+        "pass": true,
+        "blocking": true,
+        "detail": "账号来源=TB_VIEWER_USER/TB_VIEWER_PASS",
+        "evidence": null
+      },
+      {
+        "id": "security-auth-scope-contract",
+        "label": "data.auth 与 customerId/siteId 范围隔离",
+        "status": "PASS",
+        "pass": true,
+        "blocking": false,
+        "detail": "静态契约文件=apps/web/src/auth/AuthSession.tsx,apps/web/src/core/vfsClient.ts",
+        "evidence": [
+          "apps/web/src/auth/AuthSession.tsx",
+          "apps/web/src/core/vfsClient.ts"
+        ]
+      },
+      {
+        "id": "security-trend-production-contract",
+        "label": "Trend 生产拒绝",
+        "status": "PASS",
+        "pass": true,
+        "blocking": false,
+        "detail": "静态契约文件=apps/web/src/contracts/cockpit-nine-menus.test.ts,apps/web/src/contracts/control-guardrail-and-live.test.ts",
+        "evidence": [
+          "apps/web/src/contracts/cockpit-nine-menus.test.ts",
+          "apps/web/src/contracts/control-guardrail-and-live.test.ts"
+        ]
+      },
+      {
+        "id": "security-readonly-write-contract",
+        "label": "只读写拒绝",
+        "status": "PASS",
+        "pass": true,
+        "blocking": false,
+        "detail": "静态契约文件=apps/web/src/features/hmi-editor/components/HmiRuntimeActionHost.tsx,apps/web/src/contracts/control-guardrail-and-live.test.ts",
+        "evidence": [
+          "apps/web/src/features/hmi-editor/components/HmiRuntimeActionHost.tsx",
+          "apps/web/src/contracts/control-guardrail-and-live.test.ts"
+        ]
+      },
+      {
+        "id": "security-csv-formula-contract",
+        "label": "CSV 公式中和",
+        "status": "PASS",
+        "pass": true,
+        "blocking": false,
+        "detail": "静态契约文件=apps/web/src/features/cockpit/energy-evidence.test.ts",
+        "evidence": [
+          "apps/web/src/features/cockpit/energy-evidence.test.ts"
+        ]
+      },
+      {
+        "id": "hmi-id",
+        "label": "HMI 标识",
+        "status": "PASS",
+        "pass": true,
+        "blocking": false,
+        "detail": "HMI_ID=030ab280-f126-11f1-8347-5f38497ea076",
+        "evidence": null
+      }
+    ],
+    "blockers": [
+      {
+        "id": "architectureBlueprint",
+        "label": "平台架构负责人框架蓝图",
+        "status": "FAIL",
+        "pass": false,
+        "blocking": true,
+        "detail": "平台架构负责人框架蓝图 未配置",
+        "evidence": "",
+        "restore": "提供可读的蓝图文件路径或 http(s) 地址后重新运行。"
+      },
+      {
+        "id": "frontendRefactorNodes",
+        "label": "平台前端工程师改造节点",
+        "status": "FAIL",
+        "pass": false,
+        "blocking": true,
+        "detail": "平台前端工程师改造节点 未配置",
+        "evidence": "",
+        "restore": "提供可读的改造节点清单文件路径或 http(s) 地址后重新运行。"
+      },
+      {
+        "id": "account-sys-admin",
+        "label": "SYS_ADMIN 系统管理员账号",
+        "status": "FAIL",
+        "pass": false,
+        "blocking": true,
+        "detail": "SYS_ADMIN 系统管理员账号缺失 (SYS_ADMIN/SYS_ADMIN_USER/TB_SYS_ADMIN_USER, SYS_ADMIN_PASS/SYS_ADMIN_PASSWORD/TB_SYS_ADMIN_PASS)",
+        "evidence": null,
+        "restore": "在 ~/.config/guard-test-accounts.env 或环境变量中提供对应账号与口令，口令不会写入报告。"
+      }
+    ]
+  },
+  "roles": [],
+  "summary": {
+    "total": 14,
+    "passed": 11,
+    "failed": 3,
+    "runtimeCases": 0,
+    "runtimePassed": 0,
+    "blockers": 3
+  },
+  "failures": [
+    {
+      "id": "architectureBlueprint",
+      "label": "平台架构负责人框架蓝图",
+      "detail": "平台架构负责人框架蓝图 未配置",
+      "evidence": null
+    },
+    {
+      "id": "frontendRefactorNodes",
+      "label": "平台前端工程师改造节点",
+      "detail": "平台前端工程师改造节点 未配置",
+      "evidence": null
+    },
+    {
+      "id": "account-sys-admin",
+      "label": "SYS_ADMIN 系统管理员账号",
+      "detail": "SYS_ADMIN 系统管理员账号缺失 (SYS_ADMIN/SYS_ADMIN_USER/TB_SYS_ADMIN_USER, SYS_ADMIN_PASS/SYS_ADMIN_PASSWORD/TB_SYS_ADMIN_PASS)",
+      "evidence": null
+    }
+  ]
+}

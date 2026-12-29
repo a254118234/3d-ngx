@@ -2953,7 +2953,7 @@
               refreshToken: data.refreshToken || "",
               authority,
               customerId: usableCid,
-            }, "*");
+            }, window.location.origin);
           }
           const rawTid = typeof user?.tenantId === "string" ? user.tenantId : (user?.tenantId?.id || decodeJwtBasic(data.token)?.tenantId || null);
           if (isValidRealUuid(rawTid)) liveCache.tenantId = rawTid;
@@ -3092,7 +3092,7 @@
       try {
         window.dispatchEvent(new Event("3dvisual-tenant-attrs-changed"));
         if (window.parent && window.parent !== window) {
-          window.parent.postMessage({ type: "3d-visual-tenant-attrs-updated", patch }, "*");
+          window.parent.postMessage({ type: "3d-visual-tenant-attrs-updated", patch }, window.location.origin);
         }
       } catch (_) {}
       return jsonResponse({ ok: true, attrs: cur });
@@ -4364,6 +4364,34 @@
       return jsonResponse({ ok: false, message }, 503);
     }
 
+    if (p === "/api/energy/site-policy/freshness" && (method === "GET" || method === "PUT")) {
+      const custId = method === "GET" ? u.searchParams.get("customerId") : (parseBody() || {}).customerId;
+      const siteId = method === "GET" ? u.searchParams.get("siteId") : (parseBody() || {}).siteId;
+      if (siteId && !validEnergySiteId(siteId)) return energyUnavailable("请选择有效的项目空间");
+      const remote = await tryGuardJson(
+        method === "GET" ? (p + u.search) : p,
+        method === "GET"
+          ? { cache: "no-store" }
+          : { method: "PUT", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parseBody() || {}) },
+      );
+      if (remote?.ok === true) return jsonResponse(remote);
+      if (method === "GET" && isOfflinePreviewSession()) {
+        return jsonResponse({
+          ok: true,
+          ...(custId ? { customerId: custId } : {}),
+          ...(siteId ? { siteId } : {}),
+          realtimeSec: 90,
+          envSec: 600,
+          meterSec: 3600,
+          sourceScope: "default",
+          supportsSiteOverride: true,
+          updatedBy: "system",
+          updatedAtMs: 0,
+        });
+      }
+      return energyUnavailable("数据新鲜度配置暂不可用");
+    }
+
     if ((p === "/api/energy/site-policy" || p === "/api/energy/power-load/demand-window") && method === "GET") {
       const siteId = u.searchParams.get("siteId");
       if (!validEnergySiteId(siteId)) return energyUnavailable("请选择有效的项目空间");
@@ -4600,10 +4628,22 @@
     }
 
     if (p === "/api/energy/control/tuning-specs" && method === "GET") {
-      const remote = await tryGuardJson(p);
-      if (remote && Array.isArray(remote.specs) && remote.specs.length > 0) {
+      const requestedDeviceId = String(u.searchParams.get("deviceId") || "").trim();
+      const deviceScoped = Boolean(requestedDeviceId);
+      const remote = await tryGuardJson(p + u.search);
+      if (deviceScoped) {
+        if (!remote) {
+          return jsonResponse({ message: "无法读取该设备调优白名单，请刷新后重试" }, 503);
+        }
+        if (!Array.isArray(remote.specs)) {
+          return jsonResponse({ message: "平台未返回有效的设备调优规格" }, 502);
+        }
+        if (String(remote.deviceId || "").toLowerCase() !== requestedDeviceId.toLowerCase()) {
+          return jsonResponse({ message: "平台返回的调优规格与请求设备不匹配" }, 502);
+        }
         return jsonResponse(remote);
       }
+      if (remote && Array.isArray(remote.specs)) return jsonResponse(remote);
       return jsonResponse({ specs: LOCAL_CONTROL_TUNING_SPECS });
     }
 

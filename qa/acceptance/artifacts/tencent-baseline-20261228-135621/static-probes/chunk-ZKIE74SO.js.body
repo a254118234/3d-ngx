@@ -1,0 +1,51 @@
+import{h as V,td as $,ud as q}from"./chunk-WOFI763K.js";import{Be as J,D as y,h as R,re as K,we as z,ye as H,ze as W}from"./chunk-5DFQGMUQ.js";import{q as N}from"./chunk-GT5GRH2T.js";import{Af as L,Bf as D,C as b,E as T,Fa as O,I as C,Ma as s,R as P,Sb as j,Y as I,b as M,bj as F,mh as U,rh as _,sa as E,w as o,zj as B}from"./chunk-MWNQU7TA.js";import{m as f}from"./chunk-7IBYGUNC.js";f();f();function Q(a){return e=>e.lift(new k(a))}var k=class{constructor(e){this.zone=e}call(e,x){return x._subscribe(new w(e,this.zone))}},w=class extends M{constructor(e,x){super(e),this.zone=x}_next(e){this.zone.run(()=>this.destination.next(e))}};var Ke=(()=>{let e=class e{constructor(p,u,n,A,l,v,t,h,c,d,g,r,S){this.store=p,this.router=u,this.authService=n,this.dialogService=A,this.utils=l,this.translate=v,this.whiteLabelingService=t,this.selfRegistrationService=h,this.userPermissionsService=c,this.menuService=d,this.mobileService=g,this.reportService=r,this.zone=S}getAuthState(){return this.store.pipe(D(F),E(p=>!p||!p.isUserLoaded),I(1),Q(this.zone))}canActivate(p,u){return this.getAuthState().pipe(T(n=>{let A=u.url,l=u.root,v=[];for(l.url&&v.push(...l.url.map(r=>r.path));l.children.length;)l=l.children[0],l.url&&v.push(...l.url.map(r=>r.path));let t=v.join("."),h=this.utils.getQueryParam("publicId")||(this.reportService.reportView?this.reportService.publicId:null),c=l.data||{},d=l.params||{},g=c.module==="public";if(!n.isAuthenticated||g){if(h&&h.length>0)return this.authService.setUserFromJwtToken(null,null,!1),this.authService.reloadUser(),o(!1);if(g){if(t==="login.mfa"&&n.authUser?.authority!==y.PRE_VERIFICATION_TOKEN)return n.isAuthenticated&&this.authService.logout(),o(this.authService.defaultUrl(!1));{let r=[];return r.push(this.whiteLabelingService.loadLoginWhiteLabelingParams()),(t==="login"||t==="signup"||t==="signup.recaptcha")&&(r.push(this.selfRegistrationService.loadSelfRegistrationParams()),t==="login"&&r.push(this.authService.loadOAuth2Clients())),t==="login.mfa"&&r.push(this.authService.getAvailableTwoFaLoginProviders()),t==="login.force-mfa"&&r.push(this.authService.getAvailableTwoFaProviders()),C(r).pipe(b(()=>t==="signup"&&!this.selfRegistrationService.signUpParams.activate?this.authService.defaultUrl(!1):t==="login.mfa"&&!this.authService.twoFactorAuthProviders?(this.authService.logout(),this.authService.defaultUrl(!1)):!0))}}else return this.authService.redirectUrl=A,o(this.authService.defaultUrl(!1))}else{if(n.authUser.isPublic&&this.authService.parsePublicId()!==h)return h&&h.length>0?(this.authService.setUserFromJwtToken(null,null,!1),this.authService.reloadUser()):this.authService.logout(),o(!1);if(this.mobileService.isMobileApp()&&!t.startsWith("dashboard."))return this.mobileService.handleMobileNavigation(t,d,l.queryParams),o(!1);if(n.authUser.authority===y.PRE_VERIFICATION_TOKEN)return this.authService.logout(),o(!1);let r=this.authService.defaultUrl(!0,n,t,d);if(r)return o(r);{if(n.authUser.isPublic&&this.authService.forceDefaultPlace(n,t,d))return this.dialogService.forbidden(),o(!1);let S=y[n.authUser.authority];if(c.auth&&c.auth.indexOf(S)===-1)return this.dialogService.forbidden(),o(!1);if(U(c.canActivate$))return c.canActivate$(this.userPermissionsService,d).pipe(P(()=>o(!1)),b(m=>(m||this.dialogService.forbidden(),m)));if(U(c.canActivate)&&!c.canActivate(this.userPermissionsService))return this.dialogService.forbidden(),o(!1);if(c.redirectTo){let m;return _(c.redirectTo)?m=c.redirectTo[S]:m=c.redirectTo,this.menuService.getRedirectPath(t,m).pipe(b(Y=>this.router.parseUrl(Y)))}else return o(!0)}}}),P(n=>(console.error(n),o(!1))))}canActivateChild(p,u){return this.canActivate(p,u)}};e.\u0275fac=function(u){return new(u||e)(s(L),s(R),s(J),s(K),s(N),s(B),s(W),s($),s(z),s(H),s(q),s(V),s(j))},e.\u0275prov=O({token:e,factory:e.\u0275fac,providedIn:"root"});let a=e;return a})();f();var i=(function(a){return a.TOTP="TOTP",a.SMS="SMS",a.EMAIL="EMAIL",a.BACKUP_CODE="BACKUP_CODE",a})(i||{}),We=new Map([[i.TOTP,{name:"security.2fa.provider.totp",description:"security.2fa.provider.totp-description",activatedHint:"security.2fa.provider.totp-hint"}],[i.SMS,{name:"security.2fa.provider.sms",description:"security.2fa.provider.sms-description",activatedHint:"security.2fa.provider.sms-hint"}],[i.EMAIL,{name:"security.2fa.provider.email",description:"security.2fa.provider.email-description",activatedHint:"security.2fa.provider.email-hint"}],[i.BACKUP_CODE,{name:"security.2fa.provider.backup_code",description:"security.2fa.provider.backup-code-description",activatedHint:"security.2fa.provider.backup-code-hint"}]]),Je=new Map([[i.TOTP,{name:"security.2fa.provider.totp",description:"login.totp-auth-description",placeholder:"login.totp-auth-placeholder",icon:"mdi:cellphone-key"}],[i.SMS,{name:"security.2fa.provider.sms",description:"login.sms-auth-description",placeholder:"login.sms-auth-placeholder",icon:"mdi:message-reply-text-outline"}],[i.EMAIL,{name:"security.2fa.provider.email",description:"login.email-auth-description",placeholder:"login.email-auth-placeholder",icon:"mdi:email-outline"}],[i.BACKUP_CODE,{name:"security.2fa.provider.backup_code",description:"login.backup-code-auth-description",placeholder:"login.backup-code-auth-placeholder",icon:"mdi:lock-outline"}]]),Ve=new Map([[i.TOTP,{name:"login.enable-authenticator-app",description:"login.enable-authenticator-app-description"}],[i.SMS,{name:"login.enable-authenticator-sms",description:"login.enable-authenticator-sms-description"}],[i.EMAIL,{name:"login.enable-authenticator-email",description:"login.enable-authenticator-email-description"}],[i.BACKUP_CODE,{name:"security.2fa.provider.backup_code",description:"login.backup-code-auth-description"}]]),$e=new Map([[i.TOTP,{name:"login.authenticator-app-success",description:"login.authenticator-app-success-description"}],[i.SMS,{name:"login.authenticator-sms-success",description:"login.authenticator-sms-success-description"}],[i.EMAIL,{name:"login.authenticator-email-success",description:"login.authenticator-email-success-description"}],[i.BACKUP_CODE,{name:"login.authenticator-backup-code-success",description:"login.authenticator-backup-code-success-description"}]]);var Ye=`<html lang="en">
+<head>
+    <meta name="viewport" content="width=device-width" />
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+    <title>Backup code</title>
+
+    <style>
+        .code-block {
+            display: flex;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        .code-row {
+            margin: 0 6px 8px;
+            display: flex;
+            min-width: 130px;
+        }
+        .code {
+            font: 400 16px / 20px Roboto Mono, "Helvetica Neue", monospace;
+            margin-left: 6px;
+        }
+        input[type="checkbox"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background-color: #fff;
+            margin: 0;
+            font: inherit;
+            color: currentColor;
+            width: 1em;
+            height: 1em;
+            border: 0.1em solid currentColor;
+            border-radius: 0.15em;
+            transform: translateY(0em);
+        }
+    </style>
+</head>
+
+<body style="margin: 0">
+    <div style="margin: 8px; max-width: 286px">
+        <div style="border: #d0d7de solid 1px; border-radius:4px">
+            <h3 style="padding: 16px 24px; margin: 0; font: 500 20px / 24px Roboto, 'Helvetica Neue', sans-serif; text-align: center">
+                Backup codes
+            </h3>
+            <div class="code-block">
+                \${codesBlock}
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+`;export{Q as a,Ke as b,i as c,We as d,Je as e,Ve as f,$e as g,Ye as h};

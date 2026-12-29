@@ -10,6 +10,7 @@ const siteId = "ea4dfa00-ef35-11f1-ab10-4ba0b32640cd";
 const other = "f272f000-ef35-11f1-ab10-4ba0b32640cd";
 const first = "347d7780-f2bb-11f1-bfd6-d7a5a824d1bc";
 const second = "11111111-1111-4111-8111-111111111111";
+const carrierSecond = "355d5030-f2bb-11f1-bfd6-d7a5a824d1bc";
 const alarmId = "22222222-2222-4222-8222-222222222222";
 const prescriptionId = "44444444-4444-4444-8444-444444444444";
 
@@ -18,7 +19,7 @@ describe("按授权设备贯通运行、建议、告警和控制反馈", () => {
   let node: HTMLDivElement;
   let flow: CockpitFlow;
   let calls: { path: string; qs: URLSearchParams; body?: OpsRow }[];
-  let read: (path: string, body?: OpsRow) => unknown;
+  let read: (path: string, body?: OpsRow, qs?: URLSearchParams) => unknown;
   let devices: OpsRow[];
   let alarm: OpsRow;
   let mode: OpsRow;
@@ -49,12 +50,14 @@ describe("按授权设备贯通运行、建议、告警和控制反馈", () => {
       const { pathname: path, searchParams: qs } = new URL(url, "https://example.invalid");
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       calls.push({ path, qs, body });
-      const custom = read(path, body);
+      const custom = read(path, body, qs);
+      if (custom instanceof Response) return custom;
       if (custom !== undefined) return Response.json(custom);
       if (path.endsWith("site-devices")) return Response.json({ siteId: providerSite, includeDescendants: true,
         data: devices, totalElements: devices.length, hasNext: false, truncated: false });
       if (path.endsWith("mode/site")) return Response.json(mode);
-      if (path.endsWith("tuning-specs")) return Response.json({ specs: [{ key: "water", safeMin: 5, safeMax: 12, label: "供水目标" }] });
+      if (path.endsWith("tuning-specs")) return Response.json({ deviceId: qs.get("deviceId"), allowRemoteControl: true,
+        contractSource: "LEGACY_INFERRED", specs: [{ key: "water", safeMin: 5, safeMax: 12, label: "供水目标" }] });
       if (path.endsWith("entitiesQuery/find")) return Response.json({ data: devices.map(({ id }) => ({
         entityId: { entityType: "DEVICE", id }, latest: { TIME_SERIES: id === first ? {
           sys_run_state: { ts: Date.now(), value: "5" }, power_total: { ts: Date.now(), value: "0" },
@@ -83,12 +86,46 @@ describe("按授权设备贯通运行、建议、告警和控制反馈", () => {
     expect(evidence({ sys_run_state: { ts: now + 6000, value: 5 } }).fresh).toBe(false);
   });
 
+  it("调优白名单按设备读取，空白名单保持为空并与读取错误分开", async () => {
+    devices = [
+      { id: first, siteId, label: "循环水泵 A", type: "pump" },
+      { id: carrierSecond, siteId, label: "循环水泵 B", type: "pump" },
+    ];
+    read = (path, _body, qs) => {
+      if (!path.endsWith("tuning-specs")) return undefined;
+      if (qs?.get("deviceId") === first) return { deviceId: first, allowRemoteControl: false, contractSource: "DEVICE_CONTRACT",
+        blockedReason: "该设备档案已关闭远程控制", specs: [] };
+      if (qs?.get("deviceId") === carrierSecond) return { deviceId: carrierSecond, allowRemoteControl: true, contractSource: "DEVICE_CONTRACT",
+        specs: [{ key: "pump_freq_setpoint", safeMin: 35, safeMax: 44, label: "泵频", unit: "Hz" }] };
+      return new Response("unavailable", { status: 503 });
+    };
+    await render(CockpitMonitorPanel, { l2Key: "hvac" });
+    expect(node.textContent).toContain("该设备档案已关闭远程控制");
+    expect(button("受控实发微调").disabled).toBe(true);
+    expect(calls.some(c => c.path.endsWith("tuning-specs") && c.qs.get("deviceId") === first)).toBe(true);
+
+    flow = { ...flow, focus: { deviceId: carrierSecond } };
+    await render(CockpitMonitorPanel, { l2Key: "hvac" });
+    expect(node.textContent).toContain("泵频");
+    expect(node.textContent).not.toContain("未开放连续参数调节能力");
+    expect(calls.some(c => c.path.endsWith("tuning-specs") && c.qs.get("deviceId") === carrierSecond)).toBe(true);
+
+    devices = [{ id: first, siteId, label: "循环水泵 A", type: "pump" }];
+    flow = { ...flow, focus: { deviceId: first } };
+    read = (path, _body, qs) => path.endsWith("tuning-specs") && qs?.get("deviceId") === first
+      ? new Response("unavailable", { status: 503 })
+      : undefined;
+    await render(CockpitMonitorPanel, { l2Key: "hvac" });
+    expect(node.textContent).toContain("无法读取该设备调优白名单");
+    expect(node.textContent).not.toContain("该设备未开放连续参数调节能力");
+  });
+
   it("天骄暖通仅认 9 台绑定机组，测点缺一个不求和，精准跳转其他档案仍然只读", async () => {
     const carrier = ["347d7780", "355d5030", "360e77c0", "36bbf5d0", "375e2940", "38095d60",
       "38b70280", "395872a0", "3a024730"].map((prefix, i) => ({
         id: prefix + "-f2bb-11f1-bfd6-d7a5a824d1bc", siteId, label: "模块 " + (i + 1),
       }));
-    devices = [{ id: second, label: "开利机房电表", siteId }, ...carrier];
+      devices = [{ id: second, label: "开利机房电表", siteId }, ...carrier];
     let stale = false;
     read = path => path.endsWith("/find") ? { data: devices.map(({ id }) => ({
       entityId: { entityType: "DEVICE", id }, latest: { TIME_SERIES: {

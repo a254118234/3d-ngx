@@ -26,7 +26,7 @@
 ```bash
 # ① 放钥匙（权限必须 600）
 mkdir -p ~/.ssh
-cp external-ssh-key ~/.ssh/150-access
+cp keys/150-access ~/.ssh/150-access
 chmod 600 ~/.ssh/150-access
 
 # ② 写配置（追加到 ~/.ssh/config，已有内容别覆盖）
@@ -92,14 +92,14 @@ ssh -i "$d\150-access" relay150
 
 ## 4. 安全须知（重要）
 
-- `external-ssh-key` 是一把**无口令的 root 私钥**。它**只能进 150**，进不了 124/49（已实测 `Permission denied`）。
+- `keys/150-access` 是一把**无口令的 root 私钥**。它**只能进 150**，进不了 124/49（已实测 `Permission denied`）。
 - 别把它传到公网、别提交进 Git、别丢在共享盘里长期放着。拷到目标机、验证连通后，本包可以删。
-- 钥匙注释：`old-key-revoked`
-  指纹：`SHA256:REDACTED-OLD-KEY-FINGERPRINT`
+- 钥匙注释：`150-access-otherpc-20261121`
+  指纹：`SHA256:C+kTTXz3UQ3dgPiV9h8TetPWo+3iWQrcEpIQjo/nnok`
 - **随时吊销**（任意一台能进 150 的机器上执行）：
 
   ```bash
-  ssh relay150 "sed -i '/old-key-revoked/d' /root/.ssh/authorized_keys"
+  ssh relay150 "sed -i '/150-access-otherpc-20261121/d' /root/.ssh/authorized_keys"
   ```
 
   吊销后本包里的私钥立即作废。
@@ -130,7 +130,7 @@ ssh -i "$d\150-access" relay150
 ├── check-150.ps1          ← Windows 连通性自检
 ├── keys/
 │   ├── 150-access         ← 专用私钥（600，无口令）
-│   └── external-ssh-public-key     ← 对应公钥
+│   └── 150-access.pub     ← 对应公钥
 ├── ssh/
 │   ├── config.snippet     ← 追加到 ~/.ssh/config 的配置
 │   └── known_hosts-150    ← 150 的主机公钥（免首次确认）

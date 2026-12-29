@@ -60,12 +60,26 @@ function numeric(value: unknown) {
   return Number.isFinite(Number(value)) ? Number(value) : null;
 }
 
+export interface OpsFreshnessPolicy {
+  realtimeSec?: number;
+  envSec?: number;
+  meterSec?: number;
+}
+
 // Age limits and sys_run_state codes follow EnergyScopeSummaryController.
 // An empty selection of keys cannot prove the entire device is offline.
-export function deviceEvidence(device: OpsRow, points: OpsRow | undefined, now: number) {
+export function deviceEvidence(
+  device: OpsRow,
+  points: OpsRow | undefined,
+  now: number,
+  freshness?: OpsFreshnessPolicy | null,
+) {
   const sig = String(device.type) + " " + String(device.name);
-  const maxAge = /电表|电能|meter/i.test(sig) ? 3600000 :
-    /气象|温湿度|环境|sensor/i.test(sig) ? 600000 : 90000;
+  const rtMs = Math.max(30, Number(freshness?.realtimeSec) || 90) * 1000;
+  const envMs = Math.max(60, Number(freshness?.envSec) || 600) * 1000;
+  const meterMs = Math.max(60, Number(freshness?.meterSec) || 3600) * 1000;
+  const maxAge = /电表|电能|热量表|冷量表|能量表|meter/i.test(sig) ? meterMs :
+    /气象|温湿度|环境|室外|sensor/i.test(sig) ? envMs : rtMs;
   let lastTs = 0;
   const values = new Map<string, unknown>();
   for (const [key, raw] of Object.entries(points ?? {})) {

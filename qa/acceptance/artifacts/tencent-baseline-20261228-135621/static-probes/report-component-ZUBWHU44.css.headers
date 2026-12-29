@@ -1,0 +1,17 @@
+HTTP/2 200 
+server: nginx
+date: Mon, 28 Dec 2026 06:02:43 GMT
+content-type: text/css
+content-length: 3836
+vary: Accept-Encoding
+vary: Origin
+vary: Access-Control-Request-Method
+vary: Access-Control-Request-Headers
+last-modified: Mon, 28 Dec 2026 05:58:33 GMT
+accept-ranges: bytes
+etag: W/"0040e22491d7777c3af21153e9793d771"
+x-content-type-options: nosniff
+cache-control: max-age=0, public
+referrer-policy: strict-origin-when-cross-origin
+strict-transport-security: max-age=15552000
+

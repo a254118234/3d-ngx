@@ -23,6 +23,7 @@ import {
   type CockpitTeamMemberRow,
   evaluateDemandOptimization,
   fetchAiPatrolConfig,
+  fetchFreshnessPolicyConfig,
   fetchProjectRemoteSwitchConfig,
   fetchAiPatrolOverview,
   fetchAlarmEvents,
@@ -41,6 +42,7 @@ import {
   fetchTuningSpecs,
   readCachedCockpitPlatformTitle,
   saveAiPatrolConfig,
+  saveFreshnessPolicyConfig,
   saveProjectRemoteSwitchConfig,
   saveCockpitPlatformTitle,
   saveReportPushConfig,
@@ -755,6 +757,7 @@ function SitePolicy({ siteId, customerId, canEdit }: {
         </label>
       </HudPanel>
       <ProjectRemoteSwitchPanel siteId={siteId} customerId={customerId} canEdit={canEdit} />
+      <ProjectFreshnessPanel siteId={siteId} customerId={customerId} canEdit={canEdit} />
       <CustomerAiPatrolPlanPanel siteId={siteId} customerId={customerId} canEdit={canEdit} />
     </div>
   );
@@ -851,6 +854,143 @@ function ProjectRemoteSwitchPanel({ siteId, customerId, canEdit }: {
         </div>
         <div className={admin.hint}>
           项目总开关关闭后，所有项目空间禁止远控。重新开启总开关会保留各项目空间已有的禁用配置。
+        </div>
+        {note ? <AdminNote>{note}</AdminNote> : null}
+      </div>
+    </HudPanel>
+  );
+}
+
+function ProjectFreshnessPanel({ siteId, customerId, canEdit }: {
+  siteId: string; customerId?: string | null; canEdit: boolean;
+}) {
+  const alive = useAdminSession();
+  const adminEdit = useCockpitFlow().authority === "TENANT_ADMIN" && canEdit;
+  const [scope, setScope] = useState<"customer" | "site">("customer");
+  const [current, setCurrent] = useState<Awaited<ReturnType<typeof fetchFreshnessPolicyConfig>>>(null);
+  const [rt, setRt] = useState("90");
+  const [env, setEnv] = useState("600");
+  const [meter, setMeter] = useState("3600");
+  const [saving, setSaving] = useState(false);
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    setCurrent(null);
+    setNote("");
+    const load = async () => {
+      const base = await fetchFreshnessPolicyConfig({ siteId, customerId });
+      if (cancelled || !base) {
+        if (!cancelled) setNote("无法读取数据新鲜度策略，请稍后刷新核对。");
+        return;
+      }
+      const target = scope === "customer" && base.customerId
+        ? await fetchFreshnessPolicyConfig({ customerId: base.customerId }) : base;
+      if (cancelled || !target) return;
+      setCurrent(target);
+      setRt(String(target.realtimeSec));
+      setEnv(String(target.envSec));
+      setMeter(String(target.meterSec));
+    };
+    void load().catch(() => { if (!cancelled) setNote("无法读取数据新鲜度策略。"); });
+    return () => { cancelled = true; };
+  }, [siteId, customerId, scope]);
+
+  const rtNum = Number(rt), envNum = Number(env), meterNum = Number(meter);
+  const validNums = Number.isInteger(rtNum) && rtNum >= 30 && rtNum <= 3600
+    && Number.isInteger(envNum) && envNum >= 60 && envNum <= 7200
+    && Number.isInteger(meterNum) && meterNum >= 60 && meterNum <= 86400;
+  const dirty = Boolean(current && (rtNum !== current.realtimeSec || envNum !== current.envSec || meterNum !== current.meterSec));
+
+  const save = async (clearOverride = false) => {
+    if (!adminEdit || saving || !current) return;
+    if (!clearOverride && !validNums) {
+      setNote("阈值须为合法整数：实时设备 30~3600 秒、环境传感 60~7200 秒、计量表计 60~86400 秒。");
+      return;
+    }
+    setSaving(true);
+    setNote("");
+    const payload = clearOverride
+      ? { customerId: current.customerId, siteId, clearSiteOverride: true }
+      : {
+          customerId: current.customerId,
+          ...(scope === "site" ? { siteId } : {}),
+          realtimeSec: rtNum,
+          envSec: envNum,
+          meterSec: meterNum,
+        };
+    const saved = await saveFreshnessPolicyConfig(payload).catch(() => null);
+    if (!alive.current) return;
+    setSaving(false);
+    if (!saved) {
+      setNote("保存数据新鲜度策略失败，请检查权限或参数后重试。");
+      return;
+    }
+    setCurrent(saved);
+    setRt(String(saved.realtimeSec));
+    setEnv(String(saved.envSec));
+    setMeter(String(saved.meterSec));
+    setNote(clearOverride
+      ? `已恢复继承项目默认（${saved.realtimeSec} / ${saved.envSec} / ${saved.meterSec} 秒）`
+      : `已保存并生效（实时 ${saved.realtimeSec} 秒 · 环境 ${saved.envSec} 秒 · 表计 ${saved.meterSec} 秒）`);
+    window.dispatchEvent(new CustomEvent("energy-freshness-policy-changed", { detail: saved }));
+  };
+
+  return (
+    <HudPanel
+      title="项目配置 · 实时数据新鲜度"
+      subText={!current ? (note || "正在读取新鲜度策略…") :
+        current.sourceScope === "site" ? "当前项目空间独立覆盖阈值" :
+        current.sourceScope === "customer" ? "当前使用本项目自定义阈值" : "当前使用平台默认阈值（90 / 600 / 3600 秒）"}
+      rightSlot={adminEdit ? (
+        <div style={{ display: "flex", gap: 6 }}>
+          {scope === "site" && current?.sourceScope === "site" ? (
+            <button type="button" className={styles.btn} disabled={saving} onClick={() => void save(true)}>
+              恢复继承
+            </button>
+          ) : null}
+          <button type="button" className={styles.btn + " " + styles.btnPrimary}
+            data-testid="cockpit-save-freshness-btn"
+            disabled={!current || saving || !dirty || !validNums}
+            onClick={() => void save(false)}>
+            {saving ? "保存中…" : "保存新鲜度"}
+          </button>
+        </div>
+      ) : null}
+    >
+      <div className={admin.block}>
+        <div className={styles.formGrid}>
+          <label className={styles.fieldLabel}>生效范围
+            <TbSelect className={styles.inputField} disabled={!adminEdit || saving || !current}
+              value={scope} onChange={e => setScope(e.target.value === "site" ? "site" : "customer")}>
+              <option value="customer">项目默认（全项目生效）</option>
+              <option value="site">仅覆盖当前项目空间</option>
+            </TbSelect>
+          </label>
+          <label className={styles.fieldLabel}>实时设备失联阈值（秒）
+            <TbInput className={styles.inputField} type="number" min={30} max={3600} step={1}
+              data-testid="cockpit-freshness-realtime-input"
+              disabled={!adminEdit || saving || !current} value={rt} onChange={e => setRt(e.target.value)} />
+          </label>
+          <label className={styles.fieldLabel}>环境传感失联阈值（秒）
+            <TbInput className={styles.inputField} type="number" min={60} max={7200} step={1}
+              disabled={!adminEdit || saving || !current} value={env} onChange={e => setEnv(e.target.value)} />
+          </label>
+          <label className={styles.fieldLabel}>计量表计失联阈值（秒）
+            <TbInput className={styles.inputField} type="number" min={60} max={86400} step={1}
+              disabled={!adminEdit || saving || !current} value={meter} onChange={e => setMeter(e.target.value)} />
+          </label>
+        </div>
+        {adminEdit ? (
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {[{ l: "高频 90s", v: "90" }, { l: "100s网关推荐 300s", v: "300" }, { l: "省流 600s", v: "600" }].map(p => (
+              <button key={p.v} type="button" className={styles.btn} disabled={saving || !current}
+                onClick={() => setRt(p.v)}>{p.l}</button>
+            ))}
+          </div>
+        ) : null}
+        <div className={admin.hint}>
+          建议设为网关上报周期的 2.5～3 倍；超时未更新后，3D 场景与大屏将自动停止运行动画并标为通讯离线。
         </div>
         {note ? <AdminNote>{note}</AdminNote> : null}
       </div>

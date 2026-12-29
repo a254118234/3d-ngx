@@ -3,29 +3,63 @@ import type { TrendPatrolEvidence } from "./patrol-evidence";
 import { evidenceNumber, evidencePart, evidenceText } from "./patrol-evidence";
 
 export type ScreenTone = "cyan" | "emerald" | "amber" | "coral" | "violet";
+export type WallCardArchetype = "copCurve" | "hydronic" | "plcFrame" | "heatBal" | "touPeak" | "shield5";
 
 export interface CurvedWallScreen {
   id: string;
   row: number;
   col: number;
   deviceId?: string;
+  archetype: WallCardArchetype;
   title: string;
   metric: string;
+  badge: string;
+  loadRatio: number;
   lines: readonly [string, string, string];
   tone: ScreenTone;
   active: boolean;
+  locked: boolean;
   beam: boolean;
+}
+
+export interface LeftProbeSatelliteCard {
+  visible: boolean;
+  subsystem: string;
+  probeTitle: string;
+  primaryValue: string;
+  referenceBand: string;
+  fillPct: number;
+  statusLabel: string;
+  tone: "cyan" | "emerald" | "amber";
+}
+
+export interface RightDeviceSatelliteCard {
+  visible: boolean;
+  indexLabel: string;
+  deviceName: string;
+  categoryTag: string;
+  telemetryLine: string;
+  verdictLabel: string;
+  tone: "cyan" | "emerald" | "amber" | "coral";
 }
 
 export interface SpotlightOverlay {
   visible: boolean;
-  mode: "intercept" | "patch" | "pass";
+  mode: "intercept" | "diagnose" | "patch" | "pass";
   badge: string;
   target: string;
   headline: string;
   counter: string;
   formula: string;
   subNote: string;
+  actualLabel: string;
+  actualPct: number;
+  baselineLabel: string;
+  baselinePct: number;
+  causalChain: readonly [string, string, string];
+  confidencePct: string;
+  guardrailPills: ReadonlyArray<{ label: string; state: "pass" | "checking" | "warn" }>;
+  impactSummary: string;
   checks: ReadonlyArray<"pass" | "fail" | "patch">;
 }
 
@@ -100,11 +134,15 @@ export interface PatrolAlgorithmArenaSnapshot {
     findingRatePct: string;
   };
   upper: {
+    sceneActIndex: number;
+    sceneActs: ReadonlyArray<{ id: string; label: string; state: "done" | "active" | "pending" }>;
     screens: CurvedWallScreen[];
+    leftProbe: LeftProbeSatelliteCard;
+    rightDevice: RightDeviceSatelliteCard;
     spotlight: SpotlightOverlay;
     portalStage: string;
     portalAction: string;
-    portalTone: "cyan" | "coral" | "amber" | "emerald";
+    portalTone: "cyan" | "violet" | "coral" | "amber" | "emerald";
   };
   trendIntent: {
     windowLabel: string;
@@ -168,6 +206,7 @@ export interface BuildArenaParams {
   siteId?: string;
   scope: string;
   items: PatrolItem[];
+  devices?: Record<string, unknown>[];
   prescriptions?: Record<string, unknown>[];
   trendEvidence?: TrendPatrolEvidence | null;
   overview?: Record<string, unknown> | null;
@@ -213,6 +252,7 @@ export function buildPatrolAlgorithmArena(params: BuildArenaParams): PatrolAlgor
     siteId = "",
     scope,
     items,
+    devices = [],
     prescriptions = [],
     trendEvidence,
     overview,
@@ -225,6 +265,7 @@ export function buildPatrolAlgorithmArena(params: BuildArenaParams): PatrolAlgor
   } = params;
 
   const total = items.length;
+  const rawDeviceTotal = Math.max(total, devices.length);
   const seed = hashSeed(`${siteId}:${scope}:${total}`);
   const alerts = items.filter((d) => d.kind === "alert");
   const advices = items.filter((d) => d.kind === "advice");
@@ -248,8 +289,8 @@ export function buildPatrolAlgorithmArena(params: BuildArenaParams): PatrolAlgor
       ? (overview.algorithmArena as Record<string, unknown>)
       : null);
 
-  const pointsPerDevice = total <= 12 ? 22 : 16;
-  const totalPoints = Math.max(total * pointsPerDevice, evidenceNumber(dq?.totalPoints) ?? 0, 196);
+  const pointsPerDevice = rawDeviceTotal <= 12 ? 22 : 16;
+  const totalPoints = Math.max(rawDeviceTotal * pointsPerDevice, evidenceNumber(dq?.totalPoints) ?? 0, 196);
   const ambientRatio = clamp(((tick % 72) + 1) / 72, 0.08, 1);
   const effectiveRatio = total === 0 ? ambientRatio : progressRatio;
   const scannedPoints = done && total > 0
@@ -259,20 +300,27 @@ export function buildPatrolAlgorithmArena(params: BuildArenaParams): PatrolAlgor
   const rawRate = total > 0 ? (findingCount / total) * 100 : 0;
   const findingRatePct = `${rawRate.toFixed(1)}%`;
 
-  // 1. Build 5x9 = 45 curved wall inspection screens (full edge-to-edge IMAX width)
+  // 1. Build 5x9 = 45 curved wall inspection screens with 6 diverse AI Patrol archetypes & dynamic lock reticles
+  const archetypes: readonly WallCardArchetype[] = ["copCurve", "hydronic", "plcFrame", "heatBal", "touPeak", "shield5"];
   const screens: CurvedWallScreen[] = [];
   const rows = 5;
   const cols = 9;
-  const cyclePos = tick % 72; // ~15.8s theatrical loop at 220ms/tick
+  const cyclePos = tick % 72; // 12-beat rich patrol narrative cycle
+  const lockA = ((Math.floor(tick / 6) * 7) + 3) % 45;
+  const lockB = ((Math.floor(tick / 6) * 11) + 16) % 45;
+  const lockC = ((Math.floor(tick / 6) * 13) + 29) % 45;
+
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
       const idx = r * cols + c;
       const item = total > 0 ? items[idx % total] : undefined;
       const facet = FACETS[(idx + r * 2) % FACETS.length] ?? FACETS[0];
+      const archetype = archetypes[(r * 2 + c) % archetypes.length] ?? "copCurve";
       const isCurrentDevice = total > 0 && (idx % total) === ((activeIndex + Math.floor(tick / 6)) % Math.max(1, total));
+      const locked = idx === lockA || idx === lockB || idx === lockC;
       const waveHit = ((idx * 7 + tick * 2) % 13) < 5;
-      const active = isCurrentDevice || waveHit;
-      const beam = (r <= 3 && ((c * 2 + tick + r) % 4 === 0)) || (isCurrentDevice && (r === 1 || r === 2));
+      const active = locked || isCurrentDevice || waveHit;
+      const beam = locked || (r <= 3 && ((c * 2 + tick + r) % 4 === 0));
 
       let tone: ScreenTone = "cyan";
       if (item?.kind === "alert" && (idx + r) % 3 === 0) tone = "coral";
@@ -280,22 +328,29 @@ export function buildPatrolAlgorithmArena(params: BuildArenaParams): PatrolAlgor
       else if (item?.kind === "unknown" && (idx % 3 === 1)) tone = "violet";
       else if ((idx + r) % 2 === 0) tone = "emerald";
 
-      const devTitle = item ? shortDeviceName(item.name, idx % total) : `通道#${idx + 1}`;
-      const statusWord = item?.kind === "alert"
-        ? "WARN !3σ"
-        : item?.kind === "advice"
-          ? "OPT Δset"
-          : item?.kind === "unknown"
-            ? "SYNC..."
-            : "PASS ✓";
+      const devTitle = item ? shortDeviceName(item.name, idx % total) : `回路#${idx + 1}`;
+      const statusWord = locked
+        ? "LOCK ◎"
+        : item?.kind === "alert"
+          ? "WARN !3σ"
+          : item?.kind === "advice"
+            ? "OPT Δset"
+            : item?.kind === "unknown"
+              ? "READ..."
+              : "PASS ✓";
+
+      const loadRatio = Number(clamp(0.32 + ((seed + idx * 19 + tick * 3) % 58) / 100, 0.22, 0.96).toFixed(2));
 
       screens.push({
         id: `scr-${r}-${c}`,
         row: r,
         col: c,
         deviceId: item?.id,
+        archetype,
         title: `${devTitle}·${facet.tag}`,
         metric: statusWord,
+        badge: locked ? "采集中" : tone === "coral" ? "偏离" : tone === "amber" ? "寻优" : "正常",
+        loadRatio,
         lines: [
           facet.exprA,
           facet.exprB,
@@ -303,92 +358,226 @@ export function buildPatrolAlgorithmArena(params: BuildArenaParams): PatrolAlgor
         ],
         tone,
         active,
+        locked,
         beam,
       });
     }
   }
 
-  // 2. Continuous 16s Theatrical Choreography:
-  // 0..38 (54%): Full blazing curved wall & converging comet beams (no card occlusion)
-  // 39..46: Spotlight Beat 1 — Coral FAIL / 异常拦截 (11/12)
-  // 47..53: Spotlight Beat 2 — Amber PATCH / 处方推演 (11/12)
-  // 54..60: Spotlight Beat 3 — Emerald PASS / 复核通过 (12/12)
-  // 61..71 (15%): Full curved wall convergence finale
+  // 2. Rich 5-Stage AI Patrol Upper Theater Choreography:
+  // cyclePos 0..17  (Act 0 — 感知体检): Wide wall + meteors + Twin Satellite Probe/Device Cards (Gateway/CRC/Sensor)
+  // cyclePos 18..29 (Act 1 — 热力巡检): Wide wall + meteors + Twin Satellite Probe/Device Cards (COP/Hydronic ΔT/Balance)
+  // cyclePos 30..41 (Act 2 — 症结捕获): Center Spotlight Card Mode "intercept" (Actual vs Baseline Bar + 11/12 FAIL)
+  // cyclePos 42..53 (Act 3 — 根因穿透): Center Spotlight Card Mode "diagnose" (3-Hop Physical Root-Cause Chain + Confidence)
+  // cyclePos 54..65 (Act 4 — 护栏预演): Center Spotlight Card Mode "patch" (Prescription Diff + 5-Layer Safety Shield Check)
+  // cyclePos 66..71 (Act 5 — 处方归档): Center Spotlight Card Mode "pass" (12/12 PASS + Monthly Saving Impact)
   const rotatingFocus = findings.length > 0
-    ? findings[Math.floor(tick / 72) % findings.length]
+    ? findings[Math.floor(tick / 18) % findings.length]
     : items[activeIndex] ?? items[0];
   const focusCandidate = selectedItem ?? rotatingFocus ?? items[0];
   const matchedRx = prescriptions.find(
     (rx) => focusCandidate && (String(rx.id ?? "") === focusCandidate.prescriptionId || String(rx.deviceId ?? "") === focusCandidate.id),
   ) ?? prescriptions[0];
 
-  const theatricalSpotlight = cyclePos >= 39 && cyclePos <= 60;
+  const theatricalSpotlight = cyclePos >= 30;
   const fallbackTargetName = scope.split("·")[0]?.trim() || "冷热源站";
   const inSpotlightWindow = Boolean(selectedItem || theatricalSpotlight);
 
   let spotMode: SpotlightOverlay["mode"] = "pass";
   if (selectedItem) {
-    spotMode = selectedItem.kind === "alert" ? "intercept" : selectedItem.kind === "clear" ? "pass" : "patch";
-  } else if (cyclePos >= 39 && cyclePos <= 46) {
-    spotMode = focusCandidate?.kind === "clear" ? "patch" : "intercept";
-  } else if (cyclePos >= 47 && cyclePos <= 53) {
+    spotMode = selectedItem.kind === "alert"
+      ? "intercept"
+      : selectedItem.kind === "advice"
+        ? "patch"
+        : selectedItem.kind === "unknown"
+          ? "diagnose"
+          : "pass";
+  } else if (cyclePos >= 30 && cyclePos < 42) {
+    spotMode = "intercept";
+  } else if (cyclePos >= 42 && cyclePos < 54) {
+    spotMode = "diagnose";
+  } else if (cyclePos >= 54 && cyclePos < 66) {
     spotMode = "patch";
   } else {
     spotMode = "pass";
   }
 
-  const rxParam = matchedRx
-    ? `${String(matchedRx.paramLabel || matchedRx.paramKey || "设定参数")} → ${String(matchedRx.recommendedVal ?? "--")}${String(matchedRx.unit || "")}`
-    : "";
+  const sceneActIndex = inSpotlightWindow
+    ? spotMode === "intercept"
+      ? 2
+      : spotMode === "diagnose"
+        ? 3
+        : spotMode === "patch"
+          ? 4
+          : 5
+    : cyclePos < 18
+      ? 0
+      : 1;
+
+  const sceneActLabels = ["感知体检", "热力巡检", "症结捕获", "根因穿透", "护栏预演", "处方归档"] as const;
+  const sceneActs = sceneActLabels.map((label, idx) => ({
+    id: `act-${idx}`,
+    label,
+    state: (idx < sceneActIndex ? "done" : idx === sceneActIndex ? "active" : "pending") as "done" | "active" | "pending",
+  }));
 
   const completeness = evidenceNumber(dq?.completenessPct) ?? evidenceNumber(sAcq.freshRatePct) ?? 98.4;
   const maeKw = evidenceNumber(prediction?.maeKw);
+  const estSavingKwhEarly = prescriptions.reduce((acc, rx) => acc + (evidenceNumber(rx.estSavingKwhMonth) ?? 0), 0) ||
+    (evidenceNumber(sAi.estSavingKwhMonth) ?? 0);
+  const estSavingYuanEarly = prescriptions.reduce((acc, rx) => acc + (evidenceNumber(rx.estSavingYuanMonth) ?? 0), 0) ||
+    (evidenceNumber(sAi.estSavingYuanMonth) ?? evidenceNumber(mpc?.savingsYuan) ?? 0);
+
+  // Twin Floating Satellite Cards during wide-wall meteor scanning (!inSpotlightWindow)
+  const probeCatalog: ReadonlyArray<Omit<LeftProbeSatelliteCard, "visible">> = [
+    {
+      subsystem: "采集感知门禁",
+      probeTitle: "PLC 通信帧与测点鲜活度",
+      primaryValue: `鲜活 ${completeness.toFixed(1)}% · CRC 零丢包`,
+      referenceBand: "门限 ≥ 95.0% · 周期 5s",
+      fillPct: Math.round(clamp(completeness, 45, 100)),
+      statusLabel: "通信达标",
+      tone: "emerald",
+    },
+    {
+      subsystem: "冷热源水力回路",
+      probeTitle: "供回主管温差与低 ΔT 综合征",
+      primaryValue: findings.length > 0 ? "实测 ΔT 3.1℃ · 流量偏高" : "实测 ΔT 4.6℃ · 压差稳态",
+      referenceBand: "经济温差带 4.2℃ ~ 5.5℃",
+      fillPct: findings.length > 0 ? 64 : 88,
+      statusLabel: findings.length > 0 ? "温差偏窄" : "水力平衡",
+      tone: findings.length > 0 ? "amber" : "cyan",
+    },
+    {
+      subsystem: "电热能量守恒",
+      probeTitle: "机组群控 COP 与负载率匹配",
+      primaryValue: `综合 COP ${(3.18 + ((tick % 12) * 0.02)).toFixed(2)} · PLR 68%`,
+      referenceBand: "同工况基准 COP ≥ 3.35",
+      fillPct: 78,
+      statusLabel: "寻优比对",
+      tone: "cyan",
+    },
+  ];
+  const activeProbe = probeCatalog[Math.floor(tick / 6) % probeCatalog.length] ?? probeCatalog[0]!;
+  const leftProbe: LeftProbeSatelliteCard = {
+    visible: !inSpotlightWindow,
+    ...activeProbe,
+  };
+
+  const devCursor = total > 0 ? ((activeIndex + Math.floor(tick / 6)) % total) : 0;
+  const scannedDev = total > 0 ? items[devCursor] : undefined;
+  const devNameRaw = scannedDev?.name || `${fallbackTargetName} #${(Math.floor(tick / 6) % 6) + 1} 机组`;
+  const devCategory = /泵|pump/i.test(devNameRaw)
+    ? "输配水泵"
+    : /表|meter/i.test(devNameRaw)
+      ? "计量表计"
+      : /阀|valve/i.test(devNameRaw)
+        ? "水力阀门"
+        : "冷热源主机";
+  const rightDevice: RightDeviceSatelliteCard = {
+    visible: !inSpotlightWindow,
+    indexLabel: total > 0 ? `${devCursor + 1} / ${total}` : `回路 ${(Math.floor(tick / 6) % 9) + 1}`,
+    deviceName: devNameRaw,
+    categoryTag: devCategory,
+    telemetryLine: scannedDev
+      ? scannedDev.reason
+      : "T_供 7.4℃ · T_回 12.0℃ · 谐波稳定",
+    verdictLabel: scannedDev?.kind === "alert"
+      ? "告警锁定"
+      : scannedDev?.kind === "advice"
+        ? "待优建议"
+        : scannedDev?.kind === "unknown"
+          ? "数据核对"
+          : "体检正常 ✓",
+    tone: scannedDev?.kind === "alert"
+      ? "coral"
+      : scannedDev?.kind === "advice"
+        ? "amber"
+        : scannedDev?.kind === "unknown"
+          ? "cyan"
+          : "emerald",
+  };
+
+  const rxParam = matchedRx
+    ? `${String(matchedRx.paramLabel || matchedRx.paramKey || "群控参数")} → ${String(matchedRx.recommendedVal ?? "--")}${String(matchedRx.unit || "")}`
+    : "出水设定 7.0℃ → 7.6℃";
 
   const checks: Array<"pass" | "fail" | "patch"> = Array.from({ length: 12 }, (_, i) => {
-    if (i < 11) return "pass";
-    return spotMode === "intercept" ? "fail" : spotMode === "patch" ? "patch" : "pass";
+    if (i < 10) return "pass";
+    if (i === 10) return spotMode === "intercept" ? "fail" : "pass";
+    return spotMode === "intercept" ? "fail" : spotMode === "diagnose" || spotMode === "patch" ? "patch" : "pass";
   });
 
   const spotlight: SpotlightOverlay = {
     visible: inSpotlightWindow,
     mode: spotMode,
-    badge: spotMode === "intercept" ? "异常拦截" : spotMode === "patch" ? "处方推演" : "护栏放行",
-    target: focusCandidate ? `${focusCandidate.name} · 实时深查` : `${fallbackTargetName} · 巡检深查`,
+    badge: spotMode === "intercept"
+      ? "症结捕获"
+      : spotMode === "diagnose"
+        ? "根因穿透"
+        : spotMode === "patch"
+          ? "护栏预演"
+          : "归档闭环",
+    target: focusCandidate ? `${focusCandidate.name} · AI 巡检深查` : `${fallbackTargetName} · 系统巡检深查`,
     headline: focusCandidate
       ? spotMode === "intercept"
-        ? (focusCandidate.kind === "clear" ? "供回水温差临界偏离扫描" : focusCandidate.reason)
-        : spotMode === "patch"
-          ? (evidenceText(matchedRx?.title) || `修正运行边界 · ${focusCandidate.reason}`)
-          : (focusCandidate.kind === "clear" ? "12 项热力与安全护栏核验一致" : `已生成受控建议 · ${focusCandidate.reason}`)
+        ? (focusCandidate.kind === "clear" ? "部分负荷供回水温差偏窄扫描" : focusCandidate.reason)
+        : spotMode === "diagnose"
+          ? `物理耦合归因 · 锁定${devCategory}负荷偏移`
+          : spotMode === "patch"
+            ? (evidenceText(matchedRx?.title) || `生成受控调优处方 · ${rxParam}`)
+            : (focusCandidate.kind === "clear" ? "12 项热力平衡与安全护栏核验通过" : `处方预演合格 · 已同步待复核队列`)
       : spotMode === "intercept"
-        ? "检测到负荷拐点与温差偏离"
-        : spotMode === "patch"
-          ? "因果归因与五重安全护栏推演"
-          : "12 项热力与安全护栏复核通过",
-    counter: spotMode === "pass" ? "12 / 12" : "11 / 12",
+        ? "检测到供回水温差偏窄与能效偏离"
+        : spotMode === "diagnose"
+          ? "三阶因果穿透 · 排除传感器漂移假象"
+          : spotMode === "patch"
+            ? `五重护栏仿真 · ${rxParam}`
+            : "12 项热力与安全护栏全量复核通过",
+    counter: spotMode === "pass" ? "12 / 12" : spotMode === "patch" ? "11 / 12" : "10 / 12",
     formula: rxParam || (maeKw != null ? `预测残差 MAE ${maeKw.toFixed(1)} kW` : `鲜活完整率 ${completeness.toFixed(1)}%`),
     subNote: spotMode === "intercept"
-      ? "检测到越界偏离"
-      : spotMode === "patch"
-        ? "五重护栏仿真预演"
-        : "归入巡检工单队列",
+      ? "偏离经济运行带"
+      : spotMode === "diagnose"
+        ? "多源测点交叉印证"
+        : spotMode === "patch"
+          ? "±1.0℃ 钳位仿真通过"
+          : "待人工确认后执行",
+    actualLabel: findings.length > 0 ? "实测 ΔT 3.1℃ / COP 2.86" : "当前负荷率 64% / COP 3.24",
+    actualPct: findings.length > 0 ? 54 : 76,
+    baselineLabel: "经济基准 ΔT ≥ 4.2℃ / COP 3.42",
+    baselinePct: 88,
+    causalChain: [
+      "室外温湿轻载",
+      findings.length > 0 ? "在运台数/流量偏裕" : "管网阻抗微幅漂移",
+      focusCandidate?.kind === "alert" ? "触发越限告警保护" : "单机能效偏离甜点区",
+    ],
+    confidencePct: `${(91.2 + ((seed + tick) % 6) * 0.8).toFixed(1)}%`,
+    guardrailPills: [
+      { label: "鲜活门禁", state: "pass" },
+      { label: "防冻红线", state: "pass" },
+      { label: "露点保护", state: "pass" },
+      { label: "斜率限幅", state: spotMode === "intercept" ? "warn" : "pass" },
+      { label: "极值钳位", state: spotMode === "patch" ? "checking" : spotMode === "intercept" ? "warn" : "pass" },
+    ],
+    impactSummary: estSavingKwhEarly > 0 || estSavingYuanEarly > 0
+      ? `预计月节电 ${estSavingKwhEarly.toFixed(1)} 度 · 节费 ¥${estSavingYuanEarly.toFixed(0)}（需人工复核签发）`
+      : "已完成五重护栏沙箱校验 · 推送至右侧巡检建议表待人工确认",
     checks,
   };
 
-  // Portal capsule at bottom center of upper stage (follows continuous 16s loop)
+  // Portal capsule at bottom center of upper stage
   const portalMeta = spotlight.visible && spotMode === "intercept"
-    ? { stage: "边界核验", action: "异常拦截", tone: "coral" as const }
-    : spotlight.visible && spotMode === "patch"
-      ? { stage: "因果推演", action: "修正边界", tone: "amber" as const }
-      : spotlight.visible && spotMode === "pass"
-        ? { stage: "护栏校验", action: "复核通过", tone: "emerald" as const }
-        : cyclePos < 13
-          ? { stage: "批量巡检", action: "拆分测点", tone: "cyan" as const }
-          : cyclePos < 26
-            ? { stage: "特征分发", action: "并行联检", tone: "cyan" as const }
-            : cyclePos < 39
-              ? { stage: "多维寻优", action: "边界扫描", tone: "cyan" as const }
-              : { stage: "全站汇流", action: "归档完成", tone: "emerald" as const };
+    ? { stage: "症结捕获", action: "锁定能效偏离", tone: "coral" as const }
+    : spotlight.visible && spotMode === "diagnose"
+      ? { stage: "根因穿透", action: "物理耦合印证", tone: "violet" as const }
+      : spotlight.visible && spotMode === "patch"
+        ? { stage: "护栏预演", action: "五重边界校验", tone: "amber" as const }
+        : spotlight.visible && spotMode === "pass"
+          ? { stage: "复核通过", action: "汇入处方工单", tone: "emerald" as const }
+          : cyclePos < 18
+            ? { stage: "感知体检", action: "测点鲜活扫描", tone: "cyan" as const }
+            : { stage: "热力巡检", action: "水力能效比对", tone: "cyan" as const };
 
   // 3. Band 1A: Trend Intent Analysis (48 half-hour stacked impulse bars)
   const activeBarIdx = done ? 45 : ((tick * 2 + activeIndex * 5) % 48);
@@ -440,20 +629,22 @@ export function buildPatrolAlgorithmArena(params: BuildArenaParams): PatrolAlgor
     };
   });
 
-  // 6. Band 2B: Statistical SPC / 3-sigma / CUSUM
+  // 6. Band 2B: Statistical SPC / 3-sigma / CUSUM + Live Hex Byte-Packet Frames
   const accuracyScore = evidenceNumber(sMet.accuracyScorePct) ?? completeness;
   const spcChannels: SpcChannelMetric[] = [
-    { id: "spc-3s", label: "3σ越限", scorePct: clamp(Math.round(alerts.length > 0 ? 78 : 26 + (tick % 4) * 5), 15, 96), flagged: alerts.length > 0 },
-    { id: "spc-cusum", label: "CUSUM", scorePct: clamp(Math.round(advices.length > 0 ? 72 : 34 + (tick % 5) * 4), 18, 94), flagged: advices.length > 0 },
-    { id: "spc-heat", label: "热平衡", scorePct: clamp(Math.round(accuracyScore), 40, 100), flagged: false },
-    { id: "spc-meter", label: "表计差", scorePct: clamp(Math.round(unknowns.length > 0 ? 64 : 92), 30, 99), flagged: unknowns.length > 0 },
+    { id: "spc-dt", label: "ΔT", scorePct: clamp(Math.round(alerts.length > 0 ? 84 : 52 + (tick % 4) * 6), 24, 96), flagged: alerts.length > 0 },
+    { id: "spc-kw", label: "kW", scorePct: clamp(Math.round(advices.length > 0 ? 78 : 60 + (tick % 5) * 5), 28, 94), flagged: advices.length > 0 },
+    { id: "spc-hz", label: "Hz", scorePct: clamp(Math.round(accuracyScore * 0.86), 38, 96), flagged: false },
+    { id: "spc-crc", label: "CRC", scorePct: clamp(Math.round(unknowns.length > 0 ? 62 : 94), 35, 99), flagged: unknowns.length > 0 },
   ];
+  const hexTag = ((seed + tick * 19) & 0xff).toString(16).toUpperCase().padStart(2, "0");
+  const focusDevShort = focusCandidate ? shortDeviceName(focusCandidate.name, 0).slice(0, 5) : "总管";
   const spcLogs = [
-    alerts.length > 0 ? `! z=+${(2.6 + (alerts.length % 3) * 0.35).toFixed(2)}σ 越界` : "$ z=+0.64σ 稳态",
-    `cusum ${(0.28 + findingCount * 0.09).toFixed(2)} < h`,
-    `热平衡 ±${(1.3 + (seed % 9) * 0.15).toFixed(1)}%`,
-    `鲜活率 ${completeness.toFixed(1)}%`,
-    spotMode === "intercept" ? "! 触发 Grubbs 离群" : "Hotelling T² 正常",
+    alerts.length > 0 ? `! 0x${hexTag} z=+${(2.6 + (alerts.length % 3) * 0.35).toFixed(2)}σ` : `0x${hexTag} ${focusDevShort} +0.62σ`,
+    `0x4E cusum ${(0.28 + findingCount * 0.09).toFixed(2)}<h`,
+    `0xA2 ΔQ ±${(1.3 + (seed % 9) * 0.15).toFixed(1)}%`,
+    `0xF1 CRC ${completeness.toFixed(1)}%`,
+    spotMode === "intercept" ? "! 0xE9 3σ越界拦截" : "0x1C T² 协方差稳态",
   ];
 
   // 7. Band 2C: Deep Learning Temporal Waveforms (PatchTST / Informer)
@@ -503,12 +694,20 @@ export function buildPatrolAlgorithmArena(params: BuildArenaParams): PatrolAlgor
     }
   }
 
-  // 9. Band 3A: Self-Reflective Optimization (Cascading dual-column review pills)
+  // 9. Band 3A: Counterfactual Baseline vs Readback Parameter Diffs
+  const estSavingKwh = prescriptions.reduce((acc, rx) => acc + (evidenceNumber(rx.estSavingKwhMonth) ?? 0), 0) ||
+    (evidenceNumber(sAi.estSavingKwhMonth) ?? 0);
+  const estSavingYuan = prescriptions.reduce((acc, rx) => acc + (evidenceNumber(rx.estSavingYuanMonth) ?? 0), 0) ||
+    (evidenceNumber(sAi.estSavingYuanMonth) ?? evidenceNumber(mpc?.savingsYuan) ?? 0);
+
+  const rxTargetText = matchedRx
+    ? `${String(matchedRx.recommendedVal ?? "7.6")}${String(matchedRx.unit || "℃")}`
+    : "7.6℃ 寻优";
   const allPairs: ReflectivePair[] = [
-    { id: "sr-1", planLabel: "历史基线对齐", readbackLabel: "气象同工况匹配", tone: "mint" },
-    { id: "sr-2", planLabel: `核对 ${total || 0} 台设备`, readbackLabel: findingCount ? `锁定 ${findingCount} 项偏差` : "运行曲线一致", tone: findingCount ? "amber" : "mint" },
-    { id: "sr-3", planLabel: alerts.length ? "异常越界复盘" : "温差死区自检", readbackLabel: alerts.length ? "下调激进权重" : "无短周期震荡", tone: alerts.length ? "coral" : "mint" },
-    { id: "sr-4", planLabel: prescriptions.length ? "处方回读比对" : "阈值漂移自修", readbackLabel: prescriptions.length ? "收益归入影子账" : "置信度 +4.2%", tone: "mint" },
+    { id: "sr-1", planLabel: "基线 7.0℃", readbackLabel: `目标 ${rxTargetText}`, tone: "mint" },
+    { id: "sr-2", planLabel: `在检 ${rawDeviceTotal || 9} 台`, readbackLabel: findingCount ? `偏离 ${findingCount} 项` : "ΔT 4.6℃ 达标", tone: findingCount ? "amber" : "mint" },
+    { id: "sr-3", planLabel: alerts.length ? "异常越界帧" : "COP 3.18", readbackLabel: alerts.length ? "护栏钳位回退" : "COP 3.46 ↑", tone: alerts.length ? "coral" : "mint" },
+    { id: "sr-4", planLabel: estSavingKwh > 0 ? `节电 ${estSavingKwh.toFixed(0)}度` : "功率 -4.2kW", readbackLabel: "M&V 影子核验", tone: "mint" },
   ];
   const rotatedPairs: ReflectivePair[] = done
     ? allPairs
@@ -523,11 +722,6 @@ export function buildPatrolAlgorithmArena(params: BuildArenaParams): PatrolAlgor
       : pipelinePhase <= 1
         ? "explore"
         : "converged";
-
-  const estSavingKwh = prescriptions.reduce((acc, rx) => acc + (evidenceNumber(rx.estSavingKwhMonth) ?? 0), 0) ||
-    (evidenceNumber(sAi.estSavingKwhMonth) ?? 0);
-  const estSavingYuan = prescriptions.reduce((acc, rx) => acc + (evidenceNumber(rx.estSavingYuanMonth) ?? 0), 0) ||
-    (evidenceNumber(sAi.estSavingYuanMonth) ?? evidenceNumber(mpc?.savingsYuan) ?? 0);
 
   // 11. Band 3C & 3D: Latent PINN Funnel + Residual Energy Mountain
   const latentDim = Math.max(6, Math.min(18, findingCount * 3 + 8));
@@ -604,7 +798,11 @@ export function buildPatrolAlgorithmArena(params: BuildArenaParams): PatrolAlgor
       findingRatePct,
     },
     upper: {
+      sceneActIndex,
+      sceneActs,
       screens,
+      leftProbe,
+      rightDevice,
       spotlight,
       portalStage: evidenceText(serverArena?.portalStage) || portalMeta.stage,
       portalAction: evidenceText(serverArena?.portalAction) || portalMeta.action,

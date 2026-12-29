@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 3d-ngx & guard-server 验收门禁执行器（G0–G7，零假绿校准版）
+# 3d-ngx & guard-server 验收门禁执行器（G0–G8，零假绿校准版）
 # 用法：
 #   REPO=/Users/cuijinlong/Documents/workspace/3d-ngx bash scripts/acceptance/run-gate.sh G0
 #   bash scripts/acceptance/run-gate.sh G7
@@ -12,7 +12,7 @@
 #   ALLOW_OFFLINE_G7=1     仅前端未启动时降级只验 G7 的 P4 包体（正式完整 G7 放行不得使用）
 #   UPDATE_BASELINE=1      强制刷新 reports/baseline/baseline.json
 #   SKIP_BUILD=1           跳过 G0 构建（仅本地快速循环，正式放行不得使用）
-#   BASE_URL=...           G4/G7 浏览器目标地址（默认 http://127.0.0.1:5173）
+#   BASE_URL=...           G4/G7 浏览器目标地址（G8 默认 https://43.143.117.44，禁止本地 fallback）
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -322,6 +322,27 @@ gate_g6() {
   fi
 }
 
+gate_g8() {
+  log "G8 Item 3 三类账号运行时矩阵与四断点视觉门禁 → $OUT"
+  local visual_script="$REPO/scripts/acceptance/visual-gate.mjs"
+  if [ ! -f "$visual_script" ]; then
+    no "item3-visual-gate-missing"
+    echo "缺少 scripts/acceptance/visual-gate.mjs"
+    return
+  fi
+  local base="${PREVIEW_URL:-${BASE_URL:-https://43.143.117.44}}"
+  local config="${VISUAL_GATE_CONFIG:-$REPO/scripts/acceptance/runtime-matrix.json}"
+  local before_dir="${VISUAL_GATE_BEFORE_DIR:-$REPO/reports/visual-baseline}"
+  if [ -n "$base" ]; then
+    step item3-visual-gate node "$visual_script" --config "$config" --app "$base" --before-dir "$before_dir" --out "$OUT/item3-visual"
+  else
+    warn "缺少 PREVIEW_URL/BASE_URL：运行 dry-run 仅产出阻塞清单，不伪造运行时通过"
+    step item3-visual-gate-dry-run node "$visual_script" --config "$config" --dry-run --out "$OUT/item3-visual"
+    no "item3-preview-address-blocked"
+    echo "恢复条件：设置 PREVIEW_URL（预览环境可达）后重跑 G8"
+  fi
+}
+
 gate_g7() {
   log "G7 性能与包体门禁（P1/P2/P4） → $OUT"
   local perf_script="$REPO/scripts/acceptance/perf-and-bundle-gate.mjs"
@@ -453,11 +474,11 @@ if os.environ.get("ALLOW_OFFLINE_G7") == "1":
 if g7_sub and g7_sub.get("notes"):
     notes.append(str(g7_sub["notes"]))
 
-valid_gates = {"G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7"}
+valid_gates = {"G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8"}
 valid_roles = {"A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"}
 raw_gate = gate.upper()
 resolved_gate = raw_gate if raw_gate in valid_gates else "G2"
-raw_role = os.environ.get("ROLE", "A1" if resolved_gate in {"G0", "G7"} else "A0")
+raw_role = os.environ.get("ROLE", "A1" if resolved_gate in {"G0", "G7", "G8"} else "A0")
 resolved_role = raw_role if raw_role in valid_roles else "A0"
 
 artifact_list = [f"{out}/{s['step']}.log" for s in steps]
@@ -506,7 +527,12 @@ PY
   [ $? -eq 0 ] || FAILED=1
 }
 
-require
+if [ "$GATE" = "G8" ] || [ "$GATE" = "g8" ]; then
+  command -v node >/dev/null 2>&1 || { no "node-not-found"; exit 2; }
+  [ -f "$REPO/scripts/acceptance/visual-gate.mjs" ] || { no "item3-visual-gate-missing"; exit 2; }
+else
+  require
+fi
 case "$GATE" in
   G0|g0) gate_g0 ;;
   G1|g1) gate_g1 ;;
@@ -516,9 +542,10 @@ case "$GATE" in
   G5|g5) gate_g5 ;;
   G6|g6) gate_g6 ;;
   G7|g7) gate_g7 ;;
+  G8|g8) gate_g8 ;;
   nightly|ci) gate_g0; gate_g1; gate_g2; gate_g3; gate_g5; gate_g6 ;;
-  all)   gate_g0; gate_g1; gate_g2; gate_g3; gate_g4; gate_g5; gate_g6; gate_g7 ;;
-  *) echo "未知门禁：$GATE（可选 G0–G7 / nightly / all）"; exit 2 ;;
+  all)   gate_g0; gate_g1; gate_g2; gate_g3; gate_g4; gate_g5; gate_g6; gate_g7; gate_g8 ;;
+  *) echo "未知门禁：$GATE（可选 G0–G8 / nightly / all）"; exit 2 ;;
 esac
 
 summary

@@ -162,6 +162,20 @@ describe("巡检记录分流回放", () => {
     }
     expect(container.querySelector("canvas")).toBeTruthy();
     expect(container.querySelectorAll("svg path").length).toBeGreaterThan(40);
+    // Upper 6-stage AI patrol scene stepper can jump 1:1 across all patrol card modes
+    const stepper = container.querySelector('[aria-label="AI 巡检场景切换"]');
+    expect(stepper?.textContent).toContain("感知体检");
+    expect(stepper?.textContent).toContain("症结捕获");
+    expect(stepper?.textContent).toContain("根因穿透");
+    expect(stepper?.textContent).toContain("护栏预演");
+    const stepBtns = stepper?.querySelectorAll<HTMLButtonElement>("button") ?? [];
+    expect(stepBtns.length).toBe(6);
+    await act(async () => stepBtns[2]!.click());
+    expect(container.textContent).toContain("当前实测");
+    await act(async () => stepBtns[3]!.click());
+    expect(container.textContent).toContain("耦合归因置信度");
+    await act(async () => stepBtns[4]!.click());
+    expect(container.textContent).toContain("鲜活门禁");
     const clueBtn = arenaEl?.querySelector<HTMLButtonElement>("button");
     expect(clueBtn).toBeTruthy();
     await act(async () => clueBtn!.click());

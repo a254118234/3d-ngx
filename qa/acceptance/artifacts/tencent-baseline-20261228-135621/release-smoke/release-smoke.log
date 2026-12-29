@@ -1,0 +1,5 @@
+[release-smoke] target PASSED
+[release-smoke] health FAILED (fetch failed)
+[release-smoke] version FAILED (fetch failed)
+[release-smoke] static-entry FAILED (fetch failed)
+[release-smoke] rollback-version-consistency SKIPPED (both before and after version values are required; BLOCKED)

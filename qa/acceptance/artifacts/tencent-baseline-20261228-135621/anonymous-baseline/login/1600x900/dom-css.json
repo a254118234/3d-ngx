@@ -1,0 +1,249 @@
+{
+  "url": "https://43.143.117.44/login",
+  "title": "智慧能源管理平台 | 登录",
+  "readyState": "complete",
+  "bodyText": "智慧能源管理平台\nAIOT 物联网 · 智慧能源\n🌧️ 能源管理 AIOT 物联网\n能源管理 AIOT 物联网\n让每一份能源更智慧\n\n以能源管理为底座，融合 AIOT 物联网、人工智能与能源大数据， 构建从环境感知、能耗监测到诊断优化的智慧能源管理平台， 让节能降碳有据可依，让环境与能源协同更清晰。\n\n☁\n环境感知\n气象、环境与能耗多源采集，实时掌握运行态势\n⌁\nAIOT 智联\n设备互联与边缘计算，环境能源数据一网贯通\n↗\n智慧节能\nAI 诊断与优化建议，让每一度能源更高效\n能源管理 · AIOT 物联网 · 智慧能源\n© 2026 智慧能源管理平台\n欢迎登录\n\n登录智慧能源管理平台，开启环境能源智慧管理\n\n用户名（Email）\n密码\nvisibility_off\n忘记密码？\n登录\n→\n● 能源管理 AIOT 物联网 · 安全加密连接",
+  "bodyClass": "tb-default",
+  "htmlClass": "",
+  "cssSheets": [
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 249
+    },
+    {
+      "href": "https://43.143.117.44/assets/fonts/material-icons.css",
+      "disabled": false,
+      "rules": 5
+    },
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 7
+    },
+    {
+      "href": "https://43.143.117.44/app-theme-PB7TPRPI.css",
+      "disabled": false,
+      "rules": 163
+    },
+    {
+      "href": "https://43.143.117.44/login-theme-B2QWBJH3.css",
+      "disabled": false,
+      "rules": 194
+    },
+    {
+      "href": "https://43.143.117.44/report-component-ZUBWHU44.css",
+      "disabled": false,
+      "rules": 22
+    },
+    {
+      "href": "https://43.143.117.44/styles-PYJX55SI.css",
+      "disabled": false,
+      "rules": 2795
+    },
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 2
+    },
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 0
+    },
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 74
+    },
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 194
+    },
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 104
+    },
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 1
+    },
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 4
+    },
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 21
+    },
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 7
+    },
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 7
+    }
+  ],
+  "links": [
+    {
+      "href": "https://43.143.117.44/assets/fonts/material-icons.css",
+      "media": "",
+      "disabled": false
+    },
+    {
+      "href": "https://43.143.117.44/app-theme-PB7TPRPI.css",
+      "media": "",
+      "disabled": false
+    },
+    {
+      "href": "https://43.143.117.44/login-theme-B2QWBJH3.css",
+      "media": "",
+      "disabled": false
+    },
+    {
+      "href": "https://43.143.117.44/report-component-ZUBWHU44.css",
+      "media": "",
+      "disabled": false
+    },
+    {
+      "href": "https://43.143.117.44/styles-PYJX55SI.css",
+      "media": "",
+      "disabled": false
+    }
+  ],
+  "scripts": [
+    "https://43.143.117.44/polyfills-22ERSN6A.js",
+    "https://43.143.117.44/scripts-HV4CFAKB.js",
+    "https://43.143.117.44/main-U5UOMLIL.js"
+  ],
+  "resources": [
+    "https://43.143.117.44/assets/fonts/MaterialIcons-Regular.ttf",
+    "https://43.143.117.44/app-theme-PB7TPRPI.css",
+    "https://43.143.117.44/assets/fonts/material-icons.css",
+    "https://43.143.117.44/assets/fonts/MaterialIconsRound-Regular.otf",
+    "https://43.143.117.44/styles-PYJX55SI.css",
+    "https://43.143.117.44/login-theme-B2QWBJH3.css",
+    "https://43.143.117.44/report-component-ZUBWHU44.css",
+    "https://43.143.117.44/chunk-ZKIE74SO.js",
+    "https://43.143.117.44/chunk-WOFI763K.js",
+    "https://43.143.117.44/chunk-UWBZEL5O.js",
+    "https://43.143.117.44/chunk-QGCDV3NE.js",
+    "https://43.143.117.44/chunk-3REGXZ3N.js",
+    "https://43.143.117.44/chunk-NWE6T5TB.js",
+    "https://43.143.117.44/chunk-HOELTGFH.js",
+    "https://43.143.117.44/chunk-WMETJZ7I.js",
+    "https://43.143.117.44/chunk-ZZH6QJDG.js",
+    "https://43.143.117.44/chunk-J44PFFGB.js",
+    "https://43.143.117.44/polyfills-22ERSN6A.js",
+    "https://43.143.117.44/scripts-HV4CFAKB.js",
+    "https://43.143.117.44/main-U5UOMLIL.js",
+    "https://43.143.117.44/chunk-GANMKRFR.js",
+    "https://43.143.117.44/chunk-RFKDGKKY.js",
+    "https://43.143.117.44/chunk-5DFQGMUQ.js",
+    "https://43.143.117.44/chunk-GT5GRH2T.js",
+    "https://43.143.117.44/chunk-MJWC4ZCZ.js",
+    "https://43.143.117.44/chunk-PF3JZFXT.js",
+    "https://43.143.117.44/chunk-MWNQU7TA.js",
+    "https://43.143.117.44/chunk-DGQUZBYG.js",
+    "https://43.143.117.44/chunk-7IBYGUNC.js",
+    "https://43.143.117.44/roboto-latin-400-DYWU2ORH.woff2",
+    "https://43.143.117.44/api/noauth/setup/state",
+    "https://43.143.117.44/api/noauth/system/development",
+    "https://43.143.117.44/api/noauth/whiteLabel/loginWhiteLabelParams",
+    "https://43.143.117.44/api/noauth/selfRegistration/signUpSelfRegistrationParams",
+    "https://43.143.117.44/api/noauth/oauth2Clients?platform=WEB",
+    "https://43.143.117.44/api/noauth/translation/login/zh_CN",
+    "https://43.143.117.44/roboto-latin-500-DX54HW7Y.woff2",
+    "https://43.143.117.44/roboto-latin-700-CKETX7AH.woff2"
+  ],
+  "styles": [
+    {
+      "selector": "html",
+      "display": "block",
+      "visibility": "visible",
+      "position": "relative",
+      "width": "1600px",
+      "height": "900px",
+      "overflow": "hidden",
+      "backgroundColor": "rgb(242, 247, 252)",
+      "color": "rgb(0, 0, 0)",
+      "rect": {
+        "left": 0,
+        "top": 0,
+        "width": 1600,
+        "height": 900
+      }
+    },
+    {
+      "selector": "body",
+      "display": "block",
+      "visibility": "visible",
+      "position": "relative",
+      "width": "1600px",
+      "height": "900px",
+      "overflow": "hidden",
+      "backgroundColor": "rgb(243, 248, 243)",
+      "color": "rgb(0, 0, 0)",
+      "rect": {
+        "left": 0,
+        "top": 0,
+        "width": 1600,
+        "height": 900
+      }
+    },
+    {
+      "selector": "tb-root",
+      "display": "flex",
+      "visibility": "visible",
+      "position": "static",
+      "width": "1600px",
+      "height": "900px",
+      "overflow": "visible",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "color": "rgb(0, 0, 0)",
+      "rect": {
+        "left": 0,
+        "top": 0,
+        "width": 1600,
+        "height": 900
+      }
+    },
+    null,
+    {
+      "selector": "header",
+      "display": "flex",
+      "visibility": "visible",
+      "position": "absolute",
+      "width": "204.406px",
+      "height": "45.5938px",
+      "overflow": "visible",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "color": "rgb(242, 252, 255)",
+      "rect": {
+        "left": 96,
+        "top": 35,
+        "width": 204.40625,
+        "height": 45.59375
+      }
+    },
+    null
+  ],
+  "counts": {
+    "inputs": 2,
+    "buttons": 3,
+    "links": 0,
+    "all": 136
+  },
+  "artifacts": {
+    "screenshot": "login/1600x900/screenshot.png",
+    "domCss": "login/1600x900/dom-css.json"
+  }
+}

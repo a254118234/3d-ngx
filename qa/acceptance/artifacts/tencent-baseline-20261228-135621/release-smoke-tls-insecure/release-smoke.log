@@ -1,0 +1,5 @@
+[release-smoke] target PASSED
+[release-smoke] health PASSED
+[release-smoke] version PASSED
+[release-smoke] static-entry PASSED
+[release-smoke] rollback-version-consistency SKIPPED (both before and after version values are required; BLOCKED)

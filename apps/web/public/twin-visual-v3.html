@@ -14778,7 +14778,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261220v131"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261227v139"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -20807,6 +20807,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               running: [[0.235, 0.812, 0.416, 1.0], [0.16, 0.62, 0.30]],
               standby: [[0.416, 0.792, 0.639, 1.0], [0.12, 0.36, 0.28]],
               idle:    [[0.224, 0.263, 0.298, 1.0], [0.0, 0.0, 0.0]],
+              offline: [[0.196, 0.231, 0.275, 1.0], [0.0, 0.0, 0.0]],
               fault:   [[0.878, 0.365, 0.380, 1.0], [0.85 * faultPulse, 0.12 * faultPulse, 0.12 * faultPulse]],
               alarm:   [[0.949, 0.549, 0.157, 1.0], [0.78 * faultPulse, 0.36 * faultPulse, 0.06]],
               maint:   [[0.863, 0.690, 0.518, 1.0], [0.34, 0.24, 0.12]],
@@ -21350,6 +21351,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       activeModelType: "glb",
       libTrackFilter: "all",
       telemetry: {},
+      telemetryTs: {},
+      freshnessPolicy: { realtimeSec: 90, envSec: 600, meterSec: 3600, sourceScope: "default" },
       telemetryReady: false, // `gt-nodemo` truth-gate: false until real WS telemetry arrives
       alarms: [],
       trendHistory: [],
@@ -21742,11 +21745,133 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       };
     }
 
+    function normalizeFreshnessPolicy3d(raw) {
+      const clamp = (v, min, max, fallback) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+      };
+      return {
+        realtimeSec: clamp(raw?.realtimeSec, 30, 3600, 90),
+        envSec: clamp(raw?.envSec, 60, 7200, 600),
+        meterSec: clamp(raw?.meterSec, 60, 86400, 3600),
+        sourceScope: String(raw?.sourceScope || "default"),
+      };
+    }
+
+    function freshnessThresholdMs3d(dev, policy = state.freshnessPolicy) {
+      const p = policy || { realtimeSec: 90, envSec: 600, meterSec: 3600 };
+      const sig = `${dev?.type || ""} ${dev?.name || ""} ${dev?.label || ""} ${dev?.displayName || ""}`.toLowerCase();
+      if (/电表|电能|热量表|冷量表|能量表|meter/.test(sig)) return (Number(p.meterSec) || 3600) * 1000;
+      if (/气象|温湿度|环境|室外|sensor/.test(sig)) return (Number(p.envSec) || 600) * 1000;
+      return (Number(p.realtimeSec) || 90) * 1000;
+    }
+
+    function formatOfflineDuration3d(ageMs) {
+      const sec = Math.max(0, Math.floor((Number(ageMs) || 0) / 1000));
+      if (sec < 60) return `${sec} 秒`;
+      const min = Math.floor(sec / 60);
+      if (min < 60) return `${min} 分钟`;
+      const hrs = sec / 3600;
+      if (hrs < 48) return `${hrs >= 10 ? Math.round(hrs) : hrs.toFixed(1)} 小时`;
+      return `${Math.floor(hrs / 24)} 天`;
+    }
+
+    function formatClockTime3d(tsMs) {
+      const n = Number(tsMs);
+      if (!Number.isFinite(n) || n <= 1e11) return "--";
+      const d = new Date(n);
+      const pad = (x) => String(x).padStart(2, "0");
+      return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function recordTelemetryTs3d(entityId, rawTs, rawVal) {
+      if (!entityId) return;
+      if (arguments.length >= 3 && (rawVal === undefined || rawVal === null || String(rawVal).trim() === "")) return;
+      const ts = Number(rawTs);
+      if (!Number.isFinite(ts) || ts <= 1e11) return;
+      state.telemetryTs = state.telemetryTs || {};
+      const prev = Number(state.telemetryTs[entityId] || 0);
+      if (ts > prev) state.telemetryTs[entityId] = ts;
+    }
+
+    function resolveDeviceFreshness3d(deviceId, nowMs = Date.now()) {
+      const dev = state.runtimeCtx?.devices?.[deviceId] || null;
+      const limitMs = freshnessThresholdMs3d(dev, state.freshnessPolicy);
+      const lastTs = Number(state.telemetryTs?.[deviceId] || 0);
+      if (lastTs <= 0) return { lastTs: 0, ageMs: null, limitMs, stale: false };
+      const ageMs = Math.max(0, nowMs - lastTs);
+      return { lastTs, ageMs, limitMs, stale: ageMs > limitMs };
+    }
+
+    function applyFreshnessPolicy3d(raw) {
+      if (!raw || typeof raw !== "object") return false;
+      const next = normalizeFreshnessPolicy3d(raw);
+      const cur = state.freshnessPolicy || {};
+      const changed = cur.realtimeSec !== next.realtimeSec || cur.envSec !== next.envSec || cur.meterSec !== next.meterSec || cur.sourceScope !== next.sourceScope;
+      state.freshnessPolicy = next;
+      return changed;
+    }
+
+    async function syncSceneFreshnessPolicy3d(siteId, customerId) {
+      const qs = new URLSearchParams();
+      if (siteId && _uuid3dRe.test(String(siteId))) qs.set("siteId", String(siteId));
+      if (customerId && _uuid3dRe.test(String(customerId))) qs.set("customerId", String(customerId));
+      if (!qs.toString()) return;
+      try {
+        const res = await api(`/api/energy/site-policy/freshness?${qs.toString()}`);
+        if (res && res.ok === true && applyFreshnessPolicy3d(res)) {
+          refreshWsFreshnessBadge();
+          onTelemetryTick();
+        } else {
+          refreshWsFreshnessBadge();
+        }
+      } catch {}
+    }
+
+    function refreshWsFreshnessBadge() {
+      const badge = document.getElementById("wsBadge");
+      if (!badge) return false;
+      const devs = Object.values(state.runtimeCtx?.devices || {}).filter((d) => d && d.id && _uuid3dRe.test(String(d.id)));
+      const now = Date.now();
+      let withTs = 0;
+      let freshCount = 0;
+      let staleCount = 0;
+      let latestTs = 0;
+      for (const d of devs) {
+        const fr = resolveDeviceFreshness3d(d.id, now);
+        if (fr.lastTs > 0) {
+          withTs++;
+          if (fr.lastTs > latestTs) latestTs = fr.lastTs;
+          if (fr.stale) staleCount++;
+          else freshCount++;
+        }
+      }
+      const rtSec = state.freshnessPolicy?.realtimeSec || 90;
+      let nextSig = "";
+      if (withTs > 0 && freshCount === 0 && staleCount > 0) {
+        const dur = formatOfflineDuration3d(now - latestTs);
+        badge.textContent = `● 通讯中断 · 已停报 ${dur}`;
+        badge.style.color = "#f87171";
+        badge.title = `最后数据：${formatClockTime3d(latestTs)} · 当前项目实时新鲜度阈值 ${rtSec} 秒`;
+        nextSig = `all-offline:${staleCount}`;
+      } else if (staleCount > 0 && freshCount > 0) {
+        badge.textContent = `● 部分离线 (${freshCount}/${withTs})`;
+        badge.style.color = "#fbbf24";
+        badge.title = `最新数据：${formatClockTime3d(latestTs)} · 当前项目实时新鲜度阈值 ${rtSec} 秒`;
+        nextSig = `partial:${freshCount}/${withTs}`;
+      } else if (state.telemetryReady) {
+        badge.textContent = "● 在线";
+        badge.style.color = "#4ade80";
+        badge.title = latestTs > 0 ? `最新数据：${formatClockTime3d(latestTs)} · 当前项目实时新鲜度阈值 ${rtSec} 秒` : `当前项目实时新鲜度阈值 ${rtSec} 秒`;
+        nextSig = `online:${freshCount}`;
+      }
+      const prevSig = state._freshnessBadgeSig || "";
+      state._freshnessBadgeSig = nextSig;
+      return prevSig !== nextSig;
+    }
+
     function resolveDeviceVisualState(deviceId, kv = null) {
       const tele = kv || state.telemetry[deviceId] || {};
-      if (typeof isStoppedPlcStandbySignal3d === "function" && isStoppedPlcStandbySignal3d(tele)) {
-        return { isFault: false, isAlarm: false, isMaint: false, isRun: false, statusKey: "idle", faultCode: "", sysSt: 1 };
-      }
       const rtStatus = typeof tele.runtime_status === "string" ? tele.runtime_status.trim().toLowerCase() : "";
       const sysSt = Number(tele.sys_run_state ?? tele.unit_status);
       const hasNumericSysSt = tele.sys_run_state !== undefined && tele.sys_run_state !== null && tele.sys_run_state !== "" && Number.isFinite(sysSt);
@@ -21767,6 +21892,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       });
       if (disconnected && !activeAlarm && !rawCode && !faultLvl && ![7,8].includes(sysSt) && !["fault","alarm"].includes(rtStatus)) {
         return { isFault:false, isAlarm:false, isMaint:false, isRun:false, statusKey:"unconnected", faultCode:"", sysSt };
+      }
+      const _fresh = typeof resolveDeviceFreshness3d === "function"
+        ? resolveDeviceFreshness3d(deviceId)
+        : (() => {
+            const _ts = Number(state?.telemetryTs?.[deviceId] || 0);
+            const _lim = (Number(state?.freshnessPolicy?.realtimeSec) || 90) * 1000;
+            return _ts > 0 ? { lastTs: _ts, ageMs: Math.max(0, Date.now() - _ts), limitMs: _lim, stale: Date.now() - _ts > _lim } : { lastTs: 0, ageMs: null, limitMs: _lim, stale: false };
+          })();
+      if (_fresh.stale && !activeAlarm) {
+        return { isFault: false, isAlarm: false, isMaint: false, isRun: false, isOffline: true, statusKey: "offline", faultCode: "", sysSt, lastTs: _fresh.lastTs, staleAgeMs: _fresh.ageMs };
+      }
+      if (typeof isStoppedPlcStandbySignal3d === "function" && isStoppedPlcStandbySignal3d(tele)) {
+        return { isFault: false, isAlarm: false, isMaint: false, isRun: false, statusKey: "idle", faultCode: "", sysSt: 1 };
       }
       if (!activeAlarm && typeof hasStandbyInterlock3d === "function" && hasStandbyInterlock3d(tele)) {
         return { isFault: false, isAlarm: false, isMaint: false, isRun: false, statusKey: "interlock", faultCode: "", sysSt: 1 };
@@ -22578,7 +22716,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           state.telemetry[assetId] = state.telemetry[assetId] || {};
           for (const [k, arr] of Object.entries(tsObj)) {
             const rawVal = Array.isArray(arr) ? arr[0]?.value : undefined;
-            if (rawVal === undefined || rawVal === null) continue;
+            if (rawVal === undefined || rawVal === null || String(rawVal).trim() === "") continue;
+            if (Array.isArray(arr) && arr[0]?.ts) recordTelemetryTs3d(assetId, arr[0].ts, rawVal);
             const s = String(rawVal).trim();
             const parsed = k.endsWith("_json") ? s : (s !== "" && Number.isFinite(Number(s)) ? Number(s) : rawVal);
             if (state.telemetry[assetId][k] !== parsed) {
@@ -22763,6 +22902,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         summary.catch(() => null).then(res => {
           slot.summary = res && !res.offlineFallback && res.scope?.id === scopeId &&
             res.scope.type === qScope.scopeType && res.scope.includeDescendants === incFlag ? res : null;
+          if (slot.summary?.freshnessPolicy && applyFreshnessPolicy3d(slot.summary.freshnessPolicy)) {
+            refreshWsFreshnessBadge();
+            onTelemetryTick();
+          } else {
+            refreshWsFreshnessBadge();
+          }
           slot.sumAt = Date.now();
           slot.loading = false;
           renderGlassColumns();
@@ -23927,6 +24072,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       running: { label: "运行", color: "#4ade80", bg: "rgba(34,197,94,0.16)" },
       standby: { label: "备用", color: "#6ee7b7", bg: "rgba(16,185,129,0.15)" },
       idle:    { label: "停止", color: "#94a3b8", bg: "rgba(100,116,139,0.18)" },
+      offline: { label: "通讯离线", color: "#94a3b8", bg: "rgba(100,116,139,0.26)" },
       maint:   { label: "检修", color: "#fbbf24", bg: "rgba(245,158,11,0.18)" },
       alarm:   { label: "报警", color: "#fb923c", bg: "rgba(249,115,22,0.20)" },
       fault:       { label: "故障", color: "#f87171", bg: "rgba(239,68,68,0.24)" },
@@ -24391,7 +24537,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const aiDrawerBtn = ev.target.closest("[data-open-ai-drawer]");
         if (aiDrawerBtn) {
           if (window.parent && window.parent !== window) {
-            window.parent.postMessage({ type: "3d-visual-open-ai-drawer" }, "*");
+            window.parent.postMessage({ type: "3d-visual-open-ai-drawer" }, window.location.origin);
           }
           return;
         }
@@ -24685,8 +24831,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         telemetryAliases: ["standby_eco_mode", "eco_mode"],
       },
     ];
-    let _tuningSpecs3d = [...DEFAULT_TUNING_SPECS_3D];
-    let _tuningSpecsFetched3d = false;
+    let _tuningSpecs3d = [];
+    let _tuningSpecsDeviceId3d = null;
+    let _tuningSpecsExplicit3d = false;
+    let _tuningSpecsState3d = "idle";
+    let _tuningSpecsError3d = "";
+    let _tuningSpecsBlockedReason3d = "";
+    let _tuningSpecsRequest3d = 0;
+    let _deviceActions3d = null;
+    let _tjHoloTuneRequest3d = 0;
     let _tuneReceiptTimer3d = null;
     let _pendingSwitchConfirm3d = null;
     let _tuneUiState3d = {
@@ -24698,27 +24851,68 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       receipt: null,
     };
 
-    async function ensureTuningSpecsLoaded3d() {
-      if (_tuningSpecsFetched3d) return _tuningSpecs3d;
-      _tuningSpecsFetched3d = true;
+    function clearDeviceActions3d() {
+      _deviceActions3d = null;
+      if (_ctrlReceiptTimer3d) clearInterval(_ctrlReceiptTimer3d);
+      _ctrlReceiptTimer3d = null;
+    }
+
+    async function ensureTuningSpecsLoaded3d(deviceId) {
+      const id = String(deviceId || "").trim();
+      if (!id || id.startsWith("bldg:")) return;
+      const request = ++_tuningSpecsRequest3d;
+      _tuningSpecsDeviceId3d = id;
+      _tuningSpecsState3d = "loading";
+      clearDeviceActions3d();
+      _tuningSpecsExplicit3d = false;
+      _tuningSpecsError3d = "";
+      _tuningSpecsBlockedReason3d = "";
+      _tuningSpecs3d = [];
+      renderDeviceGuardTuningCard3d();
       try {
-        const doc = await api("/api/energy/control/tuning-specs");
-        if (doc && Array.isArray(doc.specs) && doc.specs.length > 0) {
+        const doc = await api("/api/energy/control/tuning-specs?" + new URLSearchParams({ deviceId: id }), { cache: "no-store" });
+        if (request !== _tuningSpecsRequest3d || activeDrawerDeviceId !== id) return;
+        if (doc && String(doc.deviceId || "").toLowerCase() === id.toLowerCase() && Array.isArray(doc.specs) &&
+            typeof doc.allowRemoteControl === "boolean" && typeof doc.contractSource === "string") {
           const aliasMap = new Map(DEFAULT_TUNING_SPECS_3D.map((s) => [s.key, s.telemetryAliases]));
-          _tuningSpecs3d = doc.specs.map((s) => ({
+          _tuningSpecsExplicit3d = Boolean(doc.contractSource && doc.contractSource !== "LEGACY_INFERRED");
+          _tuningSpecsBlockedReason3d = String(doc.blockedReason || "").trim() ||
+            (Array.isArray(doc.disabledSpecs) ? doc.disabledSpecs.map((s) => s.reason).filter(Boolean).join("；") : "");
+          _tuningSpecs3d = (doc.allowRemoteControl === false ? [] : doc.specs).map((s) => ({
             ...s,
-            telemetryAliases: Array.isArray(s.telemetryAliases) && s.telemetryAliases.length
+            telemetryAliases: typeof s.readbackKey === "string" && s.readbackKey.trim()
+              ? [s.readbackKey.trim()]
+              : Array.isArray(s.telemetryAliases) && s.telemetryAliases.length
               ? s.telemetryAliases
               : (aliasMap.get(s.key) || [s.key]),
           }));
-          if (activeDrawerDeviceId && !String(activeDrawerDeviceId).startsWith("bldg:")) {
-            renderDeviceGuardTuningCard3d();
+          _tuningSpecsState3d = _tuningSpecs3d.length ? "ready" : "empty";
+          if (doc.allowRemoteControl) {
+            _deviceActions3d = {
+              supportsSwitch: doc.supportsSwitch === true,
+              supportsResetAlarm: doc.supportsResetAlarm === true,
+            };
           }
+        } else {
+          _tuningSpecsState3d = "error";
+          _tuningSpecsError3d = "平台未返回与当前设备匹配的调优规格";
         }
-      } catch (_) {
-        // keep DEFAULT_TUNING_SPECS_3D fallback
+      } catch (err) {
+        if (request !== _tuningSpecsRequest3d || activeDrawerDeviceId !== id) return;
+        _tuningSpecsState3d = "error";
+        _tuningSpecsError3d = err && err.message ? err.message : "读取设备调优规格失败";
       }
-      return _tuningSpecs3d;
+      if (request === _tuningSpecsRequest3d && activeDrawerDeviceId === id) {
+        renderDeviceGuardTuningCard3d();
+        renderDeviceDrawerActions();
+        if (isTianjiaoHoloHudScene() && activeDrawerDeviceId === id) renderTianjiaoHoloHud(true);
+      }
+    }
+
+    // 仅启停或复位的设备可以没有连续调节项。
+    function deviceActions3d(deviceId) {
+      return activeDrawerDeviceId === deviceId && _tuningSpecsDeviceId3d === deviceId
+        ? _deviceActions3d : null;
     }
 
     const _hvacSequenceState3d = {
@@ -25153,11 +25347,26 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         wrap.innerHTML = "";
         return;
       }
+      if (_tuningSpecsDeviceId3d !== activeDrawerDeviceId || _tuningSpecsState3d === "loading" || _tuningSpecsState3d === "idle") {
+        wrap.style.display = "block";
+        wrap.innerHTML = '<div style="padding:10px 12px;border:1px solid rgba(148,163,184,.22);border-radius:9px;color:#cbd5e1;font-size:11.5px;">正在读取该设备的调优白名单…</div>';
+        return;
+      }
+      if (_tuningSpecsState3d === "empty" || _tuningSpecsState3d === "error") {
+        const message = _tuningSpecsState3d === "empty"
+          ? (_tuningSpecsBlockedReason3d || "该设备未开放连续参数调节能力。")
+          : "无法读取该设备调优白名单，调节入口已隐藏。 " + (_tuningSpecsError3d || "");
+        wrap.style.display = "block";
+        wrap.innerHTML = '<div style="padding:10px 12px;border:1px solid rgba(251,191,36,.25);border-radius:9px;background:rgba(245,158,11,.05);color:#fde68a;font-size:11.5px;">' + escapeHtml(message) + '</div>';
+        return;
+      }
       const devMeta = state.runtimeCtx?.devices?.[activeDrawerDeviceId] || {};
       const ts = devMeta.attributes?.techSpec || {};
       const kv = state.telemetry[activeDrawerDeviceId] || {};
       const sig = `${devMeta.displayName || ""} ${devMeta.label || ""} ${devMeta.type || ""} ${ts.category || ""} ${ts.categoryName || ""}`;
-      const rec = recommendTuningSpecs3d(_tuningSpecs3d, sig, kv);
+      const rec = _tuningSpecsExplicit3d
+        ? { applicable: _tuningSpecs3d, primaryKey: _tuningSpecs3d[0]?.key || null }
+        : recommendTuningSpecs3d(_tuningSpecs3d, sig, kv);
       if (!rec.applicable.length) {
         wrap.style.display = "none";
         wrap.innerHTML = "";
@@ -25396,10 +25605,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
       if (document.getElementById("floorSlicePanel")?.classList.contains("open")) closeFloorSlicePanel();
       activeDrawerDeviceId = deviceId;
+      _tjHoloTuneRequest3d++;
       void syncActiveSceneProjectRemoteSwitch(true);
       void loadDrawerAlerts(deviceId);
       _pendingSwitchConfirm3d = null;
-      void ensureTuningSpecsLoaded3d();
+      void ensureTuningSpecsLoaded3d(deviceId);
       void ensureHvacSequenceLoaded3d();
       if (window.__PK && typeof window.__PK.notifySelect === "function") window.__PK.notifySelect();
       const matchedNode = resolveNodeKeyForDevice(deviceId);
@@ -25561,6 +25771,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
 
     function closeDeviceDrawer() {
+      clearDeviceActions3d();
+      _tuningSpecsRequest3d++;
+      _tjHoloTuneRequest3d++;
       closeTianjiaoHoloHudDomOnly();
       endEquipmentView();
       ++deviceAlertSequence;
@@ -25677,6 +25890,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const cat = classifyTjHoloCategory(dev);
       const vst = resolveDeviceVisualState(dev.id, kv);
       const hasData = Object.keys(kv).length > 0;
+      const isOffline = vst.statusKey === "offline" || vst.isOffline === true;
+      if (isOffline) {
+        const dur = typeof formatOfflineDuration3d === "function" && vst.staleAgeMs ? formatOfflineDuration3d(vst.staleAgeMs) : "";
+        return { sub: dur ? `离线 · 已停报 ${dur}` : "通讯离线", dotColor: "#64748b", stateWord: "离线", hasData };
+      }
       const stoppedStandby = isStoppedPlcStandbySignal3d(kv);
       const isFault = hasData && !stoppedStandby && (vst.statusKey === "fault" || vst.statusKey === "alarm" || Number(kv.sys_fault_level || 0) >= 2);
       const isRunning = hasData && !stoppedStandby && (
@@ -26372,29 +26590,33 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const nm = `${dev?.name || ""} ${dev?.label || ""} ${dev?.displayName || ""}`;
       const isGateway = /网关|gateway/i.test(nm);
       if (isGateway) {
-        const dpSpec = _tuningSpecs3d.find((s) => s.key === "dp_setpoint");
-        const ecoSpec = _tuningSpecs3d.find((s) => s.key === "standby_eco_mode");
-        const ptDev = findTianjiaoDeviceByKeyword(/供回水总管温压传感器/);
-        const hp1Dev = findTianjiaoDeviceByKeyword(/1#\s*开利/);
-        const applicable = [dpSpec, ecoSpec].filter(Boolean);
         return {
-          applicable,
-          primaryKey: applicable[0]?.key || null,
-          resolveTargetDeviceId: (paramKey) => {
-            if (paramKey === "dp_setpoint" && ptDev) return ptDev.id;
-            if (paramKey === "standby_eco_mode" && hp1Dev) return hp1Dev.id;
-            return dev.id;
-          },
-          proxyNote: "网关总控指令自动经子设备通道 (v1/gateway/rpc) 下发至西门子 S7-200 SMART PLC",
+          applicable: [],
+          primaryKey: null,
+          resolveTargetDeviceId: () => dev.id,
+          proxyNote: "",
+          proxyBlocked: true,
+          blockedReason: "网关代理调节已隐藏，需先读取实际目标子设备的远控契约与回读测点。",
+        };
+      }
+      if (_tuningSpecsDeviceId3d !== dev.id || _tuningSpecsState3d !== "ready") {
+        return {
+          applicable: [], primaryKey: null, resolveTargetDeviceId: () => dev.id, proxyNote: "",
+          blockedReason: _tuningSpecsBlockedReason3d || (_tuningSpecsState3d === "loading"
+            ? "正在读取该设备的远控契约。"
+            : _tuningSpecsState3d === "error" ? (_tuningSpecsError3d || "设备远控契约读取失败。") : "该设备未开放连续参数调节能力。"),
         };
       }
       const sig = `${dev.displayName || ""} ${dev.label || ""} ${dev.name || ""} ${dev.type || ""}`;
-      const rec = recommendTuningSpecs3d(_tuningSpecs3d, sig, kv);
+      const rec = _tuningSpecsExplicit3d
+        ? { applicable: _tuningSpecs3d, primaryKey: _tuningSpecs3d[0]?.key || null }
+        : recommendTuningSpecs3d(_tuningSpecs3d, sig, kv);
       return {
         applicable: rec.applicable,
         primaryKey: rec.primaryKey,
         resolveTargetDeviceId: () => dev.id,
         proxyNote: "",
+        blockedReason: rec.applicable.length ? "" : (_tuningSpecsBlockedReason3d || "该设备未开放连续参数调节能力。"),
       };
     }
 
@@ -26431,7 +26653,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         return;
       }
       const targetDeviceId = tuneCtx.resolveTargetDeviceId(spec.key);
-      const kv = state.telemetry?.[dev.id] || {};
+      const tuneRequest = ++_tjHoloTuneRequest3d;
+      const isCurrentTuneRequest = () => tuneRequest === _tjHoloTuneRequest3d && activeDrawerDeviceId === dev.id;
+      const kv = state.telemetry?.[targetDeviceId] || {};
       const chk = evaluateTjDynamicTuneGuardrail(spec, targetVal, curVal, kv);
       _tjHoloState.tunePendingConfirm = false;
       if (!chk.allowed) {
@@ -26441,7 +26665,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         return;
       }
       try {
-        if (!(await verifyRemoteOperation3d(dev.id))) return;
+        if (!(await verifyRemoteOperation3d(dev.id)) || !isCurrentTuneRequest()) return;
         const res = await api("/api/energy/control/tune", {
           method: "POST",
           body: JSON.stringify({
@@ -26455,6 +26679,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             reason: _tjHoloState.tuneReason || `天骄三维全息面板调节 ${spec.label}`,
           }),
         });
+        if (!isCurrentTuneRequest()) return;
         if (!res.ok) {
           const msg = res.blockedReason || "未通过五道工控护栏或设备联锁校验";
           _tjHoloState.tuneReceipt = { label: "联锁/护栏阻断", text: msg, color: "#fde68a", bg: "rgba(120,53,15,0.48)", border: "rgba(251,191,36,0.55)" };
@@ -26482,11 +26707,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         if (_tuneReceiptTimer3d) clearInterval(_tuneReceiptTimer3d);
         _tuneReceiptTimer3d = setInterval(async () => {
           try {
+            if (!isCurrentTuneRequest()) {
+              clearInterval(_tuneReceiptTimer3d); _tuneReceiptTimer3d = null;
+              return;
+            }
             const rec = await api(`/api/energy/control/receipt?commandId=${encodeURIComponent(res.commandId)}`);
+            if (!isCurrentTuneRequest()) {
+              clearInterval(_tuneReceiptTimer3d); _tuneReceiptTimer3d = null;
+              return;
+            }
             if (rec.receiptState === "confirmed") {
               clearInterval(_tuneReceiptTimer3d); _tuneReceiptTimer3d = null;
               const cVal = rec.currentValue !== undefined ? rec.currentValue : targetVal;
-              state.telemetry[dev.id] = { ...(state.telemetry[dev.id] || {}), [spec.key]: cVal };
+              state.telemetry[targetDeviceId] = { ...(state.telemetry[targetDeviceId] || {}), [spec.key]: cVal };
               _tjHoloState.tuneReceipt = {
                 label: "PLC物理回读已确认",
                 text: `✓ 现场 PLC 寄存器已到位：当前实测 ${cVal}${spec.unit}（耗时 ${rec.elapsedSec}s）`,
@@ -26494,7 +26727,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                 bg: "rgba(6,78,59,0.52)",
                 border: "rgba(52,211,153,0.58)",
               };
-              void fetchTianjiaoHoloHistoryAndAudit(dev.id, true);
+              void fetchTianjiaoHoloHistoryAndAudit(targetDeviceId, true);
               if (activeDrawerDeviceId === dev.id) renderTianjiaoHoloHud(true);
             } else if (rec.receiptState === "timeout_unchanged" || rec.receiptState === "unverifiable" || rec.receiptState === "rejected") {
               clearInterval(_tuneReceiptTimer3d); _tuneReceiptTimer3d = null;
@@ -26512,6 +26745,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           }
         }, 3000);
       } catch (err) {
+        if (!isCurrentTuneRequest()) return;
         _tjHoloState.tuneReceipt = { label: "请求被拒绝", text: err.message || "受控调节失败", color: "#fecaca", bg: "rgba(127,29,29,0.5)", border: "rgba(248,113,113,0.55)" };
         renderTianjiaoHoloMainPanel();
         showToast(err.message || "受控调节失败", true);
@@ -26519,15 +26753,18 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
 
     async function executeTjHoloPumpReset(dev, dryRun) {
-      if (!dev) return;
+      const actions = deviceActions3d(dev?.id);
+      if (!actions?.supportsResetAlarm) {
+        showToast("当前设备未开放远程复位", true);
+        return;
+      }
       if (isReadonlyLeaderView()) {
         showToast(readonlyReasonText3d(), true);
         return;
       }
       _tjHoloState.resetPendingConfirm = false;
       try {
-        const isHpReset = classifyTjHoloCategory(dev) === "hp";
-        if (!(await verifyRemoteOperation3d(dev.id))) return;
+        if (!(await verifyRemoteOperation3d(dev.id)) || deviceActions3d(dev.id) !== actions) return;
         if (hasStandbyInterlock3d(state.telemetry?.[dev.id])) {
           showToast("系统联锁，已取消单机复位", true);
           return;
@@ -26538,9 +26775,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             deviceId: dev.id,
             dryRun: Boolean(dryRun),
             sceneId: state.dashboardId || "",
-            reason: isHpReset ? "天骄三维全息面板开利热泵外机故障远程复位(40057)" : "天骄三维全息面板循环水泵变频故障远程复位",
+            reason: "天骄三维面板设备故障复位",
           }),
         });
+        if (deviceActions3d(dev.id) !== actions) return;
         if (!res.ok) {
           const msg = res.blockedReason || "远程故障复位被五道护栏拦截";
           _tjHoloState.resetReceipt = { text: msg, color: "#fde68a" };
@@ -26551,13 +26789,14 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         _tjHoloState.resetReceipt = {
           text: dryRun
             ? `✓ ${res.note || "故障复位演练预检通过（未向现场 PLC 发送脉冲）"}`
-            : `✓ 已向现场 PLC 下发${isHpReset ? "开利外机按位" : "变频器"}远程故障复位指令 (${res.commandId})`,
+            : `复位请求已提交，待核对现场状态 (${res.commandId})`,
           color: dryRun ? "#a5f3fc" : "#86efac",
         };
         renderTianjiaoHoloMainPanel();
         if (!dryRun) void fetchTianjiaoHoloHistoryAndAudit(dev.id, true);
         showToast(_tjHoloState.resetReceipt.text);
       } catch (err) {
+        if (deviceActions3d(dev.id) !== actions) return;
         _tjHoloState.resetReceipt = { text: `拒绝：${err.message}`, color: "#fca5a5" };
         renderTianjiaoHoloMainPanel();
         showToast(err.message || "故障复位失败", true);
@@ -26655,7 +26894,25 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
       const sections = [];
       let isDeviceFaultOrLocked = false;
-      const systemInterlock = cat === "hp" && hasStandbyInterlock3d(kv);
+      const devVst = typeof resolveDeviceVisualState === "function" ? resolveDeviceVisualState(dev.id, kv) : { statusKey: "unknown", isOffline: false };
+      const isOffline = devVst.statusKey === "offline" || devVst.isOffline === true;
+      const offlineDurTxt = isOffline && typeof formatOfflineDuration3d === "function" && devVst.staleAgeMs ? formatOfflineDuration3d(devVst.staleAgeMs) : "";
+      const offlineClockTxt = isOffline && typeof formatClockTime3d === "function" && devVst.lastTs ? formatClockTime3d(devVst.lastTs) : "";
+      const offlineLimitSec = state?.freshnessPolicy?.realtimeSec || 90;
+      const offlineBadgeHtml = badgeVal(offlineDurTxt ? `通讯离线 · ${offlineDurTxt}` : "通讯离线", "#fca5a5", "rgba(127,29,29,0.28)", "rgba(248,113,113,0.55)");
+      const systemInterlock = !isOffline && cat === "hp" && hasStandbyInterlock3d(kv);
+      if (isOffline) {
+        sections.push({
+          ico: "⚠",
+          title: "通讯失联告警（停报前历史快照）",
+          customHtml: `
+            <div style="padding:8px 10px;border-radius:5px;background:rgba(127,29,29,0.24);border:1px solid rgba(248,113,113,0.48);font-size:11.5px;line-height:1.5;color:#fecaca;">
+              <div><strong>设备数据已停止更新${offlineDurTxt ? `（已中断 ${escapeHtml(offlineDurTxt)}）` : ""}</strong></div>
+              <div style="color:#cbd5e1;margin-top:2px;">最后上报：${escapeHtml(offlineClockTxt || "--")} · 当前项目新鲜度阈值 ${offlineLimitSec} 秒。下方数值仅为停报前留存快照，非当前实时工况。</div>
+            </div>
+          `,
+        });
+      }
 
       if (cat === "hp") {
         const stoppedStandby = isStoppedPlcStandbySignal3d(kv);
@@ -26666,7 +26923,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const rawFltCode = String(kv.alarm_code && kv.alarm_code !== "NONE" && kv.alarm_code !== "0" ? kv.alarm_code : (isFlt ? "CARRIER_ALM_L2" : isWarnOnly ? "CARRIER_WARN_L1" : "")).trim();
         const fltExplain = (isFlt || isWarnOnly) ? lookupTjFaultExplanation3d(rawFltCode, dev) : null;
         const modeTxt = Number(kv.sys_mode) === 1 ? "夏季制冷" : "冬季制热";
-        const statusBadgeHtml = systemInterlock
+        const statusBadgeHtml = isOffline
+          ? offlineBadgeHtml
+          : systemInterlock
           ? badgeVal("已停机 · 系统联锁", "#fde68a", "rgba(217,119,6,0.15)", "#d97706")
           : isFlt
           ? badgeVal(`故障 · ${fltExplain ? fltExplain.shortTitle : "保护报警"}`, "#fecaca", "rgba(220,38,38,0.28)", "#ef4444")
@@ -26737,7 +26996,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         sections.push({
           ico: "⚙", title: "核心运行指标",
           cells: [
-            cell("运行状态", isFlt ? badgeVal(`故障 · ${pumpExplain ? pumpExplain.shortTitle : "变频器报警"}`, "#fecaca", "rgba(220,38,38,0.3)", "#ef4444") : isRun ? badgeVal("运行中", "#4ade80") : badgeVal("已停机", "#94a3b8", "rgba(51,65,85,0.36)", "#64748b")),
+            cell("运行状态", isOffline ? offlineBadgeHtml : isFlt ? badgeVal(`故障 · ${pumpExplain ? pumpExplain.shortTitle : "变频器报警"}`, "#fecaca", "rgba(220,38,38,0.3)", "#ef4444") : isRun ? badgeVal("运行中", "#4ade80") : badgeVal("已停机", "#94a3b8", "rgba(51,65,85,0.36)", "#64748b")),
             cell("控制方式", kv.remote_mode ? badgeVal("可远控", "#4ade80") : badgeVal("就地手动", "#fbbf24", "rgba(180,83,9,0.25)", "#f59e0b")),
             cell("运行频率", numVal(kv.pump_freq, 1, "Hz", "#4ade80"), false, (hz / 50) * 100, "emerald"),
             cell("目标频率", numVal(kv.pump_freq_setpoint, 1, "Hz", "#fcd34d")),
@@ -26750,7 +27009,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         sections.push({
           ico: "⛭", title: "电动蝶阀状态",
           cells: [
-            cell("阀门状态", openPct > 3 ? badgeVal("已开启", "#4ade80") : badgeVal("已关闭", "#94a3b8", "rgba(51,65,85,0.36)", "#64748b")),
+            cell("阀门状态", isOffline ? offlineBadgeHtml : openPct > 3 ? badgeVal("已开启", "#4ade80") : badgeVal("已关闭", "#94a3b8", "rgba(51,65,85,0.36)", "#64748b")),
             cell("控制方式", kv.remote_mode ? badgeVal("可远控", "#4ade80") : badgeVal("就地手动", "#fbbf24", "rgba(180,83,9,0.25)", "#f59e0b")),
             cell("实时开度", numVal(openPct, 0, "%", "#67e8f9"), false, openPct, "cyan"),
             cell("目标开度", numVal(kv.valve_setpoint_pct, 0, "%", "#fcd34d")),
@@ -26762,7 +27021,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           sections.push({
             ico: "🔥", title: "供暖总管热量计量",
             cells: [
-              cell("通讯状态", badgeVal("在线", "#4ade80")),
+              cell("通讯状态", isOffline ? offlineBadgeHtml : Object.keys(kv).length ? badgeVal("在线", "#4ade80") : badgeVal("待同步", "#94a3b8", "rgba(51,65,85,0.36)", "#64748b")),
               cell("全站实时能效", kv.cop_realtime != null ? numVal(kv.cop_realtime, 2, "COP", "#4ade80") : `<span style="color:#94a3b8;font-size:12px;">--</span>`),
               cell("实时供热功率", numVal(kv.heating_power_kw ?? kv.thermal_power ?? kv.heat_power, 1, "kW", "#fcd34d")),
               cell("总循环流量", numVal(kv.heat_flow ?? kv.flow_rate ?? kv.soft_flow_m3h, 1, "m³/h", "#67e8f9")),
@@ -26780,7 +27039,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           sections.push({
             ico: "⚡", title: "进线电量计量",
             cells: [
-              cell("通讯状态", badgeVal("在线", "#4ade80")),
+              cell("通讯状态", isOffline ? offlineBadgeHtml : Object.keys(kv).length ? badgeVal("在线", "#4ade80") : badgeVal("待同步", "#94a3b8", "rgba(51,65,85,0.36)", "#64748b")),
               cell("供电范围", badgeVal(isMeter2 ? "二系统 (6#~9#热泵)" : "一系统 (1#~5#热泵+双泵)", "#bae6fd", "rgba(15,23,42,0.65)", "rgba(86,194,255,0.3)")),
               cell("实时有功功率", numVal(kv.active_power_kw ?? kv.power_total, 2, "kW", "#fcd34d")),
               cell("占全站功率比", numVal(sharePct, 1, "%", "#67e8f9"), false, sharePct, "cyan"),
@@ -26802,8 +27061,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         sections.push({
           ico: "🖧", title: "边缘网关与 PLC 通讯总览",
           cells: [
-            cell("云端连接", Number(kv.gateway_online ?? 1) > 0 ? badgeVal("在线", "#4ade80") : badgeVal("离线", "#ef4444")),
-            cell("PLC 通讯", Number(kv.plc_comm_online ?? 1) > 0 ? badgeVal("正常", "#4ade80") : badgeVal("中断", "#ef4444")),
+            cell("云端连接", isOffline ? offlineBadgeHtml : Number(kv.gateway_online ?? 0) > 0 ? badgeVal("在线", "#4ade80") : Object.keys(kv).length ? badgeVal("离线", "#ef4444", "rgba(127,29,29,0.28)", "#ef4444") : badgeVal("待同步", "#94a3b8", "rgba(51,65,85,0.36)", "#64748b")),
+            cell("PLC 通讯", isOffline ? badgeVal("中断", "#fca5a5", "rgba(127,29,29,0.28)", "#ef4444") : Number(kv.plc_comm_online ?? 0) > 0 ? badgeVal("正常", "#4ade80") : badgeVal("中断", "#ef4444", "rgba(127,29,29,0.28)", "#ef4444")),
             cell("在线采集点位", numVal(okCnt, 0, `/ ${totalTargetPts} 点`, "#4ade80"), false, Math.min(100, (okCnt / totalTargetPts) * 100), "emerald"),
             cell("热泵运行/故障", `<span style="color:#4ade80;">${Number(kv.running_units ?? 0)} 台运行</span> <span class="c-unit">/ ${Number(kv.fault_units ?? 0)} 台故障</span>`),
             cell("总管供/回水温", `<span>${formatNum(Number(kv.water_out_temp ?? 0), 1)} / ${formatNum(Number(kv.water_in_temp ?? 0), 1)}</span><span class="c-unit">°C</span>`),
@@ -26823,7 +27082,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         sections.push({
           ico: "⏲", title: "供回水总管温压监测",
           cells: [
-            cell("通讯状态", Number(kv.plc_comm_online ?? 1) > 0 ? badgeVal("在线", "#4ade80") : badgeVal("离线", "#ef4444")),
+            cell("通讯状态", isOffline ? offlineBadgeHtml : Number(kv.plc_comm_online ?? 0) > 0 ? badgeVal("在线", "#4ade80") : Object.keys(kv).length ? badgeVal("离线", "#ef4444", "rgba(127,29,29,0.28)", "#ef4444") : badgeVal("待同步", "#94a3b8", "rgba(51,65,85,0.36)", "#64748b")),
             cell("水路流量状态", kv.water_flow_ok !== false ? badgeVal("水流正常", "#4ade80") : badgeVal("流量偏低", "#fbbf24")),
             cell("总管供水温度", numVal(kv.supply_temp ?? kv.water_out_temp, 1, "°C", "#67e8f9")),
             cell("总管回水温度", numVal(kv.return_temp ?? kv.water_in_temp, 1, "°C")),
@@ -26839,7 +27098,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         sections.push({
           ico: "🌤", title: "室外环境温度监测",
           cells: [
-            cell("传感器状态", badgeVal("在线", "#4ade80")),
+            cell("传感器状态", isOffline ? offlineBadgeHtml : Object.keys(kv).length ? badgeVal("在线", "#4ade80") : badgeVal("待同步", "#94a3b8", "rgba(51,65,85,0.36)", "#64748b")),
             cell("气候建议供水温", recSp !== null ? numVal(recSp, 1, "°C", "#4ade80") : "--"),
             cell("室外环境温度", numVal(outT, 1, "°C", "#67e8f9"), true),
           ],
@@ -26849,16 +27108,23 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       // Remote Control Section — omitted completely on pure read-only meters & sensors
       const tuneCtx = resolveTjEffectiveTuningContext(dev, kv);
       const readonlyMode = isReadonlyLeaderView();
-      const hasControlCapability = Boolean(tuneCtx.applicable.length || cat === "pump" || cat === "hp");
+      const actions = tuneCtx.proxyBlocked ? null : deviceActions3d(dev.id);
+      if (systemInterlock || !actions?.supportsSwitch) _tjHoloState.switchPending = null;
+      if (systemInterlock || !actions?.supportsResetAlarm) _tjHoloState.resetPendingConfirm = false;
+      const showReset = !systemInterlock && actions?.supportsResetAlarm && (isDeviceFaultOrLocked || _tjHoloState.resetPendingConfirm || _tjHoloState.resetReceipt);
+      const hasControlCapability = Boolean(tuneCtx.applicable.length || tuneCtx.proxyBlocked ||
+        actions?.supportsSwitch || showReset || _tuningSpecsBlockedReason3d || _tuningSpecsState3d === "error");
       let ctrlSectionHtml = "";
 
       if (hasControlCapability) {
         let ctrlInnerHtml = "";
-        if (readonlyMode) {
+        if (tuneCtx.proxyBlocked) {
+          ctrlInnerHtml = `<div style="padding:8px 10px;border-radius:4px;background:rgba(15,23,42,0.75);border:1px solid rgba(100,116,139,0.4);font-size:11.5px;color:#cbd5e1;">${escapeHtml(tuneCtx.blockedReason)}</div>`;
+        } else if (readonlyMode) {
           ctrlInnerHtml = `<div style="padding:8px 10px;border-radius:4px;background:rgba(15,23,42,0.75);border:1px solid rgba(100,116,139,0.4);font-size:11.5px;color:#94a3b8;">${escapeHtml(readonlyReasonText3d())}</div>`;
         } else {
           let swBlock = "";
-          if (cat === "hp" || cat === "pump") {
+          if (actions?.supportsSwitch) {
             const hasLiveKv = Object.keys(kv).length > 0;
             const stoppedStandbySw = isStoppedPlcStandbySignal3d(kv);
             const isFieldRunning =
@@ -26880,21 +27146,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             const unitIdx = unitIdxMatch ? Number(unitIdxMatch[1]) : 1;
             const hpGroupName = unitIdx <= 5 ? "一系统(1#~5#)" : "二系统(6#~9#)";
             const masterSwLocked = _tjHoloState.allowRemoteSwitch !== true;
-            if (systemInterlock) {
-              _tjHoloState.switchPending = null;
-              _tjHoloState.resetPendingConfirm = false;
-            }
-            const subHint = systemInterlock
+            const subHint = isOffline
+              ? `网关通讯已中断${offlineDurTxt ? `（已停报 ${offlineDurTxt}）` : ""}，恢复上线后可远程操作`
+              : systemInterlock
               ? "请先核对所属系统的联锁状态"
               : !hasLiveKv
               ? "等待实时遥测同步"
               : masterSwLocked
                 ? "项目配置已关闭远程启停总开关 (ALLOW_REMOTE_SWITCH) 或授权未核实"
                 : isFaultLocked
-                  ? "请先排除故障并执行远程复位"
+                  ? "请先在现场排除故障，确认联锁已解除"
                   : cat === "hp"
                     ? (isFieldRunning ? `${hpGroupName}群控运行中 · 点击右侧远程停止` : `${hpGroupName}备机待命 · 随水温自动加载或点击开启`)
-                    : `点击右侧按钮远程${nextVerb}水泵`;
+                    : `点击右侧按钮远程${nextVerb}设备`;
             const confirmPrompt = cat === "hp"
               ? (_tjHoloState.switchPending === "STOP"
                   ? `确定对「${escapeHtml(shortTjDeviceTitle(dev))}」下发<b>远程停止</b>？（注：${hpGroupName}共用 PLC 系统总停位，确认后将联动停止该组热泵）`
@@ -26915,8 +27179,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                 ` : `
                   <div class="tj-power-circle-row">
                     <div style="min-width:0;flex:1;">
-                      <div style="font-size:12.5px;font-weight:700;color:${!hasLiveKv ? "#94a3b8" : isFaultLocked ? "#fca5a5" : isFieldRunning ? "#4ade80" : "#bae6fd"};">
-                        ${!hasLiveKv ? "○ 状态同步中" : systemInterlock ? "● 系统联锁" : isFaultLocked ? "● 故障保护闭锁" : isFieldRunning ? "● 当前运行中" : "○ 当前已停机"}
+                      <div style="font-size:12.5px;font-weight:700;color:${isOffline ? "#fca5a5" : !hasLiveKv ? "#94a3b8" : isFaultLocked ? "#fca5a5" : isFieldRunning ? "#4ade80" : "#bae6fd"};">
+                        ${isOffline ? "● 通讯离线（停报前快照）" : !hasLiveKv ? "○ 状态同步中" : systemInterlock ? "● 系统联锁" : isFaultLocked ? "● 故障保护闭锁" : isFieldRunning ? "● 当前运行中" : "○ 当前已停机"}
                       </div>
                       <div style="font-size:11px;color:#8ab4db;margin-top:2px;">
                         ${escapeHtml(subHint)}
@@ -26926,12 +27190,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                       type="button"
                       id="btnTjSwToggle"
                       data-target-action="${nextAction}"
-                      class="tj-power-circle-btn ${!hasLiveKv || masterSwLocked || isFaultLocked ? "mode-locked" : isFieldRunning ? "mode-stop" : "mode-start"}"
-                      ${!hasLiveKv || masterSwLocked || isFaultLocked ? "disabled" : ""}
-                      title="${!hasLiveKv ? "等待状态同步" : masterSwLocked ? "项目配置已关闭远程启停总开关" : systemInterlock ? "系统联锁中" : isFaultLocked ? "故障闭锁中" : `点击远程${nextVerb}`}"
+                      class="tj-power-circle-btn ${isOffline || !hasLiveKv || masterSwLocked || isFaultLocked ? "mode-locked" : isFieldRunning ? "mode-stop" : "mode-start"}"
+                      ${isOffline || !hasLiveKv || masterSwLocked || isFaultLocked ? "disabled" : ""}
+                      title="${isOffline ? "设备通讯离线，暂不可远程操作" : !hasLiveKv ? "等待状态同步" : masterSwLocked ? "项目配置已关闭远程启停总开关" : systemInterlock ? "系统联锁中" : isFaultLocked ? "故障闭锁中" : `点击远程${nextVerb}`}"
                     >
                       ${powerSvg}
-                      <span>${!hasLiveKv ? "同步" : masterSwLocked ? "禁启停" : isFaultLocked ? "闭锁" : nextVerb}</span>
+                      <span>${isOffline ? "离线" : !hasLiveKv ? "同步" : masterSwLocked ? "禁启停" : isFaultLocked ? "闭锁" : nextVerb}</span>
                     </button>
                   </div>
                 `}
@@ -26941,8 +27205,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           }
 
           let resetBlock = "";
-          if ((cat === "pump" || cat === "hp") && (isDeviceFaultOrLocked || _tjHoloState.resetPendingConfirm || _tjHoloState.resetReceipt)) {
-            const rstBtnTxt = cat === "hp" ? "↺ 远程故障复位" : "↺ 变频器故障复位";
+          if (showReset) {
+            const rstBtnTxt = cat === "pump" ? "↺ 变频器故障复位" : "↺ 远程故障复位";
             resetBlock = `
               <div style="margin-bottom:${tuneCtx.applicable.length ? "9px;padding-bottom:9px;border-bottom:1px dashed rgba(86,194,255,0.22)" : "0"};">
                 ${_tjHoloState.resetPendingConfirm ? `
@@ -26965,18 +27229,20 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           if (tuneCtx.applicable.length) {
             if (!_tjHoloState.tuneParamKey || !tuneCtx.applicable.some((s) => s.key === _tjHoloState.tuneParamKey)) {
               const initS = tuneCtx.applicable.find((s) => s.key === tuneCtx.primaryKey) || tuneCtx.applicable[0];
-              const liveV = resolveLiveValueForTuningSpec3d(kv, initS);
+              const initTargetKv = state.telemetry?.[tuneCtx.resolveTargetDeviceId(initS.key)] || {};
+              const liveV = resolveLiveValueForTuningSpec3d(initTargetKv, initS);
               _tjHoloState.tuneParamKey = initS.key;
               _tjHoloState.tuneTargetStr = String(liveV !== null ? liveV : (initS.key === "valve_setpoint_pct" ? Math.max(30, initS.safeMin) : initS.safeMin));
             }
             const spec = tuneCtx.applicable.find((s) => s.key === _tjHoloState.tuneParamKey) || tuneCtx.applicable[0];
-            const curVal = resolveLiveValueForTuningSpec3d(kv, spec);
+            const tuneKv = state.telemetry?.[tuneCtx.resolveTargetDeviceId(spec.key)] || {};
+            const curVal = resolveLiveValueForTuningSpec3d(tuneKv, spec);
             const dynMin =
-              spec.key === "pump_freq_setpoint" && Number.isFinite(Number(kv.pump_min_freq_limit)) ? Math.max(spec.safeMin, Number(kv.pump_min_freq_limit)) :
-              spec.key === "valve_setpoint_pct" && Number.isFinite(Number(kv.valve_antifreeze_min_pct)) ? Math.max(spec.safeMin, Number(kv.valve_antifreeze_min_pct)) :
+              spec.key === "pump_freq_setpoint" && Number.isFinite(Number(tuneKv.pump_min_freq_limit)) ? Math.max(spec.safeMin, Number(tuneKv.pump_min_freq_limit)) :
+              spec.key === "valve_setpoint_pct" && Number.isFinite(Number(tuneKv.valve_antifreeze_min_pct)) ? Math.max(spec.safeMin, Number(tuneKv.valve_antifreeze_min_pct)) :
               spec.safeMin;
             const targetNum = parseTuneTarget3d(_tjHoloState.tuneTargetStr);
-            const chk = evaluateTjDynamicTuneGuardrail(spec, targetNum, curVal, kv);
+            const chk = evaluateTjDynamicTuneGuardrail(spec, targetNum, curVal, tuneKv);
 
             tuneBlock = `
               <div style="display:grid;grid-template-columns:1.25fr 0.75fr;gap:7px;margin-bottom:7px;">
@@ -27022,6 +27288,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                 <button type="button" id="btnTjTunePrompt" ${!chk.allowed || _tjHoloState.allowRemoteSwitch !== true ? "disabled" : ""} style="width:100%;height:33px;border-radius:4px;border:1px solid #38bdf8;background:linear-gradient(90deg,#0284c7,#0e7490);color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">下发设定</button>
               `}
             `;
+          } else if (tuneCtx.blockedReason && ((!swBlock && !resetBlock) || _tuningSpecsBlockedReason3d)) {
+            tuneBlock = `<div style="padding:8px 10px;border-radius:4px;background:rgba(15,23,42,0.75);border:1px solid rgba(100,116,139,0.4);font-size:11.5px;color:#cbd5e1;">${escapeHtml(tuneCtx.blockedReason)}</div>`;
           }
           ctrlInnerHtml = swBlock + resetBlock + tuneBlock;
         }
@@ -27098,16 +27366,18 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
       if (tuneCtx.applicable.length && !readonlyMode) {
         const spec = tuneCtx.applicable.find((s) => s.key === _tjHoloState.tuneParamKey) || tuneCtx.applicable[0];
-        const curVal = resolveLiveValueForTuningSpec3d(kv, spec);
+        const tuneKv = state.telemetry?.[tuneCtx.resolveTargetDeviceId(spec.key)] || {};
+        const curVal = resolveLiveValueForTuningSpec3d(tuneKv, spec);
         const dynMin =
-          spec.key === "pump_freq_setpoint" && Number.isFinite(Number(kv.pump_min_freq_limit)) ? Math.max(spec.safeMin, Number(kv.pump_min_freq_limit)) :
-          spec.key === "valve_setpoint_pct" && Number.isFinite(Number(kv.valve_antifreeze_min_pct)) ? Math.max(spec.safeMin, Number(kv.valve_antifreeze_min_pct)) :
+          spec.key === "pump_freq_setpoint" && Number.isFinite(Number(tuneKv.pump_min_freq_limit)) ? Math.max(spec.safeMin, Number(tuneKv.pump_min_freq_limit)) :
+          spec.key === "valve_setpoint_pct" && Number.isFinite(Number(tuneKv.valve_antifreeze_min_pct)) ? Math.max(spec.safeMin, Number(tuneKv.valve_antifreeze_min_pct)) :
           spec.safeMin;
         panel.querySelector("#tjHoloTuneParamSel")?.addEventListener("change", (ev) => {
           const nk = ev.target.value;
           const ns = tuneCtx.applicable.find((s) => s.key === nk);
           if (!ns) return;
-          const lv = resolveLiveValueForTuningSpec3d(kv, ns);
+          const targetKv = state.telemetry?.[tuneCtx.resolveTargetDeviceId(ns.key)] || {};
+          const lv = resolveLiveValueForTuningSpec3d(targetKv, ns);
           _tjHoloState.tuneParamKey = nk;
           _tjHoloState.tuneTargetStr = String(lv !== null ? lv : ns.safeMin);
           _tjHoloState.tunePendingConfirm = false;
@@ -27119,7 +27389,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           if (confirmation) confirmation.disabled = true;
           _tjHoloState.tunePendingConfirm = false;
           const num = parseTuneTarget3d(valStr);
-          const chk = evaluateTjDynamicTuneGuardrail(spec, num, curVal, kv);
+          const chk = evaluateTjDynamicTuneGuardrail(spec, num, curVal, tuneKv);
           panel.querySelector("#tjHoloTuneInp")?.setAttribute("aria-invalid", String(!chk.allowed));
           const bar = panel.querySelector("#tjHoloGuardBar");
           if (bar) {
@@ -27516,6 +27786,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         maint:   ["◐ 检修维护", "#fde68a", "rgba(217,119,6,0.22)", "#f59e0b"],
         alarm:   [`▲ 一般报警${vst.faultCode ? ` (${vst.faultCode})` : ""}`, "#fdba74", "rgba(234,88,12,0.24)", "#f97316"],
         fault:   [`● 故障停机${vst.faultCode ? ` (${vst.faultCode})` : ""}`, "#fecaca", "rgba(220,38,38,0.28)", "#ef4444"],
+        offline: ["○ 通讯离线", "#94a3b8", "rgba(100,116,139,0.22)", "#64748b"],
         unconnected: ["暂无上报", "#ffcf91", "#5f350b33", "#ce9042"],
         unknown: ["○ 待遥测同步", "#94a3b8", "transparent", "#475569"],
       };
@@ -27559,6 +27830,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
     let _ctrlReceiptTimer3d = null;
     async function executeControlledSwitch3d(deviceId, targetState) {
+      const actions = deviceActions3d(deviceId);
+      if (!actions?.supportsSwitch) {
+        showToast("当前设备未开放远程启停", true);
+        return;
+      }
       if (!deviceId || String(deviceId).startsWith("bldg:")) return;
       if (deviceId !== activeDrawerDeviceId || hasDeviceInspectionOnly(deviceId)) {
         showToast("当前设备仅可查看", true);
@@ -27575,6 +27851,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const actText = targetState === "START" ? "受控启动" : "受控停机";
       if (_ctrlReceiptTimer3d) { clearInterval(_ctrlReceiptTimer3d); _ctrlReceiptTimer3d = null; }
       const setSwFeedback = (text, color) => {
+        if (deviceActions3d(deviceId) !== actions) return;
         const fbEl = document.getElementById("drawerRpcFeedback");
         if (fbEl) { fbEl.textContent = text; fbEl.style.color = color; }
         if (isTianjiaoHoloHudScene() && activeDrawerDeviceId === deviceId) {
@@ -27584,7 +27861,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       };
       setSwFeedback("正在校验联锁与远程允许状态…", "#7dd3fc");
       try {
-        if (!(await verifyRemoteOperation3d(deviceId))) return;
+        if (!(await verifyRemoteOperation3d(deviceId)) || deviceActions3d(deviceId) !== actions) return;
         if (hasStandbyInterlock3d(state.telemetry?.[deviceId])) {
           setSwFeedback("系统联锁，已取消启停", "#fbbf24");
           return;
@@ -27598,6 +27875,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             reason: `三维孪生机房值班${actText}`,
           }),
         });
+        if (deviceActions3d(deviceId) !== actions) return;
         if (!res.ok) {
           const msg = res.blockedReason || "未通过远程允许或联锁校验，已拦截下发";
           setSwFeedback(`${res.receiptState === "unverifiable" ? "仅监测禁远控：" : "已拦截："}${msg}`, "#fbbf24");
@@ -27607,9 +27885,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const winSec = Number(res.transitionWindowSec || 60);
         setSwFeedback(`指令已下发，等待现场状态确认（${winSec}s）…`, "#38bdf8");
         showToast(`已下发「${devName}」${actText}指令`);
-        _ctrlReceiptTimer3d = setInterval(async () => {
+        const timer = _ctrlReceiptTimer3d = setInterval(async () => {
           try {
             const rec = await api(`/api/energy/control/receipt?commandId=${encodeURIComponent(res.commandId)}`);
+            if (timer !== _ctrlReceiptTimer3d || deviceActions3d(deviceId) !== actions) return;
             if (rec.receiptState === "confirmed") {
               clearInterval(_ctrlReceiptTimer3d); _ctrlReceiptTimer3d = null;
               state.telemetry[deviceId] = {
@@ -27633,10 +27912,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               setSwFeedback(`等待现场状态回传确认（${rec.elapsedSec}s / ${rec.transitionWindowSec}s）…`, "#fbbf24");
             }
           } catch (_) {
+            if (timer !== _ctrlReceiptTimer3d) return;
             clearInterval(_ctrlReceiptTimer3d); _ctrlReceiptTimer3d = null;
           }
         }, 3000);
       } catch (err) {
+        if (deviceActions3d(deviceId) !== actions) return;
         setSwFeedback(`执行失败：${err.message}`, "#f87171");
         showToast(err.message || "受控启停失败", true);
       }
@@ -27664,8 +27945,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       }
       const hasRemoteBit = kvNow.remote_mode === 1 || kvNow.remote_mode === "1" || kvNow.remote_mode === true;
       const isGuardEntity = Boolean(devMeta && devMeta.guardEntity);
-      const _guardSig = `${devMeta.displayName || ""} ${devMeta.label || ""} ${devMeta.type || ""}`;
-      const isPowerCapableGuard = !/电表|电能表|热量表|流量计|传感器|温湿度|气象|蝶阀|电动阀|网关|meter|sensor|valve|gateway/i.test(_guardSig) && /冷机|冷水机|热泵|水泵|循环泵|冷却塔|锅炉|空调箱|风机|HVAC_|chiller|heat.?pump|pump|cooling.?tower|boiler|ahu/i.test(_guardSig);
+      const isPowerCapableGuard = deviceActions3d(activeDrawerDeviceId)?.supportsSwitch === true;
       const isRealGuardDevice = isGuardEntity && isPowerCapableGuard;
       const isCurRunningDrawer =
         kvNow.running === true ||
@@ -27674,7 +27954,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         (Number(kvNow.sys_run_state) >= 4 && Number(kvNow.sys_run_state) < 8) ||
         kvNow.runtime_status === "running";
       const drawerPowerIcon = `<svg viewBox="0 0 24 24" style="width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2.3;stroke-linecap:round;"><path d="M12 3v9"/><path d="M17.66 6.34a8 8 0 1 1-11.32 0"/></svg>`;
-      const guardedSwitchBlock = _pendingSwitchConfirm3d
+      const guardedSwitchBlock = !isPowerCapableGuard ? "" : _pendingSwitchConfirm3d
         ? `
           <div style="width:100%;border-radius:9px;border:1px solid rgba(251,191,36,0.55);background:rgba(120,53,15,0.45);padding:10px;margin-bottom:6px;">
             <div style="font-size:12px;color:#fef3c7;margin-bottom:8px;">确认对「${escapeHtml(devName)}」执行<b>受控${_pendingSwitchConfirm3d === "START" ? "开启" : "停止"}</b>？系统将核验远程允许位（remote_mode）与水路联锁。</div>
@@ -27706,7 +27986,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       };
 
       if (isGuardEntity && !isPowerCapableGuard) {
-        actEl.innerHTML = `<span style="font-size:12px;color:#94a3b8;line-height:1.5;padding:7px 10px;border-radius:8px;background:rgba(15,23,42,0.78);border:1px solid #2b4260;">该设备无独立启停能力，请使用设备专属调节入口或查看全站代理控制。</span>`;
+        _pendingSwitchConfirm3d = null;
+        actEl.textContent = _tuningSpecsState3d === "loading" ? "正在读取设备远控能力…"
+          : _tuningSpecsState3d === "error" ? "无法核实设备远控能力，已暂停远程操作。"
+          : "该设备未开放远程启停。";
         return;
       }
       if (isRealGuardDevice) {
@@ -30599,6 +30882,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         state.pendingBuildProposal = null;
         state.trendHistory = [];
         state.telemetry = {};
+        state.telemetryTs = {};
+        state._freshnessBadgeSig = "";
         state.telemetryReady = false;
         state.equipStatusFilter = "all";
         if (id !== state.dashboardId) {
@@ -30673,7 +30958,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         document.getElementById("btnClone").style.display = isTenant && detail.readonly ? "" : "none";
         document.getElementById("btnPromoteTpl").style.display = isTenant && !detail.readonly ? "" : "none";
 
-        await Promise.all([loadActiveSceneSplat({ skipDefaultCam: Boolean(restoreSnapshot?.cam) }), connectDataBus(), loadStudioArtifacts(), refreshAlarms(), refreshPeerGroupNavigation(state.peerNavCtx.groupKind), refreshInstanceTemplateSyncBadge()]);
+        await Promise.all([loadActiveSceneSplat({ skipDefaultCam: Boolean(restoreSnapshot?.cam) }), connectDataBus(), syncSceneFreshnessPolicy3d(runtimeCtx?.scope?.siteId, resolvedDashCustomerId), loadStudioArtifacts(), refreshAlarms(), refreshPeerGroupNavigation(state.peerNavCtx.groupKind), refreshInstanceTemplateSyncBadge()]);
         // The model under the pointer may have changed while the new scene loaded.
         state.hoveredBuilding = null;
         state.hoveredProxyId = null;
@@ -30704,14 +30989,14 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             title: detail.title,
             widgetCount: _wCnt,
             selectableCount: _bCnt,
-          }, "*");
+          }, window.location.origin);
           window.parent.postMessage({
             type: "3d-visual-route-changed",
             path: _isStudio ? `/studio/editor/${state.dashboardId}` : `/digital-twin/runtime/${state.dashboardId}`,
             sceneId: state.dashboardId,
             mode: _isStudio ? "studio" : "runtime",
             customerId: resolvedDashCustomerId || undefined,
-          }, "*");
+          }, window.location.origin);
           if (typeof window.__NGX_EMIT_COCKPIT_SCENE_META === "function") {
             window.__NGX_EMIT_COCKPIT_SCENE_META();
           }
@@ -32392,7 +32677,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const ws = new WebSocket(`${proto}//${location.host}/api/ws${tokenQs}`);
       state.ws = ws;
       ws.onopen = () => {
-        document.getElementById("wsBadge").textContent = "● 在线";
+        if (!refreshWsFreshnessBadge()) document.getElementById("wsBadge").textContent = "● 在线";
         state.cmdMap = {};
         const cmds = bindings.map((b, i) => {
           const cmdId = i + 1;
@@ -32477,11 +32762,17 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const changedKeys = new Set();
           for (const [k, raw] of Object.entries(tsMap || {})) {
             if (Array.isArray(raw) && raw.length) {
-              state.telemetry[eid][k] = coerceWsValue(k, raw[0][1]);
+              const sampleVal = raw[0]?.[1];
+              if (sampleVal === undefined || sampleVal === null || String(sampleVal).trim() === "") continue;
+              recordTelemetryTs3d(eid, raw[0][0], sampleVal);
+              state.telemetry[eid][k] = coerceWsValue(k, sampleVal);
               changedKeys.add(k);
               changed = true;
             } else if (raw && typeof raw === "object" && "value" in raw) {
-              state.telemetry[eid][k] = coerceWsValue(k, raw.value);
+              const sampleVal = raw.value;
+              if (sampleVal === undefined || sampleVal === null || String(sampleVal).trim() === "") continue;
+              recordTelemetryTs3d(eid, raw.ts ?? raw.timestamp, sampleVal);
+              state.telemetry[eid][k] = coerceWsValue(k, sampleVal);
               changedKeys.add(k);
               changed = true;
             }
@@ -32500,18 +32791,22 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         if (changed) {
           state._liveWsDevices?.add(eid);
           state.telemetryReady = true;
-          document.getElementById("wsBadge").textContent = "● 在线";
+          refreshWsFreshnessBadge();
           onTelemetryTick();
         }
       };
       ws.onclose = () => {
-        document.getElementById("wsBadge").textContent = state.telemetryReady ? "● 在线" : "离线";
+        if (!refreshWsFreshnessBadge() && !state.telemetryReady) {
+          document.getElementById("wsBadge").textContent = "离线";
+        }
       };
 
       if (state._healPollTimer) clearInterval(state._healPollTimer);
+      if (state._freshnessWatchTimer) clearInterval(state._freshnessWatchTimer);
       const pull3dHealSnapshot = async () => {
         if (document.hidden || !state.dashboardId || bindings.length === 0) return;
         let anyChanged = false;
+        let anyTsObserved = false;
         await Promise.all(
           bindings.slice(0, 36).map(async (b) => {
             try {
@@ -32522,7 +32817,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               const bucket = state.telemetry[b.entityId];
               for (const [k, arr] of Object.entries(tsRows)) {
                 const rawVal = Array.isArray(arr) ? arr[0]?.value : undefined;
-                if (rawVal === undefined || rawVal === null) continue;
+                if (rawVal === undefined || rawVal === null || String(rawVal).trim() === "") continue;
+                if (Array.isArray(arr) && arr[0]?.ts) {
+                  recordTelemetryTs3d(b.entityId, arr[0].ts, rawVal);
+                  anyTsObserved = true;
+                }
                 const s = String(rawVal).trim();
                 const nextV =
                   k === "alarm_code" || k === "runtime_status"
@@ -32548,14 +32847,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             } catch {}
           }),
         );
-        if (anyChanged) {
+        const badgeFlipped = refreshWsFreshnessBadge();
+        if (anyChanged || (anyTsObserved && badgeFlipped)) {
           state.telemetryReady = true;
-          document.getElementById("wsBadge").textContent = "● 在线";
           onTelemetryTick();
         }
       };
       void pull3dHealSnapshot();
       state._healPollTimer = setInterval(pull3dHealSnapshot, 5000);
+      state._freshnessWatchTimer = setInterval(() => {
+        if (!document.hidden && refreshWsFreshnessBadge()) {
+          onTelemetryTick();
+        }
+      }, 15000);
     }
 
     window.addEventListener("3dngx-token-refreshed", (ev) => {
@@ -34089,26 +34393,29 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const stMeta = STATUS_BADGE_META[st.statusKey] || STATUS_BADGE_META.unknown;
           const dotColor = b.boundLiveColor || (isFaultUnit ? "#fecaca" : stMeta.color);
           const shortLbl = b.rawBinding?.label || ts.shortName || b.shortName || dev?.displayName || b.name;
-          const isStoppedUnit = /^[1-9]$/.test(b.nodeName) && !st.isRun && !st.isFault && st.statusKey !== "unconnected" && st.statusKey !== "unknown";
+          const isOfflineUnit = st.statusKey === "offline" || st.isOffline === true;
+          const isStoppedUnit = /^[1-9]$/.test(b.nodeName) && !st.isRun && !st.isFault && !isOfflineUnit && st.statusKey !== "unconnected" && st.statusKey !== "unknown";
           const fltExpLbl = isFaultUnit && st.faultCode ? lookupTjFaultExplanation3d(st.faultCode, dev) : null;
           const faultLabelTxt = fltExpLbl ? fltExpLbl.shortTitle : (st.faultCode || "");
-          const stateChip = st.statusKey === "interlock" ? "系统联锁" : isFaultUnit
+          const stateChip = isOfflineUnit
+            ? "离线"
+            : st.statusKey === "interlock" ? "系统联锁" : isFaultUnit
             ? `${st.statusKey === "alarm" ? "预警" : "故障"}${faultLabelTxt ? "·" + faultLabelTxt : ""}`
             : (isStoppedUnit ? (st.statusKey === "standby" ? "冷备" : "停机") : "");
-          const p0 = (isFaultUnit || st.statusKey === "interlock" ? stateChip : b.boundLiveText) || stateChip || (Array.isArray(ts.params) && ts.params[0] ? `${ts.params[0].value || ""}${ts.params[0].unit || ""}` : "");
+          const p0 = (isOfflineUnit || isFaultUnit || st.statusKey === "interlock" ? stateChip : b.boundLiveText) || stateChip || (Array.isArray(ts.params) && ts.params[0] ? `${ts.params[0].value || ""}${ts.params[0].unit || ""}` : "");
           const showMeta = Boolean(stateChip) || Boolean(b.boundLiveText && (b.tagMode === "always" || isSelected)) || Boolean(isSelected && p0);
-          const tagBorderStyle = b.boundLiveColor && !isFaultUnit
+          const tagBorderStyle = b.boundLiveColor && !isFaultUnit && !isOfflineUnit
             ? `border-color:${b.boundLiveColor};`
             : isFaultUnit
               ? (st.statusKey === "alarm"
                   ? "border-color:#fdba74;background:rgba(194,65,12,0.92);box-shadow:0 0 12px rgba(249,115,22,0.45);z-index:11;"
                   : "border-color:#fca5a5;background:rgba(185,28,28,0.92);box-shadow:0 0 14px rgba(239,68,68,0.52);z-index:12;")
-              : isStoppedUnit
-                ? "border-color:rgba(100,116,139,0.52);background:rgba(15,23,42,0.78);opacity:0.88;"
+              : (isOfflineUnit || isStoppedUnit)
+                ? "border-color:rgba(100,116,139,0.52);background:rgba(15,23,42,0.78);opacity:0.86;"
                 : "";
-          const metaColor = st.statusKey === "interlock" ? "#fcd34d" : isFaultUnit ? "#fef2f2" : (b.boundLiveColor || (isStoppedUnit ? "#94a3b8" : ""));
+          const metaColor = isOfflineUnit ? "#94a3b8" : st.statusKey === "interlock" ? "#fcd34d" : isFaultUnit ? "#fef2f2" : (b.boundLiveColor || (isStoppedUnit ? "#94a3b8" : ""));
           syncLabel(b.nodeName, null, `lbl3d-tag plant-eq ${isFaultUnit ? "is-fault" : ""} ${isSelected ? "selected" : ""}`, `left:${pt.sx.toFixed(1)}px;top:${pt.sy.toFixed(1)}px;${tagBorderStyle}`,
-            `<span class="eq-dot" style="background:${dotColor};${isFaultUnit ? "box-shadow:0 0 8px #ffffff;" : ""}"></span><span class="eq-nm" style="${isFaultUnit ? "color:#ffffff;font-weight:700;" : isStoppedUnit ? "color:#cbd5e1;" : ""}">${escapeHtml(shortLbl)}</span>${showMeta ? `<span class="eq-meta" style="${metaColor ? "color:" + metaColor + ";font-weight:700;" : ""}">${escapeHtml(p0)}</span>` : ""}`, shortLbl + (dev ? " · 点击查看设备详情" : " · 待绑定"));
+            `<span class="eq-dot" style="background:${isOfflineUnit ? "#64748b" : dotColor};${isFaultUnit ? "box-shadow:0 0 8px #ffffff;" : ""}"></span><span class="eq-nm" style="${isFaultUnit ? "color:#ffffff;font-weight:700;" : (isOfflineUnit || isStoppedUnit) ? "color:#cbd5e1;" : ""}">${escapeHtml(shortLbl)}</span>${showMeta ? `<span class="eq-meta" style="${metaColor ? "color:" + metaColor + ";font-weight:700;" : ""}">${escapeHtml(p0)}</span>` : ""}`, shortLbl + (isOfflineUnit ? " · 通讯离线" : dev ? " · 点击查看设备详情" : " · 待绑定"));
         });
       }
       for (const el of remaining.values()) el.remove();
@@ -34288,7 +34595,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const hbHex = hbSt?.isFault ? "#e05d61" : (hbSt && !hbSt.isRun ? "#94a3b8" : "#7dd3fc");
         const hbSub = hbSt?.isFault
           ? `⚠ 故障/报警 (${hbSt.faultCode || "FAULT"}) · 点击打开控台抽屉`
-          : (hbSt ? `● 状态：${(STATUS_BADGE_META[hbSt.statusKey] || STATUS_BADGE_META.idle).label}${hbldg.modelSpec ? ` · ${hbldg.modelSpec}` : ""} · 点击查看详情` : hbldg.hint);
+          : hbSt?.statusKey === "offline"
+            ? `● 状态：通讯离线${hbSt.staleAgeMs ? `（已停报 ${formatOfflineDuration3d(hbSt.staleAgeMs)}）` : ""} · 点击查看快照`
+            : (hbSt ? `● 状态：${(STATUS_BADGE_META[hbSt.statusKey] || STATUS_BADGE_META.idle).label}${hbldg.modelSpec ? ` · ${hbldg.modelSpec}` : ""} · 点击查看详情` : hbldg.hint);
         if (hbldg.isHitVolume) {
           draw3dWireframeBox(ctx, mvp, w, h, hbldg.min, hbldg.max, hbHex, false);
           const baseY = hbldg.min[1] + 0.012, pad = 0.045;
@@ -34866,7 +35175,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           customerId: effCid,
           trail: serializedTrail,
           viewProfile: effVp,
-        }, "*");
+        }, window.location.origin);
         setTimeout(() => {
           try {
             const ackTs = Number(window.parent && window.parent.__NGX_HMI_NAV_ACK) || 0;
@@ -35081,7 +35390,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               path: targetPath,
               view,
               customerId: view === "customer-dashboards" ? tenantState.selectedCustomerId : undefined,
-            }, "*");
+            }, window.location.origin);
           }
         } else if (window.location.pathname !== targetPath) {
           window.history.replaceState(null, "", targetPath);
@@ -38308,7 +38617,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           let changed = false;
           for (const [k, arr] of Object.entries(tsRows)) {
             const rawVal = Array.isArray(arr) ? arr[0]?.value : undefined;
-            if (rawVal === undefined || rawVal === null) continue;
+            if (rawVal === undefined || rawVal === null || String(rawVal).trim() === "") continue;
+            if (Array.isArray(arr) && arr[0]?.ts) recordTelemetryTs3d(entityId, arr[0].ts, rawVal);
             const s = String(rawVal).trim();
             const parsedVal =
               k === "alarm_code" || k === "runtime_status"
@@ -41086,6 +41396,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         state.runtimeCtx = mf.runtimeContext;
         state.activeSceneId = mf.configuration.runtime?.activeSceneId || mf.configuration.scene3d?.activeSceneId;
         state.telemetry = {};
+        state.telemetryTs = {};
+        state._freshnessBadgeSig = "";
         state.telemetryReady = false;
         state.peekLeftCollapsed = true;
         state.peekRightCollapsed = true;
@@ -41157,7 +41469,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       document.getElementById("loginScreen").style.display = "none";
       sessionStorage.setItem("3dngx_session", JSON.stringify(session));
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: "3d-visual-session-ready", session }, "*");
+        window.parent.postMessage({ type: "3d-visual-session-ready", session }, window.location.origin);
       }
       const attrs = await safeApiOrNull(`/api/plugins/telemetry/TENANT/${encodeURIComponent(state.tenantId)}/values/attributes/SERVER_SCOPE?keys=sceneTransitionConfig`);
       const hit = (attrs || []).find((a) => a.key === "sceneTransitionConfig");
@@ -41377,7 +41689,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             presets: Array.isArray(gw.presets) && gw.presets.length > 0 ? gw.presets : defaultPresets,
           },
           wsOnline: Boolean(state.ws && state.ws.readyState === 1),
-        }, "*");
+        }, window.location.origin);
       } catch (_) {}
     }
     window.__NGX_EMIT_COCKPIT_SCENE_META = emitCockpitSceneMeta;
@@ -41424,6 +41736,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         setTenantConsoleVisible(false);
         if (msg.sceneId && typeof window.__NGX_LOAD_DASHBOARD === "function") {
           window.__NGX_LOAD_DASHBOARD(String(msg.sceneId));
+        }
+      } else if (msg.type === "3d-visual-freshness-updated") {
+        if (msg.policy && applyFreshnessPolicy3d(msg.policy)) {
+          refreshWsFreshnessBadge();
+          onTelemetryTick();
+        } else {
+          void syncSceneFreshnessPolicy3d(state.runtimeCtx?.scope?.siteId, state.customerId || tenantState.selectedCustomerId);
         }
       } else if (msg.type === "3d-visual-role-updated" && msg.roleProfile) {
         const prof = msg.roleProfile;
@@ -41661,7 +41980,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     document.getElementById("btnLogout").onclick = () => {
       sessionStorage.removeItem("3dngx_session");
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: "3d-visual-logout" }, "*");
+        window.parent.postMessage({ type: "3d-visual-logout" }, window.location.origin);
       }
       state.token = null;
       if (state.ws) { state.ws.close(); state.ws = null; }

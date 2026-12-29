@@ -2,6 +2,13 @@ import { TbInput } from "@/components/TbFields";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Device, TelemetryRecord } from "@idt/shared-types";
 import { getConnectedGuardClient } from "@idt/data-adapter";
+import {
+  executeControlledReset,
+  executeControlledSwitch,
+  isValidPlatformUuid,
+} from "../../features/hmi-editor/api/platform";
+import { getAdoptedRoleProfile } from "../../auth/adopt-session-from-url";
+import type { AuthHeadersConfig } from "../../core/vfsClient";
 import { assetUrl } from "../../config/asset-base";
 import {
   CANVAS_ENV_THEMES,
@@ -32,11 +39,18 @@ const STATUS_BADGE_META: Record<string, { label: string; color: string; bg: stri
   running: { label: "运行", color: "#4ade80", bg: "rgba(34,197,94,0.18)" },
   standby: { label: "备用", color: "#6ee7b7", bg: "rgba(16,185,129,0.16)" },
   idle: { label: "停止", color: "#94a3b8", bg: "rgba(100,116,139,0.20)" },
+  offline: { label: "通讯离线", color: "#94a3b8", bg: "rgba(100,116,139,0.24)" },
   maint: { label: "检修", color: "#fbbf24", bg: "rgba(245,158,11,0.20)" },
   alarm: { label: "报警", color: "#fb923c", bg: "rgba(249,115,22,0.22)" },
   fault: { label: "故障", color: "#f87171", bg: "rgba(239,68,68,0.26)" },
-  unknown: { label: "运行", color: "#4ade80", bg: "rgba(34,197,94,0.16)" },
+  unknown: { label: "待同步", color: "#64748b", bg: "rgba(71,85,105,0.18)" },
 };
+
+export interface ShowcaseFreshnessPolicy {
+  realtimeSec: number;
+  envSec: number;
+  meterSec: number;
+}
 
 interface FloorRowItem {
   levelKey: string;
@@ -83,6 +97,7 @@ export interface ShowcaseViewportProps {
   sceneSpec: ShowcaseSceneSpec;
   devices: Device[];
   latest: Record<string, TelemetryRecord> | Map<string, TelemetryRecord>;
+  freshnessPolicy?: ShowcaseFreshnessPolicy | null;
   selectedNode?: string | null;
   pureScene?: boolean;
   onTogglePureScene?: () => void;
@@ -93,6 +108,8 @@ export interface ShowcaseViewportProps {
   portalTarget?: { topologyId: string; label: string } | null;
   onEnterPortal?: (topologyId: string, label: string, nodeName?: string | null) => void;
   onSelectNode?: (nodeName: string | null, entityId?: string | null) => void;
+  /** 当前运行态绑定的项目空间，用于服务端设备范围校验。 */
+  controlScopeId?: string;
   children?: ReactNode;
 }
 
@@ -108,28 +125,59 @@ function smoothstep01(v: number): number {
 function readRecord(
   latest: Record<string, TelemetryRecord> | Map<string, TelemetryRecord>,
   deviceId?: string | null,
-): Record<string, any> | null {
+): { values: Record<string, any>; lastTs: number } | null {
   if (!deviceId) return null;
-  const rec = latest instanceof Map ? latest.get(deviceId) : latest[deviceId];
-  if (!rec) return null;
   const out: Record<string, any> = {};
-  const vals = (rec as any).values ?? rec;
-  if (vals && typeof vals === "object") {
-    for (const [k, v] of Object.entries(vals)) {
-      if (v && typeof v === "object" && "value" in (v as any)) {
-        out[k] = (v as any).value;
-      } else {
-        out[k] = v;
+  let lastTs = 0;
+  const prefix = `${deviceId}:`;
+  const pushRow = (k: string, raw: any) => {
+    if (raw && typeof raw === "object" && "value" in raw) {
+      if (raw.value === null || raw.value === undefined || String(raw.value).trim() === "") return;
+      out[k] = raw.value;
+      const ts = Number(raw.timestamp ?? raw.ts ?? 0);
+      if (Number.isFinite(ts) && ts > 1e11) lastTs = Math.max(lastTs, ts);
+    } else if (raw !== null && raw !== undefined && String(raw).trim() !== "") {
+      out[k] = raw;
+    }
+  };
+  if (latest instanceof Map) {
+    const direct = latest.get(deviceId);
+    if (direct && typeof direct === "object") {
+      const vals = (direct as any).values ?? direct;
+      if (vals && typeof vals === "object") {
+        for (const [k, v] of Object.entries(vals)) pushRow(k, v);
       }
     }
+    for (const [k, row] of latest.entries()) {
+      if (k.startsWith(prefix)) pushRow(k.slice(prefix.length), row);
+    }
+  } else if (latest && typeof latest === "object") {
+    const direct = latest[deviceId];
+    if (direct && typeof direct === "object") {
+      const vals = (direct as any).values ?? direct;
+      if (vals && typeof vals === "object") {
+        for (const [k, v] of Object.entries(vals)) pushRow(k, v);
+      }
+    }
+    for (const [k, row] of Object.entries(latest)) {
+      if (k.startsWith(prefix)) pushRow(k.slice(prefix.length), row);
+    }
   }
-  return Object.keys(out).length > 0 ? out : null;
+  return Object.keys(out).length > 0 ? { values: out, lastTs } : null;
+}
+
+function thresholdMsForShowcaseDevice(dev: Device | undefined, policy?: ShowcaseFreshnessPolicy | null): number {
+  const sig = `${dev?.type ?? ""} ${dev?.name ?? ""} ${dev?.label ?? ""}`.toLowerCase();
+  if (/电表|电能|热量表|冷量表|能量表|meter/.test(sig)) return (policy?.meterSec ?? 3600) * 1000;
+  if (/气象|温湿度|环境|室外|sensor/.test(sig)) return (policy?.envSec ?? 600) * 1000;
+  return (policy?.realtimeSec ?? 90) * 1000;
 }
 
 function evaluateVisualStatus(
   tele: Record<string, any> | null,
-  fallbackStatus = "running",
+  fallbackStatus = "unknown",
   manualOverride?: string | null,
+  freshness?: { lastTs: number; limitMs: number; nowMs: number } | null,
 ) {
   if (manualOverride && STATUS_BADGE_META[manualOverride]) {
     const k = manualOverride;
@@ -143,13 +191,24 @@ function evaluateVisualStatus(
     };
   }
   if (!tele) {
-    const k = STATUS_BADGE_META[fallbackStatus] ? fallbackStatus : "running";
+    const k = fallbackStatus === "unknown" || fallbackStatus === "offline" || fallbackStatus === "idle"
+      ? fallbackStatus : "unknown";
     return {
-      isFault: k === "fault" || k === "alarm",
-      isAlarm: k === "alarm",
-      isMaint: k === "maint",
-      isRun: k === "running",
+      isFault: false,
+      isAlarm: false,
+      isMaint: false,
+      isRun: false,
       statusKey: k,
+      faultCode: "",
+    };
+  }
+  if (freshness && freshness.lastTs > 0 && freshness.nowMs - freshness.lastTs > freshness.limitMs) {
+    return {
+      isFault: false,
+      isAlarm: false,
+      isMaint: false,
+      isRun: false,
+      statusKey: "offline",
       faultCode: "",
     };
   }
@@ -204,8 +263,8 @@ function evaluateVisualStatus(
   }
   const hasExplicit = tele.running !== undefined || tele.switch_state !== undefined || Number.isFinite(sysSt);
   if (!hasExplicit) {
-    const k = STATUS_BADGE_META[fallbackStatus] ? fallbackStatus : "running";
-    return { isFault: false, isAlarm: false, isMaint: false, isRun: k === "running", statusKey: k, faultCode: "" };
+    const k = fallbackStatus === "offline" || fallbackStatus === "idle" ? fallbackStatus : "unknown";
+    return { isFault: false, isAlarm: false, isMaint: false, isRun: false, statusKey: k, faultCode: "" };
   }
   const runBool = tele.running !== undefined ? Boolean(Number(tele.running) || tele.running === true) : Boolean(Number(tele.switch_state));
   const isRun = (tele.running !== undefined || tele.switch_state !== undefined ? runBool : true) && ![0, 1, 4, 6, 7, 8, 9].includes(sysSt);
@@ -225,6 +284,7 @@ export function ShowcaseViewport({
   sceneSpec,
   devices,
   latest,
+  freshnessPolicy,
   selectedNode,
   pureScene = false,
   onTogglePureScene,
@@ -235,6 +295,7 @@ export function ShowcaseViewport({
   portalTarget,
   onEnterPortal,
   onSelectNode,
+  controlScopeId,
   children,
 }: ShowcaseViewportProps) {
   const isCampusScene = Boolean(sceneSpec.campusEnv);
@@ -364,19 +425,31 @@ export function ShowcaseViewport({
     return m;
   }, [sceneSpec]);
 
+  const [freshClockMs, setFreshClockMs] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setFreshClockMs(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const resolveNodeStatus = useCallback(
     (nodeName: string) => {
       const dev = nodeDeviceMap.get(nodeName);
       const cat = catalogByNode.get(nodeName);
-      const tele = dev ? readRecord(latest, dev.id) : null;
-      const fallback = cat?.initialStatus || "running";
+      const rec = dev ? readRecord(latest, dev.id) : null;
+      const limitMs = thresholdMsForShowcaseDevice(dev, freshnessPolicy);
       return {
-        ...evaluateVisualStatus(tele, fallback, manualStatusMap[nodeName] || null),
+        ...evaluateVisualStatus(
+          rec?.values ?? null,
+          "unknown",
+          manualStatusMap[nodeName] || null,
+          rec ? { lastTs: rec.lastTs, limitMs, nowMs: freshClockMs } : null,
+        ),
         deviceId: dev?.id || cat?.id || nodeName,
-        tele,
+        tele: rec?.values ?? null,
+        lastTs: rec?.lastTs ?? 0,
       };
     },
-    [nodeDeviceMap, catalogByNode, latest, manualStatusMap],
+    [nodeDeviceMap, catalogByNode, latest, manualStatusMap, freshnessPolicy, freshClockMs],
   );
 
   // Sync Open-Meteo live weather for Taiyuan
@@ -1033,7 +1106,7 @@ export function ShowcaseViewport({
             if (rpt) {
               const st = !hb.isCampusBldg ? lr.resolveNodeStatus(hb.nodeName) : null;
               const sub = st
-                ? `● 状态：${STATUS_BADGE_META[st.statusKey]?.label || "运行"}${hb.modelSpec ? ` · ${hb.modelSpec}` : ""} · 点击查看详情`
+                ? `● 状态：${STATUS_BADGE_META[st.statusKey]?.label || "待同步"}${hb.modelSpec ? ` · ${hb.modelSpec}` : ""} · 点击查看详情`
                 : hb.hint || "点击查看详情";
               ctx.save();
               ctx.font = "600 12.5px -apple-system, sans-serif";
@@ -1161,7 +1234,7 @@ export function ShowcaseViewport({
                 isSelected,
                 isFault: Boolean(st.isFault && !st.isAlarm),
                 isAlarm: Boolean(st.isFault && st.isAlarm),
-                dotColor: STATUS_BADGE_META[st.statusKey]?.color || "#4ade80",
+                dotColor: STATUS_BADGE_META[st.statusKey]?.color || "#64748b",
                 metaText,
               });
             }
@@ -1177,6 +1250,7 @@ export function ShowcaseViewport({
     rafId = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(rafId);
+      renderer.loaderOverlayState = null;
       rendererRef.current = null;
     };
   }, [resolveEffectiveBuilding]);
@@ -1186,6 +1260,17 @@ export function ShowcaseViewport({
     const renderer = rendererRef.current;
     if (!renderer) return;
     let cancelled = false;
+    // Hide the previous scene immediately before starting a new scene generation.
+    renderer.loaderOverlayState = {
+      active: true,
+      veil: 1.0,
+      uGrid: 0.0,
+      uPlan: 0.0,
+      uRise: 0.0,
+      uKey: 0.0,
+      uFade: 0.0,
+      uOnlyKey: 0.0,
+    };
     const campus = Boolean(sceneSpec.campusEnv);
     const playCampusChoreo = campus && mode === "runtime" && Boolean(sceneSpec.campusEnv?.loaderSpec?.linesUrl);
 
@@ -1271,6 +1356,7 @@ export function ShowcaseViewport({
         }
 
         if (!playCampusChoreo) {
+          renderer.loaderOverlayState = null;
           setLoaderProgress({ active: true, mode: campus ? "campus" : "plant", pct: 100, status: "三维数字孪生就绪" });
           setTimeout(() => {
             if (!cancelled) {
@@ -1281,6 +1367,7 @@ export function ShowcaseViewport({
       } catch (err) {
         console.error("[ShowcaseViewport] loadGlb failed:", err);
         if (!cancelled) {
+          renderer.loaderOverlayState = null;
           liveRefs.current.choreo.active = false;
           liveRefs.current.onHudVeilChange?.(false);
           setLoaderProgress({ active: false, mode: campus ? "campus" : "plant", pct: 100, status: "加载失败" });
@@ -1290,6 +1377,7 @@ export function ShowcaseViewport({
 
     return () => {
       cancelled = true;
+      renderer.loaderOverlayState = null;
       liveRefs.current.choreo.active = false;
       liveRefs.current.onHudVeilChange?.(false);
     };
@@ -2049,7 +2137,7 @@ export function ShowcaseViewport({
           <div className={styles.dirList}>
             {directoryData.items.map((b: any) => {
               const st = !isCampusScene ? resolveNodeStatus(b.nodeName) : null;
-              const badge = st ? STATUS_BADGE_META[st.statusKey] || STATUS_BADGE_META.running : null;
+              const badge = st ? STATUS_BADGE_META[st.statusKey] || STATUS_BADGE_META.unknown : null;
               return (
                 <button
                   key={b.nodeName}

@@ -238,8 +238,11 @@ export class WsTelemetryChannel {
     }
     this.socket = socket;
 
+    const isCurrentSocket = () => !this.closed && this.socket === socket;
+
     socket.addEventListener("open", () => {
-      if (this.closed) { try { socket.close(); } catch { /* 忽略 */ } return; }
+      /* 被新连接取代的旧 socket 不能重置状态或重发旧设备集。 */
+      if (!isCurrentSocket()) { try { socket.close(); } catch { /* 忽略 */ } return; }
       /*
        * 连上了才重置退避 —— 构造成功不等于连上。
        * 过早重置会让「网络完全不通」时退避永远停在 1 秒，变成 1 秒一次的重试风暴。
@@ -255,6 +258,8 @@ export class WsTelemetryChannel {
     });
 
     socket.addEventListener("message", (event) => {
+      /* 旧连接的迟到回包不能污染当前订阅。 */
+      if (!isCurrentSocket()) return;
       let parsed: WsEntityDataUpdate;
       try {
         parsed = JSON.parse(String(event.data)) as WsEntityDataUpdate;
@@ -275,6 +280,7 @@ export class WsTelemetryChannel {
     });
 
     socket.addEventListener("error", () => {
+      if (!isCurrentSocket()) return;
       this.options.log?.("WS 连接错误");
     });
 
@@ -283,7 +289,8 @@ export class WsTelemetryChannel {
        * 主动 close() 时 `closed` 已置 true，不能再排重连 ——
        * 否则组件卸载后还会留一个定时器把连接又拉起来（泄漏 + 幽灵数据）。
        */
-      if (this.closed) return;
+      if (!isCurrentSocket()) return;
+      this.socket = null;
       this.options.onStatus?.("closed");
       this.scheduleReconnect();
     });

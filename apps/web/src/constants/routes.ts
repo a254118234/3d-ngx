@@ -23,6 +23,19 @@ export const routes = {
   settings: "/settings",
 } as const;
 
+/** 三个稳定入口，其他运行态地址只能通过兼容跳转进入这些入口。 */
+export const CANONICAL_APP_PATHS = {
+  runtime: routes.runtime,
+  studioEditor: "/studio/editor/:sceneId",
+  cockpitMenu: "/cockpit/:menuKey",
+} as const;
+
+/** 仍需识别的旧地址，路由层必须留下可审计的迁移边界。 */
+export const COMPATIBILITY_ROUTE_PATHS = {
+  cockpit: routes.cockpit,
+  twinRuntime: routes.twinRuntime(":sceneId"),
+} as const;
+
 /** 已下线或从侧栏拿掉的旧入口。访问时统一回落到当前身份对应的客户/默认场景范围。 */
 export const RETIRED_APP_PATHS = [
   routes.closedLoop,

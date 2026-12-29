@@ -1,0 +1,215 @@
+{
+  "generatedAt": "2026-12-28T05:57:39.760Z",
+  "securityAssertions": [
+    "data.auth",
+    "customerId/siteId 范围隔离",
+    "Trend 生产拒绝",
+    "只读写拒绝",
+    "CSV 公式中和"
+  ],
+  "target": {
+    "url": "https://43.143.117.44",
+    "allowLocalFallback": false
+  },
+  "config": "../../../../../../tmp/runtime-matrix-available.json",
+  "mode": "runtime",
+  "status": "blocked",
+  "preflight": {
+    "checks": [
+      {
+        "id": "previewAddress",
+        "label": "预览地址",
+        "status": "PASS",
+        "pass": true,
+        "blocking": true,
+        "detail": "预览地址=https://43.143.117.44",
+        "evidence": "https://43.143.117.44"
+      },
+      {
+        "id": "browser",
+        "label": "Chrome 浏览器",
+        "status": "PASS",
+        "pass": true,
+        "blocking": true,
+        "detail": "可执行文件=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "evidence": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+      },
+      {
+        "id": "node",
+        "label": "Node.js 运行时",
+        "status": "PASS",
+        "pass": true,
+        "blocking": true,
+        "detail": "Node.js 22.12.0",
+        "evidence": null
+      },
+      {
+        "id": "dependencies",
+        "label": "验收运行依赖",
+        "status": "PASS",
+        "pass": true,
+        "blocking": true,
+        "detail": "fetch/WebSocket 可用",
+        "evidence": null
+      },
+      {
+        "id": "account-tenant-admin",
+        "label": "TENANT_ADMIN 租户管理员账号",
+        "status": "PASS",
+        "pass": true,
+        "blocking": true,
+        "detail": "账号来源=TB_TENANT_USER/TB_TENANT_PASS",
+        "evidence": null
+      },
+      {
+        "id": "account-customer-user",
+        "label": "CUSTOMER_USER 客户观察员账号",
+        "status": "PASS",
+        "pass": true,
+        "blocking": true,
+        "detail": "账号来源=TB_VIEWER_USER/TB_VIEWER_PASS",
+        "evidence": null
+      },
+      {
+        "id": "security-auth-scope-contract",
+        "label": "data.auth 与 customerId/siteId 范围隔离",
+        "status": "PASS",
+        "pass": true,
+        "blocking": false,
+        "detail": "静态契约文件=apps/web/src/auth/AuthSession.tsx,apps/web/src/core/vfsClient.ts",
+        "evidence": [
+          "apps/web/src/auth/AuthSession.tsx",
+          "apps/web/src/core/vfsClient.ts"
+        ]
+      },
+      {
+        "id": "security-trend-production-contract",
+        "label": "Trend 生产拒绝",
+        "status": "PASS",
+        "pass": true,
+        "blocking": false,
+        "detail": "静态契约文件=apps/web/src/contracts/cockpit-nine-menus.test.ts,apps/web/src/contracts/control-guardrail-and-live.test.ts",
+        "evidence": [
+          "apps/web/src/contracts/cockpit-nine-menus.test.ts",
+          "apps/web/src/contracts/control-guardrail-and-live.test.ts"
+        ]
+      },
+      {
+        "id": "security-readonly-write-contract",
+        "label": "只读写拒绝",
+        "status": "PASS",
+        "pass": true,
+        "blocking": false,
+        "detail": "静态契约文件=apps/web/src/features/hmi-editor/components/HmiRuntimeActionHost.tsx,apps/web/src/contracts/control-guardrail-and-live.test.ts",
+        "evidence": [
+          "apps/web/src/features/hmi-editor/components/HmiRuntimeActionHost.tsx",
+          "apps/web/src/contracts/control-guardrail-and-live.test.ts"
+        ]
+      },
+      {
+        "id": "security-csv-formula-contract",
+        "label": "CSV 公式中和",
+        "status": "PASS",
+        "pass": true,
+        "blocking": false,
+        "detail": "静态契约文件=apps/web/src/features/cockpit/energy-evidence.test.ts",
+        "evidence": [
+          "apps/web/src/features/cockpit/energy-evidence.test.ts"
+        ]
+      },
+      {
+        "id": "hmi-id",
+        "label": "HMI 标识",
+        "status": "PASS",
+        "pass": true,
+        "blocking": false,
+        "detail": "HMI_ID=030ab280-f126-11f1-8347-5f38497ea076",
+        "evidence": null
+      },
+      {
+        "id": "preview-reachable",
+        "label": "预览地址可达",
+        "status": "PASS",
+        "pass": true,
+        "blocking": true,
+        "detail": "HTTP 200",
+        "evidence": "https://43.143.117.44"
+      }
+    ],
+    "blockers": [
+      {
+        "id": "login-tenant-admin",
+        "label": "TENANT_ADMIN 租户管理员登录",
+        "status": "FAIL",
+        "pass": false,
+        "blocking": true,
+        "detail": "登录表单加载超时",
+        "evidence": null,
+        "restore": "检查预览地址、账号权限和登录态后重新运行。"
+      },
+      {
+        "id": "login-customer-user",
+        "label": "CUSTOMER_USER 客户观察员登录",
+        "status": "FAIL",
+        "pass": false,
+        "blocking": true,
+        "detail": "登录表单加载超时",
+        "evidence": null,
+        "restore": "检查预览地址、账号权限和登录态后重新运行。"
+      }
+    ]
+  },
+  "roles": [
+    {
+      "roleId": "tenant-admin",
+      "label": "TENANT_ADMIN 租户管理员",
+      "pages": [],
+      "login": {
+        "id": "login-tenant-admin",
+        "label": "TENANT_ADMIN 租户管理员登录",
+        "status": "FAIL",
+        "pass": false,
+        "blocking": true,
+        "detail": "登录表单加载超时",
+        "evidence": null
+      }
+    },
+    {
+      "roleId": "customer-user",
+      "label": "CUSTOMER_USER 客户观察员",
+      "pages": [],
+      "login": {
+        "id": "login-customer-user",
+        "label": "CUSTOMER_USER 客户观察员登录",
+        "status": "FAIL",
+        "pass": false,
+        "blocking": true,
+        "detail": "登录表单加载超时",
+        "evidence": null
+      }
+    }
+  ],
+  "secretsRedacted": true,
+  "summary": {
+    "total": 14,
+    "passed": 12,
+    "failed": 2,
+    "runtimeCases": 0,
+    "runtimePassed": 0,
+    "blockers": 2
+  },
+  "failures": [
+    {
+      "id": "login-tenant-admin",
+      "label": "TENANT_ADMIN 租户管理员登录",
+      "detail": "登录表单加载超时",
+      "evidence": null
+    },
+    {
+      "id": "login-customer-user",
+      "label": "CUSTOMER_USER 客户观察员登录",
+      "detail": "登录表单加载超时",
+      "evidence": null
+    }
+  ]
+}

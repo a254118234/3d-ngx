@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   extractAuthorizedRuntimeScreens,
   extractSiteLabels,
+  resolveDefaultRuntimeSelection,
+  RUNTIME_SELECTION_MISSING,
 } from "./DefaultRuntimePage";
 
 describe("DefaultRuntimePage scene & site extraction", () => {
@@ -76,5 +78,41 @@ describe("DefaultRuntimePage scene & site extraction", () => {
       },
     ];
     expect(extractAuthorizedRuntimeScreens(demoAssets)).toEqual([]);
+  });
+
+  it("returns missing_selection when the server has no default instead of choosing the first authorized screen", () => {
+    const screens = extractAuthorizedRuntimeScreens([
+      {
+        id: { id: "scene-first" },
+        type: "topology",
+        label: "第一个场景",
+        additionalInfo: { sceneInstance: true },
+      },
+      {
+        id: { id: "scene-second" },
+        type: "topology",
+        label: "第二个场景",
+        additionalInfo: { sceneInstance: true },
+      },
+    ]);
+
+    expect(resolveDefaultRuntimeSelection(screens, "")).toEqual({
+      status: RUNTIME_SELECTION_MISSING,
+    });
+  });
+
+  it("returns missing_selection when the configured default is no longer authorized", () => {
+    const screens = extractAuthorizedRuntimeScreens([
+      {
+        id: { id: "scene-authorized" },
+        type: "topology",
+        label: "已授权场景",
+        additionalInfo: { sceneInstance: true },
+      },
+    ]);
+
+    expect(resolveDefaultRuntimeSelection(screens, "scene-removed")).toEqual({
+      status: RUNTIME_SELECTION_MISSING,
+    });
   });
 });

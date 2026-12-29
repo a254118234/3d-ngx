@@ -1042,6 +1042,7 @@ export interface TuningParameterSpec {
   rpcMethod: string;
   physicsNote: string;
   telemetryAliases?: string[];
+  readbackKey?: string;
 }
 
 export interface ControlledTuneApiResponse {
@@ -1201,39 +1202,76 @@ export const DEFAULT_CONTROL_TUNING_SPECS: readonly TuningParameterSpec[] = [
   },
 ];
 
-let cachedTuningSpecs: TuningParameterSpec[] | null = null;
+export interface ControlTuningSpecsResult {
+  supportsSwitch?: boolean;
+  supportsResetAlarm?: boolean;
+  ok: boolean;
+  explicit?: boolean;
+  deviceId?: string;
+  specs: TuningParameterSpec[];
+  blockedReason?: string;
+  error?: string;
+}
 
 /**
  * 加载五道护栏受控参数微调白名单规格（GET /api/energy/control/tuning-specs）。
  */
 export async function fetchControlTuningSpecs(
   auth: AuthHeadersConfig,
-): Promise<TuningParameterSpec[]> {
-  if (cachedTuningSpecs && cachedTuningSpecs.length > 0) {
-    return cachedTuningSpecs;
-  }
+  deviceId?: string,
+): Promise<ControlTuningSpecsResult> {
+  const normalizedDeviceId = deviceId?.trim() || "";
+  const query = normalizedDeviceId
+    ? `?${new URLSearchParams({ deviceId: normalizedDeviceId })}`
+    : "";
   try {
-    const doc = await getJson<{ specs?: TuningParameterSpec[] }>(
-      "/api/energy/control/tuning-specs",
+    const doc = await getJson<{ deviceId?: string; contractSource?: string; allowRemoteControl?: boolean;
+      supportsSwitch?: boolean; supportsResetAlarm?: boolean;
+      blockedReason?: string; disabledSpecs?: Array<{ reason?: string }>; specs?: TuningParameterSpec[] }>(
+      `/api/energy/control/tuning-specs${query}`,
       auth,
     );
-    if (Array.isArray(doc?.specs) && doc.specs.length > 0) {
+    if (normalizedDeviceId && String(doc?.deviceId || "").toLowerCase() !== normalizedDeviceId.toLowerCase()) {
+      return { ok: false, deviceId: normalizedDeviceId, specs: [], error: "调优规格与当前设备不匹配" };
+    }
+    if (normalizedDeviceId && (typeof doc?.allowRemoteControl !== "boolean" || typeof doc?.contractSource !== "string")) {
+      return { ok: false, deviceId: normalizedDeviceId, specs: [], error: "设备远控契约字段不完整" };
+    }
+    if (Array.isArray(doc?.specs)) {
       const aliasFallback = new Map(
         DEFAULT_CONTROL_TUNING_SPECS.map((s) => [s.key, s.telemetryAliases ?? [s.key]]),
       );
-      cachedTuningSpecs = doc.specs.map((s) => ({
+      const specs = doc.specs.map((s) => ({
         ...s,
-        telemetryAliases:
-          Array.isArray(s.telemetryAliases) && s.telemetryAliases.length > 0
+        telemetryAliases: typeof s.readbackKey === "string" && s.readbackKey.trim()
+          ? [s.readbackKey.trim()]
+          : Array.isArray(s.telemetryAliases) && s.telemetryAliases.length > 0
             ? s.telemetryAliases
             : aliasFallback.get(s.key) ?? [s.key],
       }));
-      return cachedTuningSpecs;
+      return {
+        ok: true, deviceId: normalizedDeviceId || undefined, specs: doc.allowRemoteControl === false ? [] : specs,
+        explicit: !!doc.contractSource && doc.contractSource !== "LEGACY_INFERRED",
+        supportsSwitch: !!normalizedDeviceId && doc.allowRemoteControl === true && doc.supportsSwitch === true,
+        supportsResetAlarm: !!normalizedDeviceId && doc.allowRemoteControl === true && doc.supportsResetAlarm === true,
+        blockedReason: doc.blockedReason || doc.disabledSpecs?.map(s => s.reason).filter(Boolean).join("；") || undefined,
+      };
     }
-  } catch {
+    if (normalizedDeviceId) {
+      return { ok: false, deviceId: normalizedDeviceId, specs: [], error: "平台未返回有效的设备调优规格" };
+    }
+  } catch (err) {
+    if (normalizedDeviceId) {
+      return {
+        ok: false,
+        deviceId: normalizedDeviceId,
+        specs: [],
+        error: err instanceof Error ? err.message : "读取设备调优规格失败",
+      };
+    }
     // 离线或桥接模式回退至与后端 100% 同构的 7 项白名单契约
   }
-  return [...DEFAULT_CONTROL_TUNING_SPECS];
+  return { ok: true, specs: [...DEFAULT_CONTROL_TUNING_SPECS] };
 }
 
 /**
@@ -1447,6 +1485,8 @@ export async function executeControlledSwitch(
       body: JSON.stringify({
         deviceId: input.deviceId,
         targetState: input.targetState,
+        dryRun: false,
+        source: "MANUAL",
         reason: input.reason || "值班受控启停",
         ...(input.sceneId ? { sceneId: input.sceneId } : {}),
       }),
@@ -1463,6 +1503,39 @@ export async function executeControlledSwitch(
       detail = text.slice(0, 140);
     }
     throw new Error(detail || `受控启停被拒绝（HTTP ${res.status}）`);
+  }
+  return JSON.parse(text) as ControlledSwitchApiResponse;
+}
+
+/** 五道护栏受控故障复位，禁止绕过设备契约直接调用平台 RPC。 */
+export async function executeControlledReset(
+  auth: AuthHeadersConfig,
+  input: { deviceId: string; reason?: string; sceneId?: string },
+): Promise<ControlledSwitchApiResponse> {
+  const res = await platformAuthedFetch(
+    "/api/energy/control/reset-alarm",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        deviceId: input.deviceId,
+        dryRun: false,
+        reason: input.reason || "运行态受控故障复位",
+        source: "MANUAL",
+        ...(input.sceneId ? { sceneId: input.sceneId } : {}),
+      }),
+    },
+    auth,
+    headers,
+  );
+  const text = await res.text().catch(() => "");
+  if (!res.ok) {
+    let detail = "";
+    try {
+      detail = (JSON.parse(text) as { message?: string }).message ?? "";
+    } catch {
+      detail = text.slice(0, 140);
+    }
+    throw new Error(detail || `受控故障复位被拒绝（HTTP ${res.status}）`);
   }
   return JSON.parse(text) as ControlledSwitchApiResponse;
 }

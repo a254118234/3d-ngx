@@ -1,0 +1,199 @@
+{
+  "url": "https://43.143.117.44/",
+  "title": "智慧能源管理平台",
+  "readyState": "complete",
+  "bodyText": "  ",
+  "bodyClass": "tb-default",
+  "htmlClass": "",
+  "cssSheets": [
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 249
+    },
+    {
+      "href": "https://43.143.117.44/assets/fonts/material-icons.css",
+      "disabled": false,
+      "rules": 5
+    },
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 7
+    },
+    {
+      "href": "https://43.143.117.44/app-theme-PB7TPRPI.css",
+      "disabled": false,
+      "rules": 163
+    },
+    {
+      "href": "https://43.143.117.44/login-theme-B2QWBJH3.css",
+      "disabled": false,
+      "rules": 194
+    },
+    {
+      "href": "https://43.143.117.44/report-component-ZUBWHU44.css",
+      "disabled": false,
+      "rules": 22
+    },
+    {
+      "href": "https://43.143.117.44/styles-PYJX55SI.css",
+      "disabled": false,
+      "rules": 2795
+    },
+    {
+      "href": null,
+      "disabled": false,
+      "rules": 2
+    }
+  ],
+  "links": [
+    {
+      "href": "https://43.143.117.44/assets/fonts/material-icons.css",
+      "media": "",
+      "disabled": false
+    },
+    {
+      "href": "https://43.143.117.44/app-theme-PB7TPRPI.css",
+      "media": "",
+      "disabled": false
+    },
+    {
+      "href": "https://43.143.117.44/login-theme-B2QWBJH3.css",
+      "media": "",
+      "disabled": false
+    },
+    {
+      "href": "https://43.143.117.44/report-component-ZUBWHU44.css",
+      "media": "",
+      "disabled": false
+    },
+    {
+      "href": "https://43.143.117.44/styles-PYJX55SI.css",
+      "media": "",
+      "disabled": false
+    }
+  ],
+  "scripts": [
+    "https://43.143.117.44/polyfills-22ERSN6A.js",
+    "https://43.143.117.44/scripts-HV4CFAKB.js",
+    "https://43.143.117.44/main-U5UOMLIL.js"
+  ],
+  "resources": [
+    "https://43.143.117.44/assets/fonts/MaterialIconsRound-Regular.otf",
+    "https://43.143.117.44/assets/fonts/MaterialIcons-Regular.ttf",
+    "https://43.143.117.44/app-theme-PB7TPRPI.css",
+    "https://43.143.117.44/styles-PYJX55SI.css",
+    "https://43.143.117.44/chunk-ZKIE74SO.js",
+    "https://43.143.117.44/chunk-WOFI763K.js",
+    "https://43.143.117.44/chunk-UWBZEL5O.js",
+    "https://43.143.117.44/chunk-QGCDV3NE.js",
+    "https://43.143.117.44/login-theme-B2QWBJH3.css",
+    "https://43.143.117.44/report-component-ZUBWHU44.css",
+    "https://43.143.117.44/assets/fonts/material-icons.css",
+    "https://43.143.117.44/chunk-3REGXZ3N.js",
+    "https://43.143.117.44/chunk-NWE6T5TB.js",
+    "https://43.143.117.44/chunk-HOELTGFH.js",
+    "https://43.143.117.44/chunk-WMETJZ7I.js",
+    "https://43.143.117.44/chunk-ZZH6QJDG.js",
+    "https://43.143.117.44/chunk-J44PFFGB.js",
+    "https://43.143.117.44/polyfills-22ERSN6A.js",
+    "https://43.143.117.44/scripts-HV4CFAKB.js",
+    "https://43.143.117.44/main-U5UOMLIL.js",
+    "https://43.143.117.44/chunk-GANMKRFR.js",
+    "https://43.143.117.44/chunk-RFKDGKKY.js",
+    "https://43.143.117.44/chunk-5DFQGMUQ.js",
+    "https://43.143.117.44/chunk-GT5GRH2T.js",
+    "https://43.143.117.44/chunk-MJWC4ZCZ.js",
+    "https://43.143.117.44/chunk-PF3JZFXT.js",
+    "https://43.143.117.44/chunk-MWNQU7TA.js",
+    "https://43.143.117.44/chunk-DGQUZBYG.js",
+    "https://43.143.117.44/chunk-7IBYGUNC.js",
+    "https://43.143.117.44/roboto-latin-400-DYWU2ORH.woff2",
+    "https://43.143.117.44/api/noauth/setup/state",
+    "https://43.143.117.44/favicon.ico",
+    "https://43.143.117.44/api/noauth/system/development"
+  ],
+  "styles": [
+    {
+      "selector": "html",
+      "display": "block",
+      "visibility": "visible",
+      "position": "relative",
+      "width": "1024px",
+      "height": "768px",
+      "overflow": "hidden",
+      "backgroundColor": "rgb(242, 247, 252)",
+      "color": "rgb(0, 0, 0)",
+      "rect": {
+        "left": 0,
+        "top": 0,
+        "width": 1024,
+        "height": 768
+      }
+    },
+    {
+      "selector": "body",
+      "display": "block",
+      "visibility": "visible",
+      "position": "relative",
+      "width": "1024px",
+      "height": "768px",
+      "overflow": "hidden",
+      "backgroundColor": "rgb(243, 248, 243)",
+      "color": "rgb(0, 0, 0)",
+      "rect": {
+        "left": 0,
+        "top": 0,
+        "width": 1024,
+        "height": 768
+      }
+    },
+    {
+      "selector": "tb-root",
+      "display": "flex",
+      "visibility": "visible",
+      "position": "static",
+      "width": "1024px",
+      "height": "768px",
+      "overflow": "visible",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "color": "rgb(0, 0, 0)",
+      "rect": {
+        "left": 0,
+        "top": 0,
+        "width": 1024,
+        "height": 768
+      }
+    },
+    {
+      "selector": "#tb-loading-spinner",
+      "display": "block",
+      "visibility": "visible",
+      "position": "absolute",
+      "width": "136px",
+      "height": "30px",
+      "overflow": "visible",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "color": "rgb(0, 0, 0)",
+      "rect": {
+        "left": 444,
+        "top": 369,
+        "width": 136,
+        "height": 30
+      }
+    },
+    null,
+    null
+  ],
+  "counts": {
+    "inputs": 0,
+    "buttons": 0,
+    "links": 0,
+    "all": 39
+  },
+  "artifacts": {
+    "screenshot": "static-root/1024x768/screenshot.png",
+    "domCss": "static-root/1024x768/dom-css.json"
+  }
+}

@@ -130,7 +130,7 @@ export async function cockpitRequest<T = Record<string, unknown>>(
       if (body !== undefined) headers["Content-Type"] = "application/json";
       return fetch(url, {
         method,
-        ...(/^\/api\/energy\/(control\/project-switch-config|site-policy|ai-patrol\/trend-evidence|power-load\/demand-window|hvac-sequence\/(overview|sandbox))(\?|$)/.test(url)
+        ...(/^\/api\/energy\/(control\/(project-switch-config|tuning-specs)|site-policy(\/freshness)?|ai-patrol\/trend-evidence|power-load\/demand-window|hvac-sequence\/(overview|sandbox))(\?|$)/.test(url)
           ? { cache: "no-store" as const } : {}),
         headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -359,8 +359,11 @@ export function triggerControlEStop(siteId: string | undefined, active: boolean,
   });
 }
 
-export function fetchTuningSpecs() {
-  return cockpitRequest<Record<string, unknown>>("GET", "/api/energy/control/tuning-specs");
+export function fetchTuningSpecs(deviceId?: string) {
+  const query = deviceId?.trim()
+    ? `?${new URLSearchParams({ deviceId: deviceId.trim() })}`
+    : "";
+  return cockpitRequest<Record<string, unknown>>("GET", `/api/energy/control/tuning-specs${query}`);
 }
 
 export function sendControlledSwitch(params: {
@@ -463,6 +466,61 @@ function checkedRemoteSwitch(res: CockpitApiResult, scope: RemoteScope, saved?: 
   if ((source === "default" && d.allowRemoteSwitch) || (!scope.siteId && source === "site")) return null;
   if (saved !== undefined && (saved !== d.allowRemoteSwitch || source !== (scope.siteId ? "site" : "customer"))) return null;
   return { customerId: d.customerId, siteId: scope.siteId, allowRemoteSwitch: d.allowRemoteSwitch, sourceScope: source };
+}
+
+export interface FreshnessPolicyConfig {
+  customerId?: string;
+  siteId?: string;
+  realtimeSec: number;
+  envSec: number;
+  meterSec: number;
+  sourceScope: "site" | "customer" | "default";
+  updatedBy?: string;
+  updatedAtMs?: number;
+}
+
+export async function fetchFreshnessPolicyConfig(scope: RemoteScope): Promise<FreshnessPolicyConfig | null> {
+  const qs = new URLSearchParams();
+  if (scope.siteId) qs.set("siteId", scope.siteId);
+  if (scope.customerId) qs.set("customerId", scope.customerId);
+  if ((!scope.customerId && !scope.siteId) || (scope.siteId && !validAdminId(scope.siteId)) ||
+      (scope.customerId && !validAdminId(scope.customerId))) return null;
+  const res = await cockpitRequest("GET", "/api/energy/site-policy/freshness?" + qs);
+  const d = res.ok ? res.data : null;
+  if (!d || d.ok !== true || !Number.isFinite(Number(d.realtimeSec))) return null;
+  return {
+    customerId: typeof d.customerId === "string" ? d.customerId : scope.customerId ?? undefined,
+    siteId: typeof d.siteId === "string" ? d.siteId : scope.siteId ?? undefined,
+    realtimeSec: Math.round(Number(d.realtimeSec)),
+    envSec: Math.round(Number(d.envSec ?? 600)),
+    meterSec: Math.round(Number(d.meterSec ?? 3600)),
+    sourceScope: d.sourceScope === "site" || d.sourceScope === "customer" ? d.sourceScope : "default",
+    updatedBy: typeof d.updatedBy === "string" ? d.updatedBy : undefined,
+    updatedAtMs: typeof d.updatedAtMs === "number" ? d.updatedAtMs : undefined,
+  };
+}
+
+export async function saveFreshnessPolicyConfig(payload: {
+  customerId?: string;
+  siteId?: string;
+  realtimeSec?: number;
+  envSec?: number;
+  meterSec?: number;
+  clearSiteOverride?: boolean;
+}): Promise<FreshnessPolicyConfig | null> {
+  const res = await cockpitRequest("PUT", "/api/energy/site-policy/freshness", payload);
+  const d = res.ok ? res.data : null;
+  if (!d || d.ok !== true || !Number.isFinite(Number(d.realtimeSec))) return null;
+  return {
+    customerId: typeof d.customerId === "string" ? d.customerId : payload.customerId,
+    siteId: typeof d.siteId === "string" ? d.siteId : payload.siteId,
+    realtimeSec: Math.round(Number(d.realtimeSec)),
+    envSec: Math.round(Number(d.envSec ?? 600)),
+    meterSec: Math.round(Number(d.meterSec ?? 3600)),
+    sourceScope: d.sourceScope === "site" || d.sourceScope === "customer" ? d.sourceScope : "default",
+    updatedBy: typeof d.updatedBy === "string" ? d.updatedBy : undefined,
+    updatedAtMs: typeof d.updatedAtMs === "number" ? d.updatedAtMs : undefined,
+  };
 }
 
 export async function fetchProjectRemoteSwitchConfig(scope: RemoteScope) {

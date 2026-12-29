@@ -41,7 +41,6 @@ import {
 } from "@/utils/screenTrail";
 import {
   ALARM_SEVERITY_CN,
-  DEFAULT_CONTROL_TUNING_SPECS,
   SITE_CONTROL_MODE_META,
   deriveLocalHvacSequencePlant,
   evaluateClientTuningGuardrail,
@@ -240,9 +239,16 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
 
   const [candidates, setCandidates] = useState<CandidatePlatformEntity[]>([]);
   const [scopedAlarms, setScopedAlarms] = useState<TbPlatformAlarm[]>([]);
-  const [tuningSpecs, setTuningSpecs] = useState<TuningParameterSpec[]>([
-    ...DEFAULT_CONTROL_TUNING_SPECS,
-  ]);
+  const quickTuneRequest = useRef(0);
+  const [deviceTuningRead, setDeviceTuningRead] = useState<{
+    deviceId: string;
+    state: "loading" | "error" | "empty" | "ready";
+    specs: TuningParameterSpec[];
+    explicit?: boolean;
+    supportsSwitch?: boolean;
+    blockedReason?: string;
+    error?: string;
+  }>();
   const [drawer, setDrawer] = useState<ActiveDrawerState | null>(null);
   const [promptModal, setPromptModal] = useState<ActivePromptModalState | null>(null);
   const [urlModal, setUrlModal] = useState<ActiveUrlModalState | null>(null);
@@ -311,19 +317,36 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
     }, 3600);
   }, []);
 
-  // 加载后端五道护栏 7 项受控微调规格白名单
+  // 单机调优白名单按设备读取，避免同类设备间共享型号限幅。
   useEffect(() => {
-    if (!auth.token) return;
+    const deviceId = drawer?.entityType === "DEVICE" ? drawer.entityId : "";
+    if (!deviceId) return;
     let cancelled = false;
-    void fetchControlTuningSpecs(auth).then((specs) => {
-      if (!cancelled && specs.length > 0) {
-        setTuningSpecs(specs);
+    setDeviceTuningRead({ deviceId, state: "loading", specs: [] });
+    void fetchControlTuningSpecs(auth, deviceId).then((result) => {
+      if (cancelled) return;
+      if (!result.ok || result.deviceId !== deviceId) {
+        setDeviceTuningRead({
+          deviceId,
+          state: "error",
+          specs: [],
+          error: result.error || "平台未返回匹配的设备调优规格",
+        });
+        return;
       }
+      setDeviceTuningRead({
+        deviceId,
+        state: result.specs.length ? "ready" : "empty",
+        specs: result.specs,
+        explicit: result.explicit,
+        supportsSwitch: result.supportsSwitch,
+        blockedReason: result.blockedReason,
+      });
     });
     return () => {
       cancelled = true;
     };
-  }, [auth]);
+  }, [auth, drawer?.entityId, drawer?.entityType]);
 
   // 需量与推演只使用当前空间的在线费率，打开抽屉或切回窗口后重新取价。
   useEffect(() => {
@@ -379,7 +402,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
     };
   }, [auth, hmiId, siteId]);
 
-  useEffect(() => () => { controlEpoch.current++; }, [auth, siteId, hmiId, isReadonlyProfile]);
+  useEffect(() => () => { controlEpoch.current++; quickTuneRequest.current++; }, [auth, siteId, hmiId, isReadonlyProfile]);
 
   const verifyRemoteAccess = useCallback(async (preview: boolean) => {
     if (!remoteEnabled || (!preview && !remoteLive)) {
@@ -880,41 +903,12 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
       sym: TbScadaSymbolBinding,
       resolved: { id: string; name: string; label?: string; entityType?: string; type?: string },
     ) => {
+      quickTuneRequest.current++;
       const entLabel = resolved.label || resolved.name;
-      const bucket = liveValues[resolved.id] ?? {};
-      const rec = recommendTuningSpecsForDevice(
-        tuningSpecs,
-        `${entLabel} ${objectName} ${resolved.type || ""}`,
-        bucket,
-      );
-      const firstSpec =
-        rec.applicable.find((s) => s.key === rec.primaryKey) ?? rec.applicable[0];
       setPendingSwitchConfirm(null);
       setPendingTuneConfirm(false);
-      if (firstSpec) {
-        setSelectedTuneKey(firstSpec.key);
-        const cur = resolveLiveValueForTuningSpec(bucket, firstSpec);
-        const defaultTarget =
-          cur !== null
-            ? cur
-            : firstSpec.key === "pump_freq_setpoint"
-              ? 45
-              : firstSpec.key === "dp_setpoint"
-                ? 110
-                : firstSpec.key === "condenser_water_setpoint"
-                  ? 26
-                  : firstSpec.key === "chilled_water_setpoint"
-                    ? 8
-                    : firstSpec.key === "heating_water_setpoint"
-                      ? 45
-                      : firstSpec.key === "ac_temp_setpoint"
-                        ? 24
-                        : 1;
-        setTuneTargetStr(String(defaultTarget));
-      } else {
-        setSelectedTuneKey("");
-        setTuneTargetStr("");
-      }
+      setSelectedTuneKey("");
+      setTuneTargetStr("");
       setDrawer({
         objectId,
         objectLabel: objectName || entLabel,
@@ -925,7 +919,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
         ...(resolved.type ? { deviceType: resolved.type } : {}),
       });
     },
-    [liveValues, tuningSpecs],
+    [],
   );
 
   const executeInteraction = useCallback(
@@ -937,6 +931,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
       aliases: Record<string, TbEntityAlias>,
     ) => {
       if (!act || act.type === "NONE") return;
+      const request = ++quickTuneRequest.current;
 
       if (act.type === "NAVIGATE_SCREEN") {
         const targetId = (act.targetScreenId || "").trim();
@@ -1008,9 +1003,16 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
 
         // 全部 7 项连续微调方法统一收敛走 /api/energy/control/tune，禁止直穿 /api/plugins/rpc/oneway/
         const mappedTuneKey = RPC_METHOD_TO_TUNING_KEY[method];
-        const mappedSpec = mappedTuneKey
-          ? tuningSpecs.find((s) => s.key === mappedTuneKey)
-          : undefined;
+        let mappedSpec: TuningParameterSpec | undefined;
+        if (mappedTuneKey) {
+          const contract = await fetchControlTuningSpecs(auth, resolved.id);
+          if (request !== quickTuneRequest.current) return;
+          mappedSpec = contract.specs.find(s => s.key === mappedTuneKey);
+          if (!contract.ok || !mappedSpec) {
+            showToast(contract.ok ? "该设备未开放此调节参数" : "无法核实该设备调优白名单", true);
+            return;
+          }
+        }
 
         if (mode === "prompt_input" && mappedSpec) {
           const curVal = String(
@@ -1052,7 +1054,13 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
         }
 
         // 启停类动作统一收敛走受控启停通道 POST /api/energy/control/switch（D5）
-        if (mode === "toggle" || method === "setSystemPower" || method === "start" || method === "stop") {
+        if (mode === "toggle" || method === "setSwitch" || method === "setSystemPower" || method === "start" || method === "stop") {
+          const contract = await fetchControlTuningSpecs(auth, resolved.id);
+          if (request !== quickTuneRequest.current) return;
+          if (!contract.ok || !contract.supportsSwitch) {
+            showToast(contract.blockedReason || contract.error || "该设备未开放远程启停", true);
+            return;
+          }
           const curState = classifyRunStateFromTelemetry(liveValues[resolved.id]);
           const targetState: "START" | "STOP" =
             method === "start"
@@ -1147,7 +1155,6 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
       screenMeta.title,
       searchParams,
       showToast,
-      tuningSpecs,
     ],
   );
 
@@ -1226,23 +1233,24 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
     );
   }, [drawer, effectiveSequencePlant]);
 
-  const drawerSupportsPowerSwitch = useMemo(() => {
-    if (!drawer || drawer.entityType !== "DEVICE") return false;
-    const sig = `${drawer.entityLabel} ${drawer.objectLabel} ${drawer.deviceType || ""}`;
-    if (/电表|电能表|热量表|流量计|传感器|温湿度|气象|蝶阀|电动阀|网关|meter|sensor|valve|gateway/i.test(sig)) return false;
-    return /冷机|冷水机|热泵|水泵|循环泵|冷却塔|锅炉|空调箱|风机|HVAC_|chiller|heat.?pump|pump|cooling.?tower|boiler|ahu/i.test(sig);
-  }, [drawer]);
+  // 启停与连续调节相互独立。仅有启停的设备也会返回空的调节列表。
+  const drawerSupportsPowerSwitch = drawer?.entityType === "DEVICE" &&
+    deviceTuningRead?.deviceId === drawer.entityId && deviceTuningRead.supportsSwitch === true;
 
   const drawerRecommendation = useMemo(() => {
     if (!drawer || drawer.entityType !== "DEVICE") {
       return { applicable: [] as TuningParameterSpec[], primaryKey: null };
     }
+    const deviceSpecs = deviceTuningRead?.deviceId === drawer.entityId && deviceTuningRead.state === "ready"
+      ? deviceTuningRead.specs
+      : [];
+    if (deviceTuningRead?.explicit) return { applicable: deviceSpecs, primaryKey: deviceSpecs[0]?.key ?? null };
     return recommendTuningSpecsForDevice(
-      tuningSpecs,
+      deviceSpecs,
       `${drawer.entityLabel} ${drawer.objectLabel} ${drawer.deviceType || ""}`,
       drawerBucket,
     );
-  }, [drawer, drawerBucket, tuningSpecs]);
+  }, [drawer, drawerBucket, deviceTuningRead]);
 
   const activeTuneSpec = useMemo(
     () =>
@@ -1256,7 +1264,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
     [drawerBucket, activeTuneSpec],
   );
 
-  const parsedTuneTarget = Number(tuneTargetStr);
+  const parsedTuneTarget = tuneTargetStr.trim() ? Number(tuneTargetStr) : NaN;
   const activeGuardrailCheck = useMemo(
     () =>
       evaluateClientTuningGuardrail(
@@ -1294,6 +1302,10 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
     },
     [drawerBucket, drawerRecommendation.applicable],
   );
+
+  useEffect(() => {
+    if (activeTuneSpec && activeTuneSpec.key !== selectedTuneKey) handleSelectTuneParam(activeTuneSpec.key);
+  }, [activeTuneSpec, selectedTuneKey, handleSelectTuneParam]);
 
   const applyStepDelta = useCallback(
     (delta: number) => {
@@ -2090,7 +2102,7 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
               <button
                 type="button"
                 aria-label="收起设备检查器"
-                onClick={() => setDrawer(null)}
+                onClick={() => { quickTuneRequest.current++; setDrawer(null); }}
                 className="grid h-[32px] w-[32px] cursor-pointer place-items-center rounded-[8px] border border-[#283d59] bg-[#162336] text-[#98adca] transition-colors hover:border-[#38bdf8]/55 hover:text-white"
               >
                 <X size={18} className="shrink-0" />
@@ -2358,7 +2370,18 @@ export function HmiRuntimeActionHost({ runtimeOnly = false }: { runtimeOnly?: bo
             );
           })() : null}
 
-          {/* 3. 五道护栏 · 7 项受控参数微调卡片（原位节能微调核心入口） */}
+          {drawer.entityType === "DEVICE" &&
+          !isReadonlyProfile &&
+          deviceTuningRead?.deviceId === drawer.entityId &&
+          deviceTuningRead.state !== "ready" && (!drawerSupportsPowerSwitch || deviceTuningRead.blockedReason) ? (
+            <div className="mb-3 rounded-lg border border-amber-400/25 bg-amber-500/5 px-3 py-2 text-[11.5px] text-amber-100" role="status">
+              {deviceTuningRead.state === "loading" ? "正在读取设备远控能力…" :
+                deviceTuningRead.state === "empty" ? (deviceTuningRead.blockedReason || "该设备未开放连续参数调节能力。") :
+                  "无法读取设备远控能力，已暂停远程操作。 " + (deviceTuningRead.error || "")}
+            </div>
+          ) : null}
+
+          {/* 3. 五道护栏 · 设备级受控参数微调卡片 */}
           {drawer.entityType === "DEVICE" &&
           !isReadonlyProfile &&
           drawerRecommendation.applicable.length > 0 &&

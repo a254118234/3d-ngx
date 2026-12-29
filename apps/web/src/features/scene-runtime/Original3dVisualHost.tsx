@@ -113,18 +113,20 @@ function syncEngineSessionToSessionStorage(params: {
     const isTenant = effRole !== "CUSTOMER_USER";
     const energyRole: EnergyBusinessRole = isTenant
       ? "tenant"
-      : profile?.energyRole ?? existingSession?.energyRole ?? "viewer";
+      // A customer session without a freshly verified scope is read-only and
+      // empty-scoped. Never inherit the previous customer's role or scope.
+      : profile?.energyRole ?? "viewer";
     const allowEnergyControl = isTenant
       ? true
       : energyRole === "viewer"
         ? false
-        : Boolean(profile?.allowEnergyControl ?? existingSession?.allowEnergyControl ?? false);
+        : Boolean(profile?.allowEnergyControl ?? false);
     const restricted = isTenant
       ? false
-      : Boolean(profile?.restricted ?? existingSession?.restricted ?? false);
+      : Boolean(profile?.restricted ?? true);
     const visibleSiteIds = isTenant
       ? null
-      : (profile?.visibleSiteIds ?? existingSession?.visibleSiteIds ?? null);
+      : (Array.isArray(profile?.visibleSiteIds) ? profile.visibleSiteIds : []);
 
     const sessionPayload: StoredEngineSession & { tenant_id: string } = {
       token,
@@ -177,9 +179,10 @@ export function Original3dVisualHost({
   const [liveCustomerId, setLiveCustomerId] = useState<string | undefined>(
     () => usableCustomerId(customerIdParam || customerId) ?? usableCustomerId(readLastCustomerId()) ?? undefined,
   );
-  const [roleProfile, setRoleProfile] = useState<AdoptedEnergyRoleProfile | null>(() =>
-    getAdoptedRoleProfile(),
-  );
+  // Resolve the profile for the current token below. Reusing a module-level
+  // profile here could carry another customer's scope across account changes.
+  const [roleProfile, setRoleProfile] = useState<AdoptedEnergyRoleProfile | null>(null);
+  const roleProfileTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
     setLiveMode(mode);
@@ -191,8 +194,19 @@ export function Original3dVisualHost({
       if (detail?.sceneId && patrol?.scene && detail.sceneId !== patrol.scene) return;
       setPatrolReplaySeq((value) => value + 1);
     };
+    const onFreshnessChanged = (event: Event) => {
+      const detail = (event as CustomEvent<Record<string, unknown>>).detail;
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: "3d-visual-freshness-updated", policy: detail ?? null },
+        "*",
+      );
+    };
     window.addEventListener("ngx-patrol-replay", onPatrolReplay);
-    return () => window.removeEventListener("ngx-patrol-replay", onPatrolReplay);
+    window.addEventListener("energy-freshness-policy-changed", onFreshnessChanged);
+    return () => {
+      window.removeEventListener("ngx-patrol-replay", onPatrolReplay);
+      window.removeEventListener("energy-freshness-policy-changed", onFreshnessChanged);
+    };
   }, [patrol?.site, patrol?.scene]);
   const [readyStats, setReadyStats] = useState<{
     sceneId: string;
@@ -214,7 +228,14 @@ export function Original3dVisualHost({
   });
 
   useEffect(() => {
-    if (!activeToken || roleProfile) return;
+    if (!activeToken) {
+      roleProfileTokenRef.current = null;
+      setRoleProfile(null);
+      return;
+    }
+    if (roleProfileTokenRef.current === activeToken && roleProfile) return;
+    roleProfileTokenRef.current = activeToken;
+    setRoleProfile(null);
     let cancelled = false;
     void fetchAndCacheRoleProfile(activeToken).then((prof) => {
       if (cancelled || !prof) return;
@@ -229,7 +250,7 @@ export function Original3dVisualHost({
       });
       iframeRef.current?.contentWindow?.postMessage(
         { type: "3d-visual-role-updated", roleProfile: prof },
-        "*",
+        window.location.origin,
       );
     });
     return () => {
@@ -244,13 +265,13 @@ export function Original3dVisualHost({
     }
   }, []);
 
-  const engineRev = "20261220v131";
+  const engineRev = "20261227v139";
   const effectiveMenu = cockpitMenu ?? internalCockpitMenu;
 
   const sendSceneCommand = useCallback((cmd: string, extra?: Record<string, unknown>) => {
     iframeRef.current?.contentWindow?.postMessage(
       { type: "3d-visual-scene-cmd", cmd, ...(extra ?? {}) },
-      "*",
+      window.location.origin,
     );
   }, []);
 
@@ -265,7 +286,7 @@ export function Original3dVisualHost({
         enabled: liveMode === "runtime",
         overlayOpen: liveMode === "runtime" && effectiveMenu !== "home",
       },
-      "*",
+      window.location.origin,
     );
   }, [liveMode, effectiveMenu]);
 
@@ -322,7 +343,7 @@ export function Original3dVisualHost({
             customerId: qCid || null,
             fromRouterSync: true,
           },
-          "*",
+          window.location.origin,
         );
         handledInEngine = true;
       } else if (pathname === routes.templates || pathname === routes.settings) {
@@ -335,7 +356,7 @@ export function Original3dVisualHost({
             customerId: null,
             fromRouterSync: true,
           },
-          "*",
+          window.location.origin,
         );
         handledInEngine = true;
       } else {
@@ -357,7 +378,7 @@ export function Original3dVisualHost({
               customerId: cid || null,
               fromRouterSync: true,
             },
-            "*",
+            window.location.origin,
           );
           handledInEngine = true;
         } else if (studioMatch || runtimeMatch) {
@@ -366,7 +387,7 @@ export function Original3dVisualHost({
           const sid = rawMatchedId ? decodeURIComponent(rawMatchedId) : "";
           setLiveMode(nextMode);
           setInternalCockpitMenu("home");
-          win?.postMessage({ type: "3d-visual-set-mode", mode: nextMode }, "*");
+          win?.postMessage({ type: "3d-visual-set-mode", mode: nextMode }, window.location.origin);
           if (sid) {
             if (lastLoadedSceneRef.current && lastLoadedSceneRef.current !== sid) {
               twinStatsBus.disposeScene(lastLoadedSceneRef.current);
@@ -379,7 +400,7 @@ export function Original3dVisualHost({
                 trail: qs.get("trail") || "",
                 viewProfile: qs.get("viewProfile") || "",
               },
-              "*",
+              window.location.origin,
             );
           }
           handledInEngine = true;
@@ -439,13 +460,13 @@ export function Original3dVisualHost({
           customerId: customerIdParam || null,
           fromRouterSync: true,
         },
-        "*",
+        window.location.origin,
       );
       return;
     }
     if (mode === "runtime" || mode === "studio") {
       const searchParams = new URLSearchParams(location.search);
-      win.postMessage({ type: "3d-visual-set-mode", mode }, "*");
+      win.postMessage({ type: "3d-visual-set-mode", mode }, window.location.origin);
       if (sceneId && sceneId !== lastLoadedSceneRef.current) {
         if (lastLoadedSceneRef.current) {
           twinStatsBus.disposeScene(lastLoadedSceneRef.current);
@@ -458,7 +479,7 @@ export function Original3dVisualHost({
             trail: searchParams.get("trail") || "",
             viewProfile: searchParams.get("viewProfile") || "",
           },
-          "*",
+          window.location.origin,
         );
       }
     }
@@ -468,11 +489,11 @@ export function Original3dVisualHost({
     const onMessage = (ev: MessageEvent) => {
       const msg = ev.data;
       if (!msg || typeof msg !== "object") return;
-      if ((msg.type === "3d-visual-ready" || msg.type === "3d-visual-scene-meta") &&
-          (ev.source !== iframeRef.current?.contentWindow || ev.origin !== window.location.origin)) return;
+      // Every engine message must come from our same-origin iframe. Checking only
+      // ready/meta allowed forged navigation, login and control-adjacent events.
+      const frame = iframeRef.current;
+      if (!frame || ev.source !== frame.contentWindow || ev.origin !== window.location.origin) return;
       if (msg.type === "3d-visual-patrol-ready") {
-        const frame = iframeRef.current;
-        if (!frame || ev.source !== frame.contentWindow || ev.origin !== window.location.origin) return;
         const host = frame.contentDocument?.getElementById("aiPatrolLiveCardHost");
         const element = host?.querySelector<HTMLElement>('[data-sx5h-card="ai-patrol-live"]');
         if (!host || !element) { setPatrol(null); return; }

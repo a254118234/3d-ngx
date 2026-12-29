@@ -1,6 +1,6 @@
 import { TbInput, TbSelect } from "@/components/TbFields";
 import { useEffect, useRef, useState } from "react";
-import { fetchSiteMode, sendControlledSwitch, sendControlledTune } from "./cockpit-api";
+import { fetchSiteMode, fetchTuningSpecs, sendControlledSwitch, sendControlledTune } from "./cockpit-api";
 import { useCockpitFlow } from "./CockpitFlow";
 import { isUuid, siteCapability, type OpsRow } from "./OpsEvidence";
 import { isCarrierUnit } from "./plant-inventory";
@@ -9,8 +9,8 @@ import ops from "./OpsPanels.module.css";
 
 type Action = "START" | "STOP" | "TUNE";
 
-export function OpsControls({ deviceId, siteId, sceneId, name, specs, mode, enabled, recent }: {
-  deviceId: string; siteId: string; sceneId?: string; name: string; specs: OpsRow[];
+export function OpsControls({ deviceId, siteId, sceneId, name, mode, enabled, recent }: {
+  deviceId: string; siteId: string; sceneId?: string; name: string;
   mode: OpsRow | null; enabled: boolean; recent: boolean;
 }) {
   const { go, canVisit } = useCockpitFlow();
@@ -19,8 +19,34 @@ export function OpsControls({ deviceId, siteId, sceneId, name, specs, mode, enab
   const [reason, setReason] = useState("");
   const [result, setResult] = useState<{ text: string; preview?: string; commandId?: string }>();
   const [busy, setBusy] = useState(false);
+  const [tuningRead, setTuningRead] = useState<{
+    deviceId: string; state: "loading" | "error" | "empty" | "ready"; specs: OpsRow[]; blockedReason?: string; error?: string;
+  }>();
   const pending = useRef(false);
   const generation = useRef(0);
+  useEffect(() => {
+    if (!enabled || !isUuid(deviceId)) return;
+    let cancelled = false;
+    setTuningRead({ deviceId, state: "loading", specs: [] });
+    void fetchTuningSpecs(deviceId).then(res => {
+      if (cancelled) return;
+      const raw = res.data?.specs;
+      if (!res.ok || !Array.isArray(raw) || String(res.data?.deviceId || "").toLowerCase() !== deviceId.toLowerCase() ||
+          typeof res.data?.allowRemoteControl !== "boolean" || typeof res.data?.contractSource !== "string") {
+        setTuningRead({ deviceId, state: "error", specs: [], error: res.error || "平台未返回有效的设备调优规格" });
+        return;
+      }
+      const specs = res.data?.allowRemoteControl === false ? [] : raw.filter(s => typeof s?.key === "string" && s.key &&
+        Number.isFinite(s.safeMin) && Number.isFinite(s.safeMax));
+      const disabledReasons = Array.isArray(res.data?.disabledSpecs)
+        ? (res.data?.disabledSpecs as OpsRow[]).map(s => s.reason).filter((s): s is string => typeof s === "string")
+        : [];
+      setTuningRead({ deviceId, state: specs.length ? "ready" : "empty", specs,
+        blockedReason: typeof res.data?.blockedReason === "string" ? res.data.blockedReason : disabledReasons.join("；") || undefined });
+    });
+    return () => { cancelled = true; };
+  }, [deviceId, enabled]);
+  const specs = tuningRead?.deviceId === deviceId && tuningRead.state === "ready" ? tuningRead.specs : [];
   useEffect(() => {
     setResult(undefined);
     return () => { generation.current++; };
@@ -97,6 +123,12 @@ export function OpsControls({ deviceId, siteId, sceneId, name, specs, mode, enab
       !capability.valid ? "未核实项目空间权限，操作已锁定" : mode?.eStopActive ? "急停锁定" :
       !remoteSwitchAllowed ? "远控授权已关闭或无法核实，启停和微调均已锁定。" : !preview ? "当前项目空间未授予控制权" : !recent ? "缺少近期测点，仅可预演" :
       !send ? "当前模式仅可预演" : "填写操作原因并预演，核对目标后再实发。"}</div>
+    {enabled && tuningRead?.deviceId === deviceId && tuningRead.state !== "ready" &&
+      <div className={ops.note} role="status">
+        {tuningRead.state === "loading" ? "正在读取该设备的调优白名单…" :
+          tuningRead.state === "error" ? "无法读取该设备调优白名单，调节已禁用。 " + (tuningRead.error || "") :
+            (tuningRead.blockedReason || "该设备未开放连续参数调节能力。")}
+      </div>}
     {isCarrierUnit(deviceId) && <div className={ops.note}>天骄 1#~5#（一系统）与 6#~9#（二系统）开利热泵采用主从群控，单台备机随目标供水温自动加减载（无单机独立 PLC 启停位）。</div>}
     {result && <div className={styles.noticeBanner} role="status">{result.text}
       {result.commandId && <div className={ops.actions}>
@@ -115,7 +147,7 @@ export function OpsControls({ deviceId, siteId, sceneId, name, specs, mode, enab
         <label className={styles.fieldLabel}>受控参数
           <TbSelect className={styles.inputField} disabled={!preview || busy || !specs.length} value={key}
             onChange={e => { setKey(e.target.value); setTarget(""); setResult(undefined); }}>
-            <option value="">{specs.length ? "选择参数" : "未获取参数白名单"}</option>
+            <option value="">{specs.length ? "选择参数" : "暂无可调参数"}</option>
             {specs.map(s => <option key={String(s.key)} value={String(s.key)}>{String(s.label || s.key)}</option>)}
           </TbSelect>
         </label>

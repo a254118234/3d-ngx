@@ -1,0 +1,64 @@
+{
+  "url": "https://43.143.117.44/",
+  "title": "502 Bad Gateway",
+  "readyState": "complete",
+  "bodyText": "502 Bad Gateway\nnginx",
+  "bodyClass": "",
+  "htmlClass": "",
+  "cssSheets": [],
+  "links": [],
+  "scripts": [],
+  "resources": [
+    "https://43.143.117.44/favicon.ico"
+  ],
+  "styles": [
+    {
+      "selector": "html",
+      "display": "block",
+      "visibility": "visible",
+      "position": "static",
+      "width": "1600px",
+      "height": "900px",
+      "overflow": "visible",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "color": "rgb(0, 0, 0)",
+      "rect": {
+        "left": 0,
+        "top": 0,
+        "width": 1600,
+        "height": 900
+      }
+    },
+    {
+      "selector": "body",
+      "display": "block",
+      "visibility": "visible",
+      "position": "static",
+      "width": "1584px",
+      "height": "884px",
+      "overflow": "visible",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "color": "rgb(0, 0, 0)",
+      "rect": {
+        "left": 8,
+        "top": 8,
+        "width": 1584,
+        "height": 884
+      }
+    },
+    null,
+    null,
+    null,
+    null
+  ],
+  "counts": {
+    "inputs": 0,
+    "buttons": 0,
+    "links": 0,
+    "all": 8
+  },
+  "artifacts": {
+    "screenshot": "static-root/1600x900/screenshot.png",
+    "domCss": "static-root/1600x900/dom-css.json"
+  }
+}

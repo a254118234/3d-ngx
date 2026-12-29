@@ -2,7 +2,14 @@ import { isValidElement, type ReactElement } from "react";
 import { type RouteObject } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { HomeRedirect, RequireTenant } from "../auth/AuthSession";
-import { RETIRED_APP_PATHS, routerBasename, routes, withBasePath } from "../constants/routes";
+import {
+  CANONICAL_APP_PATHS,
+  COMPATIBILITY_ROUTE_PATHS,
+  RETIRED_APP_PATHS,
+  routerBasename,
+  routes,
+  withBasePath,
+} from "../constants/routes";
 import { appRouteObjects } from "./app-routes";
 
 function flatten(routes: RouteObject[], prefix = ""): { path?: string; route: RouteObject; index?: boolean }[] {
@@ -43,6 +50,11 @@ describe("entry routes for login split", () => {
     expect(routes.login).toBe("/login");
     expect(routes.runtime).toBe("/runtime");
     expect(routes.studioHmi).toBe("/studio/hmi");
+    expect(CANONICAL_APP_PATHS).toEqual({
+      runtime: "/runtime",
+      studioEditor: "/studio/editor/:sceneId",
+      cockpitMenu: "/cockpit/:menuKey",
+    });
   });
 
   it("normalizes subpath basename and anchors for /ngx/ deployment", () => {
@@ -61,6 +73,20 @@ describe("entry routes for login split", () => {
     expect(elementType(settingsRoute)).toBe(RequireTenant);
     expect(rows.some((row) => row.path === "/digital-twin/runtime/:sceneId" && elementType(row.route))).toBe(true);
     expect(routes.twinRuntime("demo")).toBe("/digital-twin/runtime/demo");
+  });
+
+  it("keeps old runtime and bare cockpit paths as explicit compatibility routes", () => {
+    const cockpitRoute = rows.find((row) => row.path === COMPATIBILITY_ROUTE_PATHS.cockpit)?.route;
+    const twinRuntimeRoute = rows.find((row) => row.path === COMPATIBILITY_ROUTE_PATHS.twinRuntime)?.route;
+    const cockpitMenuRoute = rows.find((row) => row.path === CANONICAL_APP_PATHS.cockpitMenu)?.route;
+    const runtimeRoute = rows.find((row) => row.path === CANONICAL_APP_PATHS.runtime)?.route;
+
+    expect(cockpitRoute).toBeTruthy();
+    expect(twinRuntimeRoute).toBeTruthy();
+    expect(cockpitMenuRoute).toBeTruthy();
+    expect(runtimeRoute).toBeTruthy();
+    expect(elementType(cockpitRoute)).not.toBe(elementType(cockpitMenuRoute));
+    expect(elementType(twinRuntimeRoute)).not.toBe(elementType(runtimeRoute));
   });
 
   it.each([...RETIRED_APP_PATHS])("redirects retired path %s to the current customer scope", (absolute) => {

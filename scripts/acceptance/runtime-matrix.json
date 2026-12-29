@@ -1,0 +1,634 @@
+{
+  "version": 1,
+  "item": "Item 3",
+  "description": "三类账号 SYS_ADMIN/TENANT_ADMIN/CUSTOMER_USER 的运行时与四断点视觉验收配置。账号口令只从环境变量或 GUARD_TEST_ACCOUNTS_ENV 文件读取。",
+  "preconditions": {
+    "architectureBlueprint": {
+      "id": "architectureBlueprint",
+      "label": "平台架构负责人框架蓝图",
+      "env": "PLATFORM_ARCH_BLUEPRINT",
+      "required": true,
+      "restore": "提供可读的蓝图文件路径或 http(s) 地址后重新运行。"
+    },
+    "frontendRefactorNodes": {
+      "id": "frontendRefactorNodes",
+      "label": "平台前端工程师改造节点",
+      "env": "PLATFORM_FRONTEND_REFACTOR_NODES",
+      "required": true,
+      "restore": "提供可读的改造节点清单文件路径或 http(s) 地址后重新运行。"
+    },
+    "previewAddress": {
+      "id": "previewAddress",
+      "label": "预览地址",
+      "env": "PREVIEW_URL",
+      "required": true,
+      "restore": "确认腾讯云预览 https://43.143.117.44 可达后重新运行，禁止本地 fallback。",
+      "default": "https://43.143.117.44"
+    },
+    "dependencies": {
+      "id": "dependencies",
+      "label": "验收运行依赖",
+      "restore": "使用 Node.js >=20 并确保 fetch/WebSocket 可用后重新运行。"
+    },
+    "browser": {
+      "id": "browser",
+      "label": "Chrome 浏览器",
+      "env": "CHROME_PATH",
+      "required": true,
+      "restore": "安装 Chrome 或设置 CHROME_PATH 指向可执行文件后重新运行。"
+    }
+  },
+  "viewports": [
+    {
+      "id": "wide",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "compact",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "id": "laptop",
+      "width": 1024,
+      "height": 768
+    },
+    {
+      "id": "tablet",
+      "width": 768,
+      "height": 1024
+    }
+  ],
+  "roles": [
+    {
+      "id": "sys-admin",
+      "label": "SYS_ADMIN 系统管理员",
+      "userEnv": [
+        "SYS_ADMIN",
+        "SYS_ADMIN_USER",
+        "TB_SYS_ADMIN_USER"
+      ],
+      "passEnv": [
+        "SYS_ADMIN_PASS",
+        "SYS_ADMIN_PASSWORD",
+        "TB_SYS_ADMIN_PASS"
+      ],
+      "pages": {
+        "studio": "allow",
+        "runtime": "allow",
+        "overview": "allow"
+      }
+    },
+    {
+      "id": "tenant-admin",
+      "label": "TENANT_ADMIN 租户管理员",
+      "userEnv": [
+        "TENANT_ADMIN",
+        "TENANT_ADMIN_USER",
+        "TB_TENANT_USER",
+        "TB_USER"
+      ],
+      "passEnv": [
+        "TENANT_ADMIN_PASS",
+        "TENANT_ADMIN_PASSWORD",
+        "TB_TENANT_PASS",
+        "TB_PASS"
+      ],
+      "pages": {
+        "studio": "allow",
+        "runtime": "allow",
+        "overview": "allow"
+      }
+    },
+    {
+      "id": "customer-user",
+      "label": "CUSTOMER_USER 客户观察员",
+      "userEnv": [
+        "CUSTOMER_USER",
+        "CUSTOMER_USER_NAME",
+        "TB_VIEWER_USER",
+        "TB_DEMO_USER"
+      ],
+      "passEnv": [
+        "CUSTOMER_PASS",
+        "CUSTOMER_USER_PASS",
+        "TB_VIEWER_PASS",
+        "TB_DEMO_PASS"
+      ],
+      "pages": {
+        "studio": "deny",
+        "runtime": "allow",
+        "overview": "allow"
+      }
+    }
+  ],
+  "pages": [
+    {
+      "id": "studio",
+      "label": "组态编辑",
+      "path": "/studio/hmi/${HMI_ID}",
+      "requiredSelectors": [
+        "header",
+        "main",
+        ".canvas-shell"
+      ],
+      "key": true
+    },
+    {
+      "id": "runtime",
+      "label": "2D 运行态",
+      "path": "/digital-twin/hmi/${HMI_ID}",
+      "requiredSelectors": [
+        "header",
+        "main",
+        ".canvas-shell"
+      ],
+      "key": true
+    },
+    {
+      "id": "overview",
+      "label": "运行总览",
+      "path": "/digital-twin",
+      "requiredSelectors": [
+        "header",
+        "main"
+      ],
+      "key": false
+    }
+  ],
+  "visual": {
+    "scrollContainers": {
+      "sidebarSelectors": [
+        "tb-side-menu",
+        "mat-sidenav",
+        ".tb-site-sidenav",
+        ".tb-side-menu-container",
+        "[role=\"navigation\"]"
+      ],
+      "contentSelectors": [
+        "main",
+        "[role=\"main\"]",
+        "mat-sidenav-content",
+        ".tb-layout-content",
+        ".tb-content",
+        ".layout-content",
+        ".content"
+      ]
+    },
+    "headerSelectors": [
+      "header",
+      "[role=\"banner\"]",
+      ".topbar"
+    ],
+    "sidebarSelectors": [
+      "aside",
+      "[role=\"navigation\"]",
+      ".sidebar"
+    ],
+    "cardSelectors": [
+      ".ngx-insp-card",
+      "[data-testid*=\"card\"]",
+      ".card"
+    ],
+    "textSelectors": [
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "button",
+      "label",
+      "a",
+      "[role=\"tab\"]",
+      "[role=\"button\"]"
+    ],
+    "ignoreSelectors": [
+      "[aria-hidden=\"true\"]",
+      "script",
+      "style",
+      "svg",
+      "canvas",
+      "mat-icon",
+      "tb-icon",
+      ".material-icons",
+      ".material-symbols-rounded",
+      ".material-symbols-outlined",
+      "path"
+    ],
+    "spacingTolerancePx": 12,
+    "edgeTolerancePx": 2,
+    "tableHeaderSelectors": [
+      "table thead th",
+      "table thead td",
+      "[role=\"columnheader\"]",
+      ".mat-mdc-header-cell",
+      ".mat-header-cell",
+      "[data-table-header]"
+    ],
+    "tableHeaderAllowedColors": [
+      "#F0F5FF",
+      "#EEF4FB"
+    ],
+    "forbiddenTerms": [
+      "租户",
+      "客户",
+      "场站",
+      "开户",
+      "站点",
+      "用户开户",
+      "开通账户",
+      "tenant",
+      "customer",
+      "site",
+      "account",
+      "organization"
+    ],
+    "roleMainMenus": {
+      "enterprise": {
+        "rootSelectors": [
+          "tb-side-menu",
+          "mat-sidenav",
+          ".tb-site-sidenav",
+          "mat-nav-list",
+          "[role=\"navigation\"]",
+          "[data-menu-scope=\"enterprise\"]",
+          "[data-menu-scope=\"project\"]",
+          "[data-role-menu=\"enterprise\"]",
+          "[data-role-menu=\"project\"]",
+          "[data-testid=\"enterprise-main-menu\"]",
+          "[data-testid=\"project-main-menu\"]",
+          "aside[data-scope=\"enterprise\"]",
+          "aside[data-scope=\"project\"]",
+          ".tb-side-menu",
+          ".tb-side-menu-container"
+        ],
+        "itemSelectors": [
+          "tb-menu-link",
+          "tb-menu-toggle",
+          "a.mat-mdc-list-item",
+          "a[mat-list-item]",
+          "mat-list-item",
+          "[role=\"menuitem\"]",
+          "[role=\"navigation\"] a",
+          "[role=\"navigation\"] [mat-list-item]",
+          "[data-mainline-menu]",
+          "[data-menu-item]"
+        ],
+        "expectedCount": 5,
+        "labels": [
+          "总览",
+          "项目",
+          "能耗与账单汇总",
+          "告警",
+          "账号与权限"
+        ],
+        "menuSelectors": [
+          "tb-menu-link",
+          "tb-menu-toggle",
+          "a.mat-mdc-list-item",
+          "a[mat-list-item]",
+          "mat-list-item",
+          "[role=\"menuitem\"]",
+          "[role=\"navigation\"] a",
+          "[role=\"navigation\"] [mat-list-item]",
+          "[data-mainline-menu]",
+          "[data-menu-item]"
+        ],
+        "topLevelSelectors": [
+          ":scope > tb-menu-link",
+          ":scope > tb-menu-toggle",
+          ":scope > a.mat-mdc-list-item",
+          ":scope > a[mat-list-item]",
+          ":scope > mat-list-item",
+          ":scope > [role=\"menuitem\"]",
+          ":scope > mat-nav-list > a.mat-mdc-list-item",
+          ":scope > mat-nav-list > a[mat-list-item]",
+          ":scope > mat-nav-list > mat-list-item",
+          ":scope > [role=\"navigation\"] a.mat-mdc-list-item",
+          ":scope > [role=\"navigation\"] [mat-list-item]"
+        ]
+      },
+      "project": {
+        "rootSelectors": [
+          "tb-side-menu",
+          "mat-sidenav",
+          ".tb-site-sidenav",
+          "mat-nav-list",
+          "[role=\"navigation\"]",
+          "[data-menu-scope=\"enterprise\"]",
+          "[data-menu-scope=\"project\"]",
+          "[data-role-menu=\"enterprise\"]",
+          "[data-role-menu=\"project\"]",
+          "[data-testid=\"enterprise-main-menu\"]",
+          "[data-testid=\"project-main-menu\"]",
+          "aside[data-scope=\"enterprise\"]",
+          "aside[data-scope=\"project\"]",
+          ".tb-side-menu",
+          ".tb-side-menu-container"
+        ],
+        "itemSelectors": [
+          "tb-menu-link",
+          "tb-menu-toggle",
+          "a.mat-mdc-list-item",
+          "a[mat-list-item]",
+          "mat-list-item",
+          "[role=\"menuitem\"]",
+          "[role=\"navigation\"] a",
+          "[role=\"navigation\"] [mat-list-item]",
+          "[data-mainline-menu]",
+          "[data-menu-item]"
+        ],
+        "expectedCount": 5,
+        "labels": [
+          "项目首页",
+          "设备监测",
+          "用能与账单",
+          "告警处理",
+          "策略控制"
+        ],
+        "menuSelectors": [
+          "tb-menu-link",
+          "tb-menu-toggle",
+          "a.mat-mdc-list-item",
+          "a[mat-list-item]",
+          "mat-list-item",
+          "[role=\"menuitem\"]",
+          "[role=\"navigation\"] a",
+          "[role=\"navigation\"] [mat-list-item]",
+          "[data-mainline-menu]",
+          "[data-menu-item]"
+        ],
+        "topLevelSelectors": [
+          ":scope > tb-menu-link",
+          ":scope > tb-menu-toggle",
+          ":scope > a.mat-mdc-list-item",
+          ":scope > a[mat-list-item]",
+          ":scope > mat-list-item",
+          ":scope > [role=\"menuitem\"]",
+          ":scope > mat-nav-list > a.mat-mdc-list-item",
+          ":scope > mat-nav-list > a[mat-list-item]",
+          ":scope > mat-nav-list > mat-list-item",
+          ":scope > [role=\"navigation\"] a.mat-mdc-list-item",
+          ":scope > [role=\"navigation\"] [mat-list-item]"
+        ]
+      }
+    },
+    "menuRoleScopes": {
+      "sys-admin": "enterprise",
+      "tenant-admin": "enterprise",
+      "customer-user": "project"
+    },
+    "rowSelectors": [
+      "table tbody tr",
+      "[role=\"row\"]:not([role=\"columnheader\"])",
+      "[data-list-row]",
+      "[data-testid*=\"list-row\"]",
+      ".list-row"
+    ],
+    "tableHeaders": {
+      "enabled": true,
+      "selectors": [
+        "table thead th",
+        "table thead td",
+        "[role=\"columnheader\"]",
+        ".mat-mdc-header-cell",
+        ".mat-header-cell",
+        "[data-table-header]"
+      ],
+      "allowedColors": [
+        "#F0F5FF",
+        "#EEF4FB"
+      ]
+    },
+    "terminologyRedline": {
+      "enabled": true,
+      "terms": [
+        "租户",
+        "客户",
+        "场站",
+        "开户",
+        "站点",
+        "用户开户",
+        "开通账户",
+        "tenant",
+        "customer",
+        "site",
+        "account",
+        "organization"
+      ]
+    },
+    "mainlineMenus": {
+      "scopes": {
+        "enterprise": {
+          "rootSelectors": [
+            "tb-side-menu",
+            "mat-sidenav",
+            ".tb-site-sidenav",
+            "mat-nav-list",
+            "[role=\"navigation\"]",
+            "[data-menu-scope=\"enterprise\"]",
+            "[data-menu-scope=\"project\"]",
+            "[data-role-menu=\"enterprise\"]",
+            "[data-role-menu=\"project\"]",
+            "[data-testid=\"enterprise-main-menu\"]",
+            "[data-testid=\"project-main-menu\"]",
+            "aside[data-scope=\"enterprise\"]",
+            "aside[data-scope=\"project\"]",
+            ".tb-side-menu",
+            ".tb-side-menu-container"
+          ],
+          "itemSelectors": [
+            "tb-menu-link",
+            "tb-menu-toggle",
+            "a.mat-mdc-list-item",
+            "a[mat-list-item]",
+            "mat-list-item",
+            "[role=\"menuitem\"]",
+            "[role=\"navigation\"] a",
+            "[role=\"navigation\"] [mat-list-item]",
+            "[data-mainline-menu]",
+            "[data-menu-item]"
+          ],
+          "expectedCount": 5,
+          "labels": [
+            "总览",
+            "项目",
+            "能耗与账单汇总",
+            "告警",
+            "账号与权限"
+          ],
+          "menuSelectors": [
+            "tb-menu-link",
+            "tb-menu-toggle",
+            "a.mat-mdc-list-item",
+            "a[mat-list-item]",
+            "mat-list-item",
+            "[role=\"menuitem\"]",
+            "[role=\"navigation\"] a",
+            "[role=\"navigation\"] [mat-list-item]",
+            "[data-mainline-menu]",
+            "[data-menu-item]"
+          ],
+          "topLevelSelectors": [
+            ":scope > tb-menu-link",
+            ":scope > tb-menu-toggle",
+            ":scope > a.mat-mdc-list-item",
+            ":scope > a[mat-list-item]",
+            ":scope > mat-list-item",
+            ":scope > [role=\"menuitem\"]",
+            ":scope > mat-nav-list > a.mat-mdc-list-item",
+            ":scope > mat-nav-list > a[mat-list-item]",
+            ":scope > mat-nav-list > mat-list-item",
+            ":scope > [role=\"navigation\"] a.mat-mdc-list-item",
+            ":scope > [role=\"navigation\"] [mat-list-item]"
+          ]
+        },
+        "project": {
+          "rootSelectors": [
+            "tb-side-menu",
+            "mat-sidenav",
+            ".tb-site-sidenav",
+            "mat-nav-list",
+            "[role=\"navigation\"]",
+            "[data-menu-scope=\"enterprise\"]",
+            "[data-menu-scope=\"project\"]",
+            "[data-role-menu=\"enterprise\"]",
+            "[data-role-menu=\"project\"]",
+            "[data-testid=\"enterprise-main-menu\"]",
+            "[data-testid=\"project-main-menu\"]",
+            "aside[data-scope=\"enterprise\"]",
+            "aside[data-scope=\"project\"]",
+            ".tb-side-menu",
+            ".tb-side-menu-container"
+          ],
+          "itemSelectors": [
+            "tb-menu-link",
+            "tb-menu-toggle",
+            "a.mat-mdc-list-item",
+            "a[mat-list-item]",
+            "mat-list-item",
+            "[role=\"menuitem\"]",
+            "[role=\"navigation\"] a",
+            "[role=\"navigation\"] [mat-list-item]",
+            "[data-mainline-menu]",
+            "[data-menu-item]"
+          ],
+          "expectedCount": 5,
+          "labels": [
+            "项目首页",
+            "设备监测",
+            "用能与账单",
+            "告警处理",
+            "策略控制"
+          ],
+          "menuSelectors": [
+            "tb-menu-link",
+            "tb-menu-toggle",
+            "a.mat-mdc-list-item",
+            "a[mat-list-item]",
+            "mat-list-item",
+            "[role=\"menuitem\"]",
+            "[role=\"navigation\"] a",
+            "[role=\"navigation\"] [mat-list-item]",
+            "[data-mainline-menu]",
+            "[data-menu-item]"
+          ],
+          "topLevelSelectors": [
+            ":scope > tb-menu-link",
+            ":scope > tb-menu-toggle",
+            ":scope > a.mat-mdc-list-item",
+            ":scope > a[mat-list-item]",
+            ":scope > mat-list-item",
+            ":scope > [role=\"menuitem\"]",
+            ":scope > mat-nav-list > a.mat-mdc-list-item",
+            ":scope > mat-nav-list > a[mat-list-item]",
+            ":scope > mat-nav-list > mat-list-item",
+            ":scope > [role=\"navigation\"] a.mat-mdc-list-item",
+            ":scope > [role=\"navigation\"] [mat-list-item]"
+          ]
+        }
+      },
+      "roleScopes": {
+        "sys-admin": "enterprise",
+        "tenant-admin": "enterprise",
+        "customer-user": "project"
+      }
+    },
+    "listRows": {
+      "enabled": true,
+      "selectors": [
+        "table tbody tr",
+        "[role=\"row\"]:not([role=\"columnheader\"])",
+        "[data-list-row]",
+        "[data-testid*=\"list-row\"]",
+        ".list-row"
+      ]
+    }
+  },
+  "target": {
+    "url": "https://43.143.117.44",
+    "allowLocalFallback": false
+  },
+  "security": {
+    "requiredAssertions": [
+      "data.auth",
+      "customerId/siteId 范围隔离",
+      "Trend 生产拒绝",
+      "只读写拒绝",
+      "CSV 公式中和"
+    ],
+    "trendPath": "/trend",
+    "readonlyRoleIds": [
+      "customer-user"
+    ],
+    "staticContracts": [
+      {
+        "id": "auth-scope-contract",
+        "label": "data.auth 与 customerId/siteId 范围隔离",
+        "paths": [
+          "apps/web/src/auth/AuthSession.tsx",
+          "apps/web/src/core/vfsClient.ts"
+        ],
+        "patterns": [
+          "customerId",
+          "siteId"
+        ]
+      },
+      {
+        "id": "trend-production-contract",
+        "label": "Trend 生产拒绝",
+        "paths": [
+          "apps/web/src/contracts/cockpit-nine-menus.test.ts",
+          "apps/web/src/contracts/control-guardrail-and-live.test.ts"
+        ],
+        "patterns": [
+          "只读",
+          "阻断"
+        ]
+      },
+      {
+        "id": "readonly-write-contract",
+        "label": "只读写拒绝",
+        "paths": [
+          "apps/web/src/features/hmi-editor/components/HmiRuntimeActionHost.tsx",
+          "apps/web/src/contracts/control-guardrail-and-live.test.ts"
+        ],
+        "patterns": [
+          "只读",
+          "禁止"
+        ]
+      },
+      {
+        "id": "csv-formula-contract",
+        "label": "CSV 公式中和",
+        "paths": [
+          "apps/web/src/features/cockpit/energy-evidence.test.ts"
+        ],
+        "patterns": [
+          "CSV",
+          "公式"
+        ]
+      }
+    ]
+  }
+}

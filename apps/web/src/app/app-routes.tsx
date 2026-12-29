@@ -1,14 +1,11 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { Outlet, type RouteObject } from "react-router-dom";
+import { Navigate, Outlet, useLocation, useParams, type RouteObject } from "react-router-dom";
 import { GuestOnly, HomeRedirect, RequireAuth, RequireTenant } from "../auth/AuthSession";
-import { RETIRED_APP_PATHS, routes } from "../constants/routes";
+import { CANONICAL_APP_PATHS, COMPATIBILITY_ROUTE_PATHS, RETIRED_APP_PATHS, routes } from "../constants/routes";
 import { AppErrorPage } from "./AppErrorPage";
 
 const StudioEditorPage = lazy(() =>
   import("../pages/studio/StudioEditorPage").then((m) => ({ default: m.StudioEditorPage })),
-);
-const TwinRuntimePage = lazy(() =>
-  import("../pages/digital-twin/TwinRuntimePage").then((m) => ({ default: m.TwinRuntimePage })),
 );
 const SettingsPage = lazy(() =>
   import("../pages/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
@@ -90,6 +87,30 @@ function childPath(absolute: string): string {
   return absolute.replace(/^\//, "");
 }
 
+function compatibilityState(from: string, to: string) {
+  return { compatibilityRedirect: { from, to } };
+}
+
+/** /cockpit 保留为可审计兼容入口，实际菜单地址统一为 /cockpit/:menuKey。 */
+function LegacyCockpitRedirect() {
+  const location = useLocation();
+  const target = `${routes.cockpitMenu("home")}${location.search}`;
+  return <Navigate to={target} replace state={compatibilityState(location.pathname, target)} />;
+}
+
+/** 旧三维运行地址迁移到 /runtime，并保留原有焦点与 classicRuntime 查询参数。 */
+function LegacyTwinRuntimeRedirect() {
+  const { sceneId } = useParams();
+  const location = useLocation();
+  const search = new URLSearchParams(location.search);
+  if (sceneId) {
+    search.set("sceneId", sceneId);
+  }
+  search.delete("hmiId");
+  const target = `${routes.runtime}${search.toString() ? `?${search.toString()}` : ""}`;
+  return <Navigate to={target} replace state={compatibilityState(location.pathname, target)} />;
+}
+
 export const appRouteObjects: RouteObject[] = [
   {
     path: routes.login,
@@ -153,7 +174,7 @@ export const appRouteObjects: RouteObject[] = [
         ),
       },
       {
-        path: "runtime",
+        path: childPath(CANONICAL_APP_PATHS.runtime),
         element: (
           <RouteSuspense>
             <DefaultRuntimePage />
@@ -161,7 +182,11 @@ export const appRouteObjects: RouteObject[] = [
         ),
       },
       {
-        path: "cockpit",
+        path: childPath(COMPATIBILITY_ROUTE_PATHS.cockpit),
+        element: <LegacyCockpitRedirect />,
+      },
+      {
+        path: childPath(CANONICAL_APP_PATHS.cockpitMenu),
         element: (
           <RouteSuspense>
             <CockpitRoutePage />
@@ -169,20 +194,8 @@ export const appRouteObjects: RouteObject[] = [
         ),
       },
       {
-        path: "cockpit/:menuKey",
-        element: (
-          <RouteSuspense>
-            <CockpitRoutePage />
-          </RouteSuspense>
-        ),
-      },
-      {
-        path: "digital-twin/runtime/:sceneId",
-        element: (
-          <RouteSuspense>
-            <TwinRuntimePage />
-          </RouteSuspense>
-        ),
+        path: childPath(COMPATIBILITY_ROUTE_PATHS.twinRuntime),
+        element: <LegacyTwinRuntimeRedirect />,
       },
       {
         /* 2D 工艺组态纯净运行态大屏（支持租户管理员与客户运维员访问，挂载统一九大菜单驾驶舱） */
@@ -194,7 +207,7 @@ export const appRouteObjects: RouteObject[] = [
         ),
       },
       {
-        path: "studio/editor/:sceneId",
+        path: childPath(CANONICAL_APP_PATHS.studioEditor),
         element: (
           <RequireTenant>
             <RouteSuspense>

@@ -660,7 +660,7 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
         return jsonResp({ ok: true, siteId: SITE_UUID, mode: "ADVISORY", canSwitch: true, estopActive: false, allowRemoteSwitch: true });
       }
       if (url.includes("/api/energy/control/tuning-specs")) {
-        return jsonResp({ specs: DEFAULT_CONTROL_TUNING_SPECS });
+        return jsonResp({ deviceId: new URL(url, "https://test.invalid").searchParams.get("deviceId"), allowRemoteControl: true, contractSource: "LEGACY_INFERRED", specs: DEFAULT_CONTROL_TUNING_SPECS });
       }
       return jsonResp({ data: [] });
     }) as typeof fetch;
@@ -932,7 +932,7 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
         return jsonResp({ ok: true, siteId: SITE_UUID, mode: "ADVISORY", canSwitch: true, estopActive: false, allowRemoteSwitch: true });
       }
       if (url.includes("/api/energy/control/tuning-specs")) {
-        return jsonResp({ specs: DEFAULT_CONTROL_TUNING_SPECS });
+        return jsonResp({ deviceId: new URL(url, "https://test.invalid").searchParams.get("deviceId"), allowRemoteControl: true, contractSource: "LEGACY_INFERRED", specs: DEFAULT_CONTROL_TUNING_SPECS });
       }
       if (url.includes("/api/energy/control/tune")) {
         tuneDispatches += 1;
@@ -1114,6 +1114,7 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
 
   it("[C6] 远程允许位：无 remote_mode（就地控制态）阻断实发并归档 planned_offline；remote_mode=true 且二次确认后放行（双侧断言）", async () => {
     const tunePayloads: Array<Record<string, unknown>> = [];
+    let switchAllowed = true;
     let rpcExecutedCount = 0;
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -1125,7 +1126,7 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
         return jsonResp({ ok: true, siteId: SITE_UUID, mode: "ADVISORY", canSwitch: true, estopActive: false, allowRemoteSwitch: true });
       }
       if (url.includes("/api/energy/control/tuning-specs")) {
-        return jsonResp({ specs: DEFAULT_CONTROL_TUNING_SPECS });
+        return jsonResp({ deviceId: new URL(url, "https://test.invalid").searchParams.get("deviceId"), allowRemoteControl: true, supportsSwitch: switchAllowed, supportsResetAlarm: false, contractSource: "LEGACY_INFERRED", specs: DEFAULT_CONTROL_TUNING_SPECS });
       }
       if (url.includes("/api/energy/control/switch")) {
         return jsonResp({
@@ -1289,6 +1290,15 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
     });
     expect(rpcExecutedCount).toBe(1);
     expect(host.textContent).toContain("物理切换中");
+
+    // 返回同一台冷机时，保留调节，收回启停。设备类型和名称都没有变化。
+    switchAllowed = false;
+    await act(async () => {
+      dispatchHmiElementInteraction("sym-local-chiller", "1#就地手动冷机", "onClick");
+    });
+    await flushMicrotasks();
+    expect(host.textContent).toContain("受控参数微调");
+    expect(host.textContent).not.toContain("受控启停（联锁保护）");
   });
 
   it("[C7] dryRun 零下发铁证：dryRun: true 全流程执行时底层真实 RPC 下发计数器精确等于 0", async () => {
@@ -1319,7 +1329,7 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
         return jsonResp({ ok: true, siteId: SITE_UUID, mode: "ADVISORY", canSwitch: true, estopActive: false, allowRemoteSwitch: true });
       }
       if (url.includes("/api/energy/control/tuning-specs")) {
-        return jsonResp({ specs: DEFAULT_CONTROL_TUNING_SPECS });
+        return jsonResp({ deviceId: new URL(url, "https://test.invalid").searchParams.get("deviceId"), allowRemoteControl: true, contractSource: "LEGACY_INFERRED", specs: DEFAULT_CONTROL_TUNING_SPECS });
       }
       if (url.includes("/api/energy/control/tune")) {
         const body = JSON.parse(String(init?.body || "{}")) as {
@@ -1450,7 +1460,7 @@ describe("G6/G7 实时联调与五道工控安全护栏契约矩阵 (L1–L3, C2
         return jsonResp({ ok: true, siteId: SITE_UUID, mode: "ADVISORY", canSwitch: true, estopActive: false, allowRemoteSwitch: true });
       }
       if (url.includes("/api/energy/control/tuning-specs")) {
-        return jsonResp({ specs: DEFAULT_CONTROL_TUNING_SPECS });
+        return jsonResp({ deviceId: new URL(url, "https://test.invalid").searchParams.get("deviceId"), allowRemoteControl: true, contractSource: "LEGACY_INFERRED", specs: DEFAULT_CONTROL_TUNING_SPECS });
       }
       if (url.includes("/api/energy/control/tune")) {
         commandSeq += 1;

@@ -1,0 +1,7 @@
+health	/health	200	text/html;charset=UTF-8	4372
+version	/version	200	text/html;charset=UTF-8	4372
+static-entry	/	200	text/html;charset=UTF-8	4372
+login	/login	200	text/html;charset=UTF-8	4372
+overview	/digital-twin	200	text/html;charset=UTF-8	4372
+runtime	/digital-twin/hmi/030ab280-f126-11f1-8347-5f38497ea076	200	text/html;charset=UTF-8	4372
+studio	/studio/hmi/030ab280-f126-11f1-8347-5f38497ea076	200	text/html;charset=UTF-8	4372
