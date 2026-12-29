@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 3d-ngx Agent 的受限 COS 发布入口。
+# 3d-ngx Agent 的 COS 发布入口。
 # 凭据必须来自本机 ~/.config/guard-agent-cos.env，不能把密钥写入仓库或命令行。
 # 默认只做构建和清单预演，明确传 --apply 才会上传。
 
@@ -20,7 +20,7 @@ for arg in "$@"; do
 用法：bash scripts/agent-cos-release.sh [--apply] [--force] [--env-file=/path/to/env]
 
 默认只执行 typecheck、测试、明文构建和 COS 清单预演。
---apply 通过受限 CAM 子用户上传到平台 COS 桶。
+--apply 上传到平台 COS 桶。
 --force 让 COS 全量覆盖上传，需与 --apply 一起使用。
 HELP
       exit 0
@@ -76,7 +76,7 @@ SYNC_ARGS=(--apply)
 if [[ "$FORCE" -eq 1 ]]; then
   SYNC_ARGS+=(--force)
 fi
-echo '[agent-cos] 开始上传到受限 COS 桶'
+echo '[agent-cos] 开始上传到平台 COS 桶'
 node scripts/sync-cos-assets.mjs "${SYNC_ARGS[@]}"
 
 echo '[agent-cos] 发布完成，进行公开入口探测'
