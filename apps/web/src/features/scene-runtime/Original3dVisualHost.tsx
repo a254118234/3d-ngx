@@ -1,6 +1,6 @@
 import { RiskLocation, type Focus } from "./RiskLocation";
 import { SiteAiCard, type PatrolSlot } from "../cockpit/SiteAiCard";
-import { getConnectedGuardClient } from "@idt/data-adapter";
+import { connectGuard, getConnectedGuardClient } from "@idt/data-adapter";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
@@ -11,7 +11,7 @@ import {
   type EnergyBusinessRole,
 } from "../../auth/adopt-session-from-url";
 import { customerScopePath } from "../../auth/access";
-import { readLastCustomerId, usableCustomerId, writeLastCustomerId } from "../../auth/customer-scope";
+import { LAST_CUSTOMER_STORAGE_KEY, readLastCustomerId, usableCustomerId, writeLastCustomerId } from "../../auth/customer-scope";
 import { assetBaseUrl, installGlobalAssetUrlBridge } from "../../config/asset-base";
 import { routes, withBasePath } from "../../constants/routes";
 import { twinStatsBus } from "../../services/stats-bus/statsBus";
@@ -164,7 +164,7 @@ export function Original3dVisualHost({
 }: Original3dVisualHostProps) {
   const nav = useNavigate();
   const location = useLocation();
-  const { role, authority, username, customerId, login, logout } = useAuthSession();
+  const { role, authority, username, customerId, logout } = useAuthSession();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const initialConfigRef = useRef({ mode, sceneId, consoleView, customerIdParam, search: location.search });
   const lastLoadedSceneRef = useRef(sceneId || "");
@@ -244,7 +244,7 @@ export function Original3dVisualHost({
     }
   }, []);
 
-  const engineRev = "20261228v150";
+  const engineRev = "20261228v151";
   const effectiveMenu = cockpitMenu ?? internalCockpitMenu;
 
   const sendSceneCommand = useCallback((cmd: string, extra?: Record<string, unknown>) => {
@@ -516,10 +516,25 @@ export function Original3dVisualHost({
           usableCustomerId(readLastCustomerId());
         handleHostNavigate(customerScopePath(cid));
       } else if (msg.type === "3d-visual-back-customers") {
-        handleHostNavigate(routes.selectCustomer);
-      } else if (msg.type === "3d-visual-login-success" && typeof msg.username === "string" && typeof msg.password === "string") {
-        window.dispatchEvent(new Event("idt-provider-changed"));
-        void login(msg.username, msg.password).catch(() => {
+        // Returning from a heavy scene is a hard lifecycle boundary. Reload the
+        // tenant list route so the abandoned iframe and its async model work are
+        // destroyed together instead of being kept alive by React route reuse.
+        const target = withBasePath(routes.selectCustomer);
+        if (`${window.location.pathname}${window.location.search}` !== target) {
+          window.location.replace(target);
+        }
+      } else if (
+        msg.type === "3d-visual-login-success" &&
+        typeof msg.username === "string" &&
+        typeof msg.token === "string" &&
+        msg.token
+      ) {
+        void connectGuard({
+          apiBase: "/api",
+          username: msg.username,
+          token: msg.token,
+          refreshToken: typeof msg.refreshToken === "string" ? msg.refreshToken : undefined,
+        }).catch(() => {
           window.dispatchEvent(new Event("idt-provider-changed"));
         });
       } else if (msg.type === "3d-visual-logout") {
@@ -585,12 +600,17 @@ export function Original3dVisualHost({
           }
           lastLoadedSceneRef.current = msg.sceneId;
         }
+        const p = msg.path;
         const routeCid = usableCustomerId(typeof msg.customerId === "string" ? msg.customerId : undefined);
         if (routeCid) {
           writeLastCustomerId(routeCid);
           setLiveCustomerId(routeCid);
+        } else if (msg.view === "customers" || p === "/customers") {
+          // Leaving a project must clear the host-side scope as well. Otherwise
+          // a later top-level action can reuse the previous project's customer.
+          setLiveCustomerId(undefined);
+          try { localStorage.removeItem(LAST_CUSTOMER_STORAGE_KEY); } catch (_) {}
         }
-        const p = msg.path;
         if (msg.mode === "studio" || p.startsWith("/studio/")) {
           setLiveMode("studio");
           setInternalCockpitMenu("home");
@@ -600,15 +620,17 @@ export function Original3dVisualHost({
           setLiveMode("console");
           setInternalCockpitMenu("home");
         }
-        const nextHref = withBasePath(msg.path);
-        if (window.location.pathname !== nextHref) {
-          window.history.replaceState({}, "", nextHref);
+        // Keep React Router in sync with the iframe route. Updating only the browser
+        // history leaves `location`, `sceneId`, and the host effects on the old scene.
+        // A later project selection can then be overwritten by the stale iframe.
+        if (window.location.pathname !== withBasePath(msg.path)) {
+          nav(msg.path, { replace: true });
         }
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [nav, customerId, customerIdParam, liveCustomerId, login, logout, onSceneMetaChange, handleHostNavigate]);
+  }, [nav, customerId, customerIdParam, liveCustomerId, logout, onSceneMetaChange, handleHostNavigate]);
 
   const widgetSlots = readyStats ? Math.max(0, readyStats.widgetCount) : 0;
   const showCockpitHud = !hideCockpitHud && liveMode === "runtime";

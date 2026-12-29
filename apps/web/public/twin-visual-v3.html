@@ -1441,26 +1441,6 @@
       100% { left: 160%; }
     }
     .login-err { color: #fb7185; font-size: 12px; min-height: 16px; }
-    .quick-accounts { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
-    .quick-acct {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 13px;
-      border-radius: 10px;
-      background: rgba(15, 27, 46, 0.72);
-      border: 1px solid rgba(43, 66, 97, 0.85);
-      cursor: pointer;
-      text-align: left;
-      transition: all 0.16s;
-    }
-    .quick-acct:hover {
-      border-color: rgba(56, 189, 248, 0.65);
-      background: rgba(14, 165, 233, 0.14);
-      transform: translateX(2px);
-    }
-
     /* Docked Full-Height Right-Side Runtime Device Inspector (ngx-inspector-ui-standard) */
     #deviceDrawer {
       position: fixed;
@@ -4439,6 +4419,8 @@
       .console-head > div { min-width: 0; }
       .console-main > section > .card-grid { gap: 8px; }
       #projCfgAllowRemoteSwitchChk { max-width: 52%; }
+      #projectConfigModal .proj-cfg-main-row { grid-template-columns: 1fr; }
+      #projectConfigModal .proj-cfg-main-row select { width: 100%; }
       #projectConfigModal > div, #deviceDrawer {
         min-width: 0;
         max-width: calc(100vw - 16px);
@@ -13021,7 +13003,7 @@
         <div style="display:flex;flex-direction:column;gap:11px;margin-top:2px;">
           <div class="login-field-wrap">
             <svg class="login-field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6" stroke-linecap="round"/></svg>
-            <input id="loginUser" class="login-input" placeholder="请输入账号" value="tenant@126.com" />
+            <input id="loginUser" class="login-input" placeholder="请输入账号" value="" />
           </div>
           <div class="login-field-wrap">
             <svg class="login-field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4" stroke-linecap="round"/></svg>
@@ -13034,34 +13016,8 @@
           <div id="loginErr" class="login-err"></div>
         </div>
 
-        <div style="border-top:1px solid rgba(43,66,97,0.65);padding-top:12px;">
-          <div style="font-size:11.5px;color:#7892b5;font-weight:600;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;">
-            <span>演示账号</span>
-            <span style="color:#38bdf8;font-size:10.5px;">点击即登</span>
-          </div>
-          <div class="quick-accounts">
-            <button type="button" class="quick-acct" data-u="tenant@126.com">
-              <div style="min-width:0;">
-                <div style="font-weight:600;color:#4ade80;font-size:12.5px;">企业管理员</div>
-                <div style="font-size:11px;color:#94a3b8;margin-top:2px;">天骄科技园与医院全场景管控</div>
-              </div>
-              <span class="badge" style="flex-shrink:0;">管理员</span>
-            </button>
-            <button type="button" class="quick-acct" data-u="tj@126.com">
-              <div style="min-width:0;">
-                <div style="font-weight:600;color:#38bdf8;font-size:12.5px;">天骄科技园</div>
-                <div style="font-size:11px;color:#94a3b8;margin-top:2px;">9 台开利风冷热泵机组 · 离心泵 · 管网实时监控</div>
-              </div>
-              <span class="badge" style="flex-shrink:0;">天骄</span>
-            </button>
-            <button type="button" class="quick-acct" data-u="demo@126.com">
-              <div style="min-width:0;">
-                <div style="font-weight:600;color:#c084fc;font-size:12.5px;">医院</div>
-                <div style="font-size:11px;color:#94a3b8;margin-top:2px;">20 栋楼宇能源总览与 10 号楼地下冷热源站</div>
-              </div>
-              <span class="badge" style="flex-shrink:0;">医院</span>
-            </button>
-          </div>
+        <div style="border-top:1px solid rgba(43,66,97,0.65);padding-top:12px;color:#94a3b8;font-size:11.5px;">
+          请使用 Guard Server 企业身份账号登录，平台不预置账号。
         </div>
       </div>
     </div>
@@ -13105,7 +13061,7 @@
                 <strong id="consoleMenuRoleName" style="font-size:13px;color:#f8fafc;">企业管理员</strong>
                 <span style="font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(14,165,233,0.2);color:#7dd3fc;font-weight:600;">企业</span>
               </div>
-              <div id="consoleMenuEmail" style="font-size:11.5px;color:#94a3b8;margin-top:3px;overflow:hidden;text-overflow:ellipsis;">tenant@126.com</div>
+              <div id="consoleMenuEmail" style="font-size:11.5px;color:#94a3b8;margin-top:3px;overflow:hidden;text-overflow:ellipsis;">未提供</div>
             </div>
             <button type="button" class="ngx-user-item" data-uact="customers"><svg class="eg-ico" style="width:19px;height:19px;color:#38bdf8;" viewBox="1 1 22 22"><use href="#eg-campus"></use></svg>项目管理</button>
             <button type="button" class="ngx-user-item" data-uact="templates"><svg class="eg-ico" style="width:19px;height:19px;color:#818cf8;" viewBox="1 1 22 22"><use href="#eg-asset-model"></use></svg>场景模板</button>
@@ -13299,14 +13255,14 @@
         <button type="button" id="btnCloseProjectCfgModal" aria-label="关闭项目配置" style="width:32px;height:32px;padding:0;border-radius:8px;background:#132036;border:1px solid #334155;color:#cbd5e1;font-size:15px;cursor:pointer;">✕</button>
       </div>
       <div style="margin-top:16px;padding:15px 16px;border-radius:11px;background:rgba(15,23,42,0.82);border:1px solid rgba(56,189,248,0.3);">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
+        <div class="proj-cfg-main-row" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,220px);align-items:center;gap:16px;">
           <div style="min-width:0;flex:1;">
             <div style="font-size:14px;font-weight:700;color:#e0f2fe;">远程操作总开关</div>
             <div id="projCfgRemoteSwStateHint" style="font-size:12px;color:#86efac;margin-top:4px;font-weight:600;">远控授权待核实</div>
           </div>
           <select id="projCfgAllowRemoteSwitchChk" aria-label="项目远程操作总开关"
             aria-describedby="projCfgRemoteSwStateHint" disabled
-            style="min-height:36px;padding:6px 9px;border:1px solid #42617e;color:#f1f5f9;background:#0f1c2f;">
+            style="width:100%;min-width:0;min-height:36px;padding:6px 9px;border:1px solid #42617e;color:#f1f5f9;background:#0f1c2f;">
             <option value="" disabled>授权待核实</option>
             <option value="ON">开启总开关</option>
             <option value="OFF">全项目禁用</option>
@@ -13870,7 +13826,7 @@
             <strong id="hdrMenuRoleName" style="font-size:12.5px;color:#f8fafc;">企业管理员</strong>
             <span id="hdrMenuRoleTag" style="font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(14,165,233,0.2);color:#7dd3fc;font-weight:600;">企业</span>
           </div>
-          <div id="hdrMenuEmail" style="font-size:11px;color:#94a3b8;margin-top:3px;overflow:hidden;text-overflow:ellipsis;">tenant@126.com</div>
+          <div id="hdrMenuEmail" style="font-size:11px;color:#94a3b8;margin-top:3px;overflow:hidden;text-overflow:ellipsis;">未提供</div>
         </div>
         <button type="button" class="ngx-user-item tenant-only" data-huact="back-cust-dash"><svg class="eg-ico" style="width:18px;height:18px;color:#38bdf8;" viewBox="1 1 22 22"><use href="#eg-dashboard-kpi"></use></svg>返回项目大屏</button>
         <button type="button" class="ngx-user-item tenant-only" data-huact="customers"><svg class="eg-ico" style="width:18px;height:18px;color:#38bdf8;" viewBox="1 1 22 22"><use href="#eg-campus"></use></svg>返回项目列表</button>
@@ -14858,7 +14814,7 @@ var MeshoptDecoder = (function () {
 window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
   </script>
-  <script src="./twin-api-bridge-v3.js?_v=20261228v150"></script>
+  <script src="./twin-api-bridge-v3.js?_v=20261228v151"></script>
   <script>
     if (window.parent && window.parent !== window && new URLSearchParams(window.location.search).get("embedMode") === "runtime") {
       document.documentElement.classList.add("ngx-cockpit-runtime");
@@ -20643,6 +20599,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           unitStates.push(ust);
           if (ust.isRun) anyUnitRunning = true;
         }
+        const pumpDevs = typeof roleDevices === "function" ? roleDevices("circulation_pumps") : [];
+        const pumpStates = pumpDevs.map((pump) => ({
+          ...(typeof resolveDeviceVisualState === "function" ? resolveDeviceVisualState(pump.id, pump) : {}),
+          flowM3h: Number(pump.flow_m3h ?? pump.water_flow_m3h ?? pump.soft_flow_m3h
+            ?? state.telemetry?.[pump.id]?.flow_m3h ?? state.telemetry?.[pump.id]?.water_flow_m3h),
+          pumpFreq: Number(pump.pump_freq ?? state.telemetry?.[pump.id]?.pump_freq),
+        }));
         const equipStateCache = new Map();
         const getEquipState = (d) => {
           if (d.fanRole) {
@@ -20665,7 +20628,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           return st;
         };
 
-        const flowActivity = resolvePipeFlowActivity3d(unitStates, state.telemetryReady, pipeFlowEnabled);
+        const flowActivity = resolvePipeFlowActivity3d(unitStates, state.telemetryReady, pipeFlowEnabled, pumpStates);
         if (flowActivity.active) {
           this._flowPhase = (this._flowPhase + dt * (flowActivity.running ? 1.15 : 0.48)) % 520.0;
         }
@@ -21490,6 +21453,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       canvasTheme: localStorage.getItem("ngx_canvas_theme") || "industrial-dark",
       lastHoverPos: null,
       _sceneLoadSeq: 0,
+      _consoleLoadSeq: 0,
+      _wsHealthy: false,
+      _snapshotFresh: false,
     };
 
     const glCanvasEl = document.getElementById("glCanvas");
@@ -21499,8 +21465,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     let _toastTimer = null;
     const TELEMETRY_RECONNECT_BASE_MS = 1500;
     const TELEMETRY_RECONNECT_MAX_MS = 30000;
-    const TELEMETRY_FRESH_MS = 8000;
-    const TELEMETRY_STALE_MS = 15000;
+    // Meter samples are 30s and water samples are 90s. The badge must not
+    // mark a healthy gateway stale during the normal collection interval.
+    const TELEMETRY_FRESH_MS = 90000;
+    const TELEMETRY_STALE_MS = 240000;
     const TELEMETRY_COORDINATOR_KEY = "__NGX_TELEMETRY_RECONNECT_COORDINATOR__";
 
     function createTelemetryReconnectCoordinator() {
@@ -21632,9 +21600,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
 
     function markTelemetryFresh(source = "ws") {
-      state._lastTelemetryAt = Date.now();
+      const sampleTs = arguments.length > 1 ? arguments[1] : Date.now();
+      const ts = Number(sampleTs);
+      state._lastTelemetryAt = Number.isFinite(ts) && ts > 0 ? ts : Date.now();
       state._lastTelemetrySource = source;
       state._telemetryIssue = null;
+      state._snapshotFresh = true;
     }
 
     function cancelTelemetryReconnect({ resetAttempt = false } = {}) {
@@ -21655,13 +21626,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         reason,
         baseMs: TELEMETRY_RECONNECT_BASE_MS,
         maxMs: TELEMETRY_RECONNECT_MAX_MS,
-        canRun: () => !state.telemetryReady && !state.isShareView && Boolean(state.dashboardId),
+        canRun: () => !state._wsHealthy && !state.isShareView && Boolean(state.dashboardId),
         run: async () => {
-          if (state.telemetryReady || state.isShareView || !state.dashboardId) return;
+          if (state._wsHealthy || state.isShareView || !state.dashboardId) return;
           try {
             await connectDataBus({ source: "auto" });
           } catch (_) {}
-          if (!state.telemetryReady && !state.ws) scheduleTelemetryReconnect("retry");
+          if (!state._wsHealthy && !state.ws) scheduleTelemetryReconnect("retry");
         },
       });
       if (!scheduled) return;
@@ -22288,8 +22259,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     // Telemetry loss must not make the plant water animation disappear. This
     // is a visual heartbeat only. Explicit idle/standby/alarm/fault states
     // remain authoritative and continue to stop their own pipe branches.
-    function resolvePipeFlowActivity3d(unitStates, telemetryReady, pipeFlowEnabled) {
-      const running = unitStates.some((unit) => unit && unit.isRun === true);
+    function resolvePipeFlowActivity3d(unitStates, telemetryReady, pipeFlowEnabled, pumpStates = []) {
+      const pumpEvidence = pumpStates.some((pump) => pump && (
+        pump.isRun === true || Number(pump.flowM3h) > 0.01 || Number(pump.pumpFreq) >= 10
+      ));
+      const running = unitStates.some((unit) => unit && unit.isRun === true) || pumpEvidence;
       const hasReliableState = unitStates.some((unit) => unit && unit.statusKey && !["unknown", "unconnected"].includes(unit.statusKey));
       const fallback = !telemetryReady || !hasReliableState;
       return { active: pipeFlowEnabled && (running || fallback), fallback, running, telemetryReady };
@@ -22623,6 +22597,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       "elec_trend_7d_json",
       "saving_rate_pct",
       "saving_verified_kwh",
+      "load_rate_pct",
       "actual_eui_kwh_m2",
     ];
 
@@ -22630,6 +22605,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       "buildingAreaM2",
       "benchmarkEuiKwhM2",
       "guideEuiKwhM2",
+      "ratedCoolingKw",
+      "ratedHeatingKw",
+      "rated_cooling_kw",
+      "rated_heating_kw",
       "euiStandardBasis",
       "showInBuildingBar",
       "buildingSortOrder",
@@ -23336,11 +23315,22 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const slScop = resolveWidgetBoundSlot(w, "sys_scop", 0);
           const slRate = resolveWidgetBoundSlot(w, "saving_rate_pct", 1);
           const slCum = resolveWidgetBoundSlot(w, "saving_verified_kwh", 2);
+          const baselineDateRaw = readStateEntityServerAttr("saving_baseline_date", stateAssetId);
+          const baselineDate = baselineDateRaw ? String(baselineDateRaw).slice(0, 10) : "";
+          const baselineKwh = readStateEntityNumKey(w, "elec_yesterday_same_kwh", stateAssetId);
+          const periodCurrentKwh = Number(periods?.dayCur);
+          const assetCurrentKwh = readStateEntityNumKey(w, "elec_today_kwh", stateAssetId);
+          const currentEnergyKwh = Number.isFinite(periodCurrentKwh) ? periodCurrentKwh : assetCurrentKwh;
+          const hasCurrentEnergy = Number.isFinite(currentEnergyKwh) && currentEnergyKwh >= 0;
+          const derivedSavingPct = baselineDate && baselineKwh !== null && hasCurrentEnergy && baselineKwh > 0
+            ? ((baselineKwh - currentEnergyKwh) / baselineKwh) * 100 : null;
+          const derivedSavedKwh = baselineDate && baselineKwh !== null && hasCurrentEnergy
+            ? baselineKwh - currentEnergyKwh : null;
 
           const matScop = readStateEntityNumKey(w, "sys_scop", stateAssetId, 0);
           const realScop = slScop.isCustomRebound ? matScop : (metric("systemScop") ?? matScop);
-          const savingPct = readStateEntityNumKey(w, "saving_rate_pct", stateAssetId, 1);
-          const savedKwh = readStateEntityNumKey(w, "saving_verified_kwh", stateAssetId, 2);
+          const savingPct = derivedSavingPct ?? readStateEntityNumKey(w, "saving_rate_pct", stateAssetId, 1);
+          const savedKwh = derivedSavedKwh ?? readStateEntityNumKey(w, "saving_verified_kwh", stateAssetId, 2);
           // Never substitute the customer's forecast or a difference in kWh for signed savings.
           const proof = sum?.management;
           const bill = proof?.settlement;
@@ -23375,14 +23365,28 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const pctClamped = savingPct !== null ? Math.max(0, Math.min(100, savingPct)) : 0;
           const dashFilled = ((pctClamped / 100) * ringCirc).toFixed(1);
           const rateUnit = slRate.units || "%";
-          const pctLabel = savingPct !== null ? `${formatNum(savingPct, slRate.decimals ?? 1)}${rateUnit}` : `—${rateUnit}`;
+          const baselineShortLabel = baselineDate ? `基线 ${baselineDate.slice(5)}` : "";
+          // 节能率必须有当前期与昨日同期基线才能计算。当前期有电量而基线缺失时，明确显示待基线，避免用户把长横线误判为页面故障。
+          const savingPendingLabel = hasCurrentEnergy ? "待基线" : "待数据";
+          const pctLabel = savingPct !== null
+            ? `${formatNum(savingPct, slRate.decimals ?? 1)}${rateUnit}`
+            : savingPendingLabel;
           const cumUnit = slCum.units || "kWh";
           const savedLabel = savedKwh !== null
-            ? `${formatNum(savedKwh, slCum.decimals ?? 1)} ${slCum.isCustomRebound ? cumUnit : "度"}` : "—";
+            ? `${formatNum(savedKwh, slCum.decimals ?? 1)} ${slCum.isCustomRebound ? cumUnit : "度"}` : savingPendingLabel;
+          const savingHint = savingPct !== null
+            ? (baselineShortLabel || (signed ? "节能率" : "参考节能率"))
+            : (hasCurrentEnergy ? "等待昨日同期基线" : "等待当前电量与基线");
+          const pendingCostLabel = savingPct !== null
+            ? (baselineDate ? `本月节费按 ${baselineDate} 基线待核验` : "本月节费待核验")
+            : (hasCurrentEnergy ? "本月节费待基线" : "本月节费待数据");
+          const headerHint = signed ? "" : savingPct !== null && baselineDate
+            ? `使用最近可用实测基线 ${baselineDate}，节费只按双方签认的结果统计。`
+            : `${savingPct === null ? savingHint + "。" : "尚未完成现场核验。"} 节费只按双方签认的结果统计。`;
 
           return `
             <div class="card sx5h-hud-card${editCls}" data-widget-id="${escapeHtml(w.id)}" data-sx5h-card="efficiency-and-saving">
-              ${renderHospitalCardHeader(w.title || "能效节能", qScope, signed ? "" : "平台展示值，尚未完成现场核验。节费只按双方签认的结果统计。", w.id, "efficiency")}
+              ${renderHospitalCardHeader(w.title || "能效节能", qScope, headerHint, w.id, "efficiency")}
               <div class="sx5h-dual-dial-grid">
                 <div class="sx5h-dial-col">
                   <svg width="124" height="110" viewBox="0 0 108 96" aria-label="SCOP">
@@ -23409,13 +23413,13 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
                     <circle cx="54" cy="46" r="${ringR}" fill="none" stroke="url(#sx5hDualSaveGrad)" stroke-width="7" stroke-linecap="butt"
                       stroke-dasharray="${dashFilled} ${ringCirc.toFixed(1)}" transform="rotate(-90 54 46)"/>
                     <text x="54" y="46" text-anchor="middle" fill="#f0f9ff" font-size="16" font-weight="800" style="font-variant-numeric:tabular-nums;">${escapeHtml(pctLabel)}</text>
-                    <text x="54" y="61" text-anchor="middle" fill="#93c5fd" font-size="10" font-weight="600">${escapeHtml(slRate.isCustomRebound ? (slRate.label || "节能率") : signed ? "节能率" : "参考节能率")}</text>
+                    <text x="54" y="61" text-anchor="middle" fill="#93c5fd" font-size="10" font-weight="600">${escapeHtml(slRate.isCustomRebound ? (slRate.label || "节能率") : savingHint)}</text>
                   </svg>
                 </div>
               </div>
               <div class="sx5h-hud-banner" style="min-height:36px;padding:6px 12px;">
                 <span class="sx5h-hud-banner-lbl">${escapeHtml(slCum.isCustomRebound ? (slCum.label || "累计节电") : signed ? "累计节电" : "参考节电")} ${escapeHtml(savedLabel)}</span>
-                <span class="sx5h-hud-banner-val" style="color:${signed ? (bill.savedYuan < 0 ? "#fda477" : "#6ee7b7") : "#a5c5e6"};font-size:13px;">${escapeHtml(costLabel)}</span>
+                <span class="sx5h-hud-banner-val" style="color:${signed ? (bill.savedYuan < 0 ? "#fda477" : "#6ee7b7") : "#a5c5e6"};font-size:13px;">${escapeHtml(signed ? costLabel : pendingCostLabel)}</span>
               </div>
             </div>`;
         }
@@ -23432,8 +23436,14 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           const pwrRatioPct = inletKw !== null && contractCapKw > 0 ? inletKw / contractCapKw * 100 : null;
           const heatingKw = metric("heatingPowerKw"), coolingKw = metric("coolingPowerKw");
           const thermalKw = heatingKw !== null || coolingKw !== null ? (heatingKw ?? 0) + (coolingKw ?? 0) : null;
-          const ratedThermalKw = heatingKw > 0 && coolingKw > 0 ? null : capacity(heatingKw > 0 ? "ratedHeatingKw" : "ratedCoolingKw");
-          const loadPct = thermalKw !== null && ratedThermalKw > 0 ? thermalKw / ratedThermalKw * 100 : null;
+          const ratedCoolingKw = capacity("ratedCoolingKw") || capacity("rated_cooling_kw");
+          const ratedHeatingKw = capacity("ratedHeatingKw") || capacity("rated_heating_kw");
+          const ratedThermalKw = (coolingKw !== null ? ratedCoolingKw : 0) + (heatingKw !== null ? ratedHeatingKw : 0);
+          const localLoadPct = thermalKw !== null && ratedThermalKw > 0
+            && (coolingKw === null || ratedCoolingKw > 0)
+            && (heatingKw === null || ratedHeatingKw > 0)
+            ? thermalKw / ratedThermalKw * 100 : null;
+          const loadPct = metric("loadRatePct") ?? localLoadPct;
 
           // Scene-wide roles are valid for their own scene only. Pair supply/return from the same devices.
           const counts = sum?.counts?.complete === true ? sum.counts : null;
@@ -28244,23 +28254,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const targetDevId = explicitDevId || activeDrawerDeviceId;
       if (!targetDevId || String(targetDevId).startsWith("bldg:")) return;
       const fb = document.getElementById("drawerRpcFeedback");
-      if (fb) fb.textContent = "指令下发中...";
-      try {
-        const res = await api(`/api/rpc/twoway/${encodeURIComponent(targetDevId)}`, { method: "POST", body: JSON.stringify({ method, params }) });
-        state.telemetry[targetDevId] = {
-          ...(state.telemetry[targetDevId] || {}), ...(res.latest || {}), running: res.running,
-          ...(res.runtime_status ? { runtime_status: res.runtime_status } : {}),
-          ...(method === "resetAlarm" || method === "start" || params?.status === "running" ? { alarm_active: false, alarm_code: "NONE", sys_fault_level: 0 } : {}),
-        };
-        if (method === "resetAlarm" || method === "start" || method === "setRuntimeState") await refreshAlarms();
-        if (fb) {
-          const stLbl = params?.status ? (STATUS_BADGE_META[params.status]?.label || params.status) : "";
-          fb.textContent = method === "setRuntimeState" ? `✓ 已切换至「${stLbl}」状态` : (method === "stop" ? "✓ 已停机" : method === "start" ? "✓ 已启动" : method === "resetAlarm" ? "✓ 故障已复位" : method === "setSetpoint" ? `✓ 设定值已调至 ${params.setpoint_c}°C` : "✓ 指令已生效");
-          fb.style.color = (method === "stop" || params?.status === "idle") ? "#fbbf24" : "#4ade80";
-        }
-        if (activeDrawerDeviceId === targetDevId) renderDeviceDrawerActions();
-        onTelemetryTick();
-      } catch (err) { if (fb) { fb.textContent = `失败：${err.message}`; fb.style.color = "#f87171"; } }
+      if (fb) {
+        fb.textContent = "设备直发已禁用，请使用受控控制接口";
+        fb.style.color = "#f87171";
+      }
     }
 
     // =========================================================================
@@ -28692,9 +28689,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       };
     }
     let _wxFeedTimer = 0;
+    function resolveOutdoorTemperature() {
+      const feedTemp = state.liveWeatherFeed?.weather?.tempC;
+      const feedAt = Number(state.liveWeatherFeed?.weather?.receivedAt || 0);
+      const feedFresh = Number.isFinite(Number(feedTemp)) && (!feedAt || Date.now() - feedAt < 3 * 60 * 60 * 1000);
+      const geoTemp = state.runtimeCtx?.geoWeather?.weather?.tempC;
+      const envDev = typeof roleFirst === "function" ? roleFirst("env_sensor") : {};
+      const sensorTemp = envDev?.ambient_temp_c ?? envDev?.ambient_temp;
+      const candidate = feedFresh ? feedTemp : (geoTemp ?? sensorTemp ?? feedTemp);
+      return Number.isFinite(Number(candidate)) ? Number(candidate) : null;
+    }
     async function pollLiveWeatherFeed(silent = true) {
-      const scene = getCurrentScene();
-      if (!scene?.campusEnv?.geoSkyEnabled && silent) return null;
+      const weatherSceneSeq = state._sceneLoadSeq;
+      const weatherDashboardId = state.dashboardId;
       const ac = typeof AbortController === "function" ? new AbortController() : null;
       const to = setTimeout(() => ac && ac.abort(), 8000);
       try {
@@ -28710,11 +28717,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const raw = await resp.json();
         const parsed = parseWeatherFeedPayload(raw, Date.now());
+        if (weatherSceneSeq !== state._sceneLoadSeq || weatherDashboardId !== state.dashboardId) return null;
         state.liveWeatherFeed = parsed;
         if (state.runtimeCtx) {
           state.runtimeCtx.geoWeather = { ...(state.runtimeCtx.geoWeather || {}), ...raw };
         }
         renderGeoWeatherControl();
+        if (typeof renderGlassColumns === "function") renderGlassColumns();
+        if (typeof renderPlantBottomDock === "function") renderPlantBottomDock();
+        if (typeof window.__NGX_EMIT_COCKPIT_SCENE_META === "function") window.__NGX_EMIT_COCKPIT_SCENE_META();
         if (!silent) showToast(`已同步${raw.city || "项目空间"}实况气象：${parsed?.word || raw.weather?.label || "晴"}`);
         return parsed;
       } catch (_) {
@@ -28726,7 +28737,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     }
     function ensureLiveWeatherFeedTimer() {
       if (_wxFeedTimer) clearInterval(_wxFeedTimer);
-      _wxFeedTimer = setInterval(() => { pollLiveWeatherFeed(true); }, 300000);
+      _wxFeedTimer = setInterval(() => { pollLiveWeatherFeed(true); }, 60000);
     }
 
     function renderGeoWeatherControl() {
@@ -28745,9 +28756,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const city = gw.city || state.runtimeCtx?.siteAttrs?.city || "园区";
       const atm = computeActiveGeoAtmosphere();
       const topGlyph = state.manualWeatherId ? resolveWeatherEgIconName(state.manualWeatherId) : resolvePeriodEgIconName(atm?.period || "白天");
-      const envDev = roleFirst("env_sensor");
-      const feedTemp = feed?.weather?.tempC;
-      const liveTemp = state.telemetryReady ? (envDev.ambient_temp_c ?? envDev.ambient_temp ?? feedTemp ?? gw.weather?.tempC) : (feedTemp ?? gw.weather?.tempC);
+      const liveTemp = resolveOutdoorTemperature();
       const tempTxt = liveTemp !== undefined && liveTemp !== null ? ` · ${formatNum(liveTemp, 1)}℃` : "";
       const timeTag = state.manualSolarMinutes !== null ? ` ${formatMinutesHHMM(state.manualSolarMinutes)}` : "";
       btn.title = `${city} · ${atm?.period || "白天"}${timeTag} · ${atm?.wx?.label || "晴"}${tempTxt}`;
@@ -31195,9 +31204,17 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         state.trendHistory = [];
         state.telemetry = {};
         state.telemetryReady = false;
+        state._wsHealthy = false;
+        state._snapshotFresh = false;
         state._lastTelemetryAt = 0;
         state._lastTelemetrySource = "";
         state._telemetryIssue = null;
+        // Weather controls are scene scoped. Do not carry a previous project's
+        // live feed or manual simulation controls into the next dashboard.
+        state.liveWeatherFeed = null;
+        state.manualGeoPeriod = null;
+        state.manualWeatherId = null;
+        state.manualSolarMinutes = null;
         cancelTelemetryReconnect({ resetAttempt: true });
         state.equipStatusFilter = "all";
         if (id !== state.dashboardId) {
@@ -32866,6 +32883,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       if (ws && state.ws !== ws) return;
       const activeWs = ws ? (state.ws === ws ? ws : null) : state.ws;
       if (activeWs) state.ws = null;
+      state._wsHealthy = false;
+      state._snapshotFresh = false;
       state.telemetryReady = false;
       state.telemetry = {};
       state._liveWsDevices = new Set();
@@ -32893,7 +32912,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       if (state.dashboardId && !state.isShareView) markTelemetryUnavailable(state.ws, "offline");
     });
     window.addEventListener("online", () => {
-      if (!state.telemetryReady && state.dashboardId && !state.isShareView) {
+      if (!state._wsHealthy && state.dashboardId && !state.isShareView) {
         cancelTelemetryReconnect({ resetAttempt: true });
         state._telemetryIssue = resolveTelemetryIssue("online");
         scheduleTelemetryReconnect("online");
@@ -32905,20 +32924,22 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         return;
       }
       telemetryReconnectCoordinator.resume();
-      if (!state.telemetryReady && state.dashboardId && !state.isShareView && !telemetryReconnectCoordinator.pending) {
+      if (!state._wsHealthy && state.dashboardId && !state.isShareView && !telemetryReconnectCoordinator.pending) {
         scheduleTelemetryReconnect("visible");
       }
     });
     window.addEventListener("pagehide", () => telemetryReconnectCoordinator.pause());
     window.addEventListener("pageshow", () => {
       telemetryReconnectCoordinator.resume();
-      if (!state.telemetryReady && state.dashboardId && !state.isShareView && !telemetryReconnectCoordinator.pending) {
+      if (!state._wsHealthy && state.dashboardId && !state.isShareView && !telemetryReconnectCoordinator.pending) {
         scheduleTelemetryReconnect("pageshow");
       }
     });
 
     async function connectDataBus({ source = "initial" } = {}) {
+      const busSceneSeq = state._sceneLoadSeq;
       if (source !== "auto") cancelTelemetryReconnect({ resetAttempt: true });
+      state._wsHealthy = false;
       if (state.ws) { state.ws.close(); state.ws = null; }
       const cfg = getActiveConfig();
       if (!cfg) return;
@@ -32932,7 +32953,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         const id = b?.entityType === "ASSET" ? b.entityId : scopedDevice(b?.entityId);
         if (id) byEntity.set(id, { entityType: b.entityType || "DEVICE", entityId: id, keys: new Set(b.keys || []) });
       }
-      const stdKeys = ["standby_fault_lock", "unit_switch", "alarm_lock", "running", "outlet_water_temp_c", "inlet_water_temp_c", "compressors_running", "sys_run_state", "sys_fault_level", "alarm_active", "alarm_code", "water_in_temp", "water_out_temp", "water_delta_t_c", "load_rate", "power_total", "cop", "cop_realtime", "ambient_temp", "sys_mode", "sys_setpoint", "pump_freq", "discharge_temp_c", "cool_setpoint_c"];
+      const stdKeys = ["standby_fault_lock", "unit_switch", "alarm_lock", "running", "outlet_water_temp_c", "inlet_water_temp_c", "compressors_running", "sys_run_state", "sys_fault_level", "alarm_active", "alarm_code", "water_in_temp", "water_out_temp", "water_delta_t_c", "load_rate", "power_total", "cop", "cop_realtime", "ambient_temp", "sys_mode", "sys_setpoint", "pump_freq", "discharge_temp_c", "cool_setpoint_c", "gateway_online", "plc_comm_online", "online_slaves"];
       for (const devId of Object.keys(state.runtimeCtx?.devices || {})) {
         if (!byEntity.has(devId)) byEntity.set(devId, { entityType: "DEVICE", entityId: devId, keys: new Set(stdKeys) });
         else stdKeys.forEach((k) => byEntity.get(devId).keys.add(k));
@@ -33037,6 +33058,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const ws = new WebSocket(`${proto}//${location.host}/api/ws${tokenQs}`);
       state.ws = ws;
       ws.onopen = () => {
+        if (busSceneSeq !== state._sceneLoadSeq || state.ws !== ws) {
+          try { ws.close(); } catch (_) {}
+          return;
+        }
+        state._wsHealthy = true;
         cancelTelemetryReconnect({ resetAttempt: true });
         state._telemetryIssue = null;
         document.getElementById("wsBadge").textContent = "● 在线";
@@ -33055,9 +33081,29 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             latestCmd: { keys: b.keys.map((k) => ({ type: "TIME_SERIES", key: k })) },
           };
         });
-        ws.send(JSON.stringify({ cmds }));
+        // guard-server defaults to a 32 KiB text-message buffer. A complete
+        // project subscription can exceed it, so send bounded command batches.
+        const maxPayloadBytes = 24 * 1024;
+        const payloadBytes = (payload) => {
+          const text = JSON.stringify(payload);
+          return typeof TextEncoder === "function" ? new TextEncoder().encode(text).byteLength : text.length;
+        };
+        const batches = [];
+        let batch = [];
+        for (const cmd of cmds) {
+          const candidate = batch.length ? batch.concat(cmd) : [cmd];
+          if (batch.length && payloadBytes({ cmds: candidate }) > maxPayloadBytes) {
+            batches.push(batch);
+            batch = [cmd];
+          } else {
+            batch = candidate;
+          }
+        }
+        if (batch.length) batches.push(batch);
+        for (const part of batches) ws.send(JSON.stringify({ cmds: part }));
       };
       ws.onmessage = (ev) => {
+        if (busSceneSeq !== state._sceneLoadSeq || state.ws !== ws) return;
         const frame = JSON.parse(ev.data);
         const subId = frame.cmdId ?? frame.subscriptionId;
         const eid = state.cmdMap[subId];
@@ -33120,14 +33166,19 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             delete bucket.runtime_status;
           }
         };
+        let frameSampleTs = 0;
         const applyTsMap = (tsMap) => {
           const changedKeys = new Set();
           for (const [k, raw] of Object.entries(tsMap || {})) {
             if (Array.isArray(raw) && raw.length) {
+              const sampleTs = Number(raw[0]?.[0]);
+              if (Number.isFinite(sampleTs) && sampleTs > frameSampleTs) frameSampleTs = sampleTs;
               state.telemetry[eid][k] = coerceWsValue(k, raw[0][1]);
               changedKeys.add(k);
               changed = true;
             } else if (raw && typeof raw === "object" && "value" in raw) {
+              const sampleTs = Number(raw.ts ?? raw.timestamp);
+              if (Number.isFinite(sampleTs) && sampleTs > frameSampleTs) frameSampleTs = sampleTs;
               state.telemetry[eid][k] = coerceWsValue(k, raw.value);
               changedKeys.add(k);
               changed = true;
@@ -33146,7 +33197,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         }
         if (changed) {
           cancelTelemetryReconnect({ resetAttempt: true });
-          markTelemetryFresh("ws");
+          markTelemetryFresh("ws", frameSampleTs || Date.now());
           state._liveWsDevices?.add(eid);
           state.telemetryReady = true;
           document.getElementById("wsBadge").textContent = "● 在线";
@@ -33158,11 +33209,12 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
       if (state._healPollTimer) clearInterval(state._healPollTimer);
       const pull3dHealSnapshot = async () => {
-        if (document.hidden || !state.dashboardId || bindings.length === 0) return;
+        if (busSceneSeq !== state._sceneLoadSeq || document.hidden || !state.dashboardId || bindings.length === 0) return;
         let anyChanged = false;
         let responseCount = 0;
         let requestCount = 0;
         let failureCount = 0;
+        let freshestSampleTs = 0;
         await Promise.all(
           bindings.slice(0, 36).map(async (b) => {
             requestCount += 1;
@@ -33178,6 +33230,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
               const bucket = state.telemetry[b.entityId];
               for (const [k, arr] of Object.entries(tsRows)) {
                 const rawVal = Array.isArray(arr) ? arr[0]?.value : undefined;
+                const sampleTs = Number(Array.isArray(arr) ? arr[0]?.ts : 0);
+                if (Number.isFinite(sampleTs) && sampleTs > freshestSampleTs) freshestSampleTs = sampleTs;
                 if (rawVal === undefined || rawVal === null) continue;
                 const s = String(rawVal).trim();
                 const nextV =
@@ -33206,13 +33260,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             }
           }),
         );
+        if (busSceneSeq !== state._sceneLoadSeq) return;
         if (requestCount > 0 && failureCount === requestCount) {
           markTelemetryUnavailable(null, "poll");
           return;
         }
         if (responseCount > 0) {
-          cancelTelemetryReconnect({ resetAttempt: true });
-          markTelemetryFresh("http-heal");
+          // HTTP healing is a data fallback. It must not cancel a pending WS
+          // retry, and freshness is based on the sample timestamp from TB.
+          markTelemetryFresh("http-heal", freshestSampleTs || Date.now());
           state.telemetryReady = true;
           document.getElementById("wsBadge").textContent = "● 在线";
           if (anyChanged) onTelemetryTick();
@@ -35417,7 +35473,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const scopeId = resolveActiveSiteScopeId();
       const sum = state._execStatsCache?.[scopeId]?.summary || null;
       const inletKw = sum?.instant?.inletActivePowerKw?.value ?? null;
-      const outTemp = sum?.instant?.outdoorTempC?.value ?? state.liveWeather?.tempC ?? null;
+      const outTemp = sum?.instant?.outdoorTempC?.value ?? resolveOutdoorTemperature();
       const usageTxt = bldg.usage || bldg.buildingMeta?.use || (/住院|病房/.test(bldg.name) ? "住院医疗病区" : /康复/.test(bldg.name) ? "康复医学中心" : /门急诊|医技/.test(bldg.name) ? "门急诊与医技核心" : "医院后勤保障");
       const scaleTxt = bldg.floorsLabel || (bldg.buildingMeta?.floors ? `${bldg.buildingMeta.floors}层` : "院区单体");
       const chips = [
@@ -35509,7 +35565,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             authority: state.role || "TENANT_ADMIN",
             tenant_id: state.tenantId || "tenant-001",
             customer_id: effCid,
-            username: document.getElementById("hdrMenuEmail")?.textContent || "tenant@126.com",
+            username: document.getElementById("hdrMenuEmail")?.textContent || "已认证账号",
           }));
         }
       } catch (_) {}
@@ -35682,19 +35738,21 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       );
     }
 
-    async function refreshTenantData() {
+    async function refreshTenantData(consoleSeq = null) {
       const dashes = await fetchDashboardsTbAligned();
       const [custs, packRes, catRes] = await Promise.all([
         fetchTenantCustomersTbAligned(dashes),
         safeApiOrNull("/api/energy/topology-style-packs"),
         safeApiOrNull("/api/energy/scene-catalog"),
       ]);
+      if (consoleSeq !== null && consoleSeq !== state._consoleLoadSeq) return false;
       tenantState.dashboards = dashes;
       tenantState.customers = custs;
       tenantState.sceneCatalog = Array.isArray(catRes) && catRes.length ? catRes : DEFAULT_SCENE_CATALOG;
       if (packRes?.packs?.length) {
         tenantState.stylePacks = packRes.packs;
       }
+      return true;
     }
 
     function setTenantConsoleVisible(visible) {
@@ -35726,6 +35784,16 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       state.runtimeCtx = null;
       state.telemetry = {};
       state.telemetryReady = false;
+      state._wsHealthy = false;
+      state._snapshotFresh = false;
+      state.liveWeatherFeed = null;
+      state.manualGeoPeriod = null;
+      state.manualWeatherId = null;
+      state.manualSolarMinutes = null;
+      if (_wxFeedTimer) {
+        clearInterval(_wxFeedTimer);
+        _wxFeedTimer = 0;
+      }
       state.navStack = [];
       state.externalTrail = [];
       state.hoveredBuilding = null;
@@ -35737,9 +35805,20 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       document.documentElement.classList.remove("ngx-hospital-hud", "ngx-tianjiao-hud", "ngx-cockpit-runtime", "ngx-cockpit-overlay");
     }
 
+    function clearTenantCustomerSelection() {
+      tenantState.selectedCustomerId = null;
+      window.__NGX_INIT_CUSTOMER_ID = "";
+      try { localStorage.removeItem("idt-3d-ngx-last-customer"); } catch (_) {}
+    }
+
     async function openTenantConsole(view = "customers", opts = {}) {
+      const consoleSeq = ++state._consoleLoadSeq;
+      const isCurrentConsole = () => consoleSeq === state._consoleLoadSeq;
       resetSceneRuntimeForConsole();
       tenantState.view = view;
+      if (view === "customers") {
+        clearTenantCustomerSelection();
+      }
       unmountCampus();
       window.__NGX_WANT_STUDIO_OPEN = false;
       document.documentElement.classList.remove("ngx-cockpit-runtime", "ngx-cockpit-overlay");
@@ -35758,7 +35837,8 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         if (el) el.style.display = v === view ? "flex" : "none";
       });
       try {
-        await refreshTenantData();
+        await refreshTenantData(consoleSeq);
+        if (!isCurrentConsole()) return;
         if (view === "customer-dashboards") {
           const savedLast = (() => { try { return localStorage.getItem("idt-3d-ngx-last-customer"); } catch { return null; } })();
           const wantCid = tenantState.selectedCustomerId || savedLast;
@@ -35768,6 +35848,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
             try { localStorage.setItem("idt-3d-ngx-last-customer", matchedCust.id); } catch (_) {}
           }
         }
+        if (!isCurrentConsole()) return;
         const targetPath = view === "templates"
           ? "/templates"
           : view === "settings"
@@ -35801,9 +35882,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         if (view === "templates") renderTemplatesView();
         else if (view === "customers") renderCustomersView();
         else if (view === "customer-dashboards") renderCustomerDashboardsView();
-        else if (view === "settings") await loadAndRenderSettings();
+        else if (view === "settings") await loadAndRenderSettings(consoleSeq);
+        if (!isCurrentConsole()) return;
       } catch (err) {
-        showToast(`控制台加载失败：${err.message}`, true);
+        if (isCurrentConsole()) showToast(`控制台加载失败：${err.message}`, true);
       }
     }
 
@@ -37204,9 +37286,10 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         hintEl.style.background = "rgba(245,158,11,0.12)";
       }
     }
-    async function loadAndRenderSettings() {
+    async function loadAndRenderSettings(consoleSeq = null) {
       const tid = state.tenantId || "tenant-001";
       const attrs = await safeApiOrNull(`/api/plugins/telemetry/TENANT/${encodeURIComponent(tid)}/values/attributes/SERVER_SCOPE?keys=llm_provider,provider,default_text_model,llm_base_url,llm_api_key,llm_model,weather_provider,qweather_enabled,qweather_api_host,qweather_base_url,qweather_api_key,qweather_runtime_status,sceneTransitionConfig,enable_2d_canvas_design`);
+      if (consoleSeq !== null && consoleSeq !== state._consoleLoadSeq) return;
       const kv = Object.fromEntries((attrs || []).map((a) => [a.key, a.value]));
       const provEl = document.getElementById("setLlmProvider");
       const resolvedProv = kv.llm_provider || kv.provider || "deepseek";
@@ -38511,7 +38594,14 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         document.querySelectorAll(".card-more-menu.open").forEach((m) => m.classList.remove("open"));
       }
     });
-    document.getElementById("btnConsoleBackCusts").onclick = () => openTenantConsole("customers");
+    document.getElementById("btnConsoleBackCusts").onclick = () => {
+      clearTenantCustomerSelection();
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "3d-visual-back-customers" }, "*");
+      } else {
+        void openTenantConsole("customers");
+      }
+    };
     document.getElementById("btnOpenCreateDash").onclick = () => openCreateDashModal(tenantState.selectedCustomerId);
     document.getElementById("btnCancelCreateDash").onclick = () => { document.getElementById("createDashModal").style.display = "none"; };
     document.getElementById("createDashModal")?.addEventListener("click", (ev) => {
@@ -41843,7 +41933,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           }
         }).catch(() => {});
       }
-      const uname = session.username || "tenant@126.com";
+      const uname = session.username || "已认证账号";
       const dname = session.display_name || (state.role === "CUSTOMER_USER" ? "项目运维员" : "企业管理员");
       const initial = (uname.trim()[0] || "T").toUpperCase();
       document.getElementById("userDisplayBadge").textContent = dname;
@@ -41939,12 +42029,6 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const pwdEl = document.getElementById("loginPass");
       if (pwdEl) pwdEl.type = pwdEl.type === "password" ? "text" : "password";
     });
-    document.querySelectorAll(".quick-acct").forEach((btn) => {
-      btn.onclick = () => {
-        document.getElementById("loginUser").value = btn.dataset.u || "";
-        document.getElementById("loginPass")?.focus();
-      };
-    });
 
     function emitCockpitSceneMeta() {
       if (!window.parent || window.parent === window) return;
@@ -41971,10 +42055,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           ? computeActiveGeoAtmosphere()
           : null;
         const envDev = typeof roleFirst === "function" ? roleFirst("env_sensor") : {};
-        const feedTemp = feed?.weather?.tempC;
-        const rawTemp = state.telemetryReady
-          ? (envDev?.ambient_temp_c ?? envDev?.ambient_temp ?? feedTemp ?? gw.weather?.tempC)
-          : (feedTemp ?? gw.weather?.tempC);
+        const rawTemp = resolveOutdoorTemperature();
         const tempNum = (rawTemp !== undefined && rawTemp !== null && Number.isFinite(Number(rawTemp)))
           ? Number(Number(rawTemp).toFixed(1))
           : null;
@@ -42097,7 +42178,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           tenantState.selectedCustomerId = String(msg.customerId);
           window.__NGX_INIT_CUSTOMER_ID = String(msg.customerId);
         } else if (targetView === "customers") {
-          window.__NGX_INIT_CUSTOMER_ID = "";
+          clearTenantCustomerSelection();
         }
         if (state.token) {
           void openTenantConsole(targetView, { skipParentPost: Boolean(msg.fromRouterSync) });
@@ -42506,30 +42587,6 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         state.meshPickBindMode = false;
         state._previewHitVolume = null;
       }
-    };
-    window.__TB_APPLY_LOCAL_RPC = (devId, method, params) => {
-      state.telemetry[devId] = state.telemetry[devId] || {};
-      const t = state.telemetry[devId];
-      if (method === "setSystemPower" || method === "setPower" || params.running !== undefined || params.power !== undefined) {
-        const on = Boolean(params.running ?? params.power ?? (params.value !== 0 && params.value !== false));
-        t.running = on;
-        t.switch_state = on ? 1 : 0;
-        t.runtime_status = on ? "running" : "idle";
-        t.sys_run_state = on ? 2 : 0;
-      } else if (method === "resetAlarm" || method === "resetUnitFault" || params.reset) {
-        t.alarm_active = false;
-        t.alarm_code = "NONE";
-        t.sys_fault_level = 0;
-        t.runtime_status = "running";
-        t.sys_run_state = 2;
-      } else if (params.setpoint !== undefined || params.targetTemp !== undefined) {
-        t.target_temp_setpoint_c = Number(params.setpoint ?? params.targetTemp);
-        t.water_setpoint = t.target_temp_setpoint_c;
-        t.cool_setpoint_c = t.target_temp_setpoint_c;
-      } else if (params.mode !== undefined) {
-        t.cooling_heating_mode = params.mode === "heating" || params.mode === 1 ? 1 : 0;
-      }
-      onTelemetryTick();
     };
     window.__TB_APPLY_SIM_FAULT = (code, preferredDevId) => {
       const hps = roleDevices("heat_pump_units");

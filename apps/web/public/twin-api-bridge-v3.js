@@ -6,12 +6,12 @@
  *     （登录页、租户控制台客户空间+三层拓扑资产树、模板母本库+44份文件浏览器+ZIP导入导出+模型资产库、
  *      系统设置+6套实时画布过场动画+150原版线框揭幕+气象/LLM配置、22款L1/L2微件库、L1补丁与L2沙箱回滚、39类故障模拟）。
  *   第二层（ThingsBoard / Guard-Server 实连绑定）：
- *     1. 认证同源：POST /api/auth/login 直连 guard-server 获取真实 JWT（并兼容 ?accessToken= 免密跳转与 zh/kh 快捷别名）；
+ *     1. 认证同源：POST /api/auth/login 直连 guard-server 获取真实 JWT；
  *     2. 客户与场站设备实连：自动对齐 guard-server 真实客户（天骄科技园、医院及新增客户）与真实设备
  *        （天骄现场 1 台 RS485 网关 + 9 台开利 30RQ130VHS 机组自动映射至 1#~9# 构件与 heat_pump_units 角色）；
  *     3. ThingsBoard 标准绑定持久化：三维构件绑定同步读写 guard-server 的
  *        /api/energy/topologies/{id}/scene-bindings、/scene-jumps 与 /customers/{id}/default-scene；
- *     4. 实时遥测与控制：WebSocket (/api/ws ENTITY_DATA) 实时订阅真实 UUID 设备，RPC 控制直发 /api/plugins/rpc/oneway/{id}。
+ *     4. 实时遥测与控制：WebSocket (/api/ws ENTITY_DATA) 实时订阅真实 UUID 设备，控制统一走受控 /api/energy/control/* 接口。
  */
 (function () {
   const urlParams = new URLSearchParams(window.location.search);
@@ -199,7 +199,7 @@
       const sess = {
         token: tok,
         refreshToken: urlParams.get("refreshToken") || "",
-        username: claims.sub || "tenant@126.com",
+        username: claims.sub || "已认证账号",
         display_name: authority === "CUSTOMER_USER" ? "项目运维员" : "企业管理员",
         role: authority,
         authority,
@@ -2784,6 +2784,36 @@
     if (provider === "qweather" && qwEnabled && hasQwKey) {
       try {
         const loc = String(baseAttrs.qweatherLocation || `${Number(lon).toFixed(2)},${Number(lat).toFixed(2)}`).trim();
+        // QWeather v1 current endpoint. Keep the legacy v7 request below as a
+        // compatibility fallback for existing tenants and API hosts.
+        if (qwKey.split(".").length === 3) {
+          const currentV1 = await nativeFetch(
+            `${qwHost}/weather/v1/current/${Number(lat).toFixed(2)}/${Number(lon).toFixed(2)}?localTime=true&lang=zh`,
+            { headers: { Accept: "application/json", Authorization: `Bearer ${qwKey}` } },
+          );
+          if (currentV1.ok) {
+            const j1 = await currentV1.json();
+            const condition = j1?.condition;
+            const temperature = j1?.temperature?.value;
+            if (condition && temperature !== undefined && temperature !== null) {
+              const text = String(condition.text || "晴");
+              const windMs = Number(j1?.wind?.speed?.value ?? 2.2);
+              const windScale = Number(j1?.wind?.scale ?? (windMs < 1.6 ? 1 : windMs < 3.4 ? 2 : windMs < 5.5 ? 3 : windMs < 8 ? 4 : 6));
+              const preset = WEATHER_PRESET_CATALOG.find((x) => x.code === String(condition.code))
+                || WEATHER_PRESET_CATALOG.find((x) => x.id === mapWeatherTextToPresetId(text, windScale))
+                || WEATHER_PRESET_CATALOG[0];
+              return attachWxCfg(computeSiteGeoWeatherSync(baseAttrs, {
+                preset: { ...preset, label: text, code: String(condition.code || preset.code) },
+                tempC: Number(Number(temperature).toFixed(1)),
+                humidity: Math.round(Math.max(0, Math.min(1, Number(j1?.humidity ?? 0))) * 100),
+                windScale,
+                windSpeedMs: Number(windMs.toFixed(1)),
+                windDirDeg: Math.round(Number(j1?.wind?.direction?.degree ?? 225)),
+                source: "qweather_live",
+              }));
+            }
+          }
+        }
         let r = await nativeFetch(`${qwHost}/v7/weather/now?location=${encodeURIComponent(loc)}`, {
           headers: { Accept: "application/json", "X-QW-Api-Key": qwKey },
         });
@@ -2901,24 +2931,11 @@
       }
     };
 
-    // 1. Auth login: support 3d-api shorthand aliases + authenticate against real guard-server!
+    // 1. Auth login: authenticate against real guard-server only.
     if (p === "/api/auth/login" && method === "POST") {
       const reqBody = parseBody();
       let uname = String(reqBody.username || "").trim();
       let upass = String(reqBody.password || "");
-      let demoRoleHint = null;
-      let demoCustHint = null;
-
-      if (uname === "zh") {
-        uname = "tenant@126.com";
-        if (upass === "123456") upass = "12345678";
-      } else if (uname === "kh" || uname === "customer@126.com") {
-        demoRoleHint = "CUSTOMER_USER";
-        demoCustHint = "customer-001";
-      } else if (uname === "kh2" || uname === "customer2@126.com") {
-        demoRoleHint = "CUSTOMER_USER";
-        demoCustHint = "customer-002";
-      }
 
       try {
         const res = await nativeFetch("/api/auth/login", {
@@ -2948,7 +2965,6 @@
             window.parent.postMessage({
               type: "3d-visual-login-success",
               username: uname,
-              password: upass,
               token: data.token,
               refreshToken: data.refreshToken || "",
               authority,
@@ -2998,27 +3014,6 @@
         }
       } catch (_) {}
 
-      // Fallback for offline local preview or built-in customer readonly test accounts (kh / kh2)
-      if (
-        (uname === "tenant@126.com" && upass === "12345678") ||
-        (demoRoleHint === "CUSTOMER_USER" && (upass === "12345678" || upass === "123456"))
-      ) {
-        const seed = await ensureSeedLoaded();
-        await ensureLivePlatformTopologySynced(seed);
-        const effCid = demoCustHint ? resolveEffectiveCustomerId(demoCustHint) : null;
-        const authority = demoRoleHint || "TENANT_ADMIN";
-        return jsonResponse({
-          token: "local-seed-session",
-          refreshToken: "",
-          role: authority,
-          authority,
-          username: uname,
-          display_name: authority === "CUSTOMER_USER" ? (demoCustHint === "customer-002" ? "医院值班员" : "天骄值班员") : "企业管理员 (离线种子)",
-          tenant_id: "tenant-001",
-          customer_id: effCid,
-          default_dashboard_id: demoCustHint === "customer-001" ? TIANJIAO_CHILLER_ID : SX5H_HOSPITAL_ID,
-        });
-      }
       return jsonResponse({ detail: "账号或密码错误，或远端平台连接超时" }, 401);
     }
 
@@ -6815,15 +6810,8 @@
       return jsonResponse({ ok: true });
     }
 
-    const rpcMatch = /^\/api\/rpc\/twoway\/([^/]+)$/.exec(p);
-    if (rpcMatch && method === "POST") {
-      const devId = decodeURIComponent(rpcMatch[1]);
-      const body = parseBody();
-      // 严禁在此处向真实设备直透 /api/plugins/rpc/oneway/（真实设备控制一律走五道工控护栏 /api/energy/control/{switch,tune}）
-      if (!UUID_STRICT_RE.test(devId) && window.__TB_APPLY_LOCAL_RPC) {
-        window.__TB_APPLY_LOCAL_RPC(devId, body.method, body.params || {});
-      }
-      return jsonResponse({ ok: true, method: body.method, deviceId: devId, appliedAt: Date.now() });
+    if (/^\/api\/rpc\/twoway\/[^/]+$/.test(p)) {
+      return jsonResponse({ ok: false, error: "direct_device_rpc_disabled" }, 403);
     }
 
     // 13. Share links & public share manifest
@@ -7005,8 +6993,8 @@
         const pEl = document.getElementById("loginPass");
         const bEl = document.getElementById("btnDoLogin");
         if (uEl && pEl && bEl && getComputedStyle(document.getElementById("loginScreen")).display !== "none") {
-          uEl.value = cmd.username || "tenant@126.com";
-          pEl.value = cmd.password || "12345678";
+          uEl.value = cmd.username || "";
+          pEl.value = cmd.password || "";
           bEl.click();
           await sleepUnthrottled(cmd.waitMs || 2500);
         }
