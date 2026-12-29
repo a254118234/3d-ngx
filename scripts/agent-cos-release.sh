@@ -86,3 +86,12 @@ if [[ -n "$PUBLIC_BASE" ]]; then
     -o /dev/null -w '[agent-cos] public bridge HTTP %{http_code}\n' \
     "$PUBLIC_BASE/ngx/twin-api-bridge-v3.js"
 fi
+
+# Agent 交接流程固定使用域名验收，不调用旧的 ubuntu SSH 发布入口。
+VERIFY_BASE="${GUARD_DOMAIN:-https://emc.guotai.work}"
+VERIFY_BASE="${VERIFY_BASE%/}"
+for VERIFY_PATH in /healthz /ngx/; do
+  curl --fail --silent --show-error --location --max-time 20 \
+    -o /dev/null -w "[agent-cos] ${VERIFY_BASE}${VERIFY_PATH} HTTP %{http_code}\n" \
+    "${VERIFY_BASE}${VERIFY_PATH}"
+done
