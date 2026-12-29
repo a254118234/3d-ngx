@@ -69,7 +69,7 @@ export function resolveAccess(input: AccessInput): AccessDecision {
     if (input.connected) return { type: "redirect", to: homePath(input.role, input.customerId) };
     return { type: "allow" };
   }
-  if (!input.connected || input.role === "anonymous") {
+  if (!input.connected || (input.role !== "tenant" && input.role !== "customer")) {
     return { type: "redirect", to: routes.login };
   }
   if (input.role === "customer" && isManagementPath(path)) {

@@ -21,7 +21,7 @@ function makeProvider(json: (path: string) => unknown) {
 const AUTH_USER = {
   id: { id: "u-self" },
   tenantId: { id: "t-1" },
-  email: "tenant@126.com",
+  email: "fixture-user@example.invalid",
   firstName: "企业",
   lastName: "管理员",
   authority: "TENANT_ADMIN",
@@ -34,8 +34,8 @@ describe("listAlarmAssignees", () => {
       if (path.startsWith("/api/userInfos/all")) {
         return {
           data: [
-            { id: { id: "u-tenant" }, email: "tenant@126.com", firstName: "企业", lastName: "管理员", authority: "TENANT_ADMIN", customerId: { id: "13814000-1dd2-11b2-8080-808080808080" } },
-            { id: { id: "u-cust" }, email: "demo@126.com", firstName: "值班", lastName: "小王", authority: "CUSTOMER_USER", customerId: { id: "7ce48900-d2bd-11f1-b794-31725d9e3862" } },
+            { id: { id: "u-tenant" }, email: "fixture-user@example.invalid", firstName: "企业", lastName: "管理员", authority: "TENANT_ADMIN", customerId: { id: "13814000-1dd2-11b2-8080-808080808080" } },
+            { id: { id: "u-cust" }, email: "fixture-user@example.invalid", firstName: "值班", lastName: "小王", authority: "CUSTOMER_USER", customerId: { id: "7ce48900-d2bd-11f1-b794-31725d9e3862" } },
           ],
         };
       }
@@ -70,7 +70,7 @@ describe("listAlarmAssignees", () => {
       if (path === "/api/auth/user") return AUTH_USER;
       return {
         data: [
-          { id: { id: "u-cust" }, email: "demo@126.com", authority: "CUSTOMER_USER", customerId: "7ce48900-d2bd-11f1-b794-31725d9e3862" },
+          { id: { id: "u-cust" }, email: "fixture-user@example.invalid", authority: "CUSTOMER_USER", customerId: "7ce48900-d2bd-11f1-b794-31725d9e3862" },
         ],
       };
     });

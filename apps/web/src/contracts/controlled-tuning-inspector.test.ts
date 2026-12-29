@@ -175,7 +175,14 @@ describe("2D/3D 运行态右侧设备检查器 · 五道工控护栏 7 项受控
 
     const html = fs.readFileSync(v3HtmlPath, "utf8");
     const bridge = fs.readFileSync(bridgeV3Path, "utf8");
+    const vfsClient = fs.readFileSync(path.join(srcDir, "core/vfsClient.ts"), "utf8");
+    const legacyDrawer = fs.readFileSync(path.join(srcDir, "widgets/CapabilityControlDrawer.tsx"), "utf8");
     expect(bridge).not.toContain('p.startsWith("/api/plugins/rpc/oneway/")');
+    expect(bridge).not.toContain("window.__TB_APPLY_LOCAL_RPC");
+    expect(bridge).toContain('error: "direct_device_rpc_disabled"');
+    expect(html).not.toContain("/api/rpc/twoway/");
+    expect(vfsClient).not.toContain("/api/rpc/twoway/");
+    expect(legacyDrawer).not.toContain("/api/rpc/twoway/");
     expect(bridge).not.toContain("isMaglev ? 7.95");
 
     expect(html).toContain('id="deviceDrawer" data-testid="twin-runtime-device-inspector"');
@@ -203,6 +210,20 @@ describe("2D/3D 运行态右侧设备检查器 · 五道工控护栏 7 项受控
     expect(bridge).toContain("remote.commandId === commandId");
     expect(bridge).not.toContain('loadJsonLS("3dvisual.projectRemoteSwitch.v1"');
     expect(bridge).not.toContain('window.__NGX_LOCAL_TUNE_RECEIPTS');
+  });
+
+  it("生产登录只接受 guard-server 真实认证，不保留离线演示凭据 fallback", () => {
+    const bridge = fs.readFileSync(path.join(publicDir, "twin-api-bridge-v3.js"), "utf8");
+    const html = fs.readFileSync(path.join(publicDir, "twin-visual-v3.html"), "utf8");
+    const tenantPanel = fs.readFileSync(path.join(srcDir, "modules/TenantConsolePanel.tsx"), "utf8");
+    expect(bridge).not.toContain("demoRoleHint");
+    expect(bridge).not.toContain("demoCustHint");
+    expect(bridge).not.toContain("local-seed-session");
+    expect(bridge).not.toContain("Fallback for offline");
+    expect(html).not.toContain("quick-acct");
+    expect(html).not.toContain('data-u="');
+    expect(tenantPanel).not.toContain("quick-acct");
+    expect(bridge).toContain('return jsonResponse({ detail: "账号或密码错误，或远端平台连接超时" }, 401);');
   });
 
   it("医院 10 号住院楼保留完整逐层楼板切片（RF + 9F~1F + B1 下钻）且地下机房移除底部重复启停按钮", () => {

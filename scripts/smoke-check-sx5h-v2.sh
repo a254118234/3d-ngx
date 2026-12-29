@@ -12,14 +12,14 @@
 #
 # 用法：
 #   bash scripts/smoke-check-sx5h-v2.sh
-#   TB_BASE="https://www.nyws.site" TB_USER="tenant@126.com" TB_PASS="12345678" bash scripts/smoke-check-sx5h-v2.sh
+#   TB_BASE="https://www.nyws.site" TB_USER="${TB_USER:?set TB_USER}" TB_PASS="${TB_PASS:?set TB_PASS}" bash scripts/smoke-check-sx5h-v2.sh
 #
 set -euo pipefail
 
 PRIMARY_BASE="${TB_BASE:-https://www.nyws.site}"
 FALLBACK_BASE="https://43.143.117.44"
-TB_USER="${TB_USER:-tenant@126.com}"
-TB_PASS="${TB_PASS:-12345678}"
+TB_USER="${TB_USER:?set TB_USER}"
+TB_PASS="${TB_PASS:?set TB_PASS}"
 
 SX5H_CAMPUS_SITE="f25be590-ef35-11f1-ab10-4ba0b32640cd"
 SX5H_PLANT_SITE="f272f000-ef35-11f1-ab10-4ba0b32640cd"

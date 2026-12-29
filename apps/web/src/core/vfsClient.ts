@@ -815,15 +815,14 @@ export const studioApi = {
 
   /* 3d-api 遗留的 /api/ai-studio/* 端点已随 3d-api 下线移除。 */
 
-  sendDeviceRpc: (deviceId: string, method: string, params: Record<string, unknown>, auth: AuthHeadersConfig) =>
-    apiJson<{ status: string; running: boolean; latest: Record<string, unknown> }>(
-      `/api/rpc/twoway/${encodeURIComponent(deviceId)}`,
-      auth,
-      {
-        method: "POST",
-        body: JSON.stringify({ method, params }),
-      },
-    ),
+  sendDeviceRpc: async (
+    _deviceId: string,
+    _method: string,
+    _params: Record<string, unknown>,
+    _auth: AuthHeadersConfig,
+  ): Promise<{ status: string; running: boolean; latest: Record<string, unknown> }> => {
+    throw new Error("设备直发 RPC 已禁用，请使用受控控制接口");
+  },
 
   simulateFaultAlarm: (code: string, auth: AuthHeadersConfig) =>
     apiJson<{ alarmId: string; code: string; message: string }>(

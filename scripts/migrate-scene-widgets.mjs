@@ -19,8 +19,8 @@
  */
 
 const BASE = process.env.TB_BASE || "https://43.143.117.44";
-const USER = process.env.TB_USER || "tenant@126.com";
-const PASS = process.env.TB_PASS || "12345678";
+const USER = process.env.TB_USER || "";
+const PASS = process.env.TB_PASS || "";
 const APPLY = process.argv.includes("--apply");
 
 let TOKEN = "";

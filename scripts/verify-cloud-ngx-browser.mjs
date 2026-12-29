@@ -46,8 +46,8 @@ async function resolveTargetBase() {
 const BASE = await resolveTargetBase();
 const IS_LOCAL_DEV = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(BASE);
 const APP_PREFIX = process.env.APP_PREFIX ?? (IS_LOCAL_DEV ? "" : "/ngx");
-const USER = process.env.TB_USER || "tenant@126.com";
-const PASS = process.env.TB_PASS || "12345678";
+const USER = process.env.TB_USER || "";
+const PASS = process.env.TB_PASS || "";
 const SCENE_SETTLE_MS = Number(process.env.SETTLE_MS || 75_000);
 const TIANJIAO_CUSTOMER_ID = "fd8adcb0-ef34-11f1-ab10-4ba0b32640cd";
 console.log(`[verify] 验收目标: ${BASE}${APP_PREFIX || "/"}`);

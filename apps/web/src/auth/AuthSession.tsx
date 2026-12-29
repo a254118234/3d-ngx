@@ -45,7 +45,10 @@ export function readEngineSessionFallback(): {
     if (!parsed?.token || parsed.token === "local-preview-session" || parsed.token === "local-seed-session") {
       return { active: false, role: "anonymous" };
     }
-    const auth = parsed.authority || parsed.role || "TENANT_ADMIN";
+    const auth = parsed.authority || parsed.role;
+    if (auth !== "CUSTOMER_USER" && auth !== "TENANT_ADMIN") {
+      return { active: false, role: "anonymous" };
+    }
     return {
       active: true,
       role: auth === "CUSTOMER_USER" ? "customer" : "tenant",
@@ -193,11 +196,13 @@ function BootPlaceholder() {
 }
 
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { ready, connected } = useAuthSession();
+  const { ready, connected, role } = useAuthSession();
   const location = useLocation();
   if (!ready) return <BootPlaceholder />;
   const engineSess = readEngineSessionFallback();
-  if (!connected && !engineSess.active) {
+  const effectiveConnected = connected || engineSess.active;
+  const effectiveRole = connected ? role : engineSess.role;
+  if (!effectiveConnected || (effectiveRole !== "tenant" && effectiveRole !== "customer")) {
     return <Navigate to={routes.login} replace state={{ from: location.pathname }} />;
   }
   return children;
@@ -217,7 +222,11 @@ export function GuestOnly({ children }: { children: ReactNode }) {
 export function RequireTenant({ children }: { children: ReactNode }) {
   const { connected, role } = useAuthSession();
   const engineSess = readEngineSessionFallback();
+  const effectiveConnected = connected || engineSess.active;
   const effRole = connected ? role : engineSess.active ? engineSess.role : role;
+  if (!effectiveConnected || (effRole !== "tenant" && effRole !== "customer")) {
+    return <Navigate to={routes.login} replace />;
+  }
   if (effRole === "customer") return <Navigate to={routes.runtime} replace />;
   return children;
 }

@@ -36,8 +36,8 @@ const CHROME = process.env.CHROME_PATH
 const APP = flag("--app") || process.env.APP_BASE || "http://127.0.0.1:5173";
 const SCENE = flag("--scene") || process.env.SCENE_ID
   || "dfbc1da0-e66c-11f1-9554-01523035eefa";
-const USER = process.env.TB_USER || "tenant@126.com";
-const PASS = process.env.TB_PASS || "12345678";
+const USER = process.env.TB_USER || "";
+const PASS = process.env.TB_PASS || "";
 const SETTLE_MS = Number(process.env.SETTLE_MS || 40_000);
 const TARGET = flag("--node") || "1";
 

@@ -45,8 +45,8 @@
  */
 
 const BASE = process.env.GUARD_BASE || "http://127.0.0.1:8090";
-const USER = process.env.TB_USER || "tenant@126.com";
-const PASS = process.env.TB_PASS || "12345678";
+const USER = process.env.TB_USER || "";
+const PASS = process.env.TB_PASS || "";
 const DB_CONTAINER = process.env.TB_DB_CONTAINER || "energy-postgres";
 const DB_NAME = process.env.TB_DB_NAME || "thingsboard";
 

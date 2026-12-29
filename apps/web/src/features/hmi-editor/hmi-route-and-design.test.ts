@@ -52,7 +52,7 @@ describe("2D unified design switch, cyber boot transition, EnergyGlyph React lib
         role: "TENANT_ADMIN",
         authority: "TENANT_ADMIN",
         tenant_id: "tenant-001",
-        username: "tenant@126.com",
+        username: "fixture-user@example.invalid",
         display_name: "管理员",
       }),
     );

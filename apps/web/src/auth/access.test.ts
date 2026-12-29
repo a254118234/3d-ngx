@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { routes } from "../constants/routes";
+import { readEngineSessionFallback } from "./AuthSession";
 import {
   CUSTOMER_HIDDEN_ENTRIES,
   brandPath,
@@ -101,6 +102,44 @@ describe("login split and route access", () => {
     expect(resolveAccess({ pathname: routes.login, connected: false, role: "anonymous" })).toEqual({
       type: "allow",
     });
+  });
+
+  it("fails closed when a connected session has an anonymous or unknown role", () => {
+    for (const pathname of [routes.settings, routes.studioEditor("scene-1"), routes.runtime]) {
+      expect(resolveAccess({ pathname, connected: true, role: "anonymous" })).toEqual({
+        type: "redirect",
+        to: routes.login,
+      });
+    }
+    expect(resolveAccess({ pathname: routes.login, connected: true, role: "anonymous" })).toEqual({
+      type: "redirect",
+      to: routes.login,
+    });
+    expect(resolveAccess({ pathname: routes.settings, connected: true, role: "unknown" as never })).toEqual({
+      type: "redirect",
+      to: routes.login,
+    });
+    expect(postLoginPath("UNRECOGNIZED_AUTHORITY")).toBe(routes.login);
+  });
+
+  it("rejects an engine session with a missing or unknown authority", () => {
+    const memory = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) => memory.get(key) ?? null,
+      setItem: (key: string, value: string) => { memory.set(key, String(value)); },
+      removeItem: (key: string) => { memory.delete(key); },
+    });
+    const previous = sessionStorage.getItem("3dngx_session");
+    try {
+      sessionStorage.setItem("3dngx_session", JSON.stringify({ token: "x", authority: "UNKNOWN" }));
+      expect(readEngineSessionFallback()).toEqual({ active: false, role: "anonymous" });
+      sessionStorage.setItem("3dngx_session", JSON.stringify({ token: "x" }));
+      expect(readEngineSessionFallback()).toEqual({ active: false, role: "anonymous" });
+    } finally {
+      if (previous === null) sessionStorage.removeItem("3dngx_session");
+      else sessionStorage.setItem("3dngx_session", previous);
+      vi.unstubAllGlobals();
+    }
   });
 
   it("does not let a customer open management by changing the address", () => {

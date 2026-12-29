@@ -37,4 +37,24 @@ describe("pipe flow activity", () => {
     const activity = resolvePipeFlowActivity([{ statusKey: "unknown" }], false, false);
     expect(activity.active).toBe(false);
   });
+
+  it("keeps the plant flow alive when a circulation pump has real flow", () => {
+    const activity = resolvePipeFlowActivity(
+      [{ statusKey: "idle", isRun: false }],
+      true,
+      true,
+      [{ statusKey: "running", isRun: true, flowM3h: 526.4, pumpFreq: 35 }],
+    );
+    expect(activity).toMatchObject({ active: true, running: true, fallback: false });
+  });
+
+  it("uses pump frequency as flow evidence when the flow meter is absent", () => {
+    const activity = resolvePipeFlowActivity(
+      [{ statusKey: "idle", isRun: false }],
+      true,
+      true,
+      [{ statusKey: "running", isRun: false, pumpFreq: 18 }],
+    );
+    expect(activity).toMatchObject({ active: true, running: true, fallback: false });
+  });
 });

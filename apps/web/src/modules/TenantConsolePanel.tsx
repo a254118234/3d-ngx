@@ -16,8 +16,8 @@ interface StudioLoginGateProps {
 }
 
 export function StudioLoginGate({ onAuthenticated }: StudioLoginGateProps) {
-  const [username, setUsername] = useState("zh");
-  const [password, setPassword] = useState("123456");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [errMsg, setErrMsg] = useState("");
 
@@ -106,41 +106,8 @@ export function StudioLoginGate({ onAuthenticated }: StudioLoginGateProps) {
           {errMsg && <div style={{ fontSize: 12, color: "#f87171" }}>{errMsg}</div>}
         </div>
 
-        <div style={{ borderTop: "1px solid #1e293b", paddingTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-          {[
-            { u: "zh", p: "123456", title: "企业管理员", sub: "管理医院院区总览与风冷热泵冷热机柜组", color: "#4ade80" },
-            { u: "kh", p: "123456", title: "项目账号：医院", sub: "纯 GLB 科技感转场 · HMI Schema 状态动作绑定", color: "#38bdf8" },
-          ].map((acct) => (
-            <button
-              key={acct.u}
-              type="button"
-              onClick={() => {
-                setUsername(acct.u);
-                setPassword(acct.p);
-                void submitLogin(acct.u, acct.p);
-              }}
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                padding: "9px 12px",
-                borderRadius: 8,
-                background: "rgba(30, 41, 59, 0.7)",
-                border: "1px solid #334155",
-                cursor: "pointer",
-                textAlign: "left",
-                color: "#f8fafc",
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 600, color: acct.color, fontSize: 12 }}>{acct.title}</div>
-                <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>{acct.sub}</div>
-              </div>
-              <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 4, background: "#0f172a", border: "1px solid #334155", color: "#cbd5e1" }}>
-                {acct.u} / {acct.p}
-              </span>
-            </button>
-          ))}
+        <div style={{ borderTop: "1px solid #1e293b", paddingTop: 12, color: "#94a3b8", fontSize: 12 }}>
+          请使用 Guard Server 企业身份账号登录，平台不预置账号。
         </div>
       </div>
     </div>

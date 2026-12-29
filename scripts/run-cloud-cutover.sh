@@ -58,8 +58,12 @@ raw_bytes = open(p, "rb").read()
 text = raw_bytes.decode("utf-8", errors="replace").strip()
 
 if text.startswith(("ssh-ed25519 ", "ssh-rsa ", "ecdsa-sha2-")):
-    print("\033[31m✗ 格式错误：~/.ssh/guard-ops 里装的是【公钥 (.pub)】，不是私钥！\033[0m", file=sys.stderr)
-    print("  私钥开头应为 -----BEGIN OPENSSH PRIVATE KEY-----，请从旧电脑拷贝不带 .pub 后缀的 guard-ops。", file=sys.stderr)
+    print("输入内容是 SSH 公钥格式，脚本拒绝继续", file=sys.stderr)
+    sys.exit(2)
+
+if re.match(r"-----BEGIN [A-Z0-9][A-Z0-9 ]* KEY-----", text):
+    print("下载文件疑似包含私钥材料", file=sys.stderr)
+    print("[REDACTED_PRIVATE_KEY_HEADER]", file=sys.stderr)
     sys.exit(2)
 
 # 修复富文本破折号（— / –）、CRLF、首尾多余空白或终端折行污染

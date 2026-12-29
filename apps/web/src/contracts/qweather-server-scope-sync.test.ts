@@ -110,7 +110,7 @@ describe("医院总览和风天气专属域名兜底与服务端 SERVER_SCOPE �
 
   it("企业管理员在新浏览器（空 localStorage）自动从服务端 TENANT/SERVER_SCOPE 同步和风密钥并直连专属域名", async () => {
     const token = makeTestJwt({
-      sub: "tenant@126.com",
+      sub: "fixture-user@example.invalid",
       scopes: ["TENANT_ADMIN"],
       tenantId: TENANT_UUID,
     });
@@ -224,6 +224,52 @@ describe("医院总览和风天气专属域名兜底与服务端 SERVER_SCOPE �
     );
     expect(customerMirrorPost).toBeDefined();
     expect(JSON.parse(customerMirrorPost?.body || "{}").qweather_api_key).toBe("qw-updated-key-2026");
+  });
+
+  it("支持和风天气 v1 实时接口并使用 Bearer 认证", async () => {
+    const token = makeTestJwt({
+      sub: "fixture-user@example.invalid",
+      scopes: ["TENANT_ADMIN"],
+      tenantId: TENANT_UUID,
+    });
+    sessionStorage.setItem(
+      "3dngx_session",
+      JSON.stringify({ token, role: "TENANT_ADMIN", authority: "TENANT_ADMIN", tenant_id: TENANT_UUID }),
+    );
+
+    installBridgeWithMockUpstream(async (url, init) => {
+      const headers = (init?.headers || {}) as Record<string, string>;
+      if (url.includes(`/api/plugins/telemetry/TENANT/${TENANT_UUID}/values/attributes/SERVER_SCOPE`)) {
+        return new Response(JSON.stringify([
+          { key: "weather_provider", value: "qweather" },
+          { key: "qweather_enabled", value: true },
+          { key: "qweather_api_host", value: DEDICATED_QW_HOST },
+          { key: "qweather_api_key", value: "header.payload.signature" },
+        ]), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      if (url.startsWith(`${DEDICATED_QW_HOST}/weather/v1/current/37.81/112.56`)) {
+        expect(headers.Authorization).toBe("Bearer header.payload.signature");
+        expect(url).toContain("localTime=true");
+        return new Response(JSON.stringify({
+          validTime: "2026-12-28T11:15+08:00",
+          condition: { text: "少云", code: "102" },
+          temperature: { value: 6.7, unit: "°C" },
+          humidity: 0.43,
+          wind: { direction: { degree: 210 }, speed: { value: 2.6 }, scale: 2 },
+          cloudCover: 0.22,
+        }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      return new Response("{}", { status: 404 });
+    });
+
+    const resp = await window.fetch("/api/energy/env/weather?topologyId=7eb44bf0-ef85-11f1-ab10-4ba0b32640cd");
+    const data = await resp.json();
+    expect(data.source).toBe("qweather_live");
+    expect(data.weather.label).toBe("少云");
+    expect(data.weather.tempC).toBe(6.7);
+    expect(data.weather.humidity).toBe(43);
+    expect(data.weather.windSpeedMs).toBe(2.6);
+    expect(data.weatherConfig.qweatherConfigured).toBe(true);
   });
 
   it("项目账号（院领导/值班员 CUSTOMER_USER）零 403 越权请求 TENANT，自动从 CUSTOMER/SERVER_SCOPE 同步和风密钥", async () => {

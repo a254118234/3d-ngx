@@ -3,6 +3,11 @@ export interface FlowUnitStateLike {
   statusKey?: string;
 }
 
+export interface FlowPumpStateLike extends FlowUnitStateLike {
+  flowM3h?: number;
+  pumpFreq?: number;
+}
+
 export interface PipeFlowActivity {
   active: boolean;
   fallback: boolean;
@@ -21,8 +26,14 @@ export function resolvePipeFlowActivity(
   unitStates: readonly FlowUnitStateLike[],
   telemetryReady: boolean,
   pipeFlowEnabled: boolean,
+  pumpStates: readonly FlowPumpStateLike[] = [],
 ): PipeFlowActivity {
-  const running = unitStates.some((unit) => unit?.isRun === true);
+  const pumpEvidence = pumpStates.some(
+    (pump) => pump?.isRun === true
+      || Number(pump?.flowM3h) > 0.01
+      || Number(pump?.pumpFreq) >= 10,
+  );
+  const running = unitStates.some((unit) => unit?.isRun === true) || pumpEvidence;
   const hasReliableState = unitStates.some(
     (unit) => unit?.statusKey && !UNKNOWN_FLOW_STATES.has(unit.statusKey),
   );

@@ -36,8 +36,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
 
 const BASE = process.env.GUARD_BASE || "http://127.0.0.1:8090";
-const USER = process.env.TB_USER || "tenant@126.com";
-const PASS = process.env.TB_PASS || "12345678";
+const USER = process.env.TB_USER || "";
+const PASS = process.env.TB_PASS || "";
 const TOPOLOGY = process.env.SCENE_TOPOLOGY_ID || "dfbc1da0-e66c-11f1-9554-01523035eefa";
 const TEMPLATE = process.env.TEMPLATE_FILE
   || resolve(ROOT, "packages/data-adapter/src/screen-templates/tianjiao-heat-pump.json");

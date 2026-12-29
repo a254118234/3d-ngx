@@ -52,8 +52,8 @@ function readFlag(name, fallback) {
 }
 
 const SCENE = readFlag("--scene") || "dfbc1da0-e66c-11f1-9554-01523035eefa";
-const USER = process.env.TB_USER || "tenant@126.com";
-const PASS = process.env.TB_PASS || "12345678";
+const USER = process.env.TB_USER || "";
+const PASS = process.env.TB_PASS || "";
 const TOKEN_FILE = process.env.TB_TOKEN_FILE || "/tmp/tb_token.txt";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

@@ -18,7 +18,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SEED_PATH = path.resolve(__dirname, "../apps/web/public/seed/tb-visual-seed.json");
 
 const BASE = (process.env.TB_BASE || "https://43.143.117.44").replace(/\/+$/, "");
-const USER = process.env.TB_USER || "tenant@126.com";
+const USER = process.env.TB_USER || "";
 const RAW_PASS = (process.env.TB_PASS || "").trim();
 const APPLY = process.argv.includes("--apply");
 

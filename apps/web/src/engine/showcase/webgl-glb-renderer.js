@@ -5368,7 +5368,15 @@ import { pipeBranchIsActive, resolvePipeFlowActivity } from "./flow-activity";
           return st;
         };
 
-        const flowActivity = resolvePipeFlowActivity(unitStates, state.telemetryReady, pipeFlowEnabled);
+        const pumpDevs = typeof this.hostState.roleDevices === "function"
+          ? this.hostState.roleDevices("circulation_pumps") : [];
+        const pumpStates = pumpDevs.map((pump) => ({
+          ...this.hostState.resolveDeviceVisualState(pump.id, pump),
+          flowM3h: Number(pump.flow_m3h ?? pump.water_flow_m3h ?? pump.soft_flow_m3h
+            ?? this.hostState.telemetry?.[pump.id]?.flow_m3h ?? this.hostState.telemetry?.[pump.id]?.water_flow_m3h),
+          pumpFreq: Number(pump.pump_freq ?? this.hostState.telemetry?.[pump.id]?.pump_freq),
+        }));
+        const flowActivity = resolvePipeFlowActivity(unitStates, state.telemetryReady, pipeFlowEnabled, pumpStates);
         if (flowActivity.active) {
           this._flowPhase = (this._flowPhase + dt * (flowActivity.running ? 1.15 : 0.48)) % 520.0;
         }

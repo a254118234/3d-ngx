@@ -79,6 +79,7 @@ export interface CockpitSceneWeatherState {
   manualGeoPeriod?: string | null;
   manualSolarMinutes?: number | null;
   sliderMinutes?: number;
+  clockText?: string;
   elDeg?: number | null;
   autoWord?: string;
   activeWeatherId?: string;
@@ -325,11 +326,23 @@ export function CockpitBigScreenHud({
   );
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
+    const syncClock = () => {
+      const weather = sceneMeta?.weatherState;
+      const simulatedMinutes = weather?.manualSolarMinutes ??
+        (weather?.manualGeoPeriod ? weather.sliderMinutes : null);
+      if (typeof simulatedMinutes === "number" && Number.isFinite(simulatedMinutes)) {
+        const minutes = Math.max(0, Math.min(1439, Math.round(simulatedMinutes)));
+        const hours = String(Math.floor(minutes / 60)).padStart(2, "0");
+        const mins = String(minutes % 60).padStart(2, "0");
+        setClockStr(`${hours}:${mins}:00`);
+        return;
+      }
       setClockStr(new Date().toLocaleTimeString("zh-CN", { hour12: false }));
-    }, 1000);
+    };
+    syncClock();
+    const timer = window.setInterval(syncClock, 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [sceneMeta?.weatherState?.manualSolarMinutes, sceneMeta?.weatherState?.manualGeoPeriod, sceneMeta?.weatherState?.sliderMinutes]);
 
   useEffect(() => {
     setLocalWeatherId(undefined);

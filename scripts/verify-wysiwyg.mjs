@@ -45,8 +45,8 @@ const CHROME = process.env.CHROME_PATH
 const APP = readFlag("--app") || process.env.APP_BASE || "http://127.0.0.1:5173";
 const SCENE = readFlag("--scene") || process.env.SCENE_ID
   || "dfbc1da0-e66c-11f1-9554-01523035eefa";
-const USER = process.env.TB_USER || "tenant@126.com";
-const PASS = process.env.TB_PASS || "12345678";
+const USER = process.env.TB_USER || "";
+const PASS = process.env.TB_PASS || "";
 /**
  * 等多久再抓。首屏出数实测 20~40 秒（SwiftShader 下 3D 启动更慢），
  * 等太短会把「还在加载」误判成「两态不一致」。

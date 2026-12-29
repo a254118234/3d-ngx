@@ -17,8 +17,8 @@ const CHROME = process.env.CHROME_PATH
   || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const APP = process.env.APP_BASE || "http://127.0.0.1:5173";
 const SCENE = process.env.SCENE_ID || "dfbc1da0-e66c-11f1-9554-01523035eefa";
-const USER = process.env.TB_USER || "tenant@126.com";
-const PASS = process.env.TB_PASS || "12345678";
+const USER = process.env.TB_USER || "";
+const PASS = process.env.TB_PASS || "";
 const PATH = readFlag("--path") || `/digital-twin/runtime/${SCENE}`;
 const SETTLE_MS = Number(process.env.SETTLE_MS || 30_000);
 

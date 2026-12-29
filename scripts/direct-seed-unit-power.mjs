@@ -87,8 +87,8 @@ async function login() {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      username: process.env.TB_USER || "tenant@126.com",
-      password: process.env.TB_PASS || "12345678",
+      username: process.env.TB_USER || "",
+      password: process.env.TB_PASS || "",
     }),
   });
   if (!res.ok) throw new Error(`登录失败 ${res.status}`);

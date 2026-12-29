@@ -49,7 +49,7 @@ describe("2D 新建大屏抽屉直通免二次上传 & 全场景返回项目列�
         role: "TENANT_ADMIN",
         authority: "TENANT_ADMIN",
         tenant_id: "tenant-001",
-        username: "tenant@126.com",
+        username: "fixture-user@example.invalid",
         display_name: "企业管理员",
       }),
     );

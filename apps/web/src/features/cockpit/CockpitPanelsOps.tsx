@@ -915,6 +915,63 @@ function AiWorkspace({
       (!focus.prescriptionId || rx.id === focus.prescriptionId));
   const selectedRx = prescriptions.find(r => r.id === selectedRxId) ?? prescriptions[0];
   const stages = asObj(overview?.stages);
+  const sAcq = asObj(stages.acquisition);
+  const sMet = asObj(stages.metering);
+  const sAlm = asObj(stages.alarm);
+  const sRem = asObj(stages.remoteControl);
+  const sAi = asObj(stages.aiPatrol);
+  const sSav = asObj(stages.scientificSaving);
+  const hasStageValue = (value: unknown) => {
+    if (typeof value === "number") return Number.isFinite(value);
+    if (typeof value === "string" && value.trim() !== "") return Number.isFinite(Number(value));
+    return false;
+  };
+  const stageCards = [
+    {
+      key: "acquisition",
+      available: hasStageValue(sAcq.freshRatePct) || hasStageValue(sAcq.gatewayTotal),
+      label: "① 采集感知底座",
+      value: <>{fmtNum(sAcq.freshRatePct, 0)}<span className={styles.kpiUnit}>%鲜活</span></>,
+      meta: <>网关 {String(sAcq.gatewayOnline ?? "--")}/{String(sAcq.gatewayTotal ?? "--")}</>,
+    },
+    {
+      key: "metering",
+      available: hasStageValue(sMet.accuracyScorePct) || hasStageValue(sMet.trustedMeters),
+      label: "② 计量数据治理",
+      value: <>{fmtNum(sMet.accuracyScorePct, 0)}<span className={styles.kpiUnit}>分</span></>,
+      meta: <>可信表计 {String(sMet.trustedMeters ?? "--")} 块</>,
+    },
+    {
+      key: "alarm",
+      available: hasStageValue(sAlm.unackAlarms) || hasStageValue(sAlm.criticalAlarms),
+      label: "③ 异常诊断告警",
+      value: <>{String(sAlm.unackAlarms ?? "--")}</>,
+      meta: <>严重告警 {String(sAlm.criticalAlarms ?? "--")} 条</>,
+    },
+    {
+      key: "remoteControl",
+      available: hasStageValue(sRem.remoteReadyDevices) || hasStageValue(sRem.tunableDevices)
+        || hasStageValue(sRem.monitoredEquipments),
+      label: "④ 远控白名单就绪",
+      value: <>{String(sRem.remoteReadyDevices ?? "--")}/{String(sRem.tunableDevices ?? "--")}</>,
+      meta: <>在监设备 {String(sRem.monitoredEquipments ?? "--")} 台</>,
+    },
+    {
+      key: "aiPatrol",
+      available: hasStageValue(sAi.pendingTuneCount) || hasStageValue(sAi.estSavingYuanMonth),
+      label: "⑤ AI 巡检处方",
+      value: <><span style={{ color: "#7dd3fc" }}>{String(sAi.pendingTuneCount ?? "--")}</span><span className={styles.kpiUnit}>待办</span></>,
+      meta: <>预估月省 ¥{fmtNum(sAi.estSavingYuanMonth, 0)}</>,
+    },
+    {
+      key: "scientificSaving",
+      available: hasStageValue(sSav.verifiedYuanTotal) || hasStageValue(sSav.verifiedKwhTotal)
+        || hasStageValue(sSav.verifiedCount),
+      label: "⑥ 处方节费估算",
+      value: <span style={{ color: "#6ee7b7" }}>¥{fmtNum(sSav.verifiedYuanTotal, 0)}</span>,
+      meta: <>不计入合同签认金额</>,
+    },
+  ].filter(card => card.available);
   const visibleItems = (batch?.items ?? []).filter(item => (!unitsOnly || isCarrierUnit(item.id)) &&
     (!focus.deviceId || item.id === focus.deviceId) &&
     (!focus.prescriptionId || selectedRx?.deviceId === item.id));
@@ -1239,13 +1296,6 @@ function AiWorkspace({
   }
 
   // Default L2: prescriptions + 6-stage closed-loop value chain
-  const sAcq = asObj(stages.acquisition);
-  const sMet = asObj(stages.metering);
-  const sAlm = asObj(stages.alarm);
-  const sRem = asObj(stages.remoteControl);
-  const sAi = asObj(stages.aiPatrol);
-  const sSav = asObj(stages.scientificSaving);
-
   return (
     <div className={styles.workspaceBody}>
       {feedback ? <div className={styles.noticeBanner}>{feedback}</div> : null}
@@ -1499,57 +1549,20 @@ function AiWorkspace({
         </HudPanel>
         </div>
       </div>
-      <details className={styles.patrolMetrics}>
-        <summary>项目范围 · 查看巡检指标（不随设备筛选变化）</summary>
-      <div className={styles.chainGrid6}>
-        <div className={styles.kpiBox}>
-          <div className={styles.kpiLabel}>① 采集感知底座</div>
-          <div className={styles.kpiVal}>
-            {fmtNum(sAcq.freshRatePct, 0)}
-            <span className={styles.kpiUnit}>%鲜活</span>
+      {stageCards.length > 0 ? (
+        <details className={styles.patrolMetrics}>
+          <summary>项目范围 · 查看巡检指标（不随设备筛选变化）</summary>
+          <div className={styles.chainGrid6}>
+            {stageCards.map(card => (
+              <div className={styles.kpiBox} key={card.key}>
+                <div className={styles.kpiLabel}>{card.label}</div>
+                <div className={styles.kpiVal}>{card.value}</div>
+                <div className={styles.kpiMeta}>{card.meta}</div>
+              </div>
+            ))}
           </div>
-          <div className={styles.kpiMeta}>
-            网关 {String(sAcq.gatewayOnline ?? "--")}/{String(sAcq.gatewayTotal ?? "--")}
-          </div>
-        </div>
-        <div className={styles.kpiBox}>
-          <div className={styles.kpiLabel}>② 计量数据治理</div>
-          <div className={styles.kpiVal}>
-            {fmtNum(sMet.accuracyScorePct, 0)}
-            <span className={styles.kpiUnit}>分</span>
-          </div>
-          <div className={styles.kpiMeta}>可信表计 {String(sMet.trustedMeters ?? "--")} 块</div>
-        </div>
-        <div className={styles.kpiBox}>
-          <div className={styles.kpiLabel}>③ 异常诊断告警</div>
-          <div className={styles.kpiVal}>{String(sAlm.unackAlarms ?? "--")}</div>
-          <div className={styles.kpiMeta}>严重告警 {String(sAlm.criticalAlarms ?? "--")} 条</div>
-        </div>
-        <div className={styles.kpiBox}>
-          <div className={styles.kpiLabel}>④ 远控白名单就绪</div>
-          <div className={styles.kpiVal}>
-            {String(sRem.remoteReadyDevices ?? "--")}/{String(sRem.tunableDevices ?? "--")}
-          </div>
-          <div className={styles.kpiMeta}>在监设备 {String(sRem.monitoredEquipments ?? "--")} 台</div>
-        </div>
-        <div className={styles.kpiBox}>
-          <div className={styles.kpiLabel}>⑤ AI 巡检处方</div>
-          <div className={styles.kpiVal} style={{ color: "#7dd3fc" }}>
-            {String(sAi.pendingTuneCount ?? "--")}
-            <span className={styles.kpiUnit}>待办</span>
-          </div>
-          <div className={styles.kpiMeta}>预估月省 ¥{fmtNum(sAi.estSavingYuanMonth, 0)}</div>
-        </div>
-        <div className={styles.kpiBox}>
-          <div className={styles.kpiLabel}>⑥ 处方节费估算</div>
-          <div className={styles.kpiVal} style={{ color: "#6ee7b7" }}>
-            ¥{fmtNum(sSav.verifiedYuanTotal, 0)}
-          </div>
-          <div className={styles.kpiMeta}>不计入合同签认金额</div>
-        </div>
-      </div>
-
-      </details>
+        </details>
+      ) : null}
     </div>
   );
 }
