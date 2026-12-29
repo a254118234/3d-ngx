@@ -563,6 +563,26 @@
       border: 1px solid rgba(255, 255, 255, 0.32);
       flex-shrink: 0;
     }
+    #campusViewer {
+      --gap: calc(var(--ngx-hud-col-w, 24vw) + 24px);
+      position: absolute;
+      inset: 74px var(--gap) 12px;
+      z-index: 2;
+      display: flex;
+      gap: 8px;
+      align-items: start;
+      justify-content: center;
+    }
+    #campusViewer button { background: #112e44; color: white; padding: 5px 12px; border: 1px solid #43829c; border-radius: 6px; cursor: pointer; }
+    #campusViewer iframe { position: absolute; inset: 36px 0 0; width: 100%; height: calc(100% - 36px); border: 0; }
+    .campus-wide #campusViewer { --gap: 8px; }
+    html:has(#viewportFull.campus-wide) :is(#leftGlassCol, #rightGlassCol),
+    html:has(#viewportFull.six-campus) :is(#glCanvas, #hudCanvas, #labelLayer3d, #viewPresetsBar, #vpBottomControlsRow, #splatInfoBadge, #btnGripLeft, #btnGripRight, #btnGripDock) { display: none !important; }
+    @media (max-width: 1199px) {
+      #campusViewer { --gap: 8px; }
+      .six-campus:not(.campus-wide) #campusViewer iframe { visibility: hidden; }
+      .six-campus:not(.campus-wide) #campusViewer { top: 38px; bottom: auto; z-index: 50; }
+    }
     #playcanvasCanvas {
       position: absolute;
       inset: 0;
@@ -30556,8 +30576,68 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       try { openCampusBuildingDrawer(bldg); } catch (_) { try { showToast?.(`已选中${bldg.name}`); } catch (_) {} }
     };
 
+    const campusDashboardId = "7ee58990-ef85-11f1-ab10-4ba0b32640cd";
+    let campusFrame = null;
+    let campusFallback = false;
+
+    function isSixBuildingScene(scene) {
+      return state.dashboardId === campusDashboardId && scene?.id === "scene-demo-xinglonghu-lcc2"
+        && !state.isShareView && !window.__NGX_WANT_STUDIO_OPEN && !campusFallback;
+    }
+
+    function unmountCampus() {
+      campusFrame?.parentElement?.remove();
+      campusFrame = null;
+      document.getElementById("viewportFull").classList.remove("six-campus", "campus-wide");
+    }
+
+    function mountCampus() {
+      if (campusFrame) return;
+      const viewport = document.getElementById("viewportFull");
+      const wrap = document.createElement("section");
+      wrap.id = "campusViewer";
+      const frame = document.createElement("iframe");
+      campusFrame = frame;
+      frame.title = "兴隆湖六栋办公楼";
+      const toggle = document.createElement("button");
+      const restore = document.createElement("button");
+      function setWide(wide) {
+        viewport.classList.toggle("campus-wide", wide);
+        toggle.textContent = wide ? "显示数据面板" : "展开模型";
+      }
+      toggle.onclick = () => setWide(!viewport.classList.contains("campus-wide"));
+      restore.textContent = "原版场景";
+      restore.onclick = () => {
+        campusFallback = true;
+        void loadActiveSceneSplat().catch(err => showToast(err.message, true));
+      };
+      frame.onload = () => {
+        if (campusFrame !== frame) return;
+        if (!frame.contentDocument?.getElementById("scene")) {
+          showToast("新版场景不可用，正在恢复原版", true);
+          restore.click();
+          return;
+        }
+        frame.contentWindow.addEventListener("campus:select", event => {
+          if (campusFrame !== frame) return;
+          const { building, floor } = event.detail;
+          window.dispatchEvent(new CustomEvent("campus:select", {
+            detail: { dashboardId: campusDashboardId, building, floor }
+          }));
+        });
+      };
+      frame.src = "/models/xinglonghu_6b_20261229/index.html";
+      wrap.append(toggle, restore, frame);
+      viewport.classList.add("six-campus");
+      setWide(viewport.clientWidth < 1200);
+      viewport.append(wrap);
+    }
+
     async function loadActiveSceneSplat(opts = {}) {
       const scene = getCurrentScene();
+      const useCampus = isSixBuildingScene(scene);
+      if (!useCampus) unmountCampus();
+      if (state.dashboardId !== campusDashboardId) campusFallback = false;
       if (!scene) return;
       if (scene.plantEnv) {
         const defPlantTheme = scene.plantEnv.defaultTheme || "industrial-dark";
@@ -30592,7 +30672,11 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const wasCacheHit = isLcc2Scene ? (playcanvasLcc2.isActive() && playcanvasLcc2.activeUrl === url) : Boolean(url && glbRenderer.lruCache.has(cacheKeyProbe));
       const loaderSeq = beginGt150SceneLoader(scene, opts);
       const onStreamProgress = (p01, stageHint) => updateGt150LoaderProgress(loaderSeq, p01, stageHint);
-      const entry = isLcc2Scene
+      if (useCampus) {
+        playcanvasLcc2.destroy();
+        mountCampus();
+      }
+      const entry = useCampus ? null : isLcc2Scene
         ? await playcanvasLcc2.load(url || rawSceneUrl, scene, onStreamProgress)
         : isSplatScene
           ? await glbRenderer.loadSplat(url, { onProgress: onStreamProgress })
@@ -30613,7 +30697,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         applyCameraPoseSpec(scene.camera, true);
       }
       markGt150SceneReady(loaderSeq, scene, entry, { cacheHit: wasCacheHit });
-      const lcc2AutoTour = isLcc2Scene
+      const lcc2AutoTour = !useCampus && isLcc2Scene
         && Boolean(scene?.lcc2Config?.autoTour)
         && Array.isArray(scene?.lcc2Config?.tour)
         && scene.lcc2Config.tour.length > 1
@@ -30980,7 +31064,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         }
         if (window.parent && window.parent !== window) {
           const _wCnt = (state.config?.widgets || []).length + (state.codeOverrides || []).length;
-          const _bCnt = glbRenderer.getActiveBuildings().length;
+          const _bCnt = campusFrame ? 6 : glbRenderer.getActiveBuildings().length;
           const _isStudio = Boolean(window.__NGX_WANT_STUDIO_OPEN);
           document.documentElement.classList.toggle("ngx-cockpit-runtime", !_isStudio);
           window.parent.postMessage({
@@ -34489,7 +34573,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
         }
       }
 
-      if (state.activeModelType === "lcc2" && playcanvasLcc2.isActive()) {
+      if (campusFrame || (state.activeModelType === "lcc2" && playcanvasLcc2.isActive())) {
         stepGt150LoaderChoreography(Math.min(0.05, Math.max(0.001, frameDt / 1000)), nowPerf / 1000);
         if (!_syncCap) requestAnimationFrame(renderLoop);
         return;
@@ -35349,6 +35433,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
 
     async function openTenantConsole(view = "customers", opts = {}) {
       tenantState.view = view;
+      unmountCampus();
       window.__NGX_WANT_STUDIO_OPEN = false;
       document.documentElement.classList.remove("ngx-cockpit-runtime", "ngx-cockpit-overlay");
       setTenantConsoleVisible(true);
@@ -38055,6 +38140,7 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       if (!col) return;
       const nextOpen = !col.classList.contains("open");
       window.__NGX_WANT_STUDIO_OPEN = nextOpen;
+      syncCampusMode();
       if (nextOpen) {
         col.classList.add("open");
         refreshStudioObjectBinder();
@@ -42081,7 +42167,14 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       if (cid) tenantState.selectedCustomerId = cid;
       await openTenantConsole(view);
     };
+    function syncCampusMode() {
+      if (state.dashboardId === campusDashboardId && Boolean(campusFrame) !== isSixBuildingScene(getCurrentScene())) {
+        void loadActiveSceneSplat().catch(err => showToast(err.message, true));
+      }
+    }
+
     window.__NGX_SYNC_STUDIO_MODE = async () => {
+      syncCampusMode();
       const col = document.getElementById("studioRightCol");
       if (!col) return;
       const wantOpen = Boolean(window.__NGX_WANT_STUDIO_OPEN) && state.role === "TENANT_ADMIN";
