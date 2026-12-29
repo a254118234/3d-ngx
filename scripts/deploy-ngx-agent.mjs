@@ -32,12 +32,12 @@ function run(command, args, options = {}) {
   });
 }
 
-function runPnpm(args) {
+function runPnpm(args, options = {}) {
   try {
     execFileSync("pnpm", ["--version"], { stdio: "ignore" });
-    return run("pnpm", args);
+    return run("pnpm", args, options);
   } catch {
-    return run("npm", ["exec", "--yes", "pnpm@10.32.1", "--", ...args]);
+    return run("npm", ["exec", "--yes", "pnpm@10.32.1", "--", ...args], options);
   }
 }
 
