@@ -10,7 +10,7 @@ import {
   routes,
   withBasePath,
 } from "../constants/routes";
-import { appRouteObjects } from "./app-routes";
+import { appRouteObjects, PlatformEntryRedirect } from "./app-routes";
 
 function flatten(routes: RouteObject[], prefix = ""): { path?: string; route: RouteObject; index?: boolean }[] {
   const rows: { path?: string; route: RouteObject; index?: boolean }[] = [];
@@ -30,12 +30,13 @@ function elementType(route?: RouteObject): unknown {
   return element.type;
 }
 
-describe("entry routes for login split", () => {
+describe("entry routes for platform handoff", () => {
   const rows = flatten(appRouteObjects);
 
-  it("adds /login, /customers, /customers/:customerId/scenes, /studio/hmi, and /runtime without a /3d-ngx prefix", () => {
+  it("keeps platform-owned login disabled and exposes the app routes without a /3d-ngx prefix", () => {
     const paths = rows.map((row) => row.path);
-    expect(paths).toContain("/login");
+    expect(paths).not.toContain("/login");
+    expect(paths).toContain("*");
     expect(paths).toContain("/customers");
     expect(paths).toContain("/customers/:customerId/scenes");
     expect(paths).toContain("/runtime");
@@ -47,7 +48,6 @@ describe("entry routes for login split", () => {
     expect(paths).not.toContain("/studio/hmi/:hmiId?");
     expect(paths).toContain("/digital-twin/runtime/:sceneId");
     expect(paths.every((path) => path && !path.startsWith("/3d-ngx"))).toBe(true);
-    expect(routes.login).toBe("/login");
     expect(routes.runtime).toBe("/runtime");
     expect(routes.studioHmi).toBe("/studio/hmi");
     expect(CANONICAL_APP_PATHS).toEqual({
@@ -55,6 +55,11 @@ describe("entry routes for login split", () => {
       studioEditor: "/studio/editor/:sceneId",
       cockpitMenu: "/cockpit/:menuKey",
     });
+  });
+
+  it("returns unmatched and legacy login links to the platform entry", () => {
+    const fallback = rows.find((row) => row.path === "*")?.route;
+    expect(elementType(fallback)).toBe(PlatformEntryRedirect);
   });
 
   it("normalizes subpath basename and anchors for /ngx/ deployment", () => {
