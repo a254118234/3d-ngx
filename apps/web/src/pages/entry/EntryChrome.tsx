@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
 import { brandPath, workbenchChrome } from "../../auth/access";
 import { readLastCustomerId } from "../../auth/customer-scope";
+import { redirectToPlatformEntry } from "../../auth/PlatformEntryRedirect";
 import { EnergyGlyph } from "../../components/EnergyGlyph";
 import { routes } from "../../constants/routes";
 import { PresetWidgetLibraryDrawer } from "../../features/scene-widgets/PresetWidgetLibraryDrawer";
@@ -74,7 +75,7 @@ export function EntryChrome(props: {
         <button
           type="button"
           className={styles.ghost}
-          onClick={() => void logout().then(() => nav(routes.login, { replace: true }))}
+          onClick={() => void logout().then(() => redirectToPlatformEntry())}
         >
           退出
         </button>

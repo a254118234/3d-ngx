@@ -20,6 +20,7 @@ import { Link, useInRouterContext, useNavigate, useParams } from "react-router-d
 import { readEngineSessionFallback } from "@/auth/AuthSession";
 import { customerScopePath } from "@/auth/access";
 import { readLastCustomerId, usableCustomerId } from "@/auth/customer-scope";
+import { redirectToPlatformEntry } from "@/auth/PlatformEntryRedirect";
 import { EnergyGlyph } from "@/components/EnergyGlyph";
 import { routes, withBasePath } from "@/constants/routes";
 import type { AuthHeadersConfig } from "@/core/vfsClient";
@@ -177,7 +178,7 @@ export function TopBar({
       // ignore
     }
     window.dispatchEvent(new Event("idt-provider-changed"));
-    goPath(routes.login);
+    redirectToPlatformEntry();
   };
 
   const handleImportJsonFile = async (ev: ChangeEvent<HTMLInputElement>) => {

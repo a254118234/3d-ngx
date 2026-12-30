@@ -7,6 +7,7 @@ import {
   type AdoptedEnergyRoleProfile,
 } from "../../auth/adopt-session-from-url";
 import { readLastCustomerId, usableCustomerId } from "../../auth/customer-scope";
+import { redirectToPlatformEntry } from "../../auth/PlatformEntryRedirect";
 import { readActivePlatformToken } from "../../auth/platform-token-refresh";
 import { routes } from "../../constants/routes";
 import {
@@ -116,7 +117,7 @@ export function CockpitHmiRuntimePage() {
         hmiId={hmiId}
         onNavigate={(p) => nav(p)}
         onLogout={() => {
-          void logout().finally(() => nav(routes.login, { replace: true }));
+          void logout().finally(() => redirectToPlatformEntry());
         }}
         onExit2d={
           parent3dPath
@@ -180,7 +181,7 @@ export function CockpitRoutePage() {
         onSceneCommand={handleSendCmd}
         onNavigate={(p) => nav(p)}
         onLogout={() => {
-          void logout().finally(() => nav(routes.login, { replace: true }));
+          void logout().finally(() => redirectToPlatformEntry());
         }}
       />
       <Original3dVisualHost

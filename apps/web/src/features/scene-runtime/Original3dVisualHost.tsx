@@ -12,6 +12,7 @@ import {
 } from "../../auth/adopt-session-from-url";
 import { customerScopePath } from "../../auth/access";
 import { readLastCustomerId, usableCustomerId, writeLastCustomerId } from "../../auth/customer-scope";
+import { redirectToPlatformEntry } from "../../auth/PlatformEntryRedirect";
 import { assetBaseUrl, installGlobalAssetUrlBridge } from "../../config/asset-base";
 import { routes, withBasePath } from "../../constants/routes";
 import { twinStatsBus } from "../../services/stats-bus/statsBus";
@@ -545,7 +546,7 @@ export function Original3dVisualHost({
         });
       } else if (msg.type === "3d-visual-logout") {
         void logout().finally(() => {
-          nav(routes.login, { replace: true });
+          redirectToPlatformEntry();
         });
       } else if (msg.type === "3d-visual-ready" && typeof msg.sceneId === "string") {
         if (lastLoadedSceneRef.current && lastLoadedSceneRef.current !== msg.sceneId) {
@@ -645,7 +646,7 @@ export function Original3dVisualHost({
 
   const handleLogout = useCallback(() => {
     void logout().finally(() => {
-      nav(routes.login, { replace: true });
+      redirectToPlatformEntry();
     });
   }, [logout, nav]);
 

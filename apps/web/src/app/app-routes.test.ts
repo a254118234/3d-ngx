@@ -50,6 +50,7 @@ describe("entry routes for platform handoff", () => {
     expect(paths.every((path) => path && !path.startsWith("/3d-ngx"))).toBe(true);
     expect(routes.runtime).toBe("/runtime");
     expect(routes.studioHmi).toBe("/studio/hmi");
+    expect(routes).not.toHaveProperty("login");
     expect(CANONICAL_APP_PATHS).toEqual({
       runtime: "/runtime",
       studioEditor: "/studio/editor/:sceneId",
@@ -69,7 +70,6 @@ describe("entry routes for platform handoff", () => {
     expect(routerBasename("/ngx")).toBe("/ngx");
     expect(withBasePath("/customers", "/")).toBe("/customers");
     expect(withBasePath("/customers", "/ngx/")).toBe("/ngx/customers");
-    expect(withBasePath("/login", "/ngx/")).toBe("/ngx/login");
     expect(withBasePath("/", "/ngx/")).toBe("/ngx/");
   });
 

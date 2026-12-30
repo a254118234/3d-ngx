@@ -1,7 +1,5 @@
 export const routes = {
   root: "/",
-  /** 仅保留旧链接兼容值，app-routes 不再渲染独立登录页。 */
-  login: "/login",
   closedLoop: "/closed-loop",
   dashboard: "/dashboard",
   selectCustomer: "/customers",

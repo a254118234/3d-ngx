@@ -19,7 +19,7 @@ describe("login split and route access", () => {
     expect(postLoginPath("CUSTOMER_USER")).toBe(routes.runtime);
     expect(homePath("tenant")).toBe(routes.selectCustomer);
     expect(homePath("customer")).toBe(routes.runtime);
-    expect(homePath("anonymous")).toBe(routes.login);
+    expect(homePath("anonymous")).toBe(routes.root);
     expect(customerScopePath()).toBe(routes.selectCustomer);
     expect(customerScopePath("cust-1")).toBe(routes.customerScenes("cust-1"));
   });
@@ -85,21 +85,22 @@ describe("login split and route access", () => {
     expect(memory[LAST_CUSTOMER_STORAGE_KEY]).toBe("cust-demo");
   });
 
-  it("sends unauthenticated visits of protected pages to /login", () => {
+  it("sends unauthenticated visits of protected pages to the platform entry", () => {
     expect(resolveAccess({ pathname: routes.studioScenes, connected: false, role: "anonymous" })).toEqual({
       type: "redirect",
-      to: routes.login,
+      to: routes.root,
     });
     expect(resolveAccess({ pathname: routes.settings, connected: false, role: "anonymous" })).toEqual({
       type: "redirect",
-      to: routes.login,
+      to: routes.root,
     });
     expect(resolveAccess({ pathname: routes.runtime, connected: false, role: "anonymous" })).toEqual({
       type: "redirect",
-      to: routes.login,
+      to: routes.root,
     });
-    expect(resolveAccess({ pathname: routes.login, connected: false, role: "anonymous" })).toEqual({
-      type: "allow",
+    expect(resolveAccess({ pathname: routes.root, connected: false, role: "anonymous" })).toEqual({
+      type: "redirect",
+      to: routes.root,
     });
   });
 
@@ -177,7 +178,7 @@ describe("login split and route access", () => {
   it("sends the brand back to select-customer for tenants, not the last customer scene list", () => {
     expect(brandPath("tenant")).toBe(routes.selectCustomer);
     expect(brandPath("customer")).toBe(routes.runtime);
-    expect(brandPath("anonymous")).toBe(routes.login);
+    expect(brandPath("anonymous")).toBe(routes.root);
     expect(brandPath("tenant")).not.toContain(PLATFORM_NULL_CUSTOMER_ID);
   });
 

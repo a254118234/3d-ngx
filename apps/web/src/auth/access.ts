@@ -19,14 +19,14 @@ export function homePath(role: SessionRole, customerId?: string, storage?: Stora
   if (role === "tenant") {
     return customerScopePath(customerId, storage);
   }
-  return routes.login;
+  return routes.root;
 }
 
 /** Logo / 品牌回选客户，不落到刚才在管的客户场景列表，也不链到无名客户。客户账号仍回运行态。 */
 export function brandPath(role: SessionRole): string {
   if (role === "tenant") return routes.selectCustomer;
   if (role === "customer") return routes.runtime;
-  return routes.login;
+  return routes.root;
 }
 
 /** 租户回到当前客户的场景管理；空/公共客户和未选择时回到选客户，或回到刚才明确选过的真实客户。 */
@@ -38,7 +38,7 @@ export function customerScopePath(customerId?: string, storage?: Storage | null)
 export function postLoginPath(authority: string | undefined, customerId?: string, storage?: Storage | null): string {
   if (authority === "CUSTOMER_USER") return routes.runtime;
   if (authority === "TENANT_ADMIN") return customerScopePath(usableCustomerId(customerId), storage);
-  return routes.login;
+  return routes.root;
 }
 
 function matches(pathname: string, pattern: string): boolean {
@@ -65,12 +65,8 @@ export function isManagementPath(pathname: string): boolean {
 
 export function resolveAccess(input: AccessInput): AccessDecision {
   const path = input.pathname || "/";
-  if (path === routes.login) {
-    if (input.connected) return { type: "redirect", to: homePath(input.role, input.customerId) };
-    return { type: "allow" };
-  }
   if (!input.connected || input.role === "anonymous") {
-    return { type: "redirect", to: routes.login };
+    return { type: "redirect", to: routes.root };
   }
   if (input.role === "customer" && isManagementPath(path)) {
     return { type: "redirect", to: routes.runtime };

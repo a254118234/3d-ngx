@@ -10,11 +10,12 @@ import {
 } from "@idt/hmi-core/draft";
 import { EgPanelRightOpen as PanelRightOpen } from "@/icons/energy-glyph";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, useInRouterContext, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useInRouterContext, useLocation, useParams } from "react-router-dom";
 
 import { readEngineSessionFallback } from "@/auth/AuthSession";
 import { customerScopePath } from "@/auth/access";
 import { readLastCustomerId, usableCustomerId } from "@/auth/customer-scope";
+import { redirectToPlatformEntry } from "@/auth/PlatformEntryRedirect";
 import { EnergyGlyph } from "@/components/EnergyGlyph";
 import { routes, withBasePath } from "@/constants/routes";
 import { parseScreenTrail, serializeScreenTrail } from "@/utils/screenTrail";
@@ -179,11 +180,6 @@ function DraftRecoveryBar({
   );
 }
 
-function OptionalRouterNavigate() {
-  const inRouter = useInRouterContext();
-  return inRouter ? useNavigate() : null;
-}
-
 function useOptionalSearch(): string {
   const inRouter = useInRouterContext();
   const loc = inRouter ? useLocation() : null;
@@ -193,7 +189,6 @@ function useOptionalSearch(): string {
 
 function RuntimeFloatingHud() {
   const inRouter = useInRouterContext();
-  const navigate = OptionalRouterNavigate();
   const search = useOptionalSearch();
   const { hmiId } = useParams<{ hmiId?: string }>();
   const snap = getAuthSnapshot();
@@ -229,8 +224,7 @@ function RuntimeFloatingHud() {
       // ignore
     }
     window.dispatchEvent(new Event("idt-provider-changed"));
-    if (navigate) navigate(routes.login);
-    else window.location.href = withBasePath(routes.login);
+    redirectToPlatformEntry();
   };
 
   return (

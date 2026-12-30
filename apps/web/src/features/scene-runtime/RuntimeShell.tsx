@@ -37,6 +37,7 @@ import { visibleSceneLabel } from "../../services/scene/scene-label";
 import { routes } from "../../constants/routes";
 import { customerScopePath } from "../../auth/access";
 import { useAuthSession } from "../../auth/AuthSession";
+import { redirectToPlatformEntry } from "../../auth/PlatformEntryRedirect";
 import { HudSkinProvider } from "../../theme/HudSkin";
 import { sceneSurfaceChrome } from "./runtime-surface";
 import { RuntimeChrome } from "./RuntimeChrome";
@@ -592,7 +593,7 @@ export function RuntimeShell() {
           showReturnToStudio={surface.showReturnToStudio}
           onReturnToStudio={() => nav(customerScopePath(customerId))}
           showLogout={surface.showLogout}
-          onLogout={() => void logout().then(() => nav(routes.login, { replace: true }))}
+          onLogout={() => void logout().then(() => redirectToPlatformEntry())}
           showThemeToggle={false}
           fullscreen={fullscreen}
           onToggleFullscreen={() => setFullscreen((value) => !value)}

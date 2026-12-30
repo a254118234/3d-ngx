@@ -11,6 +11,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAppStore } from "../stores/app.store";
 import { homePath } from "./access";
 import { routes, withBasePath } from "../constants/routes";
+import { PlatformEntryRedirect, platformEntryHref } from "./PlatformEntryRedirect";
 import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS } from "../constants/load-timeout";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import entryStyles from "../pages/entry/EntryChrome.module.css";
@@ -153,7 +154,7 @@ function BootPlaceholder() {
     );
   }
   const customersHref = withBasePath(routes.selectCustomer);
-  const loginHref = withBasePath(routes.login);
+  const platformHref = platformEntryHref();
   return (
     <div className={entryStyles.stage} style={{ minHeight: "100vh" }}>
       <div className={entryStyles.top}>
@@ -167,8 +168,8 @@ function BootPlaceholder() {
         </div>
         <div className={entryStyles.spacer} />
         <ThemeToggle />
-        <a className={entryStyles.ghost} href={loginHref} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
-          退出
+        <a className={entryStyles.ghost} href={platformHref} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+          返回平台
         </a>
       </div>
       <div className={`${emptyStyles.empty} ${emptyStyles.fill}`}>
@@ -179,11 +180,11 @@ function BootPlaceholder() {
               刷新
             </button>
             <a
-              href={loginHref}
+              href={platformHref}
               className={entryStyles.ghost}
               style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
             >
-              返回
+              返回平台
             </a>
           </div>
         </div>
@@ -194,11 +195,10 @@ function BootPlaceholder() {
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { ready, connected } = useAuthSession();
-  const location = useLocation();
   if (!ready) return <BootPlaceholder />;
   const engineSess = readEngineSessionFallback();
   if (!connected && !engineSess.active) {
-    return <Navigate to={routes.login} replace state={{ from: location.pathname }} />;
+    return <PlatformEntryRedirect />;
   }
   return children;
 }

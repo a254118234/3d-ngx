@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation, useParams, type RouteObject } from "react-router-dom";
 import { HomeRedirect, RequireAuth, RequireTenant } from "../auth/AuthSession";
+import { PlatformEntryRedirect } from "../auth/PlatformEntryRedirect";
 import { CANONICAL_APP_PATHS, COMPATIBILITY_ROUTE_PATHS, RETIRED_APP_PATHS, routes } from "../constants/routes";
 import { AppErrorPage } from "./AppErrorPage";
 
@@ -80,33 +81,7 @@ function HmiRouteSuspense({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * 3d-ngx 暂时不承接独立登录。平台登录态由同源 localStorage 或平台跳转令牌接管，
- * 没有平台会话时回到主平台入口，避免在 3d-ngx 内出现第二套登录流程。
- */
-export function PlatformEntryRedirect() {
-  useEffect(() => {
-    const basePath = (import.meta.env.BASE_URL ?? "/").replace(/\/+$/, "") || "/";
-    if (typeof window !== "undefined" && basePath !== "/") {
-      window.location.replace(`${window.location.origin}/`);
-    }
-  }, []);
-
-  return (
-    <div
-      role="status"
-      style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        background: "#070b12",
-        color: "var(--ngx-color-muted, #94a3b8)",
-      }}
-    >
-      正在返回能源管理平台…
-    </div>
-  );
-}
+export { PlatformEntryRedirect } from "../auth/PlatformEntryRedirect";
 
 function childPath(absolute: string): string {
   return absolute.replace(/^\//, "");
@@ -137,21 +112,6 @@ function LegacyTwinRuntimeRedirect() {
 }
 
 export const appRouteObjects: RouteObject[] = [
-  /*
-   * 暂时注释 3d-ngx 独立登录页。入口统一由主平台负责，平台已登录时直接接管会话。
-   * 未登录访问会通过下方兜底回到主平台，而不是在此展示登录表单。
-   */
-  // {
-  //   path: routes.login,
-  //   errorElement: <AppErrorPage />,
-  //   element: (
-  //     <GuestOnly>
-  //       <RouteSuspense>
-  //         <LoginPage />
-  //       </RouteSuspense>
-  //     </GuestOnly>
-  //   ),
-  // },
   {
     path: "/",
     errorElement: <AppErrorPage />,
