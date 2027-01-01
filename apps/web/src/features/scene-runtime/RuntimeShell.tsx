@@ -508,16 +508,29 @@ export function RuntimeShell() {
       }
     : null;
 
-  const showcaseSpec = resolveDeclarativeShowcaseScene({
-    topologyId,
-    sceneName,
-    siteName: document?.platform?.siteName,
-    packId: scenePackId,
-    glbObjectKey: document?.platform?.glb?.objectKey,
-    glbFileName: document?.platform?.glb?.fileName,
-    glbUrl: document?.platform?.glb?.url,
-    fallbackModelUrl: modelUrl,
-  });
+  const showcaseSpec = useMemo(
+    () =>
+      resolveDeclarativeShowcaseScene({
+        topologyId,
+        sceneName,
+        siteName: document?.platform?.siteName,
+        packId: scenePackId,
+        glbObjectKey: document?.platform?.glb?.objectKey,
+        glbFileName: document?.platform?.glb?.fileName,
+        glbUrl: document?.platform?.glb?.url,
+        fallbackModelUrl: modelUrl,
+      }),
+    [
+      topologyId,
+      sceneName,
+      document?.platform?.siteName,
+      scenePackId,
+      document?.platform?.glb?.objectKey,
+      document?.platform?.glb?.fileName,
+      document?.platform?.glb?.url,
+      modelUrl,
+    ],
+  );
   const defaultJumpTarget =
     jumpLinks.flatMap((link) => link.targets)[0] ??
     (showcaseSpec.kind === "sx5h-campus"
