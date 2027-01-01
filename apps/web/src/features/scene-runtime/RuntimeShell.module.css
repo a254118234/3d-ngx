@@ -70,13 +70,6 @@
   background: rgba(25, 179, 125, 0.18);
   color: #6ee7b7;
 }
-.pillIsolateActive {
-  border-color: rgba(242, 140, 40, 0.75);
-  background: rgba(242, 140, 40, 0.22);
-  color: #fdba74;
-  box-shadow: 0 0 12px rgba(242, 140, 40, 0.28);
-}
-
 .brandMark {
   flex: 0 0 auto;
   width: 28px; height: 28px;

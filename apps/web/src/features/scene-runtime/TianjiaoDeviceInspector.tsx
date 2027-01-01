@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Device, TelemetryRecord } from "@idt/shared-types";
 import { useDeviceHistory, type DeviceHistoryPoint, type DeviceHistoryWindow } from "../../hooks/useDeviceHistory";
 import { useMetricDiagnoses } from "../../hooks/useMetricDiagnoses";
-import { fetchDeviceFaultCodes, fetchVendorModels } from "../cockpit/cockpit-api";
+import { fetchAlarmEvents, fetchControlTrajectories, fetchDeviceFaultCodes, fetchVendorModels } from "../cockpit/cockpit-api";
 import { platformAuthedFetch } from "../../auth/platform-token-refresh";
 import type { AuthHeadersConfig } from "../../core/vfsClient";
 import { useStudioBusStore } from "../../stores/useStudioBusStore";
@@ -11,6 +11,7 @@ import styles from "./TianjiaoDeviceInspector.module.css";
 type LatestInput = Record<string, TelemetryRecord> | Map<string, TelemetryRecord>;
 type FaultRow = { code: string; title: string; desc: string; analysis: string; solution: string; source: string };
 type ManualRow = { title: string; model: string; modelId: string; manualId?: string; download?: string };
+export type DeviceActivityRow = { id: string; kind: "alarm" | "control"; title: string; detail: string; state: string; ts: number | null };
 
 const METRIC_LABELS: Record<string, [string, string]> = {
   power_total: ["总功率", "kW"], active_power_kw: ["有功功率", "kW"], power: ["功率", "kW"],
@@ -101,6 +102,50 @@ export function normalizeFaultCodeRows(payload: unknown): FaultRow[] {
   return rows.filter((row, index, all) => all.findIndex((item) => item.code === row.code) === index);
 }
 
+function readActivityRows(payload: unknown): Record<string, unknown>[] {
+  if (!payload || typeof payload !== "object") return [];
+  const body = payload as Record<string, unknown>;
+  const rows = Array.isArray(body.data) ? body.data : Array.isArray(body.items) ? body.items : [];
+  return rows.filter((row): row is Record<string, unknown> => Boolean(row && typeof row === "object"));
+}
+
+function activityTimestamp(value: unknown): number | null {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return null;
+  return number < 1_000_000_000_000 ? number * 1000 : number;
+}
+
+export function normalizeDeviceActivity(
+  alarmsPayload: unknown,
+  controlsPayload: unknown,
+  deviceId: string,
+  siteId?: string | null,
+): DeviceActivityRow[] {
+  const wantedDevice = deviceId.trim().toLowerCase();
+  const wantedSite = String(siteId ?? "").trim().toLowerCase();
+  const inScope = (row: Record<string, unknown>, id: unknown) => {
+    const rowSite = String(row.siteId ?? "").trim().toLowerCase();
+    return String(id ?? "").trim().toLowerCase() === wantedDevice && (!wantedSite || rowSite === wantedSite);
+  };
+  const alarms = readActivityRows(alarmsPayload).filter((row) => inScope(row, row.originatorId ?? row.deviceId));
+  const controls = readActivityRows(controlsPayload).filter((row) => inScope(row, row.deviceId));
+  const rows: DeviceActivityRow[] = [
+    ...alarms.map((row) => ({
+      id: String(row.id ?? `alarm-${row.createdTime ?? row.createdTs ?? "unknown"}`), kind: "alarm" as const,
+      title: String(row.title ?? row.name ?? row.type ?? "设备告警"), detail: String(row.message ?? row.description ?? row.alarmCode ?? "告警记录"),
+      state: row.cleared === true ? "已解除" : row.acknowledged === true ? "已确认" : "未解除",
+      ts: activityTimestamp(row.createdTime ?? row.createdTs ?? row.ts),
+    })),
+    ...controls.map((row) => ({
+      id: String(row.commandId ?? row.id ?? `control-${row.createdTime ?? row.createdTs ?? "unknown"}`), kind: "control" as const,
+      title: String(row.actionLabel ?? row.action ?? row.kind ?? "受控操作"), detail: String(row.reason ?? row.paramKey ?? row.targetState ?? "控制轨迹"),
+      state: String(row.receiptState ?? row.status ?? (row.ok === true ? "已受理" : "待核实")),
+      ts: activityTimestamp(row.createdTime ?? row.createdTs ?? row.ts ?? row.commandTime),
+    })),
+  ];
+  return rows.sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0)).slice(0, 50);
+}
+
 function renderSparkline(points: DeviceHistoryPoint[]) {
   if (points.length < 2) return <div className={styles.emptyChart}>暂无足够的历史采样</div>;
   const width = 360;
@@ -142,11 +187,12 @@ export interface TianjiaoDeviceInspectorProps {
 
 export function TianjiaoDeviceInspector({ device, latest, siteId, onClose }: TianjiaoDeviceInspectorProps) {
   const auth = useStudioBusStore((state) => state.auth as AuthHeadersConfig);
-  const [tab, setTab] = useState<"trend" | "health">("trend");
+  const [tab, setTab] = useState<"trend" | "health" | "activity">("trend");
   const [activeMetric, setActiveMetric] = useState("");
   const [historyWindow, setHistoryWindow] = useState<DeviceHistoryWindow>("24h");
   const [faultRows, setFaultRows] = useState<FaultRow[]>([]);
   const [manualRows, setManualRows] = useState<ManualRow[]>([]);
+  const [activityRowsState, setActivityRowsState] = useState<DeviceActivityRow[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const values = useMemo(() => readValues(latest, device.id), [latest, device.id]);
   const activeSiteId = String(siteId ?? "").trim().toLowerCase();
@@ -181,16 +227,25 @@ export function TianjiaoDeviceInspector({ device, latest, siteId, onClose }: Tia
     setCatalogLoading(true);
     if (scopeMismatch) {
       setCatalogLoading(false);
+      setActivityRowsState([]);
       return () => { alive = false; };
     }
-    void Promise.all([fetchDeviceFaultCodes(device.id), fetchVendorModels()]).then(([fault, models]) => {
+    const activity = siteId
+      ? Promise.all([
+          fetchAlarmEvents({ deviceId: device.id, siteId, tab: "all", pageSize: 50 }),
+          fetchControlTrajectories(siteId, 100),
+        ])
+      : Promise.resolve([null, null] as const);
+    setActivityRowsState([]);
+    void Promise.all([fetchDeviceFaultCodes(device.id), fetchVendorModels(), activity]).then(([fault, models, records]) => {
       if (!alive) return;
       setFaultRows(normalizeFaultCodeRows(fault.data));
       setManualRows(normalizeManualRows(models.data, device));
+      setActivityRowsState(normalizeDeviceActivity(records[0]?.data, records[1]?.data, device.id, siteId));
       setCatalogLoading(false);
     }).catch(() => { if (alive) setCatalogLoading(false); });
     return () => { alive = false; };
-  }, [device, scopeMismatch]);
+  }, [device, scopeMismatch, siteId]);
 
   const metricJudgements = defs.map((def) => {
     const value = numberValue(values[def.key]);
@@ -237,6 +292,7 @@ export function TianjiaoDeviceInspector({ device, latest, siteId, onClose }: Tia
     <nav className={styles.tabs} aria-label="设备详情页签">
       <button type="button" className={tab === "trend" ? styles.activeTab : ""} onClick={() => setTab("trend")}>历史趋势</button>
       <button type="button" className={tab === "health" ? styles.activeTab : ""} onClick={() => setTab("health")}>手册 / 故障码</button>
+      <button type="button" className={tab === "activity" ? styles.activeTab : ""} onClick={() => setTab("activity")}>告警 / 轨迹</button>
     </nav>
     {tab === "trend" ? <section className={styles.content}>
       <h3>实时测点</h3>
@@ -253,12 +309,19 @@ export function TianjiaoDeviceInspector({ device, latest, siteId, onClose }: Tia
       <div className={styles.chartBox}>{history.loading ? <div className={styles.emptyChart}>正在读取历史采样…</div> : renderSparkline(points)}</div>
       <div className={styles.stats}><div><span>当前</span><b>{formatValue(stats.current, defs.find((d) => d.key === selectedMetric)?.unit)}</b></div><div><span>均值</span><b>{formatValue(stats.mean, defs.find((d) => d.key === selectedMetric)?.unit)}</b></div><div><span>最高</span><b>{formatValue(stats.max, defs.find((d) => d.key === selectedMetric)?.unit)}</b></div><div><span>最低</span><b>{formatValue(stats.min, defs.find((d) => d.key === selectedMetric)?.unit)}</b></div></div>
       {history.error ? <p className={styles.muted}>历史数据暂不可用，当前测点仍可查看。</p> : null}
-    </section> : <section className={styles.content}>
+    </section> : tab === "health" ? <section className={styles.content}>
       <h3>故障码评测</h3>
       {metricJudgements.length ? <div className={styles.diagnosis}>{metricJudgements.map((item) => <div key={item.key} className={item.normal ? styles.ok : styles.bad}><b>{item.label} {formatValue(item.value, item.unit)}</b><span>{item.normal ? "在标准范围内" : item.diagnosis?.faultMeaning || "超出标准范围"}</span></div>)}</div> : null}
       {faultRows.length ? faultRows.map((row) => <article className={styles.fault} key={row.code}><b>{row.code} · {row.title}</b><p>{row.desc}</p><small>{row.analysis}。{row.solution}</small></article>) : <div className={styles.empty}>{currentFault && !/^(none|0)$/i.test(currentFault) ? `当前故障码：${currentFault}` : "当前未发现设备故障码"}</div>}
       <h3>原厂手册</h3>
       {catalogLoading ? <div className={styles.muted}>正在读取厂商型号库…</div> : manualRows.length ? manualRows.map((row) => <div className={styles.manual} key={`${row.modelId}-${row.manualId}`}><span>{row.title}<small>{row.model}</small></span><button type="button" onClick={() => void openManual(row)}>查看入口</button></div>) : <div className={styles.empty}>暂无匹配手册，请在厂商型号库配置 COS 文件。</div>}
+    </section> : <section className={styles.content}>
+      <h3>只读记录</h3>
+      <p className={styles.muted}>仅展示当前设备和项目空间范围内的告警与控制轨迹。</p>
+      {activityRowsState.length ? activityRowsState.map((row) => <article className={styles.activity} key={`${row.kind}-${row.id}`}>
+        <div><b>{row.kind === "alarm" ? "告警" : "控制"} · {row.title}</b><small>{row.ts ? new Date(row.ts).toLocaleString("zh-CN", { hour12: false }) : "时间待核实"}</small></div>
+        <p>{row.detail}</p><span>{row.state}</span>
+      </article>) : <div className={styles.empty}>当前设备暂无可展示的告警或控制轨迹</div>}
     </section>}
   </aside>;
 }

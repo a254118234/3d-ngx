@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeFaultCodeRows, summarizeSeries } from "./TianjiaoDeviceInspector";
+import { normalizeDeviceActivity, normalizeFaultCodeRows, summarizeSeries } from "./TianjiaoDeviceInspector";
 
 describe("TianjiaoDeviceInspector helpers", () => {
   it("normalizes legacy fault-code entries into one row per code", () => {
@@ -18,5 +18,22 @@ describe("TianjiaoDeviceInspector helpers", () => {
       max: 8,
       min: 2,
     });
+  });
+
+  it("keeps only the selected device and project-space activity", () => {
+    const rows = normalizeDeviceActivity(
+      { data: [
+        { id: "a1", originatorId: "d1", siteId: "s1", title: "高温", createdTime: 20 },
+        { id: "a2", originatorId: "d2", siteId: "s1", title: "其他设备" },
+        { id: "a3", originatorId: "d1", siteId: "s2", title: "越界告警" },
+      ] },
+      { items: [
+        { commandId: "c1", deviceId: "d1", siteId: "s1", status: "已受理", commandTime: 30 },
+        { commandId: "c2", deviceId: "d1", siteId: "s2", status: "越界" },
+      ] },
+      "d1",
+      "s1",
+    );
+    expect(rows.map((row) => row.id)).toEqual(["c1", "a1"]);
   });
 });

@@ -15,9 +15,6 @@ export interface ChillerHudToolbarProps {
   onToggleFlow: () => void;
   activeZone: HvacZonePreset;
   onSelectZone: (zone: HvacZonePreset) => void;
-  canIsolate: boolean;
-  isolatedNode: string | null;
-  onToggleIsolate: () => void;
 }
 
 const PIPE_LOOK_ITEMS: Array<{ mode: PipeLookMode; label: string }> = [
@@ -103,17 +100,6 @@ export function RuntimeChrome(props: {
               </button>
             ))}
           </div>
-          {ct.canIsolate || ct.isolatedNode ? (
-            <button
-              type="button"
-              data-testid="toggle-device-isolation"
-              className={`${styles.pillToggle} ${ct.isolatedNode ? styles.pillIsolateActive : ""}`}
-              onClick={ct.onToggleIsolate}
-              title={ct.isolatedNode ? `退出「${ct.isolatedNode}」单体隔离并返回全景` : "隐藏其余机组与管网，仅隔离检视当前选中设备"}
-            >
-              {ct.isolatedNode ? `✕ 退出隔离 (${ct.isolatedNode})` : "⌖ 单体隔离"}
-            </button>
-          ) : null}
         </div>
       ) : null}
       <RuntimeStatus
