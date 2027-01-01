@@ -47,6 +47,7 @@ import {
 import {
   SciFiSceneTransition,
   consumePendingSciFiWarp,
+  isTianjiaoScene,
   writePendingSciFiWarp,
   type SciFiTransitionDirection,
   type SciFiTransitionPhase,
@@ -185,7 +186,7 @@ export function RuntimeShell() {
         ? "医院 · 10号楼地下冷热源机房"
         : "医院 · 全院区总览");
     const incoming = consumePendingSciFiWarp(topologyId);
-    if (!incoming) return;
+    if (!incoming || isTianjiaoScene(topologyId, sceneNameRef.current)) return;
     const totalMs = Math.max(1200, incoming.durationMs || 2200);
     const remainMs = Math.max(320, totalMs - (Date.now() - incoming.startedAt));
     setWarpOverlay({
@@ -381,6 +382,11 @@ export function RuntimeShell() {
     onNavigate?: () => void,
   ) => {
     if (!nextId || nextId === topologyId) return;
+    if (isTianjiaoScene(topologyId, sceneName) || isTianjiaoScene(nextId, nextName)) {
+      if (onNavigate) onNavigate();
+      else nav(routes.twinRuntime(nextId));
+      return;
+    }
     const cfg = readCachedTransitionConfig();
     if (!cfg.enabled || !cfg.triggerOnSceneSwitch) {
       if (onNavigate) onNavigate();

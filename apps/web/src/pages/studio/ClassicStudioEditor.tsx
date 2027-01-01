@@ -7,6 +7,7 @@ import { EditorShell } from "../../features/scene-editor/EditorShell";
 import {
   SciFiSceneTransition,
   consumePendingSciFiWarp,
+  isTianjiaoScene,
   peekPendingSciFiWarp,
   type SciFiWarpState,
 } from "../../features/scene-runtime/SciFiSceneTransition";
@@ -26,14 +27,21 @@ export default function ClassicStudioEditor({ sceneId }: { sceneId?: string }) {
   const scopeId = usableCustomerId(customerId) ?? usableCustomerId(document?.platform?.customerId);
   const customerName = useCustomerName(scopeId);
   const [activeWarp, setActiveWarp] = useState<SciFiWarpState | null>(() =>
-    peekPendingSciFiWarp(sceneId),
+    isTianjiaoScene(sceneId) ? null : peekPendingSciFiWarp(sceneId),
   );
 
   useEffect(() => {
     void fetchRemoteTransitionConfig();
     if (sceneId) {
       const pending = consumePendingSciFiWarp(sceneId);
-      if (pending) setActiveWarp(pending);
+      if (isTianjiaoScene(sceneId)) {
+        if (pending) {
+          // 天骄科技园直接打开设计器，丢弃可能残留的运行态过场。
+          setActiveWarp(null);
+        }
+      } else if (pending) {
+        setActiveWarp(pending);
+      }
       void load(sceneId, { role, customerId: usableCustomerId(customerId) });
     }
     return () => {

@@ -20,6 +20,18 @@ const WARP_STORAGE_KEY = "idt-3d-ngx-scifi-warp-v2";
 const ENTERED_ONCE_KEY = "idt-3d-ngx-entered-scenes-v1";
 const WARP_TTL_MS = 15_000;
 
+/** 天骄科技园的大屏直接进入运行态，不展示全屏过场。 */
+const TIANJIAO_SCENE_IDS = new Set([
+  "7ab70310-ef37-11f1-ab10-4ba0b32640cd",
+  "e0fa36b0-04db-11f2-995e-4f5ac42be4fb",
+]);
+
+export function isTianjiaoScene(topologyId?: string | null, sceneName?: string | null): boolean {
+  const id = String(topologyId || "").trim().toLowerCase();
+  const label = `${id} ${String(sceneName || "")}`;
+  return TIANJIAO_SCENE_IDS.has(id) || /天骄科技园|tianjiao/i.test(label);
+}
+
 export interface SciFiWarpState {
   fromTopologyId: string;
   toTopologyId: string;
@@ -39,6 +51,14 @@ export function writePendingSciFiWarp(state: {
   durationMs?: number;
 }): SciFiWarpState | null {
   if (typeof window === "undefined") return null;
+  if (isTianjiaoScene(state.fromTopologyId) || isTianjiaoScene(state.toTopologyId, state.targetName)) {
+    try {
+      window.sessionStorage.removeItem(WARP_STORAGE_KEY);
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+    return null;
+  }
   const cfg = readCachedTransitionConfig();
   if (!cfg.enabled) return null;
   const spec = resolveAnimationForTransition(cfg, state.toTopologyId, state.targetName, state.animationId);
@@ -92,6 +112,14 @@ export function consumePendingSciFiWarp(toTopologyId?: string | null): SciFiWarp
 
 export function ensureInitialEnterWarp(toTopologyId: string, targetName: string): SciFiWarpState | null {
   if (typeof window === "undefined" || !toTopologyId) return null;
+  if (isTianjiaoScene(toTopologyId, targetName)) {
+    try {
+      window.sessionStorage.removeItem(WARP_STORAGE_KEY);
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+    return null;
+  }
   const existing = peekPendingSciFiWarp(toTopologyId);
   if (existing) return existing;
 
