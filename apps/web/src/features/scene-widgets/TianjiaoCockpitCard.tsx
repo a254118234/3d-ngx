@@ -83,12 +83,11 @@ function EfficiencyPanel({ widget, bindings, latest, devices, scopeDeviceIds, as
   };
   const first = read("value-0");
   const second = read("value-1");
-  const maxFirst = read("max-0")?.numeric ?? 10;
   const maxSecond = read("max-1")?.numeric ?? 100;
   return (
     <div className={styles.tianjiaoEfficiency} data-testid="tianjiao-efficiency-panel">
       <div className={styles.tianjiaoEfficiencyRings}>
-        <EfficiencyRing value={first?.numeric} max={maxFirst} valueText={first?.missing ? undefined : first?.text} unit={first?.missing ? undefined : first?.unit} label="综合能效" />
+        <EfficiencyScopGauge value={first?.numeric} valueText={first?.missing ? undefined : first?.text} unit={first?.missing ? undefined : first?.unit} label="综合能效" />
         <EfficiencyRing value={second?.numeric} max={maxSecond} valueText={second?.missing ? undefined : formatEfficiencyPercent(second?.numeric, second?.text)} unit={second?.missing ? undefined : "%"} label="参考节能率" />
       </div>
       <div className={styles.tianjiaoEfficiencyFoot}><span>● 参考节电 -345.6度</span><b>本月节费核验</b></div>
@@ -98,6 +97,46 @@ function EfficiencyPanel({ widget, bindings, latest, devices, scopeDeviceIds, as
 
 function formatEfficiencyPercent(value: number | undefined, fallback?: string): string {
   return value != null && Number.isFinite(value) ? value.toFixed(1) : fallback || "—";
+}
+
+/**
+ * 天骄原版的综合能效是 1.2～6.8 的半圆刻度盘。
+ * 这里保留槽位取数，只有视觉形状使用固定的业务量程。
+ */
+function EfficiencyScopGauge({ value, valueText, unit, label }: { value?: number; valueText?: string; unit?: string; label: string }) {
+  const ratio = value == null || !Number.isFinite(value)
+    ? 0
+    : Math.max(0, Math.min(1, (value - 1.2) / 5.6));
+  const radius = 37;
+  const arc = Math.PI * radius;
+  const ticks = Array.from({ length: 24 }, (_, index) => {
+    const angle = Math.PI + (index / 23) * Math.PI;
+    const inner = radius + 4;
+    const outer = radius + (index % 4 === 0 ? 9 : 7);
+    return {
+      key: index,
+      x1: 52 + inner * Math.cos(angle),
+      y1: 48 + inner * Math.sin(angle),
+      x2: 52 + outer * Math.cos(angle),
+      y2: 48 + outer * Math.sin(angle),
+    };
+  });
+  return (
+    <div className={styles.tianjiaoEfficiencyRing}>
+      <div className={styles.tianjiaoEfficiencyGauge}>
+        <svg viewBox="0 0 104 78" aria-label={label}>
+          <path d="M 15 56 A 37 37 0 0 1 89 56" className={styles.gaugeTrack} />
+          <path d="M 15 56 A 37 37 0 0 1 89 56" className={styles.gaugeProgress} strokeDasharray={`${ratio * arc} ${arc}`} />
+          {ticks.map((tick) => (
+            <line key={tick.key} x1={tick.x1} y1={tick.y1} x2={tick.x2} y2={tick.y2} className={styles.gaugeTick} />
+          ))}
+          <text x="52" y="48" textAnchor="middle" className={styles.gaugeValueText}>{valueText || "—"}</text>
+          {unit ? <text x="52" y="60" textAnchor="middle" className={styles.gaugeUnitText}>{unit}</text> : null}
+        </svg>
+      </div>
+      <span className={styles.gaugeLabel}>{label}</span>
+    </div>
+  );
 }
 
 function EfficiencyRing({ value, max, valueText, unit, label }: { value?: number; max: number; valueText?: string; unit?: string; label: string }) {
