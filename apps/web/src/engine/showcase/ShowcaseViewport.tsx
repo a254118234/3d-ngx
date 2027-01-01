@@ -1329,18 +1329,23 @@ export function ShowcaseViewport({
         const loadOptions = {
           sceneSpec,
           objectBindings: sceneSpec.objectBindings,
-          // Topology assets are protected by guard-server. Keep the GLB loader
-          // on the same authenticated fetch path as the rest of the runtime
-          // instead of issuing an unauthenticated native fetch that can loop
-          // on 401 responses.
+          // Protected topology assets keep the platform-authenticated path.
+          // Released static models are public COS-prefix resources, so they
+          // use the browser cache without attaching a user token.
           fetcher: (url: string) =>
-            platformAuthedFetch(url, {
-              cache: isStaticModelUrl ? "force-cache" : "no-store",
-              signal: loadAbortController.signal,
-            }, auth, (effectiveAuth) => ({
-              Accept: "application/octet-stream",
-              ...(effectiveAuth.token ? { "X-Authorization": `Bearer ${effectiveAuth.token}` } : {}),
-            })),
+            isStaticModelUrl
+              ? fetch(url, {
+                  cache: "force-cache",
+                  signal: loadAbortController.signal,
+                  headers: { Accept: "application/octet-stream" },
+                })
+              : platformAuthedFetch(url, {
+                  cache: "no-store",
+                  signal: loadAbortController.signal,
+                }, auth, (effectiveAuth) => ({
+                  Accept: "application/octet-stream",
+                  ...(effectiveAuth.token ? { "X-Authorization": `Bearer ${effectiveAuth.token}` } : {}),
+                })),
           // COS remains the first source. Do not silently replace a failed COS
           // request with procedural boxes before trying the verified Tianjiao GLB.
           allowProceduralFallback: !isTianjiaoCosUrl,
