@@ -39,6 +39,7 @@ import { useAuthSession } from "../../auth/AuthSession";
 import { redirectToPlatformEntry } from "../../auth/PlatformEntryRedirect";
 import { HudSkinProvider } from "../../theme/HudSkin";
 import { CockpitBigScreenHud, type CockpitSceneMeta } from "../cockpit/CockpitBigScreenHud";
+import { triggerSiteAiPatrolRun } from "../cockpit/cockpit-api";
 import { sceneSurfaceChrome } from "./runtime-surface";
 import {
   fetchRemoteTransitionConfig,
@@ -92,6 +93,8 @@ export function RuntimeShell() {
   const [focusWidgetId, setFocusWidgetId] = useState<string | null>(null);
   const [jumpLinks, setJumpLinks] = useState<SceneJumpLink[]>([]);
   const [manualOpen, setManualOpen] = useState(false);
+  const [pendingWidgetActionId, setPendingWidgetActionId] = useState<string>();
+  const [widgetActionMessage, setWidgetActionMessage] = useState<string>();
   const [pipeLook, setPipeLook] = useState<PipeLookMode>("solid");
   const [flowEnabled, setFlowEnabled] = useState(true);
   const [activeZone, setActiveZone] = useState<HvacZonePreset>("overview");
@@ -114,6 +117,40 @@ export function RuntimeShell() {
     document?.platform?.rootNames,
     document?.platform?.topologyId,
   );
+  const handleWidgetAction = useCallback(async (actionId: string) => {
+    if (actionId !== "manual-patrol") return;
+    const siteId = document?.platform?.siteId;
+    if (pendingWidgetActionId) return;
+    if (!siteId) {
+      setWidgetActionMessage("当前场景未绑定项目空间，无法巡检");
+      return;
+    }
+    setPendingWidgetActionId(actionId);
+    setWidgetActionMessage("正在触发手动巡检…");
+    try {
+      const result = await triggerSiteAiPatrolRun(siteId, customerId);
+      if (!result.ok || result.data?.ok !== true) {
+        setWidgetActionMessage(String(result.error || result.data?.blockedReason || "手动巡检触发失败，请核查项目空间权限"));
+        return;
+      }
+      setWidgetActionMessage("手动巡检已启动，正在读取巡检记录");
+      window.dispatchEvent(new CustomEvent("ngx-open-patrol-replay", {
+        detail: { siteId, sceneId: topologyId },
+      }));
+      window.dispatchEvent(new CustomEvent("ngx-patrol-replay", {
+        detail: { siteId, sceneId: topologyId },
+      }));
+    } catch {
+      setWidgetActionMessage("手动巡检触发失败，请稍后重试");
+    } finally {
+      setPendingWidgetActionId(undefined);
+    }
+  }, [customerId, document?.platform?.siteId, pendingWidgetActionId, topologyId]);
+
+  useEffect(() => {
+    setPendingWidgetActionId(undefined);
+    setWidgetActionMessage(undefined);
+  }, [topologyId]);
   const resolvedVisual = useMemo(
     () => resolveSceneVisual(document),
     [document],
@@ -685,6 +722,9 @@ export function RuntimeShell() {
                   platform={document.platform}
                   focusWidgetId={focusWidgetId}
                   onConsumeFocus={() => setFocusWidgetId(null)}
+                  onWidgetAction={handleWidgetAction}
+                  pendingWidgetActionId={pendingWidgetActionId}
+                  widgetActionMessage={widgetActionMessage}
                   onExitDeviceFocus={() => {
                     if (isolatedNode) {
                       setIsolatedNode(null);

@@ -27,6 +27,10 @@ type Props = {
   energyRollup?: EnergyRollup;
   energyGran?: EnergyGranularity;
   onEnergyGranChange?: (next: EnergyGranularity) => void;
+  /** 套件动作由运行时统一分发，卡片只声明动作意图。 */
+  onAction?: (actionId: string) => void;
+  pendingActionId?: string;
+  actionMessage?: string;
 };
 
 /** 天骄外围卡片的语义呈现层。基础卡片能力仍由 type 决定，套件只选择组合方式。 */
@@ -44,7 +48,17 @@ export function TianjiaoCockpitCard(props: Props) {
   if (variant === "tianjiao-energy-trend" && props.energyStats) {
     return <EnergyTrendBody widget={props.widget} stats={props.energyStats} gran={props.energyGran ?? "day"} onGranChange={props.onEnergyGranChange ?? (() => undefined)} />;
   }
-  if (variant === "tianjiao-ai") return <AiControlPanel widget={props.widget} bindings={props.bindings} latest={props.latest} devices={props.devices} assetAttrs={props.assetAttrs} assetError={props.assetError} />;
+  if (variant === "tianjiao-ai") return <AiControlPanel
+    widget={props.widget}
+    bindings={props.bindings}
+    latest={props.latest}
+    devices={props.devices}
+    assetAttrs={props.assetAttrs}
+    assetError={props.assetError}
+    onAction={props.onAction}
+    pendingActionId={props.pendingActionId}
+    actionMessage={props.actionMessage}
+  />;
   if (variant === "tianjiao-alarms") return <AlarmTickerCardBody widget={props.widget} />;
   return null;
 }
@@ -230,7 +244,19 @@ function formatSlotReading(reading: { text: string; unit?: string }, preferredUn
   return `${text} ${unit}`;
 }
 
-function AiControlPanel({ widget, bindings, latest, devices, assetAttrs, assetError }: Pick<Props, "widget" | "bindings" | "latest" | "devices" | "assetAttrs" | "assetError">) {
+function AiControlPanel({
+  widget,
+  bindings,
+  latest,
+  devices,
+  assetAttrs,
+  assetError,
+  onAction,
+  pendingActionId,
+  actionMessage,
+}: Pick<Props, "widget" | "bindings" | "latest" | "devices" | "assetAttrs" | "assetError" | "onAction" | "pendingActionId" | "actionMessage">) {
+  const manualPatrolAction = "manual-patrol";
+  const manualPatrolPending = pendingActionId === manualPatrolAction;
   const steps = [["⌁", "运行"], ["◌", "巡检"], ["⌂", "数据分析"], ["✧", "思考"], ["⌘", "智控调节"]] as const;
   const read = (key: string) => {
     const slot = widget.slots?.find((item) => item.key === key);
@@ -248,7 +274,24 @@ function AiControlPanel({ widget, bindings, latest, devices, assetAttrs, assetEr
   ] as const;
   return (
     <div className={styles.tianjiaoAi} data-testid="tianjiao-ai-panel">
-      <div className={styles.tianjiaoAiToolbar}><span>开启自动</span><span className={styles.tianjiaoAiActive}>关闭自动</span><b>手动巡检</b></div>
+      <div className={styles.tianjiaoAiToolbar}>
+        <span>开启自动</span>
+        <span className={styles.tianjiaoAiActive}>关闭自动</span>
+        <button
+          type="button"
+          className={styles.tianjiaoAiManual}
+          data-testid="tianjiao-manual-patrol"
+          disabled={!onAction || manualPatrolPending}
+          aria-busy={manualPatrolPending}
+          onClick={(event) => {
+            event.stopPropagation();
+            onAction?.(manualPatrolAction);
+          }}
+          title={onAction ? "立即对当前项目空间发起一次 AI 巡检" : "运行态可用"}
+        >
+          {manualPatrolPending ? "巡检中…" : "手动巡检"}
+        </button>
+      </div>
       <div className={styles.tianjiaoAiSteps}>
         {steps.map(([icon, step]) => <div key={step} className={styles.tianjiaoAiStep}><i>{icon}</i><span>{step}</span></div>)}
       </div>
@@ -271,7 +314,7 @@ function AiControlPanel({ widget, bindings, latest, devices, assetAttrs, assetEr
       </div>
       <div className={styles.tianjiaoAiCheckSummary}>本次核对 9 台开利机组</div>
       <div className={styles.tianjiaoAiCheckRow}>1# 开利风冷热泵 · 主机运行组合待核对 <span>↗</span></div>
-      <div className={styles.tianjiaoAiFoot}>本次核对设备范围由项目空间绑定决定</div>
+      <div className={styles.tianjiaoAiFoot}>{actionMessage || "本次核对设备范围由项目空间绑定决定"}</div>
     </div>
   );
 }

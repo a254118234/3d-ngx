@@ -240,7 +240,7 @@
 }
 
 .tianjiaoAiToolbar span,
-.tianjiaoAiToolbar b,
+.tianjiaoAiToolbar button,
 .tianjiaoAiSummary em {
   padding: 3px 6px;
   border: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 30%, transparent);
@@ -249,7 +249,27 @@
   font-weight: 500;
 }
 
-.tianjiaoAiToolbar b,
+.tianjiaoAiToolbar button {
+  appearance: none;
+  background: transparent;
+  color: var(--ngx-hud-accent, #42d9ff);
+  cursor: pointer;
+  font: inherit;
+}
+
+.tianjiaoAiToolbar button:hover:not(:disabled),
+.tianjiaoAiToolbar button:focus-visible {
+  border-color: var(--ngx-hud-accent, #42d9ff);
+  background: color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 12%, transparent);
+  outline: none;
+}
+
+.tianjiaoAiToolbar button:disabled {
+  cursor: default;
+  opacity: .68;
+}
+
+.tianjiaoAiManual,
 .tianjiaoAiActive {
   color: var(--ngx-hud-accent, #42d9ff);
 }

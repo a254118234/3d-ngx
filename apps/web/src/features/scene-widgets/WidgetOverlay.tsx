@@ -127,6 +127,10 @@ interface WidgetOverlayProps {
   snapEnabled?: boolean;
   /** 是否显示编辑器的分区参考线。天骄场景只保留模型、卡片和固定菜单。 */
   showLayoutGuides?: boolean;
+  /** 运行态套件动作分发器，卡片只上报动作 ID。 */
+  onWidgetAction?: (actionId: string) => void;
+  pendingWidgetActionId?: string;
+  widgetActionMessage?: string;
   /**
    * 范围解析出的设备 id 变化时上报（2026-11-23）。
    *
@@ -740,6 +744,9 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
                   energyRollup={energyRollup}
                   energyGran={energyGran}
                   onEnergyGranChange={setEnergyGran}
+                  onAction={props.onWidgetAction}
+                  pendingActionId={props.pendingWidgetActionId}
+                  actionMessage={props.widgetActionMessage}
                 />
               ) : widget.type === "metric-card" ? (
                 widget.dataSource === "energy" ? (
