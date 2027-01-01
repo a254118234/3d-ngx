@@ -45,7 +45,7 @@ export function useSceneDataSourceScopeDevices(document: SceneDocument | null | 
    * 同一范围在多个源里出现只拉一次。
    */
   const requested = useMemo(() => {
-    const map = new Map<string, { siteId?: string; topologyId?: string; roots?: string[] }>();
+    const map = new Map<string, { siteId?: string; topologyId?: string; roots?: string[]; scopeDimension?: "physical" | "logical" }>();
     for (const source of document?.dataSources ?? []) {
       if (source.kind !== "scope" || !source.scope) continue;
       const key = widgetScopeKey(source.scope);
@@ -55,6 +55,8 @@ export function useSceneDataSourceScopeDevices(document: SceneDocument | null | 
         ...(source.scope.topologyId ? { topologyId: source.scope.topologyId } : {}),
         ...(source.scope.kind === "location" && source.scope.locationId ? { roots: [source.scope.locationId] } : {}),
         ...(source.scope.kind === "logical" && source.scope.logicalGroupId ? { roots: [source.scope.logicalGroupId] } : {}),
+        ...(source.scope.kind === "logical" ? { scopeDimension: "logical" as const } : {}),
+        ...(source.scope.kind === "location" ? { scopeDimension: "physical" as const } : {}),
       });
     }
     return map;
@@ -64,7 +66,7 @@ export function useSceneDataSourceScopeDevices(document: SceneDocument | null | 
   /* 依赖用内容签名；requested 是每次渲染新建的 Map。 */
   const signature = useMemo(
     () => `${customerId ?? ""};${[...requested.entries()]
-      .map(([key, query]) => `${key}|${query.siteId ?? ""}|${query.topologyId ?? ""}|${query.roots?.join(",") ?? ""}`)
+      .map(([key, query]) => `${key}|${query.siteId ?? ""}|${query.topologyId ?? ""}|${query.roots?.join(",") ?? ""}|${query.scopeDimension ?? ""}`)
       .join(";")}`,
     [customerId, requested],
   );
@@ -94,6 +96,7 @@ export function useSceneDataSourceScopeDevices(document: SceneDocument | null | 
             ...(query.siteId ? { siteId: query.siteId } : {}),
             ...(query.topologyId ? { topologyId: query.topologyId } : {}),
             ...(query.roots ? { roots: query.roots } : {}),
+            ...(query.scopeDimension ? { scopeDimension: query.scopeDimension } : {}),
             ...(customerId ? { customerId } : {}),
           });
           ids[key] = list.map((item) => item.id);

@@ -61,6 +61,7 @@ export function SpatialMappingPanel({
       siteId,
       topologyId: document.platform?.topologyId,
       roots: [locationId],
+      scopeDimension,
       customerId: document.platform?.customerId,
     })
       .then((result) => {

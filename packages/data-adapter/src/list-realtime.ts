@@ -2,7 +2,7 @@
  * 可绑定的实时设备列表。平台列表不会只返回实时设备，
  * 按场站或拓扑过滤时也要在适配器里排除虚拟设备。
  */
-import type { Device, DeviceDataProvider } from "@idt/shared-types";
+import type { Device, DeviceDataProvider, SceneScopeDimension } from "@idt/shared-types";
 import { GuardHttpError, type GuardClient } from "./guard-client";
 import { isRealtimePlatformDevice } from "./device-virtual";
 import { TopologyApi, type TopologyDeviceNode } from "./topology-client";
@@ -23,6 +23,8 @@ export interface RealtimeDeviceQuery {
    * 因为它天然按资产树组织；后端 `site-devices` 没有分组参数。
    */
   roots?: string[];
+  /** 根节点的作用域维度。逻辑分组不能误当成物理 ASSET 根。 */
+  scopeDimension?: SceneScopeDimension;
   /** 仅场站列表支持，按名称/显示名包含过滤。 */
   nameFilter?: string;
   /** 租户在该客户场景里绑定时，走 GET /api/customer/{customerId}/devices。 */
@@ -141,7 +143,7 @@ export async function listRealtimeDevicesFrom(
    * site/topology 交集降级策略。
    */
   const validRoots = roots.filter(isPlatformEntityUuid);
-  if (roots.length > 0 && validRoots.length === 0) return [];
+  if (query?.scopeDimension === "logical" && roots.length > 0 && validRoots.length === 0) return [];
   if (!client) return realtime;
 
   let allowed: Set<string> | null = null;

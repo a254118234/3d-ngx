@@ -31,6 +31,8 @@ export const useDeviceStore = create<DeviceState>((set) => ({
         topologyId: platform?.topologyId,
         customerId: platform?.customerId,
         roots: platform?.scopeRoots ?? platform?.roots,
+        scopeDimension: platform?.scopeDimension
+          ?? (["item", "area", "usage"].includes(platform?.viewType || "") ? "logical" : "physical"),
       });
       if (seq !== refreshSeq) return;
       set({ devices, loading: false });

@@ -8,7 +8,7 @@ function inferType(point: DevicePoint): DevicePoint["displayType"] {
   return point.displayType;
 }
 
-export async function listDevices(options?: { siteId?: string; topologyId?: string; customerId?: string; roots?: string[] }): Promise<Device[]> {
+export async function listDevices(options?: { siteId?: string; topologyId?: string; customerId?: string; roots?: string[]; scopeDimension?: "physical" | "logical" }): Promise<Device[]> {
   if (getProviderKind() === "guard") {
     const devices = await listRealtimeDevices({
       siteId: options?.siteId,
@@ -16,6 +16,7 @@ export async function listDevices(options?: { siteId?: string; topologyId?: stri
       customerId: options?.customerId,
       /* 分组（资产子树）：让设备候选收窄到「这块分项/区域」*/ 
       roots: options?.roots,
+      scopeDimension: options?.scopeDimension,
     });
     return devices.filter(isRealtimePlatformDevice);
   }

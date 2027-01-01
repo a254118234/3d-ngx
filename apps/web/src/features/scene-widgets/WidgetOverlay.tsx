@@ -524,7 +524,7 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
   }, [arranging, customerId, platform?.siteId, platform?.viewType]);
 
   useEffect(() => {
-    const needed = new Map<string, { siteId?: string; topologyId?: string; roots?: string[]; deviceIds?: string[] }>();
+    const needed = new Map<string, { siteId?: string; topologyId?: string; roots?: string[]; scopeDimension?: "physical" | "logical"; deviceIds?: string[] }>();
     for (const widget of layout.widgets) {
       const key = widgetScopeKey(widget.scope);
       if (!key || !widget.scope) continue;
@@ -535,6 +535,11 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
           ? [widget.scope.locationId]
           : widget.scope.kind === "logical" && widget.scope.logicalGroupId
             ? [widget.scope.logicalGroupId]
+            : undefined,
+        scopeDimension: widget.scope.kind === "logical"
+          ? "logical"
+          : widget.scope.kind === "location"
+            ? "physical"
             : undefined,
         /*
          * devices 白名单直接拿来用，**不发请求**（2026-12-04）。
@@ -562,6 +567,7 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
             siteId: query.siteId,
             topologyId: query.topologyId,
             roots: query.roots,
+            scopeDimension: query.scopeDimension,
             customerId,
           });
           next[key] = list.map((item) => item.id);
