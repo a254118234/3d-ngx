@@ -40,6 +40,7 @@ describe("scene-schema / platform", () => {
       }],
       sceneInstance: true,
       publishState: "published",
+      owner: { type: "ROOM", id: "room-1", name: "冷冻机房", dimension: "physical" },
     }));
 
     expect(result.success).toBe(true);
@@ -50,6 +51,7 @@ describe("scene-schema / platform", () => {
     expect(platform?.publishState).toBe("published");
     expect(platform?.roots).toEqual(["asset-root"]);
     expect(platform?.scopeBindings?.[0]).toMatchObject({ id: "room-1", kind: "room", parentId: "floor-1", level: 2 });
+    expect(platform?.owner).toMatchObject({ type: "ROOM", id: "room-1" });
   });
 
   it("保留中央画面的统一渲染类型声明", () => {

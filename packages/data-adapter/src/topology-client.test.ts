@@ -51,6 +51,22 @@ describe("TopologyApi customer list", () => {
     });
   });
 
+  it("keeps the scene owner separate from scope bindings", async () => {
+    const requestJson = vi.fn().mockResolvedValue({
+      items: [{
+        id: "scene-1",
+        name: "机房大屏",
+        sceneInstance: true,
+        owner: { ownerType: "room", ownerId: "room-1", ownerName: "冷冻机房", dimension: "physical" },
+        scopeBindings: [{ id: "site-1", name: "天骄科技园", kind: "site", dimension: "physical" }],
+      }],
+    });
+    const api = new TopologyApi({ requestJson } as unknown as GuardClient);
+    const result = await api.list(0, 100, { sceneInstance: true });
+    expect(result.items[0]?.owner).toMatchObject({ type: "ROOM", id: "room-1", name: "冷冻机房" });
+    expect(result.items[0]?.scopeBindings?.[0]?.id).toBe("site-1");
+  });
+
   it("sends sceneInstance=true and optional customerId on the body, not in additionalInfo", async () => {
     const requestJson = vi.fn().mockResolvedValue({
       id: "topo-new",

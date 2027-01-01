@@ -58,6 +58,44 @@ export type SceneVisualType = "3d" | "2d" | "gsplat";
 /** 仅用于 3D 大屏的绑定维度。2D 文档不使用此字段。 */
 export type SceneScopeDimension = "physical" | "logical";
 
+/**
+ * 场景入口的归属节点。它描述“从哪个平台节点进入这张大屏”，
+ * 与 platform.scopeBindings 的取数范围保持独立。
+ */
+export type SceneOwnerType =
+  | "PROJECT_SPACE"
+  | "BUILDING"
+  | "ZONE"
+  | "ROOM"
+  | "LOGICAL_REGION"
+  | "DEVICE";
+
+export interface SceneOwnerRef {
+  type: SceneOwnerType;
+  id: string;
+  name?: string;
+  path?: string;
+  dimension?: SceneScopeDimension;
+}
+
+export type SceneAssignmentRole = "default" | "alternate";
+
+export type SceneResolutionSource = "direct" | "inherited" | "none";
+
+export interface SceneAssignmentState {
+  sceneId?: string;
+  sceneName?: string;
+  publishState?: string;
+  role?: SceneAssignmentRole;
+  owner?: SceneOwnerRef;
+}
+
+export interface SceneResolution {
+  source: SceneResolutionSource;
+  scene?: SceneAssignmentState;
+  inheritedFrom?: SceneOwnerRef;
+}
+
 export interface SceneVisualRef {
   type: SceneVisualType;
   assetId?: string;
@@ -107,6 +145,8 @@ export interface ScenePlatformRef {
   styleFiles?: SceneAssetRef[];
   sceneInstance?: boolean;
   publishState?: string;
+  /** 场景入口归属节点，和 scopeBindings 的取数范围分开保存。 */
+  owner?: SceneOwnerRef;
 }
 
 /**

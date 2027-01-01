@@ -2,7 +2,7 @@
  * 平台设备拓扑（guard-server / 8090）客户端。
  * 路径以实测为准：不存在的接口会在调用处降级并留下说明，不编造 API。
  */
-import type { Device, SceneScopeBinding } from "@idt/shared-types";
+import type { Device, SceneOwnerRef, SceneScopeBinding } from "@idt/shared-types";
 import { GuardHttpError, type GuardClient } from "./guard-client";
 
 export type TopologyViewType = "physical" | "item" | "area" | "usage" | "space" | string;
@@ -152,6 +152,7 @@ export interface TopologyCard {
   stylePack?: string;
   sceneInstance?: boolean;
   publishState?: string;
+  owner?: SceneOwnerRef;
   listOrder?: number;
   templateId?: string;
   templateVersion?: string;
@@ -197,6 +198,7 @@ export interface TopologyGraph {
   nodes: TopologyDeviceNode[];
   sceneInstance?: boolean;
   publishState?: string;
+  owner?: SceneOwnerRef;
   glb?: TopologyGlbRef;
 }
 
@@ -305,6 +307,7 @@ function cardOf(raw: unknown): TopologyCard | null {
     stylePack: text(first(row, ["stylePack"]) || first(info, ["stylePack"])) || undefined,
     sceneInstance: flagTrue(first(row, ["sceneInstance"]) ?? first(info, ["sceneInstance"])) || undefined,
     publishState: text(first(row, ["publishState"]) || first(info, ["publishState"])) || undefined,
+    owner: ownerOf(first(row, ["owner", "sceneOwner"]) ?? first(info, ["owner", "sceneOwner"])),
     listOrder: Number.isFinite(Number(first(row, ["listOrder"]) ?? first(info, ["listOrder"]))) ? Number(first(row, ["listOrder"]) ?? first(info, ["listOrder"])) : undefined,
     templateId: text(first(row, ["templateId"]) || first(info, ["templateId"])) || undefined,
     templateVersion: text(first(row, ["templateVersion"]) || first(info, ["templateVersion"])) || undefined,
@@ -358,6 +361,37 @@ function scopeBindingOf(raw: unknown): SceneScopeBinding | null {
     ...(dimension === "physical" || dimension === "logical" ? { dimension } : {}),
     ...(nodeKind ? { nodeKind } : {}),
     ...(source === "topology" || source === "group" || source === "manual" || source === "imported" ? { source } : {}),
+  };
+}
+
+function ownerOf(raw: unknown): SceneOwnerRef | undefined {
+  const row = asRecord(raw);
+  const rawType = text(first(row, ["type", "ownerType", "kind"])).trim().toUpperCase();
+  const aliases: Record<string, SceneOwnerRef["type"]> = {
+    PROJECT: "PROJECT_SPACE",
+    SITE: "PROJECT_SPACE",
+    SPACE: "PROJECT_SPACE",
+    PROJECT_SPACE: "PROJECT_SPACE",
+    BUILDING: "BUILDING",
+    FLOOR: "ZONE",
+    ZONE: "ZONE",
+    AREA: "ZONE",
+    ROOM: "ROOM",
+    LOGICAL: "LOGICAL_REGION",
+    LOGICAL_REGION: "LOGICAL_REGION",
+    GROUP: "LOGICAL_REGION",
+    DEVICE: "DEVICE",
+  };
+  const type = aliases[rawType];
+  const id = text(first(row, ["id", "ownerId", "scopeId", "entityId"]));
+  if (!type || !id) return undefined;
+  const dimension = text(first(row, ["dimension", "scopeDimension"]));
+  return {
+    type,
+    id,
+    name: text(first(row, ["name", "ownerName", "label", "title"])) || undefined,
+    path: text(first(row, ["path", "ownerPath", "fullName"])) || undefined,
+    ...(dimension === "physical" || dimension === "logical" ? { dimension } : {}),
   };
 }
 
@@ -601,6 +635,7 @@ export class TopologyApi {
       nodes,
       sceneInstance: flagTrue(first(row, ["sceneInstance"]) ?? first(graph, ["sceneInstance"])) || undefined,
       publishState: text(first(row, ["publishState"]) || first(graph, ["publishState"])) || undefined,
+      owner: ownerOf(first(row, ["owner", "sceneOwner"]) ?? first(graph, ["owner", "sceneOwner"])),
       glb: assetRefOf(first(row, ["glb"]) ?? first(graph, ["glb"])),
     };
   }

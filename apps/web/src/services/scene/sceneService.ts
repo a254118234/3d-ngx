@@ -198,11 +198,11 @@ export type TopologySceneInspect =
 
 export function sceneDocumentFromTopologyInspect(input: {
   topologyId: string;
-  card?: Pick<TopologyCard, "name" | "siteId" | "siteName" | "customerId" | "viewType" | "roots" | "rootNames" | "scopeBindings" | "packId" | "packVersion" | "stylePack" | "publishState" | "glb"> | null;
+  card?: Pick<TopologyCard, "name" | "siteId" | "siteName" | "customerId" | "viewType" | "roots" | "rootNames" | "scopeBindings" | "packId" | "packVersion" | "stylePack" | "publishState" | "owner" | "glb"> | null;
   graph?: Pick<
     TopologyGraph,
     | "name" | "siteId" | "siteName" | "customerId" | "viewType" | "roots" | "scopeBindings"
-    | "publishState" | "glb" | "packId" | "packVersion" | "stylePack"
+    | "publishState" | "owner" | "glb" | "packId" | "packVersion" | "stylePack"
   > | null;
 }): SceneDocument {
   const { topologyId, card, graph } = input;
@@ -245,6 +245,7 @@ export function sceneDocumentFromTopologyInspect(input: {
       stylePack: card?.stylePack ?? graph?.stylePack,
       sceneInstance: true,
       publishState: card?.publishState || graph?.publishState,
+      owner: card?.owner || graph?.owner,
       ...(glb ? { glb } : {}),
     },
   };

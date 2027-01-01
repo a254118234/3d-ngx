@@ -238,6 +238,21 @@ export {
 export type { SceneWidgetDraft, SceneWidgetDraftRef } from "./scene-widget-draft";
 export { getAuthSnapshot } from "./auth-snapshot";
 export type { AuthSnapshot } from "./auth-snapshot";
+export {
+  SceneAssignmentApi,
+  parseSceneOwner,
+  parseSceneAssignment,
+  parseSceneResolution,
+  parseSceneAssignmentContext,
+  parseSceneAssignmentCoverage,
+} from "./scene-assignment";
+export type {
+  SceneAssignmentContext,
+  SceneAssignmentCoverage,
+  SceneAssignmentCoverageItem,
+  SceneAssignmentWrite,
+  SceneAssignmentResponse,
+} from "./scene-assignment";
 export { LOCAL_DRAFT_NOTICE, isSceneStorageUnmounted, isSceneStorageUnavailable, isDefaultSceneEmptyPointer, guardErrorCode } from "./scene-storage-errors";
 export { jumpsFromObjectLinks, objectLinksFromJumps, parseSceneJumpRows } from "./scene-jump-adapter";
 export type { SceneJumpApiRow, SceneJumpApiTarget, SceneJumpPutBody } from "./scene-jump-adapter";

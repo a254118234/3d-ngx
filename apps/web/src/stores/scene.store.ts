@@ -246,6 +246,12 @@ export const useSceneStore = create<SceneState>((set, get) => ({
           return { ok: false as const, error: result.error };
         }
         let document = result.document;
+        if (access?.owner && document.platform) {
+          document = {
+            ...document,
+            platform: { ...document.platform, owner: access.owner },
+          };
+        }
         let initialHmi: ParsedHmiScene | null = null;
         const isBrowserLive = typeof window !== "undefined" && import.meta.env?.MODE !== "test";
 

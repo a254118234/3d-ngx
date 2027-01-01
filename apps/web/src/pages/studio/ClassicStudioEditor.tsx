@@ -1,5 +1,8 @@
 import { Spin } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { getConnectedGuardClient, parseSceneOwner, SceneAssignmentApi } from "@idt/data-adapter";
+import type { SceneOwnerRef } from "@idt/shared-types";
 import { useAuthSession } from "../../auth/AuthSession";
 import { customerScopePath } from "../../auth/access";
 import { usableCustomerId, writeLastCustomerId } from "../../auth/customer-scope";
@@ -19,6 +22,7 @@ import { useSelectionStore } from "../../stores/selection.store";
 
 export default function ClassicStudioEditor({ sceneId }: { sceneId?: string }) {
   const { role, customerId } = useAuthSession();
+  const location = useLocation();
   const load = useSceneStore((s) => s.load);
   const reset = useSceneStore((s) => s.reset);
   const loading = useSceneStore((s) => s.loading);
@@ -29,6 +33,8 @@ export default function ClassicStudioEditor({ sceneId }: { sceneId?: string }) {
   const [activeWarp, setActiveWarp] = useState<SciFiWarpState | null>(() =>
     isTianjiaoScene(sceneId) ? null : peekPendingSciFiWarp(sceneId),
   );
+  const owner = parseSceneOwnerFromLocation(location.search);
+  const contextRequestKey = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     void fetchRemoteTransitionConfig();
@@ -42,13 +48,39 @@ export default function ClassicStudioEditor({ sceneId }: { sceneId?: string }) {
       } else if (pending) {
         setActiveWarp(pending);
       }
-      void load(sceneId, { role, customerId: usableCustomerId(customerId) });
+      void load(sceneId, { role, customerId: usableCustomerId(customerId), ...(owner ? { owner } : {}) });
     }
     return () => {
       reset();
       useSelectionStore.getState().clear();
     };
-  }, [sceneId, load, reset, role, customerId]);
+  }, [sceneId, load, reset, role, customerId, owner?.type, owner?.id]);
+
+  useEffect(() => {
+    if (!owner || !document || !sceneId) return;
+    const siteId = document.platform?.siteId;
+    const requestKey = `${sceneId}|${owner.type}|${owner.id}|${siteId ?? ""}`;
+    if (contextRequestKey.current === requestKey) return;
+    contextRequestKey.current = requestKey;
+    const client = getConnectedGuardClient();
+    if (!client) return;
+    let cancelled = false;
+    void new SceneAssignmentApi(client).context(owner, siteId)
+      .then((context) => {
+        if (cancelled || !context.owner) return;
+        const current = useSceneStore.getState().document;
+        if (!current || current.platform?.owner?.id === context.owner.id && current.platform.owner.type === context.owner.type) return;
+        useSceneStore.getState().setDocument({
+          ...current,
+          platform: { ...current.platform!, owner: context.owner },
+        });
+      })
+      .catch(() => {
+        // 入口上下文本身已由 URL 传入。上下文接口暂时不可用时继续打开场景，
+        // 不让归属标记影响现有 3D 设计器和运行态。
+      });
+    return () => { cancelled = true; };
+  }, [owner?.type, owner?.id, document, sceneId]);
 
   useEffect(() => {
     const id = usableCustomerId(customerId) ?? usableCustomerId(document?.platform?.customerId);
@@ -113,4 +145,18 @@ export default function ClassicStudioEditor({ sceneId }: { sceneId?: string }) {
       ) : null}
     </>
   );
+}
+
+function parseSceneOwnerFromLocation(search: string): SceneOwnerRef | undefined {
+  const query = new URLSearchParams(search);
+  const type = query.get("ownerType");
+  const id = query.get("ownerId");
+  if (!type || !id) return undefined;
+  return parseSceneOwner({
+    type,
+    id,
+    name: query.get("ownerName") || undefined,
+    path: query.get("ownerPath") || undefined,
+    dimension: query.get("scopeDimension") || undefined,
+  });
 }

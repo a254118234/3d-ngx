@@ -1,7 +1,7 @@
 
 import { Button, Card, Empty, Input, Modal, Space, Upload, message } from "antd";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { CreateSceneWizard } from "../../features/scene-editor/CreateSceneWizard";
 import type { SceneListItem } from "@idt/shared-types";
 import { routes } from "../../constants/routes";
@@ -14,9 +14,13 @@ import {
   validateSceneJson,
 } from "../../services/scene/sceneService";
 import { readJsonFile } from "../../utils/download";
+import { parseSceneOwner } from "@idt/data-adapter";
+import type { SceneOwnerRef } from "@idt/shared-types";
 
 export function StudioScenesPage() {
   const nav = useNavigate();
+  const location = useLocation();
+  const owner = parseSceneOwnerFromSearch(location.search);
   const [rows, setRows] = useState<SceneListItem[]>([]);
   const [name, setName] = useState("新建工业场景");
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -101,6 +105,7 @@ export function StudioScenesPage() {
         <CreateSceneWizard
           open={wizardOpen}
           defaultName={name}
+          owner={owner}
           onCancel={() => setWizardOpen(false)}
           onCreated={(doc) => {
             setWizardOpen(false);
@@ -111,4 +116,18 @@ export function StudioScenesPage() {
       </div>
     </div>
   );
+}
+
+function parseSceneOwnerFromSearch(search: string): SceneOwnerRef | undefined {
+  const query = new URLSearchParams(search);
+  const type = query.get("ownerType");
+  const id = query.get("ownerId");
+  if (!type || !id) return undefined;
+  return parseSceneOwner({
+    type,
+    id,
+    name: query.get("ownerName") || undefined,
+    path: query.get("ownerPath") || undefined,
+    dimension: query.get("scopeDimension") || undefined,
+  });
 }

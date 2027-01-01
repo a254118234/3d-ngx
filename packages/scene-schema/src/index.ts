@@ -139,6 +139,14 @@ export const sceneVisualSchema = z.object({
   assetName: z.string().optional(),
 });
 
+const sceneOwnerSchema = z.object({
+  type: z.enum(["PROJECT_SPACE", "BUILDING", "ZONE", "ROOM", "LOGICAL_REGION", "DEVICE"]),
+  id: z.string().min(1),
+  name: z.string().optional(),
+  path: z.string().optional(),
+  dimension: z.enum(["physical", "logical"]).optional(),
+});
+
 /**
  * 可复用的外围布局套件。套件只声明布局和卡片类型，不携带客户、设备或测点实例 ID。
  */
@@ -252,6 +260,7 @@ const platformSchema = z.object({
   })).optional(),
   sceneInstance: z.boolean().optional(),
   publishState: z.string().optional(),
+  owner: sceneOwnerSchema.optional(),
 }).optional();
 
 /**

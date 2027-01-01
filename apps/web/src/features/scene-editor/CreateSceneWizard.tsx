@@ -1,6 +1,6 @@
 import { Button, Form, Input, Modal, Radio, Select, Space, Typography, Upload, message } from "antd";
 import { useEffect, useState } from "react";
-import type { SceneBaseType, SceneDocument, SceneScopeBinding } from "@idt/shared-types";
+import type { SceneBaseType, SceneDocument, SceneOwnerRef, SceneScopeBinding } from "@idt/shared-types";
 import {
   GuardHttpError,
   getSceneTemplateApi,
@@ -13,6 +13,7 @@ import {
   getGuardStatus,
   getProviderKind,
   getTopologyApi,
+  SceneAssignmentApi,
   saveSceneWidgets,
   type TopologyAssetRef,
   type TopologyBaseType,
@@ -62,6 +63,8 @@ interface CreateSceneWizardProps {
   defaultSiteId?: string;
   defaultViewType?: string;
   defaultRoots?: string[];
+  /** 从平台节点进入新建流程时，将场景入口归属写回平台。 */
+  owner?: SceneOwnerRef;
   /**
    * 从模板库实例化时传入。会预填名称/套装，并自动下载模板模型。
    *
@@ -82,6 +85,7 @@ export function CreateSceneWizard({
   defaultSiteId,
   defaultViewType,
   defaultRoots,
+  owner,
   template,
   onCancel,
   onCreated,
@@ -493,6 +497,15 @@ export function CreateSceneWizard({
           const detail = error instanceof Error && error.message ? `：${error.message}` : "";
           throw new Error(`场景拓扑未落库${detail}。请检查当前项目空间权限与场景模板资源后重试`);
         }
+        if (owner) {
+          const client = getConnectedGuardClient();
+          if (!client) throw new Error("场景归属需要先连接能源管理平台");
+          await new SceneAssignmentApi(client).assign(created.id, {
+            ownerType: owner.type,
+            ownerId: owner.id,
+            role: "default",
+          });
+        }
         usedTopologyId = created.id;
         usedTopologyName = created.name;
         if (
@@ -539,6 +552,7 @@ export function CreateSceneWizard({
             weatherSite: needWeather ? weatherSite.trim() : undefined,
             glb: fallbackGlbRef,
             styleFiles: [],
+            owner,
           },
         };
       }

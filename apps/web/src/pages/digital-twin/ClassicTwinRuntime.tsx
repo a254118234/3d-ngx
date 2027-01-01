@@ -1,6 +1,8 @@
 import { Spin } from "antd";
 import { lazy, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { parseSceneOwner } from "@idt/data-adapter";
+import type { SceneOwnerRef } from "@idt/shared-types";
 import { useAuthSession } from "../../auth/AuthSession";
 import { canDesignProjectScene } from "../../auth/adopt-session-from-url";
 import { customerScopePath } from "../../auth/access";
@@ -25,6 +27,7 @@ export default function ClassicTwinRuntime({ sceneId }: { sceneId?: string }) {
   const { role, customerId } = useAuthSession();
   const [searchParams] = useSearchParams();
   const designMode = canDesignProjectScene(role) && searchParams.get("mode") === "design";
+  const owner = parseSceneOwnerFromParams(searchParams);
   const load = useSceneStore((s) => s.load);
   const reset = useSceneStore((s) => s.reset);
   const loading = useSceneStore((s) => s.loading);
@@ -35,13 +38,13 @@ export default function ClassicTwinRuntime({ sceneId }: { sceneId?: string }) {
     void fetchRemoteTransitionConfig();
     if (sceneId) {
       ensureInitialEnterWarp(sceneId, visibleSceneLabel(undefined, undefined, sceneId));
-      void load(sceneId, { role, customerId: usableCustomerId(customerId) });
+      void load(sceneId, { role, customerId: usableCustomerId(customerId), ...(owner ? { owner } : {}) });
     }
     return () => {
       reset();
       useSelectionStore.getState().clear();
     };
-  }, [sceneId, load, reset, role, customerId]);
+  }, [sceneId, load, reset, role, customerId, owner?.type, owner?.id]);
 
   const scopeId = usableCustomerId(customerId) ?? usableCustomerId(document?.platform?.customerId);
   const customerName = useCustomerName(scopeId);
@@ -95,4 +98,17 @@ export default function ClassicTwinRuntime({ sceneId }: { sceneId?: string }) {
   }
   if (designMode) return <EditorShell />;
   return <RuntimeShell />;
+}
+
+function parseSceneOwnerFromParams(params: URLSearchParams): SceneOwnerRef | undefined {
+  const type = params.get("ownerType");
+  const id = params.get("ownerId");
+  if (!type || !id) return undefined;
+  return parseSceneOwner({
+    type,
+    id,
+    name: params.get("ownerName") || undefined,
+    path: params.get("ownerPath") || undefined,
+    dimension: params.get("scopeDimension") || undefined,
+  });
 }

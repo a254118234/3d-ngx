@@ -1,6 +1,6 @@
 
 import type { SessionRole } from "@idt/data-adapter";
-import type { SceneDocument } from "@idt/shared-types";
+import type { SceneDocument, SceneOwnerRef } from "@idt/shared-types";
 
 export type SceneOpenFailureKind = "not-found" | "not-owned" | "not-scene" | "unavailable" | "timeout";
 
@@ -20,6 +20,8 @@ export const SCENE_OPEN_FAILED_MESSAGE = SCENE_OPEN_ERRORS["not-found"];
 export interface SceneOpenAccess {
   role: SessionRole;
   customerId?: string;
+  /** 平台入口传入的归属节点，不能替代场景自身的取数范围。 */
+  owner?: SceneOwnerRef;
 }
 
 export type SceneOpenResult =
