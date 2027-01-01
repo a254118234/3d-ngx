@@ -215,6 +215,23 @@ describe("scene store open path", () => {
     expect(mocks.hydrateRootModelFromPlatform).not.toHaveBeenCalled();
   });
 
+  it("clears local device bindings when the platform returns an explicit empty set", async () => {
+    const local = doc("topo-clear-bindings");
+    local.bindings = [{
+      id: "binding-local",
+      sceneEntityId: "entity-1",
+      deviceId: "device-1",
+      deviceName: "旧设备",
+      telemetryMappings: [],
+      actionMappings: [],
+    }];
+    mocks.getSceneByTopologyId.mockResolvedValue(local);
+    mocks.resolveSceneBindings.mockResolvedValue({ source: "platform", document: { bindings: [] } });
+    await useSceneStore.getState().load("topo-clear-bindings", { role: "tenant" });
+    expect(useSceneStore.getState().error).toBeNull();
+    expect(useSceneStore.getState().document?.bindings).toEqual([]);
+  });
+
   it("hydrates a platform glb when the browser has no local rootAssetId", async () => {
     const stub = doc("topo-glb");
     stub.platform = { ...stub.platform!, glb: { objectKey: "sites/site-1/topo-glb/model.glb", fileName: "天骄科技园.glb" } };
