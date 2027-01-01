@@ -925,6 +925,16 @@ export async function createGuardProvider(state: GuardAuthState): Promise<{
     client.applyAuthUser(user);
   };
 
+  /*
+   * 显式账号密码代表用户主动切换账号。即使浏览器里还有旧的访问令牌，
+   * 也必须先走密码登录，否则第二次登录会继续沿用旧账号身份。
+   * 无密码时才允许使用访问令牌或刷新令牌恢复已有会话。
+   */
+  if (state.username && state.password) {
+    await client.login(state.username, state.password);
+    return { provider: new GuardServerProvider(client), client };
+  }
+
   if (state.token) {
     try {
       await hydrateUser();
@@ -942,11 +952,6 @@ export async function createGuardProvider(state: GuardAuthState): Promise<{
     } catch {
       /* 刷新失败后，仅在这次调用显式提供了密码时才重新登录 */
     }
-  }
-
-  if (state.username && state.password) {
-    await client.login(state.username, state.password);
-    return { provider: new GuardServerProvider(client), client };
   }
 
   throw new Error("登录已过期，请重新连接后端");

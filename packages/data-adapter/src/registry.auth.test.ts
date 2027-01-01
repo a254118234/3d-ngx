@@ -204,4 +204,37 @@ describe("connectGuard session storage", () => {
     });
     expect(fetchMock.mock.calls.some((call) => String(call[0]).endsWith("/api/auth/logout"))).toBe(true);
   });
+
+  it("uses explicit credentials when switching away from an existing session", async () => {
+    const loginUsers: string[] = [];
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      const path = String(url);
+      if (path.endsWith("/api/auth/login") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as { username: string };
+        loginUsers.push(body.username);
+        return jsonResponse(200, {
+          token: `${body.username}-access`,
+          refreshToken: `${body.username}-refresh`,
+        });
+      }
+      if (path.endsWith("/api/auth/user")) {
+        const token = String((init?.headers as Record<string, string> | undefined)?.["X-Authorization"] || "");
+        const username = token.includes("second@example.com") ? "second@example.com" : "first@example.com";
+        return jsonResponse(200, { email: username, authority: "TENANT_ADMIN" });
+      }
+      if (path.includes("/api/tenant/devices")) {
+        return jsonResponse(200, { data: [], hasNext: false });
+      }
+      return jsonResponse(404, { message: path });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { connectGuard, getConnectedGuardClient } = await import("./registry");
+    await connectGuard({ apiBase: "/api", username: "first@example.com", password: "first-password" });
+    await connectGuard({ apiBase: "/api", username: "second@example.com", password: "second-password" });
+
+    expect(loginUsers).toEqual(["first@example.com", "second@example.com"]);
+    expect(getConnectedGuardClient()?.getState().username).toBe("second@example.com");
+    expect(getConnectedGuardClient()?.getState().token).toBe("second@example.com-access");
+  });
 });

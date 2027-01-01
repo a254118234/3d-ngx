@@ -4,15 +4,15 @@ function deploymentBasePath(): string {
   return (import.meta.env.BASE_URL ?? "/").replace(/\/+$/, "") || "/";
 }
 
-/** 返回主平台入口。生产子路径部署时跳出 /ngx，根路径开发时保持当前应用。 */
+/** 返回主平台登录入口。生产子路径部署时跳出 /ngx，根路径开发时保持当前应用。 */
 export function platformEntryHref(): string {
   if (typeof window === "undefined") return "/";
-  return deploymentBasePath() === "/" ? "/" : `${window.location.origin}/`;
+  return deploymentBasePath() === "/" ? "/" : `${window.location.origin}/login`;
 }
 
 export function redirectToPlatformEntry(): void {
   if (typeof window === "undefined" || deploymentBasePath() === "/") return;
-  const target = `${window.location.origin}/`;
+  const target = `${window.location.origin}/login`;
   if (window.location.href !== target) window.location.replace(target);
 }
 
@@ -33,7 +33,7 @@ export function PlatformEntryRedirect() {
         color: "var(--ngx-color-muted, #94a3b8)",
       }}
     >
-      正在返回能源管理平台…
+      正在返回能源管理平台登录…
     </div>
   );
 }
