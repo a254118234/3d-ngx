@@ -131,6 +131,7 @@ interface WidgetOverlayProps {
   onWidgetAction?: (actionId: string) => void;
   pendingWidgetActionId?: string;
   widgetActionMessage?: string;
+  widgetActionProgress?: { actionId: string; phase: string; current: number; total: number; done?: boolean };
   /**
    * 范围解析出的设备 id 变化时上报（2026-11-23）。
    *
@@ -747,6 +748,7 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
                   onAction={props.onWidgetAction}
                   pendingActionId={props.pendingWidgetActionId}
                   actionMessage={props.widgetActionMessage}
+                  actionProgress={props.widgetActionProgress}
                 />
               ) : widget.type === "metric-card" ? (
                 widget.dataSource === "energy" ? (

@@ -31,6 +31,7 @@ type Props = {
   onAction?: (actionId: string) => void;
   pendingActionId?: string;
   actionMessage?: string;
+  actionProgress?: { actionId: string; phase: string; current: number; total: number; done?: boolean };
 };
 
 /** 天骄外围卡片的语义呈现层。基础卡片能力仍由 type 决定，套件只选择组合方式。 */
@@ -58,6 +59,7 @@ export function TianjiaoCockpitCard(props: Props) {
     onAction={props.onAction}
     pendingActionId={props.pendingActionId}
     actionMessage={props.actionMessage}
+    actionProgress={props.actionProgress}
   />;
   if (variant === "tianjiao-alarms") return <AlarmTickerCardBody widget={props.widget} />;
   return null;
@@ -254,7 +256,8 @@ function AiControlPanel({
   onAction,
   pendingActionId,
   actionMessage,
-}: Pick<Props, "widget" | "bindings" | "latest" | "devices" | "assetAttrs" | "assetError" | "onAction" | "pendingActionId" | "actionMessage">) {
+  actionProgress,
+}: Pick<Props, "widget" | "bindings" | "latest" | "devices" | "assetAttrs" | "assetError" | "onAction" | "pendingActionId" | "actionMessage" | "actionProgress">) {
   const manualPatrolAction = "manual-patrol";
   const manualPatrolPending = pendingActionId === manualPatrolAction;
   const steps = [["⌁", "运行"], ["◌", "巡检"], ["⌂", "数据分析"], ["✧", "思考"], ["⌘", "智控调节"]] as const;
@@ -292,7 +295,14 @@ function AiControlPanel({
           {manualPatrolPending ? "巡检中…" : "手动巡检"}
         </button>
       </div>
-      {actionMessage ? <div className={styles.tianjiaoAiActionStatus} role="status">{actionMessage}</div> : null}
+      {actionProgress?.actionId === manualPatrolAction ? (
+        <div className={styles.tianjiaoAiActionStatus} role="status" data-testid="tianjiao-patrol-progress">
+          <div><strong>{actionProgress.done ? "巡检完成" : "巡检进行中"}</strong><span>{actionProgress.phase}</span><b>{actionProgress.current}/{actionProgress.total}</b></div>
+          <div className={styles.tianjiaoAiProgressTrack}>
+            <i style={{ width: `${Math.round((actionProgress.current / Math.max(actionProgress.total, 1)) * 100)}%` }} />
+          </div>
+        </div>
+      ) : actionMessage ? <div className={styles.tianjiaoAiActionStatus} role="status">{actionMessage}</div> : null}
       <div className={styles.tianjiaoAiSteps}>
         {steps.map(([icon, step]) => <div key={step} className={styles.tianjiaoAiStep}><i>{icon}</i><span>{step}</span></div>)}
       </div>

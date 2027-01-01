@@ -284,6 +284,45 @@
   line-height: 1.35;
 }
 
+.tianjiaoAiActionStatus > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.tianjiaoAiActionStatus strong {
+  color: var(--ngx-hud-text, #f2fbff);
+  font-weight: 600;
+}
+
+.tianjiaoAiActionStatus span {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  color: var(--ngx-hud-muted, #a6c5dc);
+}
+
+.tianjiaoAiActionStatus b {
+  color: var(--ngx-hud-accent, #42d9ff);
+  font-weight: 600;
+}
+
+.tianjiaoAiProgressTrack {
+  height: 3px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 16%, transparent);
+}
+
+.tianjiaoAiProgressTrack i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #34e0c1, var(--ngx-hud-accent, #42d9ff));
+  transition: width .35s ease;
+}
+
 .tianjiaoAiSteps {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
