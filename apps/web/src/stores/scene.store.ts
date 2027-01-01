@@ -60,7 +60,6 @@ const TIANJIAO_CORE_VARIANTS = [
   "tianjiao-energy-trend",
   "tianjiao-usage",
   "tianjiao-ai",
-  "tianjiao-alarms",
 ] as const;
 
 const TIANJIAO_RETIRED_WIDGET_TYPES = new Set([
@@ -77,7 +76,7 @@ function isCompleteTianjiaoKitLayout(layout: SceneWidgetsDocument): boolean {
   if (layout.kitId !== "tianjiao-cockpit") return true;
   const variants = new Set(layout.widgets.map((widget) => widget.variant));
   const hasCoreCards = TIANJIAO_CORE_VARIANTS.every((variant) => variants.has(variant));
-  const hasRetiredCards = layout.widgets.some((widget) => TIANJIAO_RETIRED_WIDGET_TYPES.has(widget.type));
+  const hasRetiredCards = layout.widgets.some((widget) => TIANJIAO_RETIRED_WIDGET_TYPES.has(widget.type) || widget.variant === "tianjiao-alarms");
   return hasCoreCards && !hasRetiredCards;
 }
 

@@ -40,7 +40,6 @@ import { CockpitBigScreenHud, type CockpitSceneMeta } from "../cockpit/CockpitBi
 import {
   fetchAiPatrolOverview,
   fetchAlarmEvents,
-  fetchPatrolProgress,
   fetchSiteDevices,
   triggerSiteAiPatrolRun,
 } from "../cockpit/cockpit-api";
@@ -278,43 +277,42 @@ export function RuntimeShell() {
   }, [widgetPatrolPlayback?.loaded, widgetPatrolPlayback?.phase, widgetPatrolPlayback?.step, widgetPatrolPlayback?.items.length]);
 
   useEffect(() => {
-    const progress = widgetActionProgress;
     const siteId = document?.platform?.siteId;
-    if (!progress || progress.done || !siteId || progress.actionId !== "manual-patrol") return;
-    let stopped = false;
-    const phaseOf = (raw: unknown) => {
-      const phase = String(raw || "").toUpperCase();
-      if (phase === "ANALYZING") return { phase: "结果分析", current: 2 };
-      if (phase === "THINKING") return { phase: "建议归档", current: 3 };
-      return { phase: "采集核验", current: 1 };
-    };
-    const poll = async () => {
-      const result = await fetchPatrolProgress(siteId);
-      if (stopped) return;
-      // Do not treat a temporary progress request failure as an idle patrol.
-      if (!result.ok) return;
-      const stages = Array.isArray(result.data?.activePatrolStages)
-        ? result.data.activePatrolStages as Array<Record<string, unknown>>
-        : [];
-      const task = stages.find((item) => String(item.siteId || "") === siteId);
-      if (task) {
-        const next = phaseOf(task.phase);
-        setWidgetActionProgress((current) => current && !current.done ? { ...current, ...next } : current);
-        return;
-      }
-      if (Date.now() - progress.startedAt > 30_000) {
-        setWidgetActionProgress((current) => current ? { ...current, phase: "巡检完成", current: current.total, done: true } : current);
+    const onProgress = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        siteId?: string;
+        active?: boolean;
+        done?: boolean;
+        phase?: string;
+        current?: number;
+        total?: number;
+        startedAt?: number;
+      }>).detail;
+      if (!detail || detail.siteId !== siteId) return;
+      if (detail.done) {
+        setWidgetActionProgress((current) => current ? {
+          ...current,
+          phase: detail.phase || "巡检完成",
+          current: detail.current ?? current.total,
+          total: detail.total ?? current.total,
+          done: true,
+        } : current);
         setWidgetActionMessage("本次巡检已完成，结果已留在右下卡片");
         setPendingWidgetActionId(undefined);
+        return;
       }
+      if (!detail.active) return;
+      setWidgetActionProgress((current) => current && !current.done ? {
+        ...current,
+        phase: detail.phase || current.phase,
+        current: detail.current ?? current.current,
+        total: detail.total ?? current.total,
+        startedAt: detail.startedAt ?? current.startedAt,
+      } : current);
     };
-    void poll();
-    const timer = window.setInterval(() => void poll(), 2_000);
-    return () => {
-      stopped = true;
-      window.clearInterval(timer);
-    };
-  }, [document?.platform?.siteId, widgetActionProgress?.startedAt, widgetActionProgress?.done]);
+    window.addEventListener("ngx-tianjiao-patrol-progress", onProgress);
+    return () => window.removeEventListener("ngx-tianjiao-patrol-progress", onProgress);
+  }, [document?.platform?.siteId]);
   const resolvedVisual = useMemo(
     () => resolveSceneVisual(document),
     [document],

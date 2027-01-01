@@ -132,7 +132,7 @@ describe("scene kit migration", () => {
     expect(migrated.dataSources).toHaveLength(1);
   });
 
-  it("repairs an old Tianjiao layout and restores the canonical alarm card", () => {
+  it("repairs an old Tianjiao layout and removes retired alarm card", () => {
     const migrated = migrateSceneKitLayout({
       schemaVersion: "1.0.0",
       kitId: "tianjiao-cockpit",
@@ -151,10 +151,36 @@ describe("scene kit migration", () => {
       "tianjiao-energy-trend",
       "tianjiao-usage",
       "tianjiao-ai",
-      "tianjiao-alarms",
     ]);
-    expect(migrated.widgets.filter((widget) => widget.variant === "tianjiao-alarms")).toHaveLength(1);
+    expect(migrated.widgets.filter((widget) => widget.variant === "tianjiao-alarms")).toHaveLength(0);
     expect(migrated.widgets.some((widget) => widget.type === "fault-diagnostic")).toBe(false);
+  });
+
+  it("removes an optional alarm card from an otherwise current Tianjiao layout", () => {
+    const current = migrateSceneKitLayout({
+      schemaVersion: "1.0.0",
+      kitId: "tianjiao-cockpit",
+      kitVersion: 9,
+      widgets: [
+        ...["tianjiao-efficiency", "tianjiao-running", "tianjiao-energy-trend", "tianjiao-usage", "tianjiao-ai"].map((variant, index) => ({
+          id: `current-${index}`,
+          type: index === 0 ? "gauge-ring" : index === 2 ? "trend-chart" : "summary-card",
+          variant,
+          x: index,
+          y: index,
+          w: 20,
+          h: 20,
+        })),
+        { id: "optional-alarm", type: "alarm-ticker", variant: "tianjiao-alarms", x: 80, y: 70, w: 20, h: 20 },
+      ],
+    });
+    expect(current.widgets.map((widget) => widget.variant).filter(Boolean)).toEqual([
+      "tianjiao-efficiency",
+      "tianjiao-running",
+      "tianjiao-energy-trend",
+      "tianjiao-usage",
+      "tianjiao-ai",
+    ]);
   });
 });
 

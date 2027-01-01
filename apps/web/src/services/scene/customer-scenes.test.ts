@@ -48,6 +48,16 @@ describe("list scenes by customer", () => {
     expect(rows.find((row) => row.topologyId === "topo-2d")?.mark).toEqual({ kind: "local-draft", label: "未落库 / 本地草稿" });
   });
 
+  it("hides the named Tianjiao acceptance draft from the normal project workflow", () => {
+    const cards = [
+      { id: "topo-official", name: "天骄科技园 · 风冷热泵冷热机柜组", customerId: "cust-1", sceneInstance: true },
+      { id: "topo-acceptance", name: "天骄科技园·拖拽复刻验收 拓扑", customerId: "cust-1", sceneInstance: true },
+    ];
+    const local = [localDoc("cust-1", "topo-acceptance", "天骄科技园·拖拽复刻验收 拓扑")];
+    const rows = mergeCustomerSceneRows(cards, local, "cust-1", true);
+    expect(rows.map((row) => row.topologyId)).toEqual(["topo-official"]);
+  });
+
   it("does not stamp 未落库 on a persisted published platform row even if a local cache exists", () => {
     const cards = [
       { id: "topo-3d", name: "项目空间总览", customerId: "cust-1", sceneInstance: true, publishState: "published" },

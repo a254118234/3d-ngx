@@ -84,10 +84,10 @@ export const SCENE_KIT_REGISTRY: ReadonlyArray<SceneKit> = [
     schemaVersion: SCENE_KIT_SCHEMA,
     id: "tianjiao-cockpit",
     name: "冷热源监控",
-    description: "天骄科技园式冷热源总览，包含固定菜单与中央画面周边的六个核心套件。",
-    // v8 收口天骄外围卡片宽度与数据槽位。旧平台布局即使误写成旧版本，
+    description: "天骄科技园式冷热源总览，包含固定菜单与中央画面周边的五个核心套件。",
+    // v9 收口天骄外围卡片宽度与数据槽位。旧平台布局即使误写成旧版本，
     // 也必须再次进入迁移，避免旧几何继续覆盖当前套件声明。
-    version: 8,
+    version: 9,
     supportedVisualTypes: MODEL_VISUAL_TYPES,
     widgets: [
       // 标题跟随场景名称。若在套件里写死项目名，左侧“项目名称”修改不会同步到画布。
@@ -140,10 +140,6 @@ export const SCENE_KIT_REGISTRY: ReadonlyArray<SceneKit> = [
           { key: "pending", label: "待核实", unit: "台" },
           { key: "todo", label: "无待办", unit: "台" },
         ],
-      }),
-      preset("alarms", "alarm-ticker", "right", { x: 78.6, y: 69.2, w: 21.1, h: 29.6 }, "告警管理", "ALARM MANAGEMENT", "lib-manual-alarm-ticker", {
-        variant: "tianjiao-alarms",
-        scopeKind: "site",
       }),
     ],
   },

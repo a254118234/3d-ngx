@@ -15,10 +15,10 @@ describe("scene kits", () => {
     expect(kits.every((kit) => kit.widgets.length >= 5)).toBe(true);
     expect(JSON.stringify(kits)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
     const cockpit = kits[0]!;
-    expect(cockpit.widgets).toHaveLength(7);
-    expect(cockpit.widgets.some((widget) => widget.id === "alarms")).toBe(true);
+    expect(cockpit.widgets).toHaveLength(6);
+    expect(cockpit.widgets.some((widget) => widget.id === "alarms")).toBe(false);
     expect(cockpit.widgets.find((widget) => widget.id === "ai")?.type).toBe("summary-card");
-    expect(cockpit.version).toBe(8);
+    expect(cockpit.version).toBe(9);
     expect(cockpit.widgets.find((widget) => widget.id === "efficiency")?.variant).toBe("tianjiao-efficiency");
     expect(cockpit.widgets.find((widget) => widget.id === "efficiency")?.slots).toHaveLength(5);
     expect(cockpit.widgets.find((widget) => widget.id === "title")?.title).toBe("");

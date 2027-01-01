@@ -70,9 +70,10 @@
 .zone { display: block; overflow: hidden; margin-top: 3px; color: #6f89a7; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .dragHeading { margin-top: 8px; color: #8ba7c7; font-size: 9px; }
 .dragList { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; }
-.dragCard { min-width: 0; padding: 4px; border: 1px dashed rgba(97, 218, 255, .38); border-radius: 5px; background: rgba(4, 20, 38, .68); cursor: grab; }
+.dragCard { min-width: 0; padding: 4px; border: 1px dashed rgba(97, 218, 255, .38); border-radius: 5px; background: rgba(4, 20, 38, .68); cursor: pointer; }
 .dragCard:hover { border-color: #67e8f9; background: rgba(14, 116, 144, .24); }
 .dragCard:active { cursor: grabbing; }
+.dragCard:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
 .dragCard[draggable="false"] { cursor: not-allowed; opacity: .48; }
 .dragCard .cardThumb { height: 52px; }
 .dragCardName { display: block; overflow: hidden; margin-top: 3px; color: #bfefff; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }

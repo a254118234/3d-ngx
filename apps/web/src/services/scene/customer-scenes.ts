@@ -33,6 +33,10 @@ export interface CustomerSceneRow {
 
 const OBSOLETE_INSTANCE_RE = /^(scene-inst-|dash-inst-|dash-tpl-|baseline-tpl-|mirror-)/i;
 const GSPLAT_FILE_RE = /\.(splat|ply|sog|ksplat)$/i;
+// This scene was created only for the Tianjiao acceptance pass. Keep it out of
+// the normal project workflow without deleting a platform record or hiding
+// unrelated user drafts.
+const ACCEPTANCE_DRAFT_RE = /拖拽复刻验收/i;
 
 const TIANJIAO_FAKE_CAMPUS_ID = "7a46dc20-ef37-11f1-ab10-4ba0b32640cd";
 
@@ -45,6 +49,7 @@ function isObsoleteOrGsplatCard(card: Pick<TopologyCard, "id" | "name" | "siteNa
       (/园区冷热源总览|园区总览/.test(cardName) || /shanxi_5th_hospital/i.test(card.glb?.fileName ?? "")));
   return (
     isTianjiaoFakeCampus ||
+    ACCEPTANCE_DRAFT_RE.test(combined) ||
     OBSOLETE_INSTANCE_RE.test(card.id) ||
     GSPLAT_FILE_RE.test(card.glb?.fileName ?? "") ||
     GSPLAT_FILE_RE.test(card.glb?.url ?? "") ||
@@ -88,6 +93,7 @@ export function mergeCustomerSceneRows(
     if (
       !id ||
       isTianjiaoFakeCampusLocal ||
+      ACCEPTANCE_DRAFT_RE.test(combinedLocal) ||
       OBSOLETE_INSTANCE_RE.test(id) ||
       GSPLAT_FILE_RE.test(doc.platform?.glb?.fileName ?? "") ||
       GSPLAT_FILE_RE.test(doc.platform?.glb?.url ?? "") ||

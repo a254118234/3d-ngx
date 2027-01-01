@@ -73,6 +73,7 @@ export function useTianjiaoCockpitData({ siteId, customerId, enabled }: { siteId
   useEffect(() => {
     if (!enabled || !siteId) return undefined;
     let cancelled = false;
+    let observedActive = false;
     const poll = async () => {
       const response = await fetchPatrolProgress(siteId);
       if (cancelled) return;
@@ -84,16 +85,35 @@ export function useTianjiaoCockpitData({ siteId, customerId, enabled }: { siteId
         : [];
       const task = stages.find((item) => String(item.siteId || "") === siteId);
       if (!task) {
+        if (observedActive) {
+          window.dispatchEvent(new CustomEvent("ngx-tianjiao-patrol-progress", {
+            detail: { siteId, active: false, done: true, phase: "巡检完成", current: 3, total: 3 },
+          }));
+          observedActive = false;
+        }
         setState((current) => ({ ...current, patrolProgress: null }));
         return;
       }
+      observedActive = true;
       const phase = String(task.phase || "INSPECTING").toUpperCase();
       const current = phase === "ANALYZING" ? 2 : phase === "THINKING" ? 3 : 1;
+      const phaseLabel = phase === "ANALYZING" ? "结果分析" : phase === "THINKING" ? "建议归档" : "采集核验";
+      window.dispatchEvent(new CustomEvent("ngx-tianjiao-patrol-progress", {
+        detail: {
+          siteId,
+          active: true,
+          done: false,
+          phase: phaseLabel,
+          current,
+          total: 3,
+          startedAt: typeof task.startedAt === "number" ? task.startedAt : undefined,
+        },
+      }));
       setState((previous) => ({
         ...previous,
         patrolProgress: {
           active: true,
-          phase: phase === "ANALYZING" ? "结果分析" : phase === "THINKING" ? "建议归档" : "采集核验",
+          phase: phaseLabel,
           current,
           total: 3,
           startedAt: typeof task.startedAt === "number" ? task.startedAt : undefined,

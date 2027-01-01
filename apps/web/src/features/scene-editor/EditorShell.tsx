@@ -556,6 +556,50 @@ export function EditorShell() {
     setFocusWidgetId(null);
   }, [activeWidgetId, sceneWidgets, setSceneWidgets]);
 
+  const addKitWidget = useCallback((kitId: string, widgetId: string, position?: { x: number; y: number }) => {
+    const kit = getSceneKit(kitId);
+    const slot = kit?.widgets.find((item) => item.id === widgetId && item.type !== "title");
+    if (!kit || !slot) return;
+    const current = sceneWidgets ?? EMPTY_WIDGET_LAYOUT;
+    const kitLayout = applySceneKit(current, kit, {
+      siteId: document?.platform?.siteId,
+      siteName: document?.platform?.siteName,
+      topologyId: document?.platform?.topologyId,
+      topologyName: document?.platform?.topologyName,
+    });
+    const slotIndex = kit.widgets.findIndex((item) => item.id === slot.id);
+    const baseWidget = kitLayout.widgets[slotIndex];
+    const entry = slot.presetId
+      ? PRESET_SCENE_WIDGET_LIBRARY.find((item) => item.id === slot.presetId && item.widgetType === slot.type)
+      : undefined;
+    const existingCount = current.widgets.filter((widget) => widget.variant === slot.variant).length;
+    const defaultX = Math.max(2, Math.min(98 - slot.w, slot.x + Math.min(existingCount * 2, 8)));
+    const defaultY = Math.max(2, Math.min(97 - slot.h, slot.y + Math.min(existingCount * 2, 8)));
+    const x = position?.x ?? defaultX;
+    const y = position?.y ?? defaultY;
+    const built = entry && baseWidget
+      ? buildPresetWidget(entry, current, presetBuildContext(document?.platform, devices), { x, y })
+      : baseWidget;
+    if (!built) return;
+    const placed = {
+      ...built,
+      id: `${kit.id}:${slot.id}:${nextWidgetId(current.widgets)}`,
+      x,
+      y,
+      w: slot.w,
+      h: slot.h,
+      ...(slot.variant ? { variant: slot.variant } : {}),
+      ...(slot.slots ? { slots: slot.slots.map((item) => ({ ...item })) } : {}),
+      title: slot.title || built.title,
+      subtitle: slot.subtitle || built.subtitle,
+    };
+    const next = withWidgetLayout(current, [...current.widgets, placed], current.glassOpacity ?? 0.28);
+    setSceneWidgets({ ...next, kitId: kit.id, kitVersion: kit.version });
+    setActiveWidgetId(placed.id);
+    setFocusWidgetId(placed.id);
+    message.success(`已将「${slot.title || slot.id}」添加到大屏`);
+  }, [devices, document?.platform, sceneWidgets, setSceneWidgets]);
+
   const handleWidgetDrop = useCallback((event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     const kitPayload = event.dataTransfer.getData("application/x-ngx-scene-kit-widget");
@@ -570,40 +614,7 @@ export function EditorShell() {
           const h = slot.h;
           const x = Math.max(0, Math.min(100 - w, ((event.clientX - rect.left) / rect.width) * 100 - w / 2));
           const y = Math.max(0, Math.min(100 - h, ((event.clientY - rect.top) / rect.height) * 100 - h / 2));
-          const current = sceneWidgets ?? EMPTY_WIDGET_LAYOUT;
-          const kitLayout = applySceneKit(current, kit, {
-            siteId: document?.platform?.siteId,
-            siteName: document?.platform?.siteName,
-            topologyId: document?.platform?.topologyId,
-            topologyName: document?.platform?.topologyName,
-          });
-          const slotIndex = kit.widgets.findIndex((item) => item.id === slot.id);
-          const baseWidget = kitLayout.widgets[slotIndex];
-          const entry = slot.presetId
-            ? PRESET_SCENE_WIDGET_LIBRARY.find((item) => item.id === slot.presetId && item.widgetType === slot.type)
-            : undefined;
-          const built = entry && baseWidget
-            ? buildPresetWidget(entry, current, presetBuildContext(document?.platform, devices), { x, y })
-            : baseWidget;
-          if (built) {
-            const placed = {
-              ...built,
-              id: `${kit.id}:${slot.id}:${nextWidgetId(current.widgets)}`,
-              x,
-              y,
-              w,
-              h,
-              ...(slot.variant ? { variant: slot.variant } : {}),
-              ...(slot.slots ? { slots: slot.slots.map((item) => ({ ...item })) } : {}),
-              title: slot.title || built.title,
-              subtitle: slot.subtitle || built.subtitle,
-            };
-            const next = withWidgetLayout(current, [...current.widgets, placed], current.glassOpacity ?? 0.28);
-            setSceneWidgets({ ...next, kitId: kit.id, kitVersion: kit.version });
-            setActiveWidgetId(placed.id);
-            setFocusWidgetId(placed.id);
-            message.success(`已将「${slot.title || slot.id}」拖入大屏`);
-          }
+          addKitWidget(kit.id, slot.id, { x, y });
         }
       } catch {
         // Ignore malformed custom payloads and let the legacy preset path below handle the drop.
@@ -621,7 +632,7 @@ export function EditorShell() {
     const y = Math.max(2, Math.min(97 - h, ((event.clientY - rect.top) / rect.height) * 100 - h / 2));
     addPresetEntry(entry, { x, y });
     message.success(`已将「${entry.title}」拖入大屏`);
-  }, [addPresetEntry, devices, document?.platform, sceneWidgets, setSceneWidgets]);
+  }, [addKitWidget, addPresetEntry]);
 
   const selectModelAsset = useCallback(async (asset: Awaited<ReturnType<typeof getAsset>>) => {
     if (!asset) return;
@@ -1137,6 +1148,7 @@ export function EditorShell() {
             visualType={resolvedVisual.type === "empty" ? undefined : resolvedVisual.type}
             sceneName={document.scene.name}
             onRenameScene={(name) => setDocument({ ...document, scene: { ...document.scene, name } }, "重命名")}
+            onAddKitWidget={addKitWidget}
             snapEnabled={snapEnabled}
             onToggleSnap={() => setSnapEnabled((value) => !value)}
           />

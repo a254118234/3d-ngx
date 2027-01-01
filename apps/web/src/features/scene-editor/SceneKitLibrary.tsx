@@ -7,6 +7,8 @@ export interface SceneKitLibraryProps {
   /** Restrict the visible kit family for a delivery-specific designer. */
   onlyKitId?: string;
   visualType?: SceneVisualType;
+  /** Add one card to the canvas without requiring a drag gesture. */
+  onAddWidget?: (kitId: string, widgetId: string) => void;
 }
 
 function visualLabel(kit: SceneKit): string {
@@ -92,7 +94,7 @@ function KitThumbnail({ cards }: { cards: ReadonlyArray<SceneKit["widgets"][numb
   );
 }
 
-export function SceneKitLibrary({ onlyKitId = "tianjiao-cockpit", visualType }: SceneKitLibraryProps) {
+export function SceneKitLibrary({ onlyKitId = "tianjiao-cockpit", visualType, onAddWidget }: SceneKitLibraryProps) {
   // The current 3D designer is the Tianjiao delivery workbench. Keep the
   // registry extensible for future scene families, while exposing only the
   // approved Tianjiao cockpit here. This prevents hospital / generic plant
@@ -129,7 +131,7 @@ export function SceneKitLibrary({ onlyKitId = "tianjiao-cockpit", visualType }: 
                 {kit.id === "tianjiao-cockpit" ? <Tag color="blue">天骄 3D 模型</Tag> : null}
                 <span>{kit.widgets.filter((widget) => widget.type !== "title").length} 个统计卡片</span>
               </span>
-              <span className={styles.zone}>{kit.id === "tianjiao-cockpit" ? "固定九项菜单 · 左右业务卡片" : zoneLabel(kit)}</span>
+              <span className={styles.zone}>{kit.id === "tianjiao-cockpit" ? "固定九项菜单 · 五张核心卡片" : zoneLabel(kit)}</span>
             </span>
             <div className={styles.dragHeading}>也可以逐张拖入画布</div>
             <div className={styles.dragList} data-testid={`scene-kit-drag-list-${kit.id}`}>
@@ -139,12 +141,24 @@ export function SceneKitLibrary({ onlyKitId = "tianjiao-cockpit", visualType }: 
                   className={styles.dragCard}
                   draggable={supported}
                   data-testid={`scene-kit-drag-${widget.id}`}
+                  role={supported ? "button" : undefined}
+                  tabIndex={supported ? 0 : undefined}
+                  aria-label={supported ? `添加${widget.title || widget.id}到画布` : undefined}
+                  onClick={() => {
+                    if (supported) onAddWidget?.(kit.id, widget.id);
+                  }}
+                  onKeyDown={(event) => {
+                    if (supported && (event.key === "Enter" || event.key === " ")) {
+                      event.preventDefault();
+                      onAddWidget?.(kit.id, widget.id);
+                    }
+                  }}
                   onDragStart={(event) => {
                     event.dataTransfer.effectAllowed = "copy";
                     event.dataTransfer.setData("application/x-ngx-scene-kit-widget", JSON.stringify({ kitId: kit.id, widgetId: widget.id }));
                     event.dataTransfer.setData("text/plain", widget.title || widget.id);
                   }}
-                  title={`拖拽「${widget.title || widget.id}」到中央画布`}
+                  title={supported ? `点击添加或拖拽「${widget.title || widget.id}」到中央画布` : `「${widget.title || widget.id}」不支持当前画面类型`}
                 >
                   <TianjiaoCardThumbnail widget={widget} />
                   <span className={styles.dragCardName}>{widget.title || widget.id}</span>

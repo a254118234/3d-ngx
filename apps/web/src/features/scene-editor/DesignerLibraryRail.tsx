@@ -8,6 +8,7 @@ export interface DesignerLibraryRailProps {
   visualType?: SceneVisualType;
   sceneName?: string;
   onRenameScene?: (name: string) => void;
+  onAddKitWidget?: (kitId: string, widgetId: string) => void;
   snapEnabled?: boolean;
   onToggleSnap?: () => void;
 }
@@ -16,6 +17,7 @@ export function DesignerLibraryRail({
   visualType,
   sceneName = "",
   onRenameScene,
+  onAddKitWidget,
   snapEnabled = false,
   onToggleSnap,
 }: DesignerLibraryRailProps) {
@@ -51,7 +53,7 @@ export function DesignerLibraryRail({
           />
         ) : null}
       </section>
-      <SceneKitLibrary onlyKitId="tianjiao-cockpit" visualType={visualType} />
+      <SceneKitLibrary onlyKitId="tianjiao-cockpit" visualType={visualType} onAddWidget={onAddKitWidget} />
       <div className={styles.toolHint}>
         拖动画布中的卡片调整位置。需要对齐时打开辅助吸附。
       </div>
