@@ -223,6 +223,10 @@ export function RuntimeShell() {
       setHmi(null);
       return;
     }
+    // Built-in showcase scenes already receive a declarative HMI from scene.store.
+    // Reading the same COS GLB here only to parse that HMI starts a second full
+    // download while ShowcaseViewport is loading the renderer model.
+    if (hmi && document?.platform?.glb?.objectKey?.startsWith("builtin-model:")) return;
     const id = document?.rootAssetId;
     if (!id) {
       setModelUrl(undefined);
@@ -244,7 +248,7 @@ export function RuntimeShell() {
     return () => {
       cancelled = true;
     };
-  }, [document?.rootAssetId, resolvedVisual.type, setHmi]);
+  }, [document?.rootAssetId, document?.platform?.glb?.objectKey, hmi, resolvedVisual.type, setHmi]);
 
   useEffect(() => {
     if (!customerId || !topologyId) return;
