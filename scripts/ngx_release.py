@@ -158,11 +158,19 @@ def docker(*args):
     return subprocess.check_output(['sudo', '-n', 'docker', *args], timeout=20, text=True).strip()
 
 
+def container_ready_row(row):
+    """Accept running containers without HEALTHCHECK, require healthy when present."""
+    parts = row.split()
+    return len(parts) >= 2 and parts[1] == 'running' and (len(parts) < 3 or parts[2] == 'healthy')
+
+
 def state(dist):
     fmt = '{{.Id}} {{.State.Status}} {{with index .State "Health"}}{{.Status}}{{end}}'
     rows = docker('inspect', '--format', fmt, 'energy-static', 'energy-gateway', 'energy-server').splitlines()
-    check(len(rows) == 3 and rows[0].split()[1] == 'running'
-          and all(r.endswith('running healthy') for r in rows[1:]), '容器未就绪')
+    # Nginx 容器历史上没有 HEALTHCHECK，只有 energy-server 带 healthy 状态。
+    # 所有容器必须 running，存在 healthcheck 时再要求 healthy，避免把正常的
+    # energy-static / energy-gateway 误判为未就绪。
+    check(len(rows) == 3 and all(container_ready_row(r) for r in rows), '容器未就绪')
     mounted = docker('inspect', '--format',
                      '{{range .Mounts}}{{if eq .Destination "/srv/ngx"}}{{.Source}}{{end}}{{end}}',
                      'energy-static')

@@ -53,7 +53,10 @@ const REMOTE_DIST = "/opt/demo-app/3d-ngx/dist";
 /** energy-static 的自定义配置（宿主机）。 */
 const REMOTE_CONF = "/opt/demo-app/3d-ngx/nginx/default.conf";
 /** gateway 的主配置。 */
-const GATEWAY_CONF = "/opt/energy-app/nginx/http.d/energy.conf";
+// energy-gateway 当前实际挂载的是 energy.conf。http.d/energy.conf 是历史模板，
+// 修改它不会影响正在运行的容器，所以默认必须指向生效挂载文件。
+const GATEWAY_CONF =
+  process.env.GUARD_GATEWAY_CONF || "/opt/energy-app/nginx/energy.conf";
 
 const DIST = new URL("../apps/web/dist/", import.meta.url).pathname;
 
@@ -614,7 +617,7 @@ sudo docker exec energy-static sh -c 'curl -s -o /dev/null -w "  容器内 /ngx/
 function ensureGatewayLocation() {
   if (!DRY) {
     const legacySites = ssh(
-      `sudo grep -c "location \\^~ /sites/" ${GATEWAY_CONF} 2>/dev/null || echo 0`,
+      `count=$(sudo grep -F -c 'location ^~ /sites/' ${GATEWAY_CONF} 2>/dev/null || true); printf '%s' "\${count:-0}"`,
       { label: "检查 /sites/ 冲突规则" },
     ).trim();
     if (legacySites !== "0") {
@@ -661,7 +664,7 @@ sudo docker exec energy-gateway nginx -s reload 2>&1
   }
 
   const exists = ssh(
-    `sudo grep -c "location \\^~ /ngx/" ${GATEWAY_CONF} 2>/dev/null || echo 0`,
+    `count=$(sudo grep -F -c 'location ^~ /ngx/' ${GATEWAY_CONF} 2>/dev/null || true); printf '%s' "\${count:-0}"`,
     { label: "检查配置" },
   ).trim();
 
@@ -689,12 +692,35 @@ path = sys.argv[1]
 lines = open(path, encoding="utf-8").read().splitlines(keepends=True)
 before = len(lines)
 
-ssl = next((i for i, l in enumerate(lines) if "listen 8443 ssl" in l), None)
+added = 0
+if not any(line.strip() == "upstream energy_static {" for line in lines):
+    backend = next((i for i, line in enumerate(lines)
+                    if line.strip() == "upstream energy_backend {"), None)
+    if backend is None:
+        raise SystemExit("找不到 upstream energy_backend，拒绝写入网关配置")
+    depth = 0
+    backend_end = None
+    for i in range(backend, len(lines)):
+        depth += lines[i].count("{") - lines[i].count("}")
+        if depth == 0:
+            backend_end = i + 1
+            break
+    if backend_end is None:
+        raise SystemExit("upstream energy_backend 结构不完整，拒绝写入网关配置")
+    upstream = """\nupstream energy_static {
+    server energy-static:80;
+    keepalive 8;
+}
+\n"""
+    lines[backend_end:backend_end] = [upstream]
+    added += upstream.count("\\n")
+
+ssl = next((i for i, l in enumerate(lines) if "listen 8443 ssl" in l or "listen 443 ssl" in l), None)
 if ssl is None:
-    raise SystemExit("找不到 'listen 8443 ssl'，配置结构与预期不符")
+    raise SystemExit("找不到 HTTPS server 块，配置结构与预期不符")
 idx = next((i for i in range(ssl, len(lines)) if lines[i].rstrip() == "    location / {"), None)
 if idx is None:
-    raise SystemExit("8443 server 块里找不到 'location / {'")
+    raise SystemExit("HTTPS server 块里找不到 'location / {'")
 
 snippet = """    # ── 3d-ngx 静态站点（deploy-ngx.mjs 生成）──────────────────────
     #
@@ -714,10 +740,14 @@ snippet = """    # ── 3d-ngx 静态站点（deploy-ngx.mjs 生成）──�
 """
 
 lines[idx:idx] = [snippet]
+added += snippet.count("\\n")
 text = "".join(lines)
 after = len(text.splitlines())
 
-expected = before + snippet.count("\\n")
+if "upstream energy_static" not in text or "location ^~ /ngx/" not in text:
+    raise SystemExit("网关静态上游或 /ngx/ 路由未完整生成，拒绝写入")
+
+expected = before + added
 if after != expected:
     raise SystemExit(f"行数校验失败：预期 {expected}，实际 {after}，已中止且未写文件")
 
@@ -762,22 +792,26 @@ echo "  含 app-root:     $(echo "$H" | grep -c 'app-root')  （应为 0，否�
 
 try {
   console.log(`[deploy] 3d-ngx → ${SSH_TARGET}:${REMOTE_DIST}  ${DRY ? "(dry-run)" : CONFIG_ONLY ? "(APPLY · config-only)" : "(APPLY)"}\n`);
-  // 生产已有挂载只更新应用资源，配置维护和非标准目标沿用原入口。
-  if (SSH_TARGET.endsWith("@43.143.117.44") || SSH_TARGET === "43.143.117.44") {
-    if (CONFIG_ONLY && APPLY) {
-      throw new Error("生产静态发布不覆盖容器配置，请按网关维护流程单独处理");
-    }
+  const managedProduction =
+    SSH_TARGET.endsWith("@43.143.117.44") || SSH_TARGET === "43.143.117.44";
+
+  // 生产已有受管静态发布流程。资源发布由 ngx_release.py 独占，后续只做
+  // 配置维护，不能再走通用 uploadDist，避免重复上传或覆盖受管发布目录。
+  if (managedProduction) {
     if (SSH_TARGET !== "ubuntu@43.143.117.44") {
       throw new Error("生产静态发布使用标准 ubuntu 部署账户");
     }
-    const published = spawnSync("python3", [
-      new URL("./ngx_release.py", import.meta.url).pathname, APPLY ? "apply" : "check",
-    ], { stdio: "inherit" });
-    if (published.error) throw published.error;
-    if (published.status !== 0) throw new Error("受管静态资源发布未完成");
-    process.exit(0);
-  }
-  if (!CONFIG_ONLY) {
+    // --config-only 只维护远端 nginx 配置，不触碰静态资源发布锁。
+    if (!CONFIG_ONLY) {
+      const published = spawnSync("python3", [
+        new URL("./ngx_release.py", import.meta.url).pathname, APPLY ? "apply" : "check",
+      ], { stdio: "inherit" });
+      if (published.error) throw published.error;
+      if (published.status !== 0) throw new Error("受管静态资源发布未完成");
+    } else {
+      console.log("[deploy] ✓ --config-only：跳过受管静态资源发布");
+    }
+  } else if (!CONFIG_ONLY) {
     await checkLocal();
     uploadDist();
   } else {

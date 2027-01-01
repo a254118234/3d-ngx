@@ -24,6 +24,12 @@ def files(version):
 
 
 class ReleaseTest(unittest.TestCase):
+    def test_container_readiness_requires_running_and_respects_optional_healthcheck(self):
+        self.assertTrue(app.container_ready_row('id running'))
+        self.assertTrue(app.container_ready_row('id running healthy'))
+        self.assertFalse(app.container_ready_row('id running unhealthy'))
+        self.assertFalse(app.container_ready_row('id exited'))
+
     def test_network_retry_discards_partial_engine(self):
         failure = app.subprocess.CalledProcessError(28, "curl", output=b"partial")
         with patch.object(app.subprocess, "check_output", side_effect=[failure, b"full"]) as run, \
