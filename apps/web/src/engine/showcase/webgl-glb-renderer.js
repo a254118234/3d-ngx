@@ -3530,17 +3530,20 @@
       _parseAndUpload(buf, url, meshoptDecoder = null, preParsedGltf = null) {
         const gl = this.gl, dv = new DataView(buf), jsonLen = dv.getUint32(12, true);
         const gltf = preParsedGltf || JSON.parse(new TextDecoder("utf-8").decode(new Uint8Array(buf, 20, jsonLen)));
-        const binChunkStart = 20 + jsonLen, binLen = dv.getUint32(binChunkStart, true);
-        const binBuf = buf.slice(binChunkStart + 8, binChunkStart + 8 + binLen);
+        const binChunkStart = 20 + jsonLen;
+        // Keep the fetched GLB as one backing buffer. Slicing the BIN chunk here
+        // duplicated the entire geometry payload before every upload, which was
+        // especially noticeable for the 10 MB Tianjiao model.
+        const binDataStart = binChunkStart + 8;
         const decodedViews = (gltf.bufferViews || []).map((bv) => {
           const ext = bv.extensions?.EXT_meshopt_compression;
           if (ext && meshoptDecoder) {
-            const src = new Uint8Array(binBuf, ext.byteOffset || 0, ext.byteLength);
+            const src = new Uint8Array(buf, binDataStart + (ext.byteOffset || 0), ext.byteLength);
             const dst = new Uint8Array(ext.count * ext.byteStride);
             meshoptDecoder.decodeGltfBuffer(dst, ext.count, ext.byteStride, src, ext.mode, ext.filter || "NONE");
             return dst;
           }
-          return new Uint8Array(binBuf, bv.byteOffset || 0, bv.byteLength);
+          return new Uint8Array(buf, binDataStart + (bv.byteOffset || 0), bv.byteLength);
         });
         const draws = [], meshCache = new Map();
         const glTextures = (gltf.textures || []).map((texDef) => {
