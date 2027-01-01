@@ -123,19 +123,40 @@ try {
 // 2D 设计器仍由平台 HMI 资产驱动。探针不依赖 3D 页面上的快捷按钮，
 // 直接读取当前账号可见的 HMI 资产，再打开对应的旧版编辑器路由。
 let HMI_ID = process.env.TB_HMI_ID || "";
+let HMI_CUSTOMER_ID = "";
 try {
   const hmiRes = await fetch(`${BASE}/api/tenant/assets?page=0&pageSize=100&type=hmi_project`, {
     headers: { "X-Authorization": `Bearer ${token}`, Connection: "close" },
   });
   if (hmiRes.ok) {
     const hmiRows = (await hmiRes.json())?.data ?? [];
-    const hmi = hmiRows.find((asset) => asset?.id);
+    const hmi = hmiRows.find((asset) => {
+      const id = typeof asset?.id === "string" ? asset.id : asset?.id?.id;
+      return id && (!HMI_ID || id === HMI_ID);
+    });
     HMI_ID = HMI_ID || hmi?.id?.id || hmi?.id || "";
+    HMI_CUSTOMER_ID = hmi?.customerId?.id || hmi?.customerId || "";
   }
 } catch {
   /* 资产接口异常时保留显式 TB_HMI_ID，避免探针伪造成功 */
 }
 HMI_ID = HMI_ID || "addf7940-0452-11f2-8cc9-bfbe3e3ac98e";
+
+if (HMI_CUSTOMER_ID) {
+  try {
+    const spacesRes = await fetch(
+      `${BASE}/api/energy/basics/workbench?customerId=${encodeURIComponent(HMI_CUSTOMER_ID)}&sections=spaces`,
+      { headers: { "X-Authorization": `Bearer ${token}`, Connection: "close" } },
+    );
+    const spaces = spacesRes.ok ? (await spacesRes.json())?.spaces?.data ?? [] : [];
+    const attached = spaces.some((space) =>
+      (space?.scenes ?? []).some((scene) => scene?.id === HMI_ID && scene?.kind === "2D工艺组态"),
+    );
+    check("2D 大屏已挂到所属项目空间", attached, `hmi=${HMI_ID}`);
+  } catch {
+    check("2D 大屏已挂到所属项目空间", false, "基础管理工作台请求失败");
+  }
+}
 
 const port = 9448;
 const profile = "/tmp/pf-cloud-ngx-e2e";
