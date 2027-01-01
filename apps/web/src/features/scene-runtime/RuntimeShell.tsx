@@ -34,7 +34,7 @@ import { isControlDrawerOpen, isControlOrScreenPart, resolveSelectableNode } fro
 import { visibleSceneLabel } from "../../services/scene/scene-label";
 import { routes } from "../../constants/routes";
 import { customerScopePath } from "../../auth/access";
-import { canDesignProjectScene } from "../../auth/adopt-session-from-url";
+import { canDesignProjectScene, getAdoptedRoleProfile } from "../../auth/adopt-session-from-url";
 import { useAuthSession } from "../../auth/AuthSession";
 import { redirectToPlatformEntry } from "../../auth/PlatformEntryRedirect";
 import { HudSkinProvider } from "../../theme/HudSkin";
@@ -71,6 +71,7 @@ export function RuntimeShell() {
   const nav = useNavigate();
   const location = useLocation();
   const { role, authority, logout, customerId: sessionCustomerId } = useAuthSession();
+  const roleProfile = getAdoptedRoleProfile();
   const surface = sceneSurfaceChrome("runtime", role);
   const document = useSceneStore((s) => s.document);
   const sceneWidgets = useSceneStore((s) => s.sceneWidgets);
@@ -585,6 +586,7 @@ export function RuntimeShell() {
           customerId={customerId}
           role={role}
           authority={authority}
+          roleProfile={roleProfile}
           sceneMeta={cockpitSceneMeta}
           onSceneCommand={handleCockpitSceneCommand}
           onNavigate={(path) => nav(path)}
