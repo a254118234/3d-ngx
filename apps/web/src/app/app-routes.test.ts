@@ -42,6 +42,7 @@ describe("entry routes for platform handoff", () => {
     expect(paths).toContain("/runtime");
     expect(paths).toContain("/settings");
     expect(paths).toContain("/studio/scenes");
+    expect(paths).toContain("/studio/assets");
     expect(paths).toContain("/studio/editor/:sceneId");
     expect(paths).toContain("/studio/hmi");
     expect(paths).toContain("/studio/hmi/:hmiId");

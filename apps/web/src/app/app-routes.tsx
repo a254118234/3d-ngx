@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { Navigate, Outlet, useLocation, useParams, type RouteObject } from "react-router-dom";
+import { Navigate, Outlet, useLocation, type RouteObject } from "react-router-dom";
 import { HomeRedirect, RequireAuth, RequireTenant } from "../auth/AuthSession";
 import { PlatformEntryRedirect } from "../auth/PlatformEntryRedirect";
 import { CANONICAL_APP_PATHS, COMPATIBILITY_ROUTE_PATHS, RETIRED_APP_PATHS, routes } from "../constants/routes";
@@ -20,8 +20,14 @@ const CustomerScenesPage = lazy(() =>
 const TemplatesPage = lazy(() =>
   import("../pages/templates/TemplatesPage").then((m) => ({ default: m.TemplatesPage })),
 );
+const StudioAssetsPage = lazy(() =>
+  import("../pages/studio/StudioAssetsPage").then((m) => ({ default: m.StudioAssetsPage })),
+);
 const DefaultRuntimePage = lazy(() =>
   import("../pages/entry/DefaultRuntimePage").then((m) => ({ default: m.DefaultRuntimePage })),
+);
+const TwinRuntimePage = lazy(() =>
+  import("../pages/digital-twin/TwinRuntimePage").then((m) => ({ default: m.TwinRuntimePage })),
 );
 const CockpitHmiRuntimePage = lazy(() =>
   import("../pages/cockpit/CockpitRuntimeFrames").then((m) => ({
@@ -98,19 +104,6 @@ function LegacyCockpitRedirect() {
   return <Navigate to={target} replace state={compatibilityState(location.pathname, target)} />;
 }
 
-/** 旧三维运行地址迁移到 /runtime，并保留原有焦点与 classicRuntime 查询参数。 */
-function LegacyTwinRuntimeRedirect() {
-  const { sceneId } = useParams();
-  const location = useLocation();
-  const search = new URLSearchParams(location.search);
-  if (sceneId) {
-    search.set("sceneId", sceneId);
-  }
-  search.delete("hmiId");
-  const target = `${routes.runtime}${search.toString() ? `?${search.toString()}` : ""}`;
-  return <Navigate to={target} replace state={compatibilityState(location.pathname, target)} />;
-}
-
 export const appRouteObjects: RouteObject[] = [
   {
     path: "/",
@@ -153,6 +146,17 @@ export const appRouteObjects: RouteObject[] = [
         ),
       },
       {
+        /* 模型库是设计态共享资产入口，编辑器内的抽屉复用同一 IndexedDB 资产服务。 */
+        path: "studio/assets",
+        element: (
+          <RequireTenant>
+            <RouteSuspense>
+              <StudioAssetsPage />
+            </RouteSuspense>
+          </RequireTenant>
+        ),
+      },
+      {
         path: "customers/:customerId/scenes",
         element: (
           <RequireTenant>
@@ -183,8 +187,9 @@ export const appRouteObjects: RouteObject[] = [
         ),
       },
       {
+        /* 三维运行态已切换到 React RuntimeShell，旧地址保留路径以兼容外部书签。 */
         path: childPath(COMPATIBILITY_ROUTE_PATHS.twinRuntime),
-        element: <LegacyTwinRuntimeRedirect />,
+        element: <TwinRuntimePage />,
       },
       {
         /* 2D 工艺组态纯净运行态大屏（支持租户管理员与客户运维员访问，挂载统一九大菜单驾驶舱） */

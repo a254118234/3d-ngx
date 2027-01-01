@@ -495,6 +495,7 @@ function describeScope(scope: SceneWidget["scope"]): string {
   if (!scope) return "未指定";
   if (scope.kind === "site") return `项目空间：${scope.siteName ?? scope.siteId ?? "全部"}`;
   if (scope.kind === "topology") return `拓扑：${scope.topologyName ?? scope.topologyId ?? "当前场景"}`;
+  if (scope.kind === "location") return `空间位置：${scope.locationName ?? scope.locationPath ?? scope.locationId ?? "当前选区"}`;
   if (scope.kind === "devices") return `指定设备：${scope.deviceIds?.length ?? 0} 台`;
   return String(scope.kind);
 }

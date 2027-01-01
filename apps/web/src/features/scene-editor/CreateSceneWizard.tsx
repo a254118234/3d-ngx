@@ -1,6 +1,6 @@
 import { Button, Form, Input, Modal, Radio, Select, Space, Typography, Upload, message } from "antd";
 import { useEffect, useState } from "react";
-import type { SceneBaseType, SceneDocument } from "@idt/shared-types";
+import type { SceneBaseType, SceneDocument, SceneScopeBinding } from "@idt/shared-types";
 import {
   GuardHttpError,
   getSceneTemplateApi,
@@ -23,6 +23,8 @@ import {
 } from "@idt/data-adapter";
 import { emptyScene, saveScene } from "../../services/scene/sceneService";
 import { importAssetFile } from "../../services/asset/assetService";
+import { listAssets, readAssetBuffer } from "../../services/asset/assetService";
+import type { StoredAsset } from "../../services/storage/db";
 import { assetUrl } from "../../config/asset-base";
 import { parseHmiGlb } from "@idt/engine-adapter";
 import { attachHmiSnapshot } from "../../services/scene/sceneService";
@@ -57,6 +59,9 @@ interface CreateSceneWizardProps {
   open: boolean;
   defaultName?: string;
   customerId?: string;
+  defaultSiteId?: string;
+  defaultViewType?: string;
+  defaultRoots?: string[];
   /**
    * 从模板库实例化时传入。会预填名称/套装，并自动下载模板模型。
    *
@@ -70,7 +75,17 @@ interface CreateSceneWizardProps {
   onCreated: (doc: SceneDocument, template?: SceneTemplateCard | null) => void;
 }
 
-export function CreateSceneWizard({ open, defaultName = "", customerId, template, onCancel, onCreated }: CreateSceneWizardProps) {
+export function CreateSceneWizard({
+  open,
+  defaultName = "",
+  customerId,
+  defaultSiteId,
+  defaultViewType,
+  defaultRoots,
+  template,
+  onCancel,
+  onCreated,
+}: CreateSceneWizardProps) {
   const connected = getProviderKind() === "guard" && getGuardStatus().connected;
   const [name, setName] = useState(defaultName);
   const [sites, setSites] = useState<TopologySite[]>([]);
@@ -88,6 +103,8 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
   const [baseType, setBaseType] = useState<TopologyBaseType>("auto");
   const [weatherSite, setWeatherSite] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [modelAssets, setModelAssets] = useState<StoredAsset[]>([]);
+  const [selectedAssetId, setSelectedAssetId] = useState<string>();
   /*
    * 这个 file 是「从模板下载来的」，还是「用户自己选的」（2026-11-24）。
    *
@@ -124,11 +141,20 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
     if (!open) return;
     setName(template?.name || defaultName);
     setFile(null);
+    setSelectedAssetId(undefined);
     setFileFromTemplate(false);
-    setRoots([]);
+    setSiteId(defaultSiteId);
+    setViewType(defaultViewType);
+    setRoots(defaultRoots ?? []);
     setLoadError(undefined);
     setStoreHint(undefined);
     setPickedTemplate(template ?? null);
+    void listAssets()
+      .then((assets) => setModelAssets(assets.filter((asset) => ["glb", "gltf", "gsplat"].includes(asset.type))))
+      .catch(() => {
+        setModelAssets([]);
+        setStoreHint("模型库暂不可用，请直接上传模型文件");
+      });
     /*
      * 布局跟着模板走。
      *
@@ -137,8 +163,9 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
      * 落到默认布局。这也让「外部直达」和「弹框选」两条路的结果一致。
      */
     setTemplateId(resolveLayoutForSceneTemplate(template).layoutId);
-    if (template?.stylePack) setStylePack(template.stylePack);
-  }, [open, defaultName, template]);
+    // 每次打开向导都从默认套装起步，避免上一次编辑残留到新的项目空间场景。
+    setStylePack(template?.stylePack || DEFAULT_STYLE_PACK);
+  }, [open, defaultName, defaultSiteId, defaultViewType, defaultRoots, template]);
 
   /*
    * 模型下载独立成一条 effect，依赖 `pickedTemplate`（2026-11-23）。
@@ -225,7 +252,10 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
       try {
         const api = getTopologyApi();
         const [listResult, viewResult, packResult] = await Promise.all([
-          api.list().catch(async () => {
+          // 企业项目入口必须只读取当前项目的项目空间。
+          // 不带 customerId 会把医院、园区等其他项目空间混进下拉框，
+          // 新建场景随后会绑定到错误的项目空间，保存套件时再被权限层拒绝。
+          api.list(0, 100, customerId ? { customerId } : undefined).catch(async () => {
             const client = getConnectedGuardClient();
             if (!client) return { sites: [] as TopologySite[] };
             const state = client.getState();
@@ -264,7 +294,7 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, connected]);
+  }, [open, connected, customerId]);
 
   useEffect(() => {
     if (!open || !connected || !siteId || !viewType) {
@@ -277,12 +307,12 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
       if (cancelled) return;
       setScope(result.data);
       setScopeMissing(result.missing);
-      setRoots([]);
+      setRoots(siteId === defaultSiteId && viewType === defaultViewType ? (defaultRoots ?? []) : []);
     })();
     return () => {
       cancelled = true;
     };
-  }, [open, connected, siteId, viewType]);
+  }, [open, connected, siteId, viewType, defaultSiteId, defaultViewType, defaultRoots]);
 
   useEffect(() => {
     setBaseType(pack.defaultBaseType);
@@ -315,10 +345,28 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
     return true;
   };
 
-  const uploadOrSkip = async (next: File): Promise<TopologyAssetRef | undefined> => {
+  const chooseLibraryModel = async (assetId: string) => {
+    setSelectedAssetId(assetId || undefined);
+    if (!assetId) return;
+    const asset = modelAssets.find((item) => item.id === assetId);
+    if (!asset) return;
+    try {
+      const buffer = await readAssetBuffer(asset.id);
+      const fileName = String(asset.metadata?.fileName || asset.name || "scene-model");
+      const ext = /\.(glb|gltf|splat|ply|sog|ksplat)$/i.exec(fileName)?.[0] || (asset.type === "gsplat" ? ".ply" : ".glb");
+      setFile(new File([buffer], fileName.includes(".") ? fileName : `${fileName}${ext}`, { type: asset.mimeType || "application/octet-stream" }));
+      setFileFromTemplate(false);
+      setStoreHint(`已选择模型库资源「${asset.name}」，创建时会将它挂载到新场景。`);
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : "读取模型库资源失败");
+      setSelectedAssetId(undefined);
+    }
+  };
+
+  const uploadOrSkip = async (next: File, topologyId?: string): Promise<TopologyAssetRef | undefined> => {
     if (!connected) return undefined;
     try {
-      return await getTopologyApi().uploadAsset(next, { kind: "glb", siteId });
+      return await getTopologyApi().uploadAsset(next, { kind: "glb", siteId, topologyId });
     } catch (error) {
       const status = error instanceof GuardHttpError ? error.status : undefined;
       const msg = error instanceof Error ? error.message : "";
@@ -335,19 +383,6 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
       let uploadedGlb: TopologyAssetRef | undefined;
 
       let degraded = false;
-      /*
-       * 只有「用户自己选的模型」才上传（2026-11-24）。
-       *
-       * <p>模板来的模型不上传：服务端建场景时会从模板复制一份
-       * （`copyModelFromTemplate`）。客户端照旧下载它 —— `parseHmiGlb`
-       * 要靠它算出可连对象，那是编辑器绑定的前提 —— 但**不再回传**。
-       *
-       * <p>这一步同时解决两件事：租户白传 10MB；客户身份 403。
-       */
-      if (connected && siteId && file && !fileFromTemplate) {
-        uploadedGlb = await uploadOrSkip(file);
-        if (!uploadedGlb) degraded = true;
-      }
       /*
        * 套装文件上传已移除（2026-11-24 客户要求删掉「上传套装文件（可选）」）。
        *
@@ -372,6 +407,20 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
       };
 
       if (connected && siteId && viewType) {
+        const selectedScopeBindings: SceneScopeBinding[] = roots
+          .map((id) => scope?.options.find((item) => item.id === id))
+          .filter((item): item is NonNullable<typeof item> => Boolean(item))
+          .map((item) => ({
+            id: item.id,
+            name: item.name,
+            kind: item.kind || item.type || viewType || "location",
+            ...(item.path ? { path: item.path } : {}),
+            ...(item.parentId ? { parentId: item.parentId } : {}),
+            ...(typeof item.level === "number" ? { level: item.level } : {}),
+          }));
+        const scopeBindings: SceneScopeBinding[] = selectedScopeBindings.length
+          ? selectedScopeBindings
+          : [{ id: siteId, name: site?.name || "当前项目空间", kind: "site", path: site?.name || "当前项目空间", level: 0 }];
         let usedTopologyId: string | undefined;
         let usedTopologyName: string | undefined;
         const sceneMeta = {
@@ -381,7 +430,8 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
           baseType,
           structurePolicy: baseType,
           weatherSite: needWeather ? weatherSite.trim() : undefined,
-          glb: uploadedGlb ? { objectKey: uploadedGlb.objectKey, fileName: uploadedGlb.fileName } : undefined,
+          // 模型在拓扑创建后上传，确保 COS objectKey 绑定到新拓扑。
+          glb: undefined,
           styleFiles: [],
           /*
            * 记录「这个场景来自哪个模板」。后端据此在删除模板时拒绝
@@ -415,22 +465,48 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
          * 所以只要场景始终是 `sceneInstance=true`，就**不会**在那边出现。
          * 这条约束现在是结构性的，不再依赖用户选对选项。
          */
-        const created = await getTopologyApi()
-          .create({
-            siteId,
-            name: `${name.trim()} 拓扑`,
-            viewType,
-            customerId,
-            sceneInstance: true,
-            roots,
-            ...sceneMeta,
-          })
-          .catch(() => ({
-            id: `local-topo-${Date.now().toString(36)}`,
-            name: `${name.trim()} 拓扑`,
-          }));
+        /*
+         * 连接平台时不再把创建失败伪装成本地拓扑。
+         *
+         * 旧逻辑在 POST 失败或返回了不可读取的 id 时生成 `local-topo-*`，
+         * 后续仍把「已创建」提示给用户。结果是模型和套件只落在浏览器草稿，
+         * 场景列表却看起来像已经创建成功。新建场景必须先确认拓扑能被平台读回，
+         * 才允许继续上传模型、保存小部件和进入设计器。
+         */
+        const topologyApi = getTopologyApi();
+        const created = await topologyApi.create({
+          siteId,
+          name: `${name.trim()} 拓扑`,
+          viewType,
+          customerId,
+          sceneInstance: true,
+          roots,
+          scopeBindings,
+          ...sceneMeta,
+        });
+        try {
+          await topologyApi.load(created.id);
+        } catch (error) {
+          const detail = error instanceof Error && error.message ? `：${error.message}` : "";
+          throw new Error(`场景拓扑未落库${detail}。请检查当前项目空间权限与场景模板资源后重试`);
+        }
         usedTopologyId = created.id;
         usedTopologyName = created.name;
+        if (
+          !String(created.id).startsWith("local-topo-") &&
+          siteId &&
+          file &&
+          !fileFromTemplate
+        ) {
+          uploadedGlb = await uploadOrSkip(file, created.id);
+          if (uploadedGlb) {
+            await getTopologyApi().update(created.id, {
+              glb: { objectKey: uploadedGlb.objectKey, fileName: uploadedGlb.fileName },
+            });
+          } else {
+            degraded = true;
+          }
+        }
         const rootNames = (scope?.options ?? []).filter((item) => roots.includes(item.id)).map((item) => item.name);
         const fallbackGlbRef = uploadedGlb
           ? { objectKey: uploadedGlb.objectKey, fileName: uploadedGlb.fileName, size: uploadedGlb.size, url: uploadedGlb.url }
@@ -448,6 +524,7 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
             viewType,
             roots: roots.length ? roots : [siteId],
             rootNames: rootNames.length ? rootNames : [site?.name || "整站"],
+            scopeBindings,
             sceneInstance: true,
             publishState: "draft",
             packId,
@@ -659,7 +736,7 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
                 options={views.map((item) => ({ value: item.code, label: item.label }))}
               />
             </Form.Item>
-            {viewType && viewType !== "physical" ? (
+            {viewType ? (
               <Form.Item
                 label={scope?.scopeLabel || view?.scopeLabel || "范围"}
                 extra={scopeOptionsExtra(scopeMissing, scope?.allLabel)}
@@ -684,6 +761,21 @@ export function CreateSceneWizard({ open, defaultName = "", customerId, template
             尚未连接服务端，可先建本地场景并导入模型。按场站筛选设备请先在「设置」中连接。
           </Typography.Paragraph>
         )}
+
+        <Form.Item label="模型库" extra="可直接复用已上传的 GLB / GLTF / 高斯泼溅模型，也可以在下方上传新模型。">
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            value={selectedAssetId}
+            placeholder={modelAssets.length ? "从模型库选择" : "模型库暂无可用资源"}
+            options={modelAssets.map((asset) => ({
+              value: asset.id,
+              label: `${asset.name} · ${asset.type.toUpperCase()}`,
+            }))}
+            onChange={(value) => { void chooseLibraryModel(value); }}
+          />
+        </Form.Item>
 
         <Form.Item label="上传模型" extra={WIZARD_COPY.uploadExtra}>
           <Upload

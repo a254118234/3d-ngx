@@ -10,6 +10,7 @@ import {
   type SceneWidgetScope,
 } from "@idt/data-adapter";
 import type { Device, SceneDocument } from "@idt/shared-types";
+import { WidgetThumbnail } from "./WidgetThumbnail";
 
 export type PresetWidgetCategory =
   | "all"
@@ -19,7 +20,7 @@ export type PresetWidgetCategory =
   | "energy"
   | "control";
 
-interface PresetBuildContext {
+export interface PresetBuildContext {
   siteId: string;
   siteName: string;
   siteScope: SceneWidgetScope;
@@ -29,6 +30,54 @@ interface PresetBuildContext {
   leadPump?: Device;
   leadMeter?: Device;
   leadEnv?: Device;
+}
+
+export function presetBuildContext(
+  platform?: SceneDocument["platform"],
+  devices: Device[] = [],
+): PresetBuildContext {
+  const siteId = platform?.siteId || "asset-park-001";
+  const siteName = platform?.siteName || "当前项目空间";
+  const siteScope: SceneWidgetScope = { kind: "site", siteId, siteName };
+  const heatPumps = devices.filter((d) =>
+    /heat_pump|chiller|模块机|热泵|冷水|主机/i.test(`${d.type} ${d.label ?? ""} ${d.name}`),
+  );
+  const pumps = devices.filter(
+    (d) => /hvac_pump|pump|离心泵|循环泵|水泵/i.test(`${d.type} ${d.label ?? ""} ${d.name}`) && !heatPumps.includes(d),
+  );
+  const meters = devices.filter((d) => /meter|电表|进线/i.test(`${d.type} ${d.label ?? ""} ${d.name}`));
+  const envs = devices.filter((d) => /env|气象|温湿度/i.test(`${d.type} ${d.label ?? ""} ${d.name}`));
+  const unitFilter = heatPumps.some((d) => /模块机/.test(`${d.label ?? ""} ${d.name}`)) ? "模块机" : "热泵";
+  return {
+    siteId,
+    siteName,
+    siteScope,
+    unitFilter,
+    leadHp: heatPumps[0] ?? devices[0],
+    standbyHp: heatPumps[heatPumps.length - 1] ?? heatPumps[0] ?? devices[0],
+    leadPump: pumps[0] ?? heatPumps[0] ?? devices[0],
+    leadMeter: meters[0] ?? devices[0],
+    leadEnv: envs[0] ?? devices[0],
+  };
+}
+
+export function buildPresetWidget(
+  entry: PresetWidgetLibraryEntry,
+  layout: SceneWidgetLayout,
+  context: PresetBuildContext,
+  position?: { x?: number; y?: number },
+): SceneWidget {
+  const built = entry.build(context);
+  return placeNewWidget(layout, entry.widgetType, {
+    catalogId: entry.id,
+    ...(position?.x != null ? { x: position.x } : {}),
+    ...(position?.y != null ? { y: position.y } : {}),
+    w: entry.defaultSize.w,
+    h: entry.defaultSize.h,
+    title: entry.title,
+    subtitle: entry.subtitle,
+    ...built,
+  });
 }
 
 export interface PresetWidgetLibraryEntry {
@@ -432,6 +481,23 @@ export const PRESET_SCENE_WIDGET_LIBRARY: ReadonlyArray<PresetWidgetLibraryEntry
     }),
   },
   {
+    id: "lib-site-energy-trend",
+    category: "energy",
+    categoryLabel: "能耗与碳排",
+    widgetType: "trend-chart",
+    title: "项目空间近7日能耗趋势",
+    subtitle: "7-DAY ENERGY TREND",
+    description: "按项目空间汇总近 7 日用电量趋势，适合放在冷热源监控大屏左下区域。",
+    defaultSize: { w: 20.2, h: 24.0 },
+    preferredZone: "left",
+    build: ({ siteScope }) => ({
+      scope: siteScope,
+      dataSource: "energy",
+      energyMetric: "trend",
+      energyKind: "elec",
+    }),
+  },
+  {
     id: "lib-site-energy-cost",
     category: "energy",
     categoryLabel: "能耗与碳排",
@@ -550,63 +616,6 @@ export const PRESET_SCENE_WIDGET_LIBRARY: ReadonlyArray<PresetWidgetLibraryEntry
   },
 ];
 
-function WidgetTypeThumb({ type }: { type: string }) {
-  const stroke = "#38bdf8";
-  const accent = "#22d3ee";
-  if (type === "gauge-ring") {
-    return (
-      <svg width="44" height="32" viewBox="0 0 44 32" fill="none" aria-hidden>
-        <circle cx="22" cy="16" r="11" stroke="rgba(56,189,248,0.22)" strokeWidth="4" />
-        <path d="M22 5 A11 11 0 1 1 12.5 21.5" stroke={accent} strokeWidth="4" strokeLinecap="round" />
-        <text x="22" y="19" textAnchor="middle" fill="#e2e8f0" fontSize="7" fontWeight="700">78%</text>
-      </svg>
-    );
-  }
-  if (type === "trend-chart") {
-    return (
-      <svg width="44" height="32" viewBox="0 0 44 32" fill="none" aria-hidden>
-        <polyline points="4,24 12,18 20,20 28,11 36,13 41,7" stroke={accent} strokeWidth="2" fill="none" />
-        <polyline points="4,27 12,24 20,25 28,19 36,21 41,16" stroke="#a855f7" strokeWidth="1.5" strokeDasharray="2 2" fill="none" />
-      </svg>
-    );
-  }
-  if (type === "bar-compare" || type === "device-list") {
-    return (
-      <svg width="44" height="32" viewBox="0 0 44 32" fill="none" aria-hidden>
-        <rect x="5" y="6" width="28" height="4" rx="2" fill={stroke} />
-        <rect x="5" y="14" width="34" height="4" rx="2" fill={accent} />
-        <rect x="5" y="22" width="21" height="4" rx="2" fill="rgba(56,189,248,0.55)" />
-      </svg>
-    );
-  }
-  if (type === "control-bar") {
-    return (
-      <svg width="44" height="32" viewBox="0 0 44 32" fill="none" aria-hidden>
-        <rect x="4" y="10" width="17" height="12" rx="6" stroke={accent} strokeWidth="1.6" />
-        <circle cx="15" cy="16" r="3.5" fill="#4ade80" />
-        <rect x="25" y="10" width="15" height="12" rx="3" fill="rgba(56,189,248,0.22)" stroke={stroke} strokeWidth="1.2" />
-      </svg>
-    );
-  }
-  if (type === "alarm-ticker") {
-    return (
-      <svg width="44" height="32" viewBox="0 0 44 32" fill="none" aria-hidden>
-        <path d="M22 5 L37 27 H7 Z" stroke="#f87171" strokeWidth="1.8" fill="rgba(239,68,68,0.14)" />
-        <line x1="22" y1="12" x2="22" y2="19" stroke="#fca5a5" strokeWidth="2" />
-        <circle cx="22" cy="23" r="1.3" fill="#fca5a5" />
-      </svg>
-    );
-  }
-  return (
-    <svg width="44" height="32" viewBox="0 0 44 32" fill="none" aria-hidden>
-      <rect x="4" y="5" width="36" height="22" rx="4" stroke="rgba(56,189,248,0.45)" strokeWidth="1.4" fill="rgba(14,165,233,0.1)" />
-      <rect x="8" y="9" width="16" height="5" rx="1.5" fill={accent} />
-      <rect x="8" y="18" width="12" height="4" rx="1" fill="rgba(226,232,240,0.65)" />
-      <rect x="24" y="18" width="12" height="4" rx="1" fill="rgba(56,189,248,0.65)" />
-    </svg>
-  );
-}
-
 export interface PresetWidgetLibraryDrawerProps {
   open: boolean;
   onClose: () => void;
@@ -633,32 +642,7 @@ export function PresetWidgetLibraryDrawer({
   const [category, setCategory] = useState<PresetWidgetCategory>("all");
   const [search, setSearch] = useState("");
 
-  const ctx = useMemo<PresetBuildContext>(() => {
-    const siteId = platform?.siteId || "asset-park-001";
-    const siteName = platform?.siteName || "医院";
-    const siteScope: SceneWidgetScope = { kind: "site", siteId, siteName };
-    const heatPumps = devices.filter((d) =>
-      /heat_pump|chiller|模块机|热泵|冷水|主机/i.test(`${d.type} ${d.label ?? ""} ${d.name}`),
-    );
-    const pumps = devices.filter(
-      (d) => /hvac_pump|pump|离心泵|循环泵|水泵/i.test(`${d.type} ${d.label ?? ""} ${d.name}`) && !heatPumps.includes(d),
-    );
-    const meters = devices.filter((d) => /meter|电表|进线/i.test(`${d.type} ${d.label ?? ""} ${d.name}`));
-    const envs = devices.filter((d) => /env|气象|温湿度/i.test(`${d.type} ${d.label ?? ""} ${d.name}`));
-    const unitFilter = heatPumps.some((d) => /模块机/.test(`${d.label ?? ""} ${d.name}`)) ? "模块机" : "热泵";
-
-    return {
-      siteId,
-      siteName,
-      siteScope,
-      unitFilter,
-      leadHp: heatPumps[0] ?? devices[0],
-      standbyHp: heatPumps[heatPumps.length - 1] ?? heatPumps[0] ?? devices[0],
-      leadPump: pumps[0] ?? heatPumps[0] ?? devices[0],
-      leadMeter: meters[0] ?? devices[0],
-      leadEnv: envs[0] ?? devices[0],
-    };
-  }, [platform?.siteId, platform?.siteName, devices]);
+  const ctx = useMemo<PresetBuildContext>(() => presetBuildContext(platform, devices), [platform, devices]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -677,21 +661,13 @@ export function PresetWidgetLibraryDrawer({
       return;
     }
     const base = layout ?? EMPTY_WIDGET_LAYOUT;
-    const built = entry.build(ctx);
     const zoneHint =
       entry.preferredZone === "bottom"
         ? { x: 24, y: 78 }
         : entry.preferredZone === "right"
           ? { x: 77.8 }
           : { x: 2.0 };
-    const placed = placeNewWidget(base, entry.widgetType, {
-      ...zoneHint,
-      w: entry.defaultSize.w,
-      h: entry.defaultSize.h,
-      title: entry.title,
-      subtitle: entry.subtitle,
-      ...built,
-    });
+    const placed = buildPresetWidget(entry, base, ctx, zoneHint);
     const next = withWidgetLayout(base, [...base.widgets, placed], base.glassOpacity ?? 0.28);
     onChangeLayout(next);
     onFocusWidget?.(placed.id);
@@ -741,6 +717,12 @@ export function PresetWidgetLibraryDrawer({
               <div
                 key={item.id}
                 data-testid={`preset-widget-${item.id}`}
+                draggable={!browseOnly}
+                onDragStart={(event) => {
+                  event.dataTransfer.effectAllowed = "copy";
+                  event.dataTransfer.setData("application/x-ngx-widget", item.id);
+                  event.dataTransfer.setData("text/plain", item.title);
+                }}
                 style={{
                   display: "flex",
                   gap: 12,
@@ -764,7 +746,7 @@ export function PresetWidgetLibraryDrawer({
                     flexShrink: 0,
                   }}
                 >
-                  <WidgetTypeThumb type={item.widgetType} />
+                  <WidgetThumbnail type={item.widgetType} aria-label={`${item.title} 缩略图`} />
                 </div>
 
                 <div style={{ flex: 1, minWidth: 0 }}>

@@ -1,9 +1,9 @@
 
-import { Button, Input, Upload, message } from "antd";
+import { Button, Upload, message } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { parseHmiGlb } from "@idt/engine-adapter";
-import type { ParsedHmiScene, SceneEntity } from "@idt/shared-types";
+import type { ParsedHmiScene, SceneEntity, SceneVisualType } from "@idt/shared-types";
 import { EngineViewport } from "../../engine/react/EngineViewport";
 import { ShowcaseViewport } from "../../engine/showcase/ShowcaseViewport";
 import {
@@ -13,10 +13,10 @@ import {
 } from "../../engine/showcase/declarative-scenes";
 import { useTelemetryStore } from "../../stores/telemetry.store";
 import { WidgetOverlay, hasSummaryCard } from "../scene-widgets/WidgetOverlay";
-import { PresetWidgetLibraryDrawer } from "../scene-widgets/PresetWidgetLibraryDrawer";
 import { customerScopePath, shouldShowWidgetDraftMark, workbenchChrome } from "../../auth/access";
+import { canDesignProjectScene } from "../../auth/adopt-session-from-url";
+import { routes } from "../../constants/routes";
 import { HudSkinProvider } from "../../theme/HudSkin";
-import { RuntimeChrome } from "../scene-runtime/RuntimeChrome";
 import { ViewportFrame } from "../scene-runtime/ViewportFrame";
 import { sceneSurfaceChrome } from "../scene-runtime/runtime-surface";
 import { useAuthSession } from "../../auth/AuthSession";
@@ -27,14 +27,20 @@ import {
   adoptScreenTemplate,
   applyScreenTemplate,
   applyScreenWiring,
+  applySceneKit,
+  EMPTY_WIDGET_LAYOUT,
   getBuiltinScreenTemplate,
+  getSceneKit,
   layoutHasWidgets,
+  nextWidgetId,
   parseScreenWiring,
   pendingBindingsOfLayout,
+  resolveSceneVisual,
   summarizeWiringReport,
+  withWidgetLayout,
 } from "@idt/data-adapter";
 import { ThemeToggle } from "../../theme/ThemeToggle";
-import { importAssetFile, importPublicModel, resolveAssetUrl, readAssetBuffer } from "../../services/asset/assetService";
+import { getAsset, importAssetFile, importPublicModel, resolveAssetUrl, readAssetBuffer } from "../../services/asset/assetService";
 import { emptyGsplatHmiScene, isGsplatPathOrName } from "../../utils/gsplat-converter";
 import { attachHmiSnapshot } from "../../services/scene/sceneService";
 import { useAppStore } from "../../stores/app.store";
@@ -67,11 +73,29 @@ import { useSceneFeedDeviceIds } from "../../hooks/useSceneFeedDeviceIds";
 import { useTemplateDocs } from "../../hooks/useTemplateDocs";
 import { useCustomerName } from "../../pages/entry/useCustomerName";
 import { getGuardStatus, getProviderKind } from "@idt/data-adapter";
+import {
+  PRESET_SCENE_WIDGET_LIBRARY,
+  buildPresetWidget,
+  presetBuildContext,
+  type PresetWidgetLibraryEntry,
+} from "../scene-widgets/PresetWidgetLibraryDrawer";
+import { DesignerLibraryRail } from "./DesignerLibraryRail";
+import { DesignerInspectorRail } from "./DesignerInspectorRail";
+import { DesignerGettingStarted } from "./DesignerGettingStarted";
+import { DesignerCanvasMenu } from "./DesignerCanvasMenu";
+import { ModelLibraryDrawer } from "./ModelLibraryDrawer";
+import { SpatialMappingPanel } from "./SpatialMappingPanel";
+import { SceneEditorMenuBar } from "./SceneEditorMenuBar";
+import { SceneVisualHost } from "./SceneVisualHost";
+import { CockpitBigScreenHud, type CockpitSceneMeta } from "../cockpit/CockpitBigScreenHud";
+import { recommendedPresetForWidget } from "../scene-widgets/widget-definition-registry";
 import styles from "./EditorShell.module.css";
 
 export function EditorShell() {
   const nav = useNavigate();
-  const { role } = useAuthSession();
+  const location = useLocation();
+  const { role, authority, logout, customerId: sessionCustomerId } = useAuthSession();
+  const projectDesignMode = canDesignProjectScene(role) && new URLSearchParams(location.search).get("mode") === "design";
   const chrome = workbenchChrome(role);
   const document = useSceneStore((s) => s.document);
   const hmi = useSceneStore((s) => s.hmi);
@@ -92,11 +116,12 @@ export function EditorShell() {
   const selectedEntityId = useSelectionStore((s) => s.entityId);
   const select = useSelectionStore((s) => s.select);
   const [pinnedDrawer, setPinnedDrawer] = useState(false);
-  const [workbenchPanel, setWorkbenchPanel] = useState<"closed" | "bindings" | "template" | "program" | "datasources" | "alarms">("closed");
+  const [snapEnabled, setSnapEnabled] = useState(false);
+  const [workbenchPanel, setWorkbenchPanel] = useState<"closed" | "bindings" | "template" | "program" | "datasources" | "alarms" | "spatial">("closed");
   /* 场景设置抽屉 / AI 搭建面板（2026-11-23） */
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
-  const [widgetLibOpen, setWidgetLibOpen] = useState(false);
+  const [modelLibraryOpen, setModelLibraryOpen] = useState(false);
   /*
    * 顶栏要显示「还差几块」。放在渲染前算，而不是等打开面板 ——
    * 不打开就看不见的话，用户不会主动去点。
@@ -105,7 +130,6 @@ export function EditorShell() {
   const [bindingSection, setBindingSection] = useState<BindingConfigSection>("cards");
   const [focusWidgetId, setFocusWidgetId] = useState<string | null>(null);
   const [activeWidgetId, setActiveWidgetId] = useState<string | null>(null);
-  const [previewFullscreen, setPreviewFullscreen] = useState(false);
   const previewing = useEditorStore((s) => s.preview);
   const setPreview = useEditorStore((s) => s.setPreview);
   const surface = sceneSurfaceChrome(previewing ? "preview" : "editor", role);
@@ -142,15 +166,25 @@ export function EditorShell() {
     const platform = document?.platform;
     const shortId = (id?: string) => (id ? `${id.slice(0, 8)}…` : "");
     const orgName = customerName.trim();
+    const scopeBindings = platform?.scopeBindings ?? [];
+    const scopeDisplay = scopeBindings
+      .map((binding) => binding.path?.trim() || binding.name.trim())
+      .filter(Boolean)
+      .join("、");
+    const scopeFull = scopeBindings
+      .map((binding) => binding.path?.trim() || binding.name.trim())
+      .filter(Boolean)
+      .join("、");
     return {
       org: orgName || (platform?.customerId ? shortId(platform.customerId) : "—"),
       orgFull: orgName
         || (platform?.customerId ? `项目 id ${platform.customerId}` : "场景没有关联项目"),
       site: platform?.siteName || "—",
       siteFull: platform?.siteName || "场景没有关联项目空间",
-      group: platform?.topologyName || platform?.packId || "—",
+      group: scopeDisplay || platform?.topologyName || platform?.packId || "—",
       groupFull: platform?.topologyName
-        || (platform?.packId ? `模板包 ${platform.packId}` : "场景没有关联分组"),
+        ? (scopeFull ? `${platform.topologyName} · 绑定层级：${scopeFull}` : platform.topologyName)
+        : (scopeFull ? `绑定层级：${scopeFull}` : platform?.packId ? `模板包 ${platform.packId}` : "场景没有关联分组"),
     };
   }, [document?.platform, customerName]);
 
@@ -357,6 +391,7 @@ export function EditorShell() {
         sceneName: document?.platform?.topologyName || document?.scene.name,
         siteName: document?.platform?.siteName,
         packId: document?.platform?.packId ?? document?.settings?.packId,
+        glbObjectKey: document?.platform?.glb?.objectKey,
         glbFileName: document?.platform?.glb?.fileName,
         glbUrl: document?.platform?.glb?.url,
         fallbackModelUrl: modelUrl,
@@ -368,12 +403,15 @@ export function EditorShell() {
       document?.platform?.siteName,
       document?.platform?.packId,
       document?.settings?.packId,
+      document?.platform?.glb?.objectKey,
       document?.platform?.glb?.fileName,
       document?.platform?.glb?.url,
       modelUrl,
     ],
   );
   const isBuiltinShowcase = isShowcaseBuiltinScene(showcaseSpec);
+  const platformObjectKey = document?.platform?.glb?.objectKey?.trim() || "";
+  const hasExternalPlatformModel = Boolean(platformObjectKey) && !platformObjectKey.startsWith("builtin-model:");
 
   useEffect(() => {
     if (ready) void refreshDevices();
@@ -383,13 +421,14 @@ export function EditorShell() {
 
   useEffect(() => {
     const id = document?.rootAssetId;
-    if (isBuiltinShowcase && (!id || id.startsWith("showcase:"))) {
+    if (isBuiltinShowcase && !hasExternalPlatformModel && (!id || id.startsWith("showcase:"))) {
       setModelUrl(showcaseSpec.modelUrl);
       setHmi(buildSyntheticHmiFromShowcaseSpec(showcaseSpec));
       return;
     }
     if (!id) {
-      setModelUrl(document?.platform?.glb?.url || undefined);
+      setModelUrl(document?.platform?.glb?.url || showcaseSpec.modelUrl || undefined);
+      if (isBuiltinShowcase) setHmi(buildSyntheticHmiFromShowcaseSpec(showcaseSpec));
       return;
     }
     let cancelled = false;
@@ -405,7 +444,7 @@ export function EditorShell() {
           return;
         }
         const url = await resolveAssetUrl(asset);
-        if (!cancelled) setModelUrl(isBuiltinShowcase ? showcaseSpec.modelUrl : url);
+        if (!cancelled) setModelUrl(isBuiltinShowcase && !hasExternalPlatformModel ? showcaseSpec.modelUrl : url);
         if (asset.type === "gsplat" || isGsplatPathOrName(url)) {
           if (!cancelled) setHmi(emptyGsplatHmiScene(asset.name));
         } else if (isBuiltinShowcase) {
@@ -416,7 +455,7 @@ export function EditorShell() {
           if (!cancelled) setHmi(parsed);
         }
       } catch (error) {
-        if (isBuiltinShowcase && !cancelled) {
+        if (isBuiltinShowcase && !hasExternalPlatformModel && !cancelled) {
           setModelUrl(showcaseSpec.modelUrl);
           setHmi(buildSyntheticHmiFromShowcaseSpec(showcaseSpec));
           return;
@@ -427,11 +466,11 @@ export function EditorShell() {
     return () => {
       cancelled = true;
     };
-  }, [document?.rootAssetId, document?.platform?.glb?.url, isBuiltinShowcase, showcaseSpec, setHmi]);
+  }, [document?.rootAssetId, document?.platform?.glb?.url, hasExternalPlatformModel, isBuiltinShowcase, showcaseSpec, setHmi]);
 
 
   const applyParsedScene = useCallback(
-    async (parsed: ParsedHmiScene, assetId: string, sceneName?: string) => {
+    async (parsed: ParsedHmiScene, assetId: string, sceneName?: string, visualType: SceneVisualType = "3d") => {
       if (!document) return;
       const entities: SceneEntity[] = uniqueEntitiesFromParsed(parsed).map((item) => ({
         id: item.node,
@@ -449,6 +488,10 @@ export function EditorShell() {
             nextEntities: entities,
           })
         : { bindings: document.bindings, kept: document.bindings.length, dropped: [] };
+      // 模型替换后只保留仍存在的节点位置映射，避免旧模型的幽灵映射继续出现在
+      // 空间映射面板和位置数据源下拉中。
+      const nextEntityIds = new Set(entities.map((entity) => entity.id));
+      const spatialMappings = (document.spatialMappings ?? []).filter((mapping) => nextEntityIds.has(mapping.sceneEntityId));
       const next = attachHmiSnapshot(
         {
           ...document,
@@ -457,8 +500,14 @@ export function EditorShell() {
             ...document.scene,
             name: sceneName || parsed.name || document.scene.name,
           },
+          visual: {
+            type: visualType,
+            assetId,
+            assetName: sceneName || parsed.name || document.scene.name,
+          },
           entities,
           bindings: reconciled.bindings,
+          spatialMappings: spatialMappings.length ? spatialMappings : undefined,
         },
         parsed,
       );
@@ -477,6 +526,126 @@ export function EditorShell() {
     [document, setDocument, setHmi],
   );
 
+  const addPresetEntry = useCallback((entry: PresetWidgetLibraryEntry, position?: { x?: number; y?: number }) => {
+    const base = sceneWidgets ?? EMPTY_WIDGET_LAYOUT;
+    const placed = buildPresetWidget(entry, base, presetBuildContext(document?.platform, devices), position);
+    setSceneWidgets(withWidgetLayout(base, [...base.widgets, placed], base.glassOpacity ?? 0.28));
+    setActiveWidgetId(placed.id);
+    setFocusWidgetId(placed.id);
+  }, [devices, document?.platform, sceneWidgets, setSceneWidgets]);
+
+  const duplicateActiveWidget = useCallback(() => {
+    if (!sceneWidgets || !activeWidgetId) return;
+    const widget = sceneWidgets.widgets.find((item) => item.id === activeWidgetId);
+    if (!widget) return;
+    const copy = structuredClone(widget);
+    copy.id = nextWidgetId(sceneWidgets.widgets);
+    copy.x = Math.max(0, Math.min(98 - copy.w, copy.x + 3));
+    copy.y = Math.max(0, Math.min(97 - copy.h, copy.y + 3));
+    setSceneWidgets(withWidgetLayout(sceneWidgets, [...sceneWidgets.widgets, copy], sceneWidgets.glassOpacity));
+    setActiveWidgetId(copy.id);
+    setFocusWidgetId(copy.id);
+  }, [activeWidgetId, sceneWidgets, setSceneWidgets]);
+
+  const deleteActiveWidget = useCallback(() => {
+    if (!sceneWidgets || !activeWidgetId) return;
+    const nextWidgets = sceneWidgets.widgets.filter((item) => item.id !== activeWidgetId);
+    if (nextWidgets.length === sceneWidgets.widgets.length) return;
+    setSceneWidgets(withWidgetLayout(sceneWidgets, nextWidgets, sceneWidgets.glassOpacity));
+    setActiveWidgetId(null);
+    setFocusWidgetId(null);
+  }, [activeWidgetId, sceneWidgets, setSceneWidgets]);
+
+  const handleWidgetDrop = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const kitPayload = event.dataTransfer.getData("application/x-ngx-scene-kit-widget");
+    if (kitPayload) {
+      try {
+        const payload = JSON.parse(kitPayload) as { kitId?: string; widgetId?: string };
+        const kit = getSceneKit(payload.kitId);
+        const slot = kit?.widgets.find((item) => item.id === payload.widgetId && item.type !== "title");
+        if (kit && slot) {
+          const rect = event.currentTarget.getBoundingClientRect();
+          const w = slot.w;
+          const h = slot.h;
+          const x = Math.max(0, Math.min(100 - w, ((event.clientX - rect.left) / rect.width) * 100 - w / 2));
+          const y = Math.max(0, Math.min(100 - h, ((event.clientY - rect.top) / rect.height) * 100 - h / 2));
+          const current = sceneWidgets ?? EMPTY_WIDGET_LAYOUT;
+          const kitLayout = applySceneKit(current, kit, {
+            siteId: document?.platform?.siteId,
+            siteName: document?.platform?.siteName,
+            topologyId: document?.platform?.topologyId,
+            topologyName: document?.platform?.topologyName,
+          });
+          const slotIndex = kit.widgets.findIndex((item) => item.id === slot.id);
+          const baseWidget = kitLayout.widgets[slotIndex];
+          const entry = slot.presetId
+            ? PRESET_SCENE_WIDGET_LIBRARY.find((item) => item.id === slot.presetId && item.widgetType === slot.type)
+            : undefined;
+          const built = entry && baseWidget
+            ? buildPresetWidget(entry, current, presetBuildContext(document?.platform, devices), { x, y })
+            : baseWidget;
+          if (built) {
+            const placed = {
+              ...built,
+              id: `${kit.id}:${slot.id}:${nextWidgetId(current.widgets)}`,
+              x,
+              y,
+              w,
+              h,
+              ...(slot.variant ? { variant: slot.variant } : {}),
+              ...(slot.slots ? { slots: slot.slots.map((item) => ({ ...item })) } : {}),
+              title: slot.title || built.title,
+              subtitle: slot.subtitle || built.subtitle,
+            };
+            const next = withWidgetLayout(current, [...current.widgets, placed], current.glassOpacity ?? 0.28);
+            setSceneWidgets({ ...next, kitId: kit.id, kitVersion: kit.version });
+            setActiveWidgetId(placed.id);
+            setFocusWidgetId(placed.id);
+            message.success(`已将「${slot.title || slot.id}」拖入大屏`);
+          }
+        }
+      } catch {
+        // Ignore malformed custom payloads and let the legacy preset path below handle the drop.
+      }
+      return;
+    }
+    const entryId = event.dataTransfer.getData("application/x-ngx-widget");
+    if (!entryId) return;
+    const entry = PRESET_SCENE_WIDGET_LIBRARY.find((item) => item.id === entryId);
+    if (!entry) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const w = entry.defaultSize.w;
+    const h = entry.defaultSize.h;
+    const x = Math.max(2, Math.min(98 - w, ((event.clientX - rect.left) / rect.width) * 100 - w / 2));
+    const y = Math.max(2, Math.min(97 - h, ((event.clientY - rect.top) / rect.height) * 100 - h / 2));
+    addPresetEntry(entry, { x, y });
+    message.success(`已将「${entry.title}」拖入大屏`);
+  }, [addPresetEntry, devices, document?.platform, sceneWidgets, setSceneWidgets]);
+
+  const selectModelAsset = useCallback(async (asset: Awaited<ReturnType<typeof getAsset>>) => {
+    if (!asset) return;
+    try {
+      setLoadState("正在切换模型…");
+      const url = await resolveAssetUrl(asset);
+      const gsplat = asset.type === "gsplat" || isGsplatPathOrName(url);
+      const parsed = gsplat
+        ? emptyGsplatHmiScene(asset.name)
+        : parseHmiGlb(await readAssetBuffer(asset.id));
+      await applyParsedScene(parsed, asset.id, asset.name, gsplat ? "gsplat" : "3d");
+      try {
+        await persist("从模型库切换模型");
+      } catch (error) {
+        message.warning(error instanceof Error ? `模型已切换，但保存失败：${error.message}` : "模型已切换，但保存失败");
+      }
+      setLoadState("模型已切换");
+      message.success(`已将模型「${asset.name}」用于当前场景`);
+    } catch (error) {
+      setLoadState("模型切换失败");
+      message.error(error instanceof Error ? error.message : "模型切换失败");
+    }
+  }, [applyParsedScene, persist]);
+
   const importGlb = async (file: File) => {
     try {
       const gsplat = isGsplatPathOrName(file.name);
@@ -485,7 +654,7 @@ export function EditorShell() {
         ? emptyGsplatHmiScene(file.name.replace(/\.[^.]+$/, ""))
         : await parseHmiGlb(await file.arrayBuffer());
       const asset = await importAssetFile(file, { hmiName: parsed.name, bindables: parsed.bindables.length });
-      await applyParsedScene(parsed, asset.id, parsed.name);
+      await applyParsedScene(parsed, asset.id, parsed.name, gsplat ? "gsplat" : "3d");
       let saved = false;
       try {
         await persist("导入后自动保存");
@@ -515,7 +684,7 @@ export function EditorShell() {
       const asset = await importPublicModel("/models/tianjiao.glb", "天骄科技园");
       const buffer = await readAssetBuffer(asset.id);
       const parsed = parseHmiGlb(buffer);
-      await applyParsedScene(parsed, asset.id, parsed.name || "天骄科技园");
+      await applyParsedScene(parsed, asset.id, parsed.name || "天骄科技园", "3d");
       let saved = false;
       try {
         await persist("导入后自动保存");
@@ -604,22 +773,91 @@ export function EditorShell() {
 
   const objectCount = hmi ? uniqueEntitiesFromParsed(hmi).length : 0;
   const boundCount = document.bindings.filter((b) => b.deviceId).length;
+  const activeWidget = sceneWidgets?.widgets.find((widget) => widget.id === activeWidgetId);
+  const updateActiveWidget = (patch: Partial<NonNullable<typeof activeWidget>>) => {
+    if (!sceneWidgets || !activeWidgetId) return;
+    setSceneWidgets(withWidgetLayout(
+      sceneWidgets,
+      sceneWidgets.widgets.map((widget) => widget.id === activeWidgetId ? { ...widget, ...patch, style: patch.style ? { ...widget.style, ...patch.style } : widget.style } : widget),
+      sceneWidgets.glassOpacity,
+    ));
+  };
+  const applyRecommendedWidgetData = useCallback(() => {
+    if (!sceneWidgets || !activeWidgetId || !document) return;
+    const widget = sceneWidgets.widgets.find((item) => item.id === activeWidgetId);
+    if (!widget) return;
+    const entry = recommendedPresetForWidget(widget);
+    if (!entry) {
+      message.info("这类卡片暂时没有推荐配置");
+      return;
+    }
+    const recommended = buildPresetWidget(entry, sceneWidgets, presetBuildContext(document.platform, devices));
+    updateActiveWidget({
+      slots: recommended.slots,
+      scope: recommended.scope,
+      dataSource: recommended.dataSource,
+      filterText: recommended.filterText,
+    });
+    message.success("已填入推荐指标，可以直接预览");
+  }, [activeWidgetId, devices, document, sceneWidgets, updateActiveWidget]);
   const guardStatus = getGuardStatus();
   /* 与运行时同一口径：正常不挂标签，只提示「未连接平台」。 */
   const dataLabel = guardStatus.connected && getProviderKind() === "guard" ? "" : "未连接平台";
+  const resolvedVisual = resolveSceneVisual(document, {
+    modelUrl,
+    modelName: document.platform?.glb?.fileName,
+  });
+  const isTianjiaoScene = resolvedVisual.type === "3d" && showcaseSpec.kind === "tianjiao-chiller";
+  const toggleWorkbenchPanel = (panel: "bindings" | "template" | "program" | "datasources" | "alarms" | "spatial") => {
+    setSettingsOpen(false);
+    setWorkbenchPanel((value) => (value === panel ? "closed" : panel));
+  };
+  const visualMode = resolvedVisual.type === "gsplat"
+    ? "高斯泼溅"
+    : resolvedVisual.type === "2d"
+      ? "2D"
+      : resolvedVisual.type === "3d"
+        ? "3D"
+        : "未选择画面";
+  const previewSceneMeta = useMemo<CockpitSceneMeta>(() => ({
+    sceneId: document.platform?.topologyId || "",
+    title: document.scene.name,
+    platformTitle: "智慧冷热源数字孪生总控平台",
+    siteId: document.platform?.siteId,
+    scopeType: "site",
+    scopeLabel: document.platform?.siteName || document.scene.name,
+    customerId: document.platform?.customerId || sessionCustomerId || undefined,
+    hasBackNav: true,
+    weatherText: document.platform?.siteName?.includes("天骄科技园")
+      ? "晴 · 15.2°C"
+      : document.platform?.siteName
+        ? `${document.platform.siteName} · 实时在线`
+        : "实时遥测在线",
+    wsOnline: true,
+  }), [document.platform?.topologyId, document.scene.name, document.platform?.siteId, document.platform?.siteName, document.platform?.customerId, sessionCustomerId]);
+  const handlePreviewSceneCommand = useCallback((cmd: string) => {
+    if (cmd === "back-nav") {
+      setPreview(false);
+      return;
+    }
+    if (cmd === "toggle-pure-scene") {
+      setPureScene((value) => !value);
+    }
+  }, [setPreview]);
 
   return (
     <HudSkinProvider enabled={previewing}>
     <div className={`${styles.shell} ${previewing ? styles.shellPreview : ""}`} data-ngx-hud={previewing ? "on" : undefined} data-testid={previewing ? "runtime-preview-shell" : "editor-shell"}>
       {previewing ? (
-        <RuntimeChrome
-          title={document.scene.name}
-          dataLabel={dataLabel}
-          showExitPreview={surface.showExitPreview}
-          onExitPreview={() => setPreview(false)}
-          showThemeToggle={surface.showThemeToggle}
-          fullscreen={previewFullscreen}
-          onToggleFullscreen={() => setPreviewFullscreen((value) => !value)}
+        <CockpitBigScreenHud
+          sceneTitle={document.scene.name}
+          customerId={document.platform?.customerId || sessionCustomerId}
+          role={role}
+          authority={authority}
+          sceneMeta={previewSceneMeta}
+          onSceneCommand={handlePreviewSceneCommand}
+          onNavigate={(path) => nav(path)}
+          onLogout={() => void logout().then(() => nav(routes.root))}
         />
       ) : (
       <>
@@ -631,110 +869,57 @@ export function EditorShell() {
        * 保存、场景设置、搭建编辑/保存（切换）、运行查看」。
        *
        * <p>原来这里是 **18 个** 按钮，1920 屏勉强排开、窄屏换行成三层。
-       * 这次把「配置类」全部搬进「场景设置」抽屉 —— **功能一个没删**。
+       * 通用编辑器把低频配置收进「场景设置」。天骄 3D 场景使用精简设置，只保留模型、空间和数据绑定。
        */}
-      <div className={styles.toolbar} data-testid="editor-toolbar">
-        <button
-          type="button"
-          className={styles.back}
-          data-testid="back-to-scenes"
-          onClick={() => nav(customerScopePath(document?.platform?.customerId))}
-          title="返回场景管理"
-        >
-          返回
-        </button>
-        <Input
-          className={styles.name}
-          data-testid="scene-title"
-          value={document?.scene.name ?? ""}
-          onChange={(e) => {
-            if (!document) return;
-            setDocument({ ...document, scene: { ...document.scene, name: e.target.value } }, "重命名");
-          }}
-        />
-        {/*
-         * 作用域面包屑（2026-11-24 客户要求）。
-         *
-         * <p>客户原话：「左上角组织，场站，分组，这四个字去掉，他们的值用
-         * 类似面包屑的方式，但是要好看点」。
-         *
-         * <h3>为什么去掉标签字之后还要留 title</h3>
-         *
-         * <p>标签去了以后，三个名字并排放在一起，新用户（特别是客户方的
-         * 运维）可能分不出哪一级是哪一级。所以层级信息沉到 `title` 里：
-         * 悬停仍然能看到「组织 — 平台演示中心」这种完整说明，
-         * 但默认不占顶栏宽度。
-         */}
-        <nav className={styles.scope} data-testid="scene-scope" aria-label="当前作用域">
-          <span className={styles.scopeCrumb} title={`组织 — ${scopeLabels.orgFull}`}>
-            {scopeLabels.org}
-          </span>
-          <span className={styles.scopeSep} aria-hidden="true">›</span>
-          <span className={styles.scopeCrumb} title={`项目空间 — ${scopeLabels.siteFull}`}>
-            {scopeLabels.site}
-          </span>
-          <span className={styles.scopeSep} aria-hidden="true">›</span>
-          {/* 最末一级是当前正在编辑的，用主色 + 稍重字重收尾 */}
-          <span
-            className={`${styles.scopeCrumb} ${styles.scopeCurrent}`}
-            title={`分组 — ${scopeLabels.groupFull}`}
-          >
-            {scopeLabels.group}
-          </span>
-        </nav>
-        <span className={styles.grow} />
-        <Button
-          data-testid="open-widget-library"
-          type={widgetLibOpen ? "primary" : "default"}
-          onClick={() => setWidgetLibOpen((value) => !value)}
-        >
-          📚 微件库
-        </Button>
-        <Button
-          data-testid="open-ai-build"
-          type={aiOpen ? "primary" : "default"}
-          onClick={() => setAiOpen((value) => !value)}
-        >
-          AI 搭建
-        </Button>
-        <Button data-testid="publish-as-template" onClick={publishAsTemplate}>
-          发布为模板
-        </Button>
-        <Button data-testid="update-thumbnail" onClick={updateThumbnail}>
-          更新缩略图
-        </Button>
-        <Button data-testid="export-project" onClick={exportProject}>
-          导出项目
-        </Button>
-        <Button
-          data-testid="open-scene-settings"
-          type={settingsOpen ? "primary" : "default"}
-          onClick={() => setSettingsOpen((value) => !value)}
-        >
-          场景设置
-        </Button>
-        <Button
-          data-testid="build-save-toggle"
-          type={dirty ? "primary" : "default"}
-          onClick={saveOrBuild}
-          title={dirty ? `当前状态：${draftLabel} · 点此保存` : `当前状态：${draftLabel} · 已在编辑态`}
-        >
-          {dirty ? "保存" : "搭建编辑"}
-        </Button>
-        <Button
-          data-testid="enter-preview"
-          type="primary"
-          onClick={() => {
-            setWorkbenchPanel("closed");
-            setPreview(true);
-          }}
-        >
-          运行查看
-        </Button>
-      </div>
+      <SceneEditorMenuBar
+        sceneName={document.scene.name}
+        scope={scopeLabels}
+        visualMode={visualMode}
+        modelLibraryOpen={modelLibraryOpen}
+        aiOpen={aiOpen}
+        settingsOpen={settingsOpen}
+        dirty={dirty}
+        draftLabel={draftLabel}
+        onBack={() => {
+          if (projectDesignMode) {
+            const params = new URLSearchParams(location.search);
+            params.delete("mode");
+            const query = params.toString();
+            nav(`${location.pathname}${query ? `?${query}` : ""}`);
+            return;
+          }
+          nav(customerScopePath(document.platform?.customerId));
+        }}
+        onRename={(name) => setDocument({ ...document, scene: { ...document.scene, name } }, "重命名")}
+        onToggleModelLibrary={() => setModelLibraryOpen((value) => !value)}
+        onToggleAi={() => setAiOpen((value) => !value)}
+        onPublishAsTemplate={publishAsTemplate}
+        onUpdateThumbnail={updateThumbnail}
+        onExportProject={exportProject}
+        onToggleSettings={() => setSettingsOpen((value) => !value)}
+        onSaveOrBuild={saveOrBuild}
+        onPreview={() => {
+          setWorkbenchPanel("closed");
+          setPreview(true);
+        }}
+        projectDesignMode={projectDesignMode}
+        onBrowse={() => {
+          const params = new URLSearchParams(location.search);
+          params.delete("mode");
+          const query = params.toString();
+          nav(`${location.pathname}${query ? `?${query}` : ""}`);
+        }}
+        onOpenBindings={() => {
+          setSettingsOpen(false);
+          setBindingSection(pendingReport.items.length > 0 ? "pending" : "cards");
+          setWorkbenchPanel("bindings");
+        }}
+        showVisualActions={!isTianjiaoScene}
+      />
       <SceneSettingsDrawer
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
+        compact={isTianjiaoScene}
         history={
           <>
             <Button disabled={!past.length} onClick={undo}>撤销</Button>
@@ -823,9 +1008,9 @@ export function EditorShell() {
         assets={
           <>
             <Upload accept=".glb,.gltf" showUploadList={false} beforeUpload={(f) => importGlb(f)}>
-              <Button>导入模型</Button>
+              <Button>{isTianjiaoScene ? "上传模型到 COS" : "导入模型"}</Button>
             </Upload>
-            <Button onClick={() => void importSample()}>导入示例</Button>
+            {!isTianjiaoScene ? <Button onClick={() => void importSample()}>导入示例</Button> : null}
           </>
         }
         panels={
@@ -840,40 +1025,53 @@ export function EditorShell() {
             * 全部配好时才进「画面卡片」复核 —— 默认落在错的地方等于多一次点击。
             */
             if (pendingReport.items.length > 0) setBindingSection("pending");
-            setWorkbenchPanel((value) => (value === "bindings" ? "closed" : "bindings"));
+            toggleWorkbenchPanel("bindings");
             }}
             >
             核对绑定
             {pendingReport.items.length > 0 ? ` · 待配 ${pendingReport.items.length}` : ""}
             </Button>
             <Button
-            data-testid="open-template-config"
-            type={workbenchPanel === "template" ? "primary" : "default"}
-            onClick={() => setWorkbenchPanel((value) => (value === "template" ? "closed" : "template"))}
+            data-testid="open-spatial-mapping"
+            type={workbenchPanel === "spatial" ? "primary" : "default"}
+            onClick={() => toggleWorkbenchPanel("spatial")}
             >
-            模板配置
+            空间映射
             </Button>
+            {!isTianjiaoScene ? (
+              <Button
+              data-testid="open-template-config"
+              type={workbenchPanel === "template" ? "primary" : "default"}
+              onClick={() => toggleWorkbenchPanel("template")}
+              >
+              模板配置
+              </Button>
+            ) : null}
             <Button
             data-testid="open-datasource-panel"
             type={workbenchPanel === "datasources" ? "primary" : "default"}
-            onClick={() => setWorkbenchPanel((value) => (value === "datasources" ? "closed" : "datasources"))}
+            onClick={() => toggleWorkbenchPanel("datasources")}
             >
             数据源
             </Button>
-            <Button
-            data-testid="open-alarm-panel"
-            type={workbenchPanel === "alarms" ? "primary" : "default"}
-            onClick={() => setWorkbenchPanel((value) => (value === "alarms" ? "closed" : "alarms"))}
-            >
-            告警
-            </Button>
-            <Button
-            data-testid="open-program-panel"
-            type={workbenchPanel === "program" ? "primary" : "default"}
-            onClick={() => setWorkbenchPanel((value) => (value === "program" ? "closed" : "program"))}
-            >
-            在线编程
-            </Button>
+            {!isTianjiaoScene ? (
+              <>
+                <Button
+                data-testid="open-alarm-panel"
+                type={workbenchPanel === "alarms" ? "primary" : "default"}
+                onClick={() => toggleWorkbenchPanel("alarms")}
+                >
+                告警
+                </Button>
+                <Button
+                data-testid="open-program-panel"
+                type={workbenchPanel === "program" ? "primary" : "default"}
+                onClick={() => toggleWorkbenchPanel("program")}
+                >
+                在线编程
+                </Button>
+              </>
+            ) : null}
           </>
         }
       />
@@ -924,21 +1122,25 @@ export function EditorShell() {
         aiExtension={aiExtensionForScene}
         onApplyLayout={setSceneWidgets}
       />
-      <PresetWidgetLibraryDrawer
-        open={widgetLibOpen}
-        onClose={() => setWidgetLibOpen(false)}
-        layout={sceneWidgets}
+      <ModelLibraryDrawer
+        open={modelLibraryOpen}
+        onClose={() => setModelLibraryOpen(false)}
+        protectedAssetId={document?.rootAssetId}
         platform={document?.platform}
-        devices={devices}
-        onChangeLayout={setSceneWidgets}
-        onFocusWidget={(id) => {
-          setActiveWidgetId(id);
-          setFocusWidgetId(id);
-        }}
+        onSelect={(asset) => { void selectModelAsset(asset); }}
       />
       </>
       )}
-      <div className={`${styles.body} ${!previewing && workbenchPanel !== "closed" ? styles.bodyConfig : ""}`}>
+      <div className={`${styles.body} ${!previewing ? styles.bodyEditing : ""} ${!previewing && workbenchPanel !== "closed" ? styles.bodyConfig : ""}`}>
+        {!previewing ? (
+          <DesignerLibraryRail
+            visualType={resolvedVisual.type === "empty" ? undefined : resolvedVisual.type}
+            sceneName={document.scene.name}
+            onRenameScene={(name) => setDocument({ ...document, scene: { ...document.scene, name } }, "重命名")}
+            snapEnabled={snapEnabled}
+            onToggleSnap={() => setSnapEnabled((value) => !value)}
+          />
+        ) : null}
         {/*
          * 画布始终按大屏皮肤渲染（2026-11-23）。
          *
@@ -951,9 +1153,44 @@ export function EditorShell() {
          * 让它们保持工具的样子更能区分「内容」和「工具」。
          */}
         <HudSkinProvider enabled>
-        <div className={styles.viewport} data-ngx-hud="on">
-          {isGsplatPathOrName(modelUrl || document.platform?.glb?.fileName || "") ? (
-            <EngineViewport
+        <div
+          className={styles.viewport}
+          data-ngx-hud="on"
+          onDragOver={(event) => {
+            if (
+              event.dataTransfer.types.includes("application/x-ngx-widget")
+              || event.dataTransfer.types.includes("application/x-ngx-scene-kit-widget")
+            ) {
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "copy";
+            }
+          }}
+          onDrop={handleWidgetDrop}
+        >
+          {resolvedVisual.type !== "2d" ? <DesignerCanvasMenu sceneName={document.scene.name} /> : null}
+          {!previewing && !isTianjiaoScene && !sceneWidgets?.widgets.length ? (
+            <DesignerGettingStarted
+              visualReady={resolvedVisual.type !== "empty"}
+              onChooseVisual={() => setModelLibraryOpen(true)}
+              onChooseKit={() => {
+                globalThis.document.querySelector('[data-testid="scene-kit-library"]')?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              }}
+              onOpenAi={() => setAiOpen(true)}
+            />
+          ) : null}
+          <SceneVisualHost
+            visual={resolvedVisual}
+            render2dNotice={(projectId) => (
+              <div className={styles.twoDNotice} data-testid="scene-2d-independent-notice">
+                <strong>二维画面由独立组态设计器维护</strong>
+                <span>当前大屏保留了二维画面引用。请进入二维设计器编辑它，外围卡片布局由本设计器管理。</span>
+                {projectId ? (
+                  <Button type="primary" onClick={() => nav(routes.studioHmiProject(projectId))}>进入二维设计器</Button>
+                ) : null}
+              </div>
+            )}
+            renderGsplat={() => (
+              <EngineViewport
               mode={surface.viewportMode}
               modelUrl={modelUrl}
               emptyText="还没有模型"
@@ -984,8 +1221,13 @@ export function EditorShell() {
               <WidgetOverlay
                 layout={sceneWidgets}
                 surface={surface.widgetSurface}
-                arranging={false}
-                readOnly={true}
+                arranging={!previewing}
+                readOnly={previewing}
+                hideTitleCard={previewing}
+                showPalette={false}
+                showInspector={false}
+                snapEnabled={snapEnabled}
+                showLayoutGuides={!isTianjiaoScene}
                 showDraftMark={surface.showDraftMark}
                 role={role}
                 widgetsSource={persistence.widgetsSource}
@@ -1006,10 +1248,12 @@ export function EditorShell() {
                   setFocusWidgetId(id);
                 }}
               />
-            </EngineViewport>
-          ) : (
-            <ShowcaseViewport
+              </EngineViewport>
+            )}
+            render3d={() => (
+              <ShowcaseViewport
               mode={previewing ? "runtime" : "studio"}
+              showEngineControls={!previewing && !isTianjiaoScene}
               sceneSpec={showcaseSpec}
               devices={devices}
               latest={latest}
@@ -1028,11 +1272,16 @@ export function EditorShell() {
             >
               <ViewportFrame variant={surface.frame} />
               {!pureScene ? (
-                <WidgetOverlay
+              <WidgetOverlay
                   layout={sceneWidgets}
                   surface={surface.widgetSurface}
-                  arranging={false}
-                  readOnly={true}
+                arranging={!previewing}
+                readOnly={previewing}
+                hideTitleCard={previewing}
+                showPalette={false}
+                showInspector={false}
+                snapEnabled={snapEnabled}
+                showLayoutGuides={!isTianjiaoScene}
                   showDraftMark={surface.showDraftMark}
                   role={role}
                   widgetsSource={persistence.widgetsSource}
@@ -1055,10 +1304,72 @@ export function EditorShell() {
                   }}
                 />
               ) : null}
-            </ShowcaseViewport>
-          )}
+              </ShowcaseViewport>
+            )}
+            renderEmpty={() => (
+              <ShowcaseViewport
+                mode={previewing ? "runtime" : "studio"}
+                showEngineControls={!previewing && !isTianjiaoScene}
+                sceneSpec={showcaseSpec}
+                devices={devices}
+                latest={latest}
+                selectedNode={selectedNode}
+                pureScene={pureScene}
+                onTogglePureScene={() => setPureScene((v) => !v)}
+                hudFramed={!pureScene && Boolean(sceneWidgets?.widgets?.length)}
+                hasBottomCards={!pureScene && Boolean(sceneWidgets?.widgets?.some((w) => (w.y ?? 0) >= 68))}
+                onLoadedNodes={(names) => setLoadState(names.length ? `已加载 ${names.length} 个三维对象` : "模型已就绪")}
+                onSelectNode={(nodeName) => onSelect(nodeName)}
+              >
+                <ViewportFrame variant={surface.frame} />
+                {!pureScene ? (
+                  <WidgetOverlay
+                    layout={sceneWidgets}
+                    surface={surface.widgetSurface}
+                    arranging={!previewing}
+                    readOnly={previewing}
+                    hideTitleCard={previewing}
+                    showPalette={false}
+                    showInspector={false}
+                    snapEnabled={snapEnabled}
+                    showLayoutGuides={!isTianjiaoScene}
+                    showDraftMark={surface.showDraftMark}
+                    role={role}
+                    widgetsSource={persistence.widgetsSource}
+                    sceneTitle={document.scene.name}
+                    bindings={document.bindings}
+                    devices={devices}
+                    hmi={hmi}
+                    selectedNode={selectedNode}
+                    selectedEntityId={selectedEntityId}
+                    platform={document.platform}
+                    focusWidgetId={focusWidgetId}
+                    activeWidgetId={activeWidgetId}
+                    onConsumeFocus={() => setFocusWidgetId(null)}
+                    onScopeDevicesChange={setScopeDevices}
+                    onChangeLayout={setSceneWidgets}
+                    onExitDeviceFocus={() => onSelect(null)}
+                    onSelectWidget={(id) => {
+                      setActiveWidgetId(id);
+                      setFocusWidgetId(id);
+                    }}
+                  />
+                ) : null}
+              </ShowcaseViewport>
+            )}
+          />
         </div>
         </HudSkinProvider>
+        {!previewing && workbenchPanel === "closed" ? (
+          <DesignerInspectorRail
+            widget={activeWidget}
+            onChange={updateActiveWidget}
+            onApplyRecommendation={applyRecommendedWidgetData}
+            onDuplicate={duplicateActiveWidget}
+            onDelete={deleteActiveWidget}
+            onClose={() => setActiveWidgetId(null)}
+          />
+        ) : null}
         {!previewing && workbenchPanel === "bindings" ? (
           <BindingConfigDrawer
             layout={sceneWidgets}
@@ -1072,9 +1383,25 @@ export function EditorShell() {
             focusEntity={selectedEntity}
             section={bindingSection}
             onSectionChange={setBindingSection}
+            onFocusWidget={(id) => {
+              setActiveWidgetId(id);
+              setFocusWidgetId(id);
+            }}
             onChangeLayout={setSceneWidgets}
             onChangeBindings={(next) => setDocument({ ...document, bindings: next }, "应用对接结果")}
             onSelectEntity={(entityId, nodeName) => select(entityId, nodeName ?? entityId)}
+            onClose={() => setWorkbenchPanel("closed")}
+          />
+        ) : null}
+        {!previewing && workbenchPanel === "spatial" ? (
+          <SpatialMappingPanel
+            document={document}
+            devices={devices}
+            onChange={(next, history) => setDocument(next, history)}
+            onSelectEntity={(entityId, nodeName) => {
+              select(entityId, nodeName ?? entityId);
+              setFocusWidgetId(null);
+            }}
             onClose={() => setWorkbenchPanel("closed")}
           />
         ) : null}

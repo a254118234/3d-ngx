@@ -1,25 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { parseHmiGlb } from "@idt/engine-adapter";
 import {
   decideObjectClick,
   getConnectedGuardClient,
-  getGuardStatus,
-  getProviderKind,
   resolveSceneJumps,
+  resolveSceneVisual,
   type SceneJumpLink,
   type SceneJumpTarget,
 } from "@idt/data-adapter";
 import { ShowcaseViewport } from "../../engine/showcase/ShowcaseViewport";
 import { resolveDeclarativeShowcaseScene } from "../../engine/showcase/declarative-scenes";
-import { WidgetOverlay, hasSummaryCard } from "../scene-widgets/WidgetOverlay";
+import { WidgetOverlay } from "../scene-widgets/WidgetOverlay";
 import { screenHasAnyTelemetry } from "../scene-widgets/widget-values";
 import { EngineManager, type HvacZonePreset, type PipeLookMode } from "../../engine/core/EngineManager";
 import { getAsset, readAssetBuffer, resolveAssetUrl } from "../../services/asset/assetService";
 import {
   SX5H_CAMPUS_INSTANCE_ID,
   SX5H_CHILLER_INSTANCE_ID,
-  buildRationalizedSceneWidgets,
 } from "../../services/scene/baseline-customer-scenes";
 import { autoBindHmiSchemaToDevices } from "../../services/scene/hmi-schema-binder";
 import { emptyGsplatHmiScene, isGsplatPathOrName } from "../../utils/gsplat-converter";
@@ -36,11 +34,12 @@ import { isControlDrawerOpen, isControlOrScreenPart, resolveSelectableNode } fro
 import { visibleSceneLabel } from "../../services/scene/scene-label";
 import { routes } from "../../constants/routes";
 import { customerScopePath } from "../../auth/access";
+import { canDesignProjectScene } from "../../auth/adopt-session-from-url";
 import { useAuthSession } from "../../auth/AuthSession";
 import { redirectToPlatformEntry } from "../../auth/PlatformEntryRedirect";
 import { HudSkinProvider } from "../../theme/HudSkin";
+import { CockpitBigScreenHud, type CockpitSceneMeta } from "../cockpit/CockpitBigScreenHud";
 import { sceneSurfaceChrome } from "./runtime-surface";
-import { RuntimeChrome } from "./RuntimeChrome";
 import {
   fetchRemoteTransitionConfig,
   readCachedTransitionConfig,
@@ -69,7 +68,8 @@ import styles from "./RuntimeShell.module.css";
 
 export function RuntimeShell() {
   const nav = useNavigate();
-  const { role, logout, customerId: sessionCustomerId } = useAuthSession();
+  const location = useLocation();
+  const { role, authority, logout, customerId: sessionCustomerId } = useAuthSession();
   const surface = sceneSurfaceChrome("runtime", role);
   const document = useSceneStore((s) => s.document);
   const sceneWidgets = useSceneStore((s) => s.sceneWidgets);
@@ -83,7 +83,6 @@ export function RuntimeShell() {
   const selectedEntityId = useSelectionStore((s) => s.entityId);
   const select = useSelectionStore((s) => s.select);
   const [modelUrl, setModelUrl] = useState<string>();
-  const [fullscreen, setFullscreen] = useState(false);
   const [pureScene, setPureScene] = useState(false);
   const [hudVeiled, setHudVeiled] = useState(false);
   const [pinnedDrawer, setPinnedDrawer] = useState(false);
@@ -113,6 +112,17 @@ export function RuntimeShell() {
     document?.platform?.rootNames,
     document?.platform?.topologyId,
   );
+  const resolvedVisual = useMemo(
+    () => resolveSceneVisual(document),
+    [document],
+  );
+
+  /* 2D 场景由 HMI runtime 承载，不能继续落入三维 ShowcaseViewport。 */
+  useEffect(() => {
+    if (resolvedVisual.type !== "2d" || !resolvedVisual.assetId) return;
+    if (window.location.pathname.endsWith(routes.twinHmiRuntime(resolvedVisual.assetId))) return;
+    nav(routes.twinHmiRuntime(resolvedVisual.assetId), { replace: true });
+  }, [nav, resolvedVisual.assetId, resolvedVisual.type]);
 
   /*
    * 场景类型判据（2026-12-04 改）。
@@ -137,12 +147,6 @@ export function RuntimeShell() {
    * 名称正则只留给**老数据**（没有 packId 的存量场景）。
    */
   const scenePackId = document?.platform?.packId ?? document?.settings?.packId ?? "";
-  const isCampusScene = Boolean(
-    scenePackId === "campus-daynight-v1" ||
-      (!scenePackId &&
-        (topologyId === SX5H_CAMPUS_INSTANCE_ID ||
-          (/院区|医院/i.test(sceneName) && !/机柜|机组/i.test(sceneName)))),
-  );
   const isChillerScene = Boolean(
     scenePackId === "hvac-hud-v1" ||
       (!scenePackId &&
@@ -212,6 +216,11 @@ export function RuntimeShell() {
   }, [ready, refresh]);
 
   useEffect(() => {
+    if (resolvedVisual.type === "2d") {
+      setModelUrl(undefined);
+      setHmi(null);
+      return;
+    }
     const id = document?.rootAssetId;
     if (!id) {
       setModelUrl(undefined);
@@ -233,7 +242,7 @@ export function RuntimeShell() {
     return () => {
       cancelled = true;
     };
-  }, [document?.rootAssetId, setHmi]);
+  }, [document?.rootAssetId, resolvedVisual.type, setHmi]);
 
   useEffect(() => {
     if (!customerId || !topologyId) return;
@@ -320,18 +329,10 @@ export function RuntimeShell() {
     });
   }, [document?.bindings, document?.platform?.siteId, hmi, devices]);
 
-  const effectiveWidgets = useMemo(() => {
-    if (sceneWidgets?.widgets && sceneWidgets.widgets.length > 0) return sceneWidgets;
-    const siteId = document?.platform?.siteId || "asset-park-001";
-    const siteName = document?.platform?.siteName || "医院";
-    return buildRationalizedSceneWidgets(isCampusScene ? "campus" : "chiller", {
-      siteId,
-      siteName,
-      topologyId: topologyId || SX5H_CHILLER_INSTANCE_ID,
-      topologyName: sceneName,
-      devices,
-    });
-  }, [sceneWidgets, document?.platform?.siteId, document?.platform?.siteName, isCampusScene, topologyId, sceneName, devices]);
+  const effectiveWidgets = useMemo(
+    () => (sceneWidgets?.widgets?.length ? sceneWidgets : null),
+    [sceneWidgets],
+  );
 
   const { deviceIds, scopeDevices, setScopeDevices } = useSceneFeedDeviceIds(effectiveBindings, effectiveWidgets);
 
@@ -371,9 +372,6 @@ export function RuntimeShell() {
 
   if (!document) return null;
 
-  const guardStatus = getGuardStatus();
-  const platformConnected = guardStatus.connected && getProviderKind() === "guard";
-  const dataLabel = platformConnected ? "" : "未连接平台";
 
   const triggerSciFiTransition = (
     nextId: string,
@@ -470,24 +468,6 @@ export function RuntimeShell() {
    * <p>注意：**不配反向跳转**。后端拒绝环形（`跳转不能形成环`），
    * 返回本来就该走导航栈。
    */
-  const portalJumpConfig = (() => {
-    const jumpTarget = jumpLinks.flatMap((link) => link.targets)[0];
-    if (jumpTarget) {
-      return {
-        label: `🌀 ${jumpTarget.label || "进入下级场景"}`,
-        run: () => enterTopology(jumpTarget.topologyId, jumpTarget.label, null),
-      };
-    }
-    const parentCrumb = crumbs.length > 1 ? crumbs[crumbs.length - 2] : null;
-    if (parentCrumb) {
-      return {
-        label: `🏛 返回 ${parentCrumb.name || "上级场景"}`,
-        run: () => goToCrumb(parentCrumb.topologyId),
-      };
-    }
-    return null;
-  })();
-
   const chillerToolbar = isChillerScene
     ? {
         pipeLook,
@@ -521,28 +501,12 @@ export function RuntimeShell() {
       }
     : null;
 
-  const crumbNodes = (
-    <>
-      {crumbs.map((item, index) => (
-        <span key={item.topologyId}>
-          {index > 0 ? <span className={styles.sep}>/</span> : null}
-          {index === crumbs.length - 1 ? (
-            <b>{item.name}</b>
-          ) : (
-            <button type="button" className={styles.crumbBtn} onClick={() => goToCrumb(item.topologyId)}>
-              {item.name}
-            </button>
-          )}
-        </span>
-      ))}
-    </>
-  );
-
   const showcaseSpec = resolveDeclarativeShowcaseScene({
     topologyId,
     sceneName,
     siteName: document?.platform?.siteName,
     packId: scenePackId,
+    glbObjectKey: document?.platform?.glb?.objectKey,
     glbFileName: document?.platform?.glb?.fileName,
     glbUrl: document?.platform?.glb?.url,
     fallbackModelUrl: modelUrl,
@@ -560,6 +524,46 @@ export function RuntimeShell() {
             label: "医院 · 全院区总览",
           }
         : null);
+  const cockpitSceneMeta = useMemo<CockpitSceneMeta>(() => ({
+    sceneId: topologyId || "",
+    title: sceneName,
+    platformTitle: "智慧冷热源数字孪生总控平台",
+    siteId: document?.platform?.siteId,
+    scopeType: "site",
+    scopeLabel: document?.platform?.siteName || sceneName,
+    customerId: customerId || undefined,
+    hasBackNav: crumbs.length > 1,
+    weatherText: (showcaseSpec.kind === "tianjiao-chiller" || document?.platform?.siteName?.includes("天骄科技园"))
+      ? "晴 · 15.2°C"
+      : weatherPlace.place || "实时遥测在线",
+    wsOnline: true,
+  }), [topologyId, sceneName, document?.platform?.siteId, document?.platform?.siteName, customerId, crumbs.length, weatherPlace.place, showcaseSpec.kind]);
+  const handleCockpitSceneCommand = useCallback((cmd: string, extra?: Record<string, unknown>) => {
+    if (cmd === "back-nav") {
+      const parent = crumbs.length > 1 ? crumbs[crumbs.length - 2] : undefined;
+      if (parent) goToCrumb(parent.topologyId);
+      else nav(customerScopePath(customerId));
+      return;
+    }
+    if (cmd === "toggle-pure-scene") {
+      setPureScene((value) => !value);
+      return;
+    }
+    if (cmd === "open-manual") {
+      setManualOpen(true);
+      return;
+    }
+    if (cmd === "focus-device") {
+      const id = typeof extra?.deviceId === "string" ? extra.deviceId : "";
+      if (id) select(id, typeof extra?.deviceName === "string" ? extra.deviceName : id);
+    }
+  }, [crumbs, customerId, goToCrumb, nav, select]);
+  const enterSceneDesigner = useCallback(() => {
+    const params = new URLSearchParams(location.search);
+    params.set("mode", "design");
+    if (topologyId) params.set("sceneId", topologyId);
+    nav(`${location.pathname}?${params.toString()}`);
+  }, [location.pathname, location.search, nav, topologyId]);
   void chillerToolbar;
   void drawerOpen;
   void resolveNode;
@@ -569,43 +573,21 @@ export function RuntimeShell() {
 
   return (
     <HudSkinProvider enabled>
-      <div className={styles.shell} data-ngx-hud="on" data-testid="runtime-shell">
-        <RuntimeChrome
-          crumbs={crumbNodes}
-          dataLabel={dataLabel}
-          showDataLabel={Boolean(dataLabel)}
-          weatherPlace={weatherPlace.place}
-          weatherPlaceSource={weatherPlace.source}
-          latest={latest}
-          portalJumpLabel={
-            portalJumpConfig?.label ??
-            (defaultJumpTarget ? `🌀 ${defaultJumpTarget.label}` : null)
-          }
-          onPortalJump={
-            portalJumpConfig?.run ??
-            (defaultJumpTarget
-              ? () => enterTopology(defaultJumpTarget.topologyId, defaultJumpTarget.label, "10号住院楼")
-              : undefined)
-          }
-          showManualButton={isChillerScene}
-          onOpenManual={() => setManualOpen(true)}
-          chillerToolbar={null}
-          showReturnToStudio={surface.showReturnToStudio}
-          onReturnToStudio={() => nav(customerScopePath(customerId))}
-          showLogout={surface.showLogout}
+      <div className={`${styles.shell} ${styles.shellHud}`} data-ngx-hud="on" data-testid="runtime-shell">
+        <CockpitBigScreenHud
+          sceneTitle={sceneName}
+          customerId={customerId}
+          role={role}
+          authority={authority}
+          sceneMeta={cockpitSceneMeta}
+          onSceneCommand={handleCockpitSceneCommand}
+          onNavigate={(path) => nav(path)}
+          showSceneDesigner={canDesignProjectScene(role) && Boolean(topologyId)}
+          onEnterSceneDesigner={enterSceneDesigner}
           onLogout={() => void logout().then(() => redirectToPlatformEntry())}
-          showThemeToggle={false}
-          fullscreen={fullscreen}
-          onToggleFullscreen={() => setFullscreen((value) => !value)}
-          onOverview={() => {
-            setIsolatedNode(null);
-            setActiveZone("overview");
-            const summary = hasSummaryCard(effectiveWidgets?.widgets ?? []);
-            if (summary) setFocusWidgetId(summary.id);
-          }}
         />
         <div
-          className={`${styles.body} ${fullscreen ? styles.full : ""}`}
+          className={styles.body}
           data-subscribed={deviceIds.length}
           data-scope-devices={scopeDevices.length}
         >
@@ -625,6 +607,7 @@ export function RuntimeShell() {
           <div className={styles.view}>
             <ShowcaseViewport
               mode="runtime"
+              showEngineControls={false}
               sceneSpec={showcaseSpec}
               devices={devices}
               latest={latest}
@@ -664,6 +647,7 @@ export function RuntimeShell() {
                   onScopeDevicesChange={setScopeDevices}
                   surface="runtime"
                   readOnly
+                  hideTitleCard
                   showDraftMark={surface.showDraftMark}
                   role={role}
                   widgetsSource={persistence.widgetsSource}

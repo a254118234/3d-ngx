@@ -1,12 +1,14 @@
 import { getConnectedGuardClient } from "@idt/data-adapter";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
 import { isUsableCustomerId, readLastCustomerId, usableCustomerId } from "../../auth/customer-scope";
 import { routes } from "../../constants/routes";
-import { Original3dVisualHost } from "../../features/scene-runtime/Original3dVisualHost";
 import styles from "./EmptyDefaultScene.module.css";
 import { EntryChrome, entryStyles } from "./EntryChrome";
+
+/** 3D 运行态统一复用 React RuntimeShell，默认入口不再初始化旧 iframe。 */
+const ClassicTwinRuntime = lazy(() => import("../digital-twin/ClassicTwinRuntime"));
 
 export interface RuntimeScreenItem {
   id: string;
@@ -247,7 +249,7 @@ export function DefaultRuntimePage() {
   }
 
   if (explicitSceneId) {
-    return <Original3dVisualHost mode="runtime" sceneId={explicitSceneId} />;
+    return <ClassicTwinRuntime sceneId={explicitSceneId} />;
   }
 
   if (loading) {
@@ -269,7 +271,7 @@ export function DefaultRuntimePage() {
     if (selection.screen.kind === "2d") {
       return <Navigate to={routes.twinHmiRuntime(selection.screen.id)} replace />;
     }
-    return <Original3dVisualHost mode="runtime" sceneId={selection.screen.id} />;
+    return <ClassicTwinRuntime sceneId={selection.screen.id} />;
   }
 
   return (
@@ -308,7 +310,7 @@ export function DefaultRuntimePage() {
                 const target =
                   screen.kind === "2d"
                     ? routes.twinHmiRuntime(screen.id)
-                    : `${routes.runtime}?sceneId=${encodeURIComponent(screen.id)}`;
+                    : routes.twinRuntime(screen.id);
                 return (
                   <Link
                     key={`${screen.kind}:${screen.id}`}

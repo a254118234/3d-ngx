@@ -17,6 +17,25 @@ export interface SceneEntity {
   binding?: { deviceId: string };
 }
 
+/**
+ * 后台业务位置与三维模型节点的映射。
+ *
+ * locationId 保持后台空间语义，sceneEntityId/nodeName 保持模型语义，
+ * 两者不互相替代。设备仍通过 DeviceBinding 绑定到 sceneEntityId。
+ */
+export interface SceneSpatialMapping {
+  id: string;
+  sceneEntityId: string;
+  nodeName?: string;
+  locationId: string;
+  locationName: string;
+  locationPath?: string;
+  parentLocationId?: string;
+  level?: number;
+  source?: "manual" | "topology" | "imported";
+  status?: "mapped" | "conflict";
+}
+
 export type SceneBaseType = "auto" | "steel-rail" | "concrete-pad" | "none";
 
 export interface SceneAssetRef {
@@ -24,6 +43,25 @@ export interface SceneAssetRef {
   fileName?: string;
   size?: number;
   url?: string;
+}
+
+/** 中央画面的渲染类型。卡片布局与中央画面解耦。 */
+export type SceneVisualType = "3d" | "2d" | "gsplat";
+
+export interface SceneVisualRef {
+  type: SceneVisualType;
+  assetId?: string;
+  assetName?: string;
+}
+
+/** 项目空间下可绑定到场景的楼、层、房间或设备节点。 */
+export interface SceneScopeBinding {
+  id: string;
+  name: string;
+  kind: string;
+  path?: string;
+  parentId?: string;
+  level?: number;
 }
 
 export interface ScenePlatformRef {
@@ -35,6 +73,8 @@ export interface ScenePlatformRef {
   viewType: string;
   roots?: string[];
   rootNames?: string[];
+  /** 选中的项目空间层级节点，优先于 roots/rootNames 用于作用域回显。 */
+  scopeBindings?: SceneScopeBinding[];
   packId?: string;
   packVersion?: string;
   stylePack?: string;
@@ -136,7 +176,7 @@ export interface SceneMeta {
  * <ul>
  *   <li><code>device</code> —— 一台具体设备，最常用（网关、单台机组）；</li>
  *   <li><code>asset</code> —— 一个资产，读它的一次性属性（额定制冷量这类）；</li>
- *   <li><code>scope</code> —— 一个范围（场站/场景拓扑），解析成**一批**设备。
+   *   <li><code>scope</code> —— 一个范围（项目空间/场景拓扑/空间位置），解析成**一批**设备。
  *       对应模板里的聚合槽和逐台列。</li>
  * </ul>
  */
@@ -152,11 +192,14 @@ export interface SceneDataSource {
   assetId?: string;
   /** kind=scope 必填，复用卡片的范围结构 */
   scope?: {
-    kind: "site" | "topology";
+    kind: "site" | "topology" | "location";
     siteId?: string;
     siteName?: string;
     topologyId?: string;
     topologyName?: string;
+    locationId?: string;
+    locationName?: string;
+    locationPath?: string;
   };
   /** 这块数据是干什么的，给人看。 */
   note?: string;
@@ -166,6 +209,8 @@ export interface SceneDocument {
   schemaVersion: "1.0.0";
   scene: SceneMeta;
   settings: SceneSettings;
+  /** 当前场景中央画面的统一声明。旧场景缺失时由渲染层兼容推断。 */
+  visual?: SceneVisualRef;
   /** 主模型资产，SaveHMI 导出的整场景 GLB 走这里 */
   rootAssetId?: string;
   entities: SceneEntity[];
@@ -187,6 +232,8 @@ export interface SceneDocument {
     name?: string;
     bindableCount: number;
   };
+  /** 后台位置到三维模型节点的映射，不复制完整拓扑图。 */
+  spatialMappings?: SceneSpatialMapping[];
 }
 
 export interface SceneVersion {

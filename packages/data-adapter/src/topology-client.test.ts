@@ -11,7 +11,7 @@ describe("TopologyApi customer list", () => {
     const requestJson = vi.fn().mockResolvedValue({
       sites: [{ id: "site-1", name: "天骄科技园" }],
       items: [
-        { id: "topo-a", name: "项目空间总览", siteName: "天骄科技园", customerId: "cust-1", roots: ["root-1"], rootNames: ["整站"], packVersion: "1.0.0", sceneInstance: true },
+        { id: "topo-a", name: "项目空间总览", siteName: "天骄科技园", customerId: "cust-1", roots: ["root-1"], rootNames: ["整站"], scopeBindings: [{ id: "room-1", name: "冷冻机房", kind: "room", path: "一号楼 / 一层 / 冷冻机房", parentId: "floor-1", level: 2 }], packVersion: "1.0.0", sceneInstance: true },
         { id: "topo-b", name: "别的项目", customerId: "cust-2" },
         { id: "topo-c", name: "未标项目" },
       ],
@@ -27,6 +27,7 @@ describe("TopologyApi customer list", () => {
     expect(mine.map((item) => item.id)).toEqual(["topo-a"]);
     expect(mine[0]?.rootNames).toEqual(["整站"]);
     expect(mine[0]?.packVersion).toBe("1.0.0");
+    expect(mine[0]?.scopeBindings?.[0]).toMatchObject({ id: "room-1", kind: "room", parentId: "floor-1", level: 2 });
     expect(mine[0]?.sceneInstance).toBe(true);
     expect(filterTopologiesForCustomer(result.items, "cust-2").map((item) => item.id)).toEqual(["topo-b"]);
   });
@@ -56,6 +57,7 @@ describe("TopologyApi customer list", () => {
       name: "项目空间总览",
       customerId: "cust-1",
       sceneInstance: true,
+      scopeBindings: [{ id: "room-1", name: "冷冻机房", kind: "room", path: "一号楼 / 一层 / 冷冻机房", level: 2 }],
       publishState: "draft",
     });
     const api = new TopologyApi({ requestJson } as unknown as GuardClient);
@@ -65,12 +67,13 @@ describe("TopologyApi customer list", () => {
       viewType: "space",
       customerId: "cust-1",
       sceneInstance: true,
+      scopeBindings: [{ id: "room-1", name: "冷冻机房", kind: "room", path: "一号楼 / 一层 / 冷冻机房", level: 2 }],
     });
     expect(created.sceneInstance).toBe(true);
     expect(created.publishState).toBe("draft");
     const [, path, body] = requestJson.mock.calls[0];
     expect(path).toBe("/api/energy/topologies");
-    expect(body).toMatchObject({ siteId: "site-1", customerId: "cust-1", sceneInstance: true, name: "项目空间总览 拓扑" });
+    expect(body).toMatchObject({ siteId: "site-1", customerId: "cust-1", sceneInstance: true, name: "项目空间总览 拓扑", scopeBindings: [{ id: "room-1", kind: "room" }] });
     expect(body).not.toHaveProperty("additionalInfo");
   });
 
@@ -111,6 +114,7 @@ describe("TopologyApi glb metadata", () => {
         customerId: "cust-1",
         sceneInstance: true,
         publishState: "published",
+        scopeBindings: [{ id: "room-1", name: "冷冻机房", kind: "room", path: "一号楼 / 一层 / 冷冻机房", parentId: "floor-1", level: 2 }],
         glb: { objectKey: "sites/site-1/topo-a/model.glb", fileName: "天骄科技园.glb", size: 12 },
       });
     const api = new TopologyApi({ requestJson } as unknown as GuardClient);
@@ -127,6 +131,7 @@ describe("TopologyApi glb metadata", () => {
     expect(graph.sceneInstance).toBe(true);
     expect(graph.publishState).toBe("published");
     expect(graph.customerId).toBe("cust-1");
+    expect(graph.scopeBindings?.[0]).toMatchObject({ id: "room-1", kind: "room", parentId: "floor-1", level: 2 });
     expect(graph.glb).toEqual({
       objectKey: "sites/site-1/topo-a/model.glb",
       fileName: "天骄科技园.glb",

@@ -1,0 +1,29 @@
+.panel {
+  position: absolute;
+  z-index: 6;
+  top: 50%;
+  left: 50%;
+  width: min(620px, calc(100% - 48px));
+  padding: 28px;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(125, 211, 252, 0.38);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(8, 24, 44, 0.96), rgba(8, 15, 29, 0.94));
+  box-shadow: 0 24px 80px rgba(2, 6, 23, 0.62), 0 0 40px rgba(14, 165, 233, 0.12);
+  color: #e6f0fc;
+}
+
+.eyebrow { color: #7dd3fc; font-size: 11px; letter-spacing: 0.12em; }
+.panel h2 { margin: 8px 0 7px; color: #f8fbff; font-size: 25px; }
+.lead { margin: 0; color: #a9bdd5; font-size: 13px; line-height: 1.6; }
+.steps { display: grid; gap: 9px; margin-top: 22px; }
+.step { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border: 1px solid #263e5d; border-radius: 11px; background: rgba(13, 29, 49, 0.76); }
+.step.done { border-color: rgba(52, 211, 153, 0.45); }
+.number { display: grid; flex: none; width: 25px; height: 25px; place-items: center; border-radius: 50%; background: #173654; color: #7dd3fc; font-size: 12px; font-weight: 700; }
+.done .number { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+.step > div { min-width: 0; flex: 1; }
+.step strong, .step small { display: block; }
+.step strong { color: #eef6ff; font-size: 13px; }
+.step small { margin-top: 3px; color: #8ea6c2; font-size: 11px; }
+.step button { flex: none; min-width: 82px; height: 30px; padding: 0 10px; border: 1px solid #2876a8; border-radius: 7px; background: rgba(14, 165, 233, 0.14); color: #b8e8ff; cursor: pointer; font-size: 11px; }
+.step button:hover { border-color: #7dd3fc; background: rgba(14, 165, 233, 0.25); color: #fff; }

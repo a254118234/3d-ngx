@@ -7203,16 +7203,16 @@ export const TIANJIAO_CHILLER_SCENE_SPEC: ShowcaseSceneSpec = {
   "modelUrl": "/models/tianjiao.glb",
   "camera": {
     "position": [
-      2.25,
-      1.95,
-      3.55
+      1.0,
+      2.8,
+      5.2
     ],
     "target": [
-      0.0,
+      -0.8,
       -0.08,
       0.0
     ],
-    "fov": 38.0,
+    "fov": 45.0,
     "space": "norm"
   },
   "viewPresets": [
@@ -7220,12 +7220,12 @@ export const TIANJIAO_CHILLER_SCENE_SPEC: ShowcaseSceneSpec = {
       "id": "overview",
       "label": "总览",
       "pos": [
-        2.25,
-        1.95,
-        3.55
+        1.0,
+        2.8,
+        5.2
       ],
       "target": [
-        0.0,
+        -0.8,
         -0.08,
         0.0
       ],
@@ -7350,8 +7350,8 @@ export const TIANJIAO_CHILLER_SCENE_SPEC: ShowcaseSceneSpec = {
       {
         "medium": "supply_water",
         "label": "空调供水干支管",
-        "spec": "供水红 #C8312C · DN65~DN150",
-        "hex": "#C8312C",
+        "spec": "供水蓝 #3E7CA6 · DN65~DN150",
+        "hex": "#3E7CA6",
         "prefixes": [
           "L-105",
           "L-106",
@@ -7393,7 +7393,7 @@ export const TIANJIAO_CHILLER_SCENE_SPEC: ShowcaseSceneSpec = {
       {
         "id": "loop-tj-main",
         "name": "开利 9 模块并联异程供回水主环路",
-        "color": "#C8312C",
+        "color": "#3E7CA6",
         "route": "回水总管 → 立式管道离心泵(1#~2#) → 1#~9# 开利 30RQ130VHS 板式换热器 → 电动蝶阀 XV-102~110 → 供水总管"
       },
       {
@@ -9347,12 +9347,17 @@ export function resolveDeclarativeShowcaseScene(input: {
   sceneName?: string | null;
   siteName?: string | null;
   packId?: string | null;
+  glbObjectKey?: string | null;
   glbFileName?: string | null;
   glbUrl?: string | null;
   fallbackModelUrl?: string | null;
 }): ShowcaseSceneSpec {
   const tid = (input.topologyId || "").toLowerCase();
   const hay = `${input.sceneName || ""} ${input.siteName || ""} ${input.glbFileName || ""} ${input.glbUrl || ""} ${input.fallbackModelUrl || ""}`.toLowerCase();
+  // 视觉规则与模型来源分离。项目名称或稳定拓扑 ID可以识别天骄套件，
+  // 但只要带外部 objectKey，模型字节就必须来自平台对象存储。
+  const objectKey = (input.glbObjectKey || "").trim().toLowerCase();
+  const hasExternalModelKey = Boolean(objectKey) && !objectKey.startsWith("builtin-model:");
 
   if (
     tid === "7b24b900-ef37-11f1-ab10-4ba0b32640cd" ||
@@ -9366,11 +9371,20 @@ export function resolveDeclarativeShowcaseScene(input: {
 
   if (
     tid === "7ab70310-ef37-11f1-ab10-4ba0b32640cd" ||
+    // 平台真实的天骄项目空间拓扑。保留这个稳定 ID，避免依赖用户可改的场景名称。
+    tid === "e0fa36b0-04db-11f2-995e-4f5ac42be4fb" ||
     tid === "inst-sx5h-chiller" ||
     hay.includes("tianjiao.glb") ||
     hay.includes("天骄")
   ) {
-    return TIANJIAO_CHILLER_SCENE_SPEC;
+    if (!hasExternalModelKey) return TIANJIAO_CHILLER_SCENE_SPEC;
+    // 外部模型仍沿用天骄的管道、状态和镜头规则，模型字节从平台 objectKey 读取。
+    // 已有 blob URL 优先，首屏没有本地资产时直接走鉴权下载接口。
+    const suppliedUrl = [input.fallbackModelUrl, input.glbUrl]
+      .map((value) => (value || "").trim())
+      .find((value) => value && !value.startsWith("/models/"));
+    const modelUrl = suppliedUrl || `/api/energy/topology-assets?objectKey=${encodeURIComponent(input.glbObjectKey || "")}`;
+    return { ...TIANJIAO_CHILLER_SCENE_SPEC, modelUrl };
   }
 
   if (
@@ -9389,9 +9403,15 @@ export function resolveDeclarativeShowcaseScene(input: {
     tid === "7ee58990-ef85-11f1-ab10-4ba0b32640cd" ||
     tid === "7ee58900-ef85-11f1-ab10-4ba0b32640cd" ||
     tid === "inst-demo-multi-energy-park";
+  const externalModelUrl = hasExternalModelKey
+    ? [input.fallbackModelUrl, input.glbUrl]
+        .map((value) => (value || "").trim())
+        .find((value) => value && !value.startsWith("/models/")) ||
+      `/api/energy/topology-assets?objectKey=${encodeURIComponent(input.glbObjectKey || "")}`
+    : null;
   const url = isDemoXinglonghu
     ? "/models/xinglonghu_office_lcc2/scene.lcc2"
-    : input.fallbackModelUrl || input.glbUrl || "/models/tianjiao.glb";
+    : externalModelUrl || input.fallbackModelUrl || input.glbUrl || "/models/tianjiao.glb";
   const isLcc2Url = /\.lcc2($|\?)/i.test(url);
   const isSplatUrl = !isLcc2Url && /\.splat($|\?)/i.test(url);
   return {

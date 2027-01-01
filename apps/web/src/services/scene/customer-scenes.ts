@@ -25,6 +25,8 @@ export interface CustomerSceneRow {
   hasLocalDraft: boolean;
   fromPlatform: boolean;
   publishState?: string;
+  modelObjectKey?: string;
+  modelFileName?: string;
   mark: SceneRowMark;
   rootIssue: SceneRootIssue;
 }
@@ -68,6 +70,8 @@ export function mergeCustomerSceneRows(
       hasLocalDraft: false,
       fromPlatform: true,
       publishState: card.publishState,
+      modelObjectKey: card.glb?.objectKey,
+      modelFileName: card.glb?.fileName,
       rootIssue: sceneRootIssueOf({ roots: card.roots }),
       storageAvailable,
     }));
@@ -101,6 +105,8 @@ export function mergeCustomerSceneRows(
       hasLocalDraft: true,
       fromPlatform: Boolean(prev?.fromPlatform),
       publishState: prev?.publishState || doc.platform?.publishState,
+      modelObjectKey: prev?.modelObjectKey || doc.platform?.glb?.objectKey,
+      modelFileName: prev?.modelFileName || doc.platform?.glb?.fileName,
       rootIssue: prev ? prev.rootIssue : sceneRootIssueOf({ roots: doc.platform?.roots }),
       storageAvailable,
     }));

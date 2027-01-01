@@ -84,6 +84,31 @@ describe("hydrateRootModelFromPlatform", () => {
     ]);
   });
 
+  it("downloads a new COS-backed Tianjiao key instead of using the static fallback", async () => {
+    const doc = stub({
+      platform: {
+        customerId: "cust-1",
+        siteId: "site-1",
+        topologyId: "topology-new-tianjiao-copy",
+        topologyName: "天骄科技园 · 新架构复刻样板",
+        viewType: "space",
+        glb: {
+          objectKey: "topology/site-1/topology-new-tianjiao-copy/tianjiao.glb",
+          fileName: "tianjiao.glb",
+        },
+      },
+    });
+    const buffer = new Uint8Array([103, 108, 84, 70]).buffer;
+    mocks.downloadAsset.mockResolvedValue(buffer);
+    mocks.parseHmiGlb.mockReturnValue({ source: "glb", name: "新架构天骄", bindables: [] });
+    mocks.importAssetFile.mockResolvedValue({ id: "asset-local-new" });
+    mocks.uniqueEntitiesFromParsed.mockReturnValue([]);
+
+    const next = await hydrateRootModelFromPlatform(doc);
+    expect(mocks.downloadAsset).toHaveBeenCalledWith("topology/site-1/topology-new-tianjiao-copy/tianjiao.glb");
+    expect(next.rootAssetId).toBe("asset-local-new");
+  });
+
   it("does not disguise a download failure as a missing scene", async () => {
     const doc = stub({
       platform: {

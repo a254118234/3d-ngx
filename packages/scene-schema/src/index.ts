@@ -40,14 +40,33 @@ export const statusMappingSchema = z.object({
   rules: z.array(statusRuleSchema),
 });
 
+const bindingTargetSchema = z.object({
+  entityType: z.enum(["DEVICE", "ASSET"]),
+  entityId: z.string().min(1),
+  name: z.string().min(1),
+});
+
+const bindingPointSchema = z.object({
+  slot: z.string().min(1),
+  source: z.enum(["telemetry", "attribute", "derived"]),
+  key: z.string().min(1),
+  scope: z.enum(["SERVER_SCOPE", "SHARED_SCOPE", "CLIENT_SCOPE"]).optional(),
+  unit: z.string().optional(),
+  displayType: z.enum(["number", "boolean", "text"]),
+  staleAfterSec: z.number().optional(),
+  fallback: z.string().optional(),
+});
+
 export const deviceBindingSchema = z.object({
   id: z.string().min(1),
   sceneEntityId: z.string().min(1),
-  deviceId: z.string().min(1),
+  deviceId: z.string().min(1).optional(),
   deviceName: z.string().min(1),
   telemetryMappings: z.array(telemetryMappingSchema),
   actionMappings: z.array(actionMappingSchema).default([]),
   statusMapping: statusMappingSchema.optional(),
+  target: bindingTargetSchema.optional(),
+  points: z.array(bindingPointSchema).optional(),
 });
 
 export const sceneEntitySchema = z.object({
@@ -58,6 +77,28 @@ export const sceneEntitySchema = z.object({
   transform: transformSchema,
   visible: z.boolean().optional(),
   binding: z.object({ deviceId: z.string() }).optional(),
+});
+
+export const sceneSpatialMappingSchema = z.object({
+  id: z.string().min(1),
+  sceneEntityId: z.string().min(1),
+  nodeName: z.string().optional(),
+  locationId: z.string().min(1),
+  locationName: z.string().min(1),
+  locationPath: z.string().optional(),
+  parentLocationId: z.string().optional(),
+  level: z.number().optional(),
+  source: z.enum(["manual", "topology", "imported"]).optional(),
+  status: z.enum(["mapped", "conflict"]).optional(),
+});
+
+export const sceneScopeBindingSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  kind: z.string().min(1),
+  path: z.string().optional(),
+  parentId: z.string().optional(),
+  level: z.number().optional(),
 });
 
 export const sceneSettingsSchema = z.object({
@@ -82,6 +123,66 @@ export const sceneSettingsSchema = z.object({
     })
     .optional(),
 });
+
+export const sceneVisualSchema = z.object({
+  type: z.enum(["3d", "2d", "gsplat"]),
+  assetId: z.string().optional(),
+  assetName: z.string().optional(),
+});
+
+/**
+ * 可复用的外围布局套件。套件只声明布局和卡片类型，不携带客户、设备或测点实例 ID。
+ */
+export const sceneKitWidgetPresetSchema = z.object({
+  id: z.string().min(1),
+  type: z.string().min(1),
+  variant: z.string().min(1).optional(),
+  slots: z.array(z.object({
+    key: z.string().min(1),
+    label: z.string().optional(),
+    unit: z.string().optional(),
+    telemetryKey: z.string().optional(),
+    displayType: z.enum(["number", "boolean", "text"]).optional(),
+    render: z.enum(["value", "bar"]).optional(),
+    barMax: z.number().positive().optional(),
+    aggregate: z.enum(["sum", "avg", "max", "min"]).optional(),
+    constant: z.number().finite().optional(),
+    fallback: z.number().finite().optional(),
+  })).optional(),
+  presetId: z.string().min(1).optional(),
+  dataSource: z.enum(["telemetry", "energy"]).optional(),
+  energyMetric: z.enum(["usage", "cost", "carbon", "tce", "trend", "ranking"]).optional(),
+  energyKind: z.string().min(1).optional(),
+  scopeKind: z.enum(["site", "topology", "location"]).optional(),
+  filterText: z.string().optional(),
+  zone: z.enum(["top", "left", "right", "bottom", "floating"]),
+  x: z.number().min(0).max(100),
+  y: z.number().min(0).max(100),
+  w: z.number().positive().max(100),
+  h: z.number().positive().max(100),
+  title: z.string().optional(),
+  subtitle: z.string().optional(),
+});
+
+export const sceneKitSchema = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().min(1),
+  version: z.number().int().positive(),
+  supportedVisualTypes: z.array(z.enum(["3d", "gsplat"])).min(1),
+  widgets: z.array(sceneKitWidgetPresetSchema).min(1),
+});
+
+export type SceneKitInput = z.infer<typeof sceneKitSchema>;
+
+export function parseSceneKit(data: unknown): SceneKitInput {
+  return sceneKitSchema.parse(data);
+}
+
+export function safeParseSceneKit(data: unknown) {
+  return sceneKitSchema.safeParse(data);
+}
 
 export const sceneMetaSchema = z.object({
   id: z.string().min(1),
@@ -118,6 +219,7 @@ const platformSchema = z.object({
   viewType: z.string(),
   roots: z.array(z.string()).optional(),
   rootNames: z.array(z.string()).optional(),
+  scopeBindings: z.array(sceneScopeBindingSchema).optional(),
   packId: z.string().optional(),
   packVersion: z.string().optional(),
   stylePack: z.string().optional(),
@@ -154,11 +256,14 @@ export const sceneDataSourceSchema = z.object({
   assetId: z.string().optional(),
   scope: z
     .object({
-      kind: z.enum(["site", "topology"]),
+      kind: z.enum(["site", "topology", "location"]),
       siteId: z.string().optional(),
       siteName: z.string().optional(),
       topologyId: z.string().optional(),
       topologyName: z.string().optional(),
+      locationId: z.string().optional(),
+      locationName: z.string().optional(),
+      locationPath: z.string().optional(),
     })
     .optional(),
   note: z.string().optional(),
@@ -168,6 +273,7 @@ export const sceneDocumentSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   scene: sceneMetaSchema,
   settings: sceneSettingsSchema,
+  visual: sceneVisualSchema.optional(),
   rootAssetId: z.string().optional(),
   entities: z.array(sceneEntitySchema),
   bindings: z.array(deviceBindingSchema).default([]),
@@ -186,6 +292,7 @@ export const sceneDocumentSchema = z.object({
       bindableCount: z.number(),
     })
     .optional(),
+  spatialMappings: z.array(sceneSpatialMappingSchema).optional(),
 });
 
 export type SceneDocumentInput = z.infer<typeof sceneDocumentSchema>;

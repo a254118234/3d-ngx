@@ -42,7 +42,6 @@ export const RETIRED_APP_PATHS = [
   routes.devices,
   routes.deviceDetail(":deviceId"),
   routes.twinScenes,
-  routes.studioAssets,
   "/console/scenes",
 ] as const;
 

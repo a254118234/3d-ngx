@@ -186,20 +186,12 @@ export function useEnergyRollup(
 
       const now = new Date();
       const windows = rollupWindows(now);
-      /*
-       * 只取今日与本月（2026-11-24 客户要求）。
-       *
-       * <p>客户原话：「左侧部件的只保留今日和本月，其他的本周和本年都去掉」。
-       * 四格在 18.6% 宽的卡里排成两行两列，字号被压得很小；
-       * 只留两格后一行排开，数字能回到正常字号。
-       *
-       * <p>请求数也从 4 降到 2 —— 这块卡所在的面打开时少两次往返。
-       */
-      const keys: RollupKey[] = ["today", "month"];
+      /* 目标大屏展示今日、本月、本年三行汇总，不展示本周。 */
+      const keys: RollupKey[] = ["today", "month", "year"];
 
       /*
-       * 并发四个请求。用 `Promise.all` + 每个自己 catch：
-       * 某一个区间失败不该让整块卡报错 —— 另外三个数字仍然有用。
+       * 并发三个请求。用 `Promise.all` + 每个自己 catch：
+       * 某一个区间失败不该让整块卡报错，另外两个数字仍然有用。
        */
       const results = await Promise.all(
         keys.map(async (key) => {

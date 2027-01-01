@@ -4,6 +4,31 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>智慧能源管理平台 · 数据分析可视化大屏</title>
+  <!-- 3d-ngx 复用宿主平台登录。旧版独立登录地址直接回到平台入口，避免在引擎内再次出现登录页。 -->
+  <script>
+    (function redirectLegacyLoginEntry() {
+      try {
+        var params = new URLSearchParams(window.location.search || "");
+        var embedded = window.parent && window.parent !== window;
+        var shareView = params.get("view") === "share" || params.get("share") === "1" || params.has("token");
+        // 旧引擎只允许被平台运行态 iframe 或纯享链接加载。直接打开旧 HTML
+        // 时回宿主平台，避免用户看到独立登录页或旧版医院默认场景。
+        if (!embedded && !shareView) {
+          window.location.replace("/");
+          return;
+        }
+        if (params.get("embedMode") === "login") {
+          if (embedded) {
+            window.parent.postMessage({ type: "3d-visual-login-retired" }, window.location.origin);
+            document.documentElement.style.display = "none";
+          }
+          return;
+        }
+      } catch (_) {
+        /* 宿主限制时不阻断后续渲染，平台路由会负责兜底。 */
+      }
+    })();
+  </script>
   <style>
     :root {
       --bg: #020617;
@@ -13063,8 +13088,8 @@
               <div id="consoleMenuEmail" style="font-size:11.5px;color:#94a3b8;margin-top:3px;overflow:hidden;text-overflow:ellipsis;">tenant@126.com</div>
             </div>
             <button type="button" class="ngx-user-item" data-uact="customers"><svg class="eg-ico" style="width:19px;height:19px;color:#38bdf8;" viewBox="1 1 22 22"><use href="#eg-campus"></use></svg>项目管理</button>
-            <button type="button" class="ngx-user-item" data-uact="templates"><svg class="eg-ico" style="width:19px;height:19px;color:#818cf8;" viewBox="1 1 22 22"><use href="#eg-asset-model"></use></svg>场景模板</button>
-            <button type="button" class="ngx-user-item" data-uact="settings"><svg class="eg-ico" style="width:19px;height:19px;color:#fbbf24;" viewBox="1 1 22 22"><use href="#eg-system-integration"></use></svg>系统设置</button>
+            <button type="button" class="ngx-user-item" data-uact="templates"><svg class="eg-ico" style="width:19px;height:19px;color:#818cf8;" viewBox="1 1 22 22"><use href="#eg-asset-model"></use></svg>场景管理</button>
+            <button type="button" class="ngx-user-item" data-uact="settings"><svg class="eg-ico" style="width:19px;height:19px;color:#fbbf24;" viewBox="1 1 22 22"><use href="#eg-system-integration"></use></svg>基础设置</button>
             <button type="button" class="ngx-user-item" data-uact="fullscreen"><svg class="eg-ico" style="width:19px;height:19px;color:#94a3b8;" viewBox="1 1 22 22"><use href="#eg-fullscreen"></use></svg>全屏</button>
             <div class="ngx-user-sep"></div>
             <button type="button" class="ngx-user-item danger" id="btnConsoleLogout"><svg class="eg-ico" style="width:19px;height:19px;color:#fb7185;" viewBox="1 1 22 22"><use href="#eg-sso"></use></svg>退出</button>
@@ -13076,8 +13101,8 @@
     <aside class="console-sidebar">
       <div style="font-size:11.5px;font-weight:700;color:#64748b;letter-spacing:0.8px;padding:2px 10px 6px;">导航</div>
       <button class="console-nav-btn active" data-cview="customers"><svg class="eg-ico" style="width:20px;height:20px;color:#38bdf8;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-campus"></use></svg> 项目管理</button>
-      <button class="console-nav-btn" data-cview="templates"><svg class="eg-ico" style="width:20px;height:20px;color:#818cf8;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-asset-model"></use></svg> 场景模板</button>
-      <button class="console-nav-btn" data-cview="settings"><svg class="eg-ico" style="width:20px;height:20px;color:#34d399;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-system-integration"></use></svg> 系统设置</button>
+      <button class="console-nav-btn" data-cview="templates"><svg class="eg-ico" style="width:20px;height:20px;color:#818cf8;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-asset-model"></use></svg> 场景管理</button>
+      <button class="console-nav-btn" data-cview="settings"><svg class="eg-ico" style="width:20px;height:20px;color:#34d399;" viewBox="1 1 22 22" aria-hidden="true"><use href="#eg-system-integration"></use></svg> 基础设置</button>
       <div style="margin-top:auto;padding:12px;border-radius:10px;background:rgba(15,23,42,0.75);border:1px solid rgba(30,41,59,0.9);font-size:11.5px;color:#94a3b8;line-height:1.55;">
         <div style="color:#cbd5e1;font-weight:600;margin-bottom:3px;display:flex;align-items:center;gap:5px;"><svg class="eg-ico" style="width:17px;height:17px;color:#38bdf8;" viewBox="1 1 22 22"><use href="#eg-cloud-edge-sync"></use></svg> 统一底座</div>
         三维实景孪生与二维工艺组态同台纳管与别名绑定。
@@ -30626,7 +30651,9 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
           }));
         });
       };
-      frame.src = "/models/xinglonghu_6b_20261229/index.html";
+      // Use the verified COS release entry so a stale cache on the no-query
+      // index cannot silently bring the previous Gaussian-splat build back.
+      frame.src = "/models/xinglonghu_6b_20261229/index.html?v=a3e41c4f";
       wrap.append(toggle, restore, frame);
       viewport.classList.add("six-campus");
       setWide(viewport.clientWidth < 1200);
@@ -42066,12 +42093,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
     document.getElementById("btnLogout").onclick = () => {
       sessionStorage.removeItem("3dngx_session");
       if (window.parent && window.parent !== window) {
+        // 认证状态由宿主平台管理，嵌入引擎不再回显自己的登录页。
         window.parent.postMessage({ type: "3d-visual-logout" }, window.location.origin);
+      } else {
+        window.location.replace("/");
       }
       state.token = null;
       if (state.ws) { state.ws.close(); state.ws = null; }
       setTenantConsoleVisible(false);
-      document.getElementById("loginScreen").style.display = "flex";
+      document.getElementById("loginScreen").style.display = "none";
       document.getElementById("loginErr").textContent = "";
     };
 
@@ -42258,6 +42288,15 @@ window.__BUILTIN_MESHOPT_DECODER__ = MeshoptDecoder;
       const savedRaw = sessionStorage.getItem("3dngx_session");
       if (savedRaw) {
         try { enterWithSession(JSON.parse(savedRaw)); } catch { sessionStorage.removeItem("3dngx_session"); }
+      } else {
+        // 嵌入运行态没有宿主会话时交回平台处理，绝不在 iframe 中展示旧登录页。
+        const loginEl = document.getElementById("loginScreen");
+        loginEl?.style.setProperty("display", "none", "important");
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "3d-visual-logout" }, window.location.origin);
+        } else {
+          window.location.replace("/");
+        }
       }
     }
 

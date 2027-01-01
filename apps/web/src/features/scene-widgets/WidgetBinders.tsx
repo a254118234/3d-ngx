@@ -6,6 +6,7 @@ import {
   type SceneWidget,
   type SceneWidgetScope,
   type TopologySite,
+  type TopologyScopeOption,
 } from "@idt/data-adapter";
 import { widgetBindableDevices } from "./widget-values";
 import styles from "./WidgetOverlay.module.css";
@@ -21,6 +22,7 @@ function ScopeBinder(props: {
   sites: TopologySite[];
   aggregate: boolean;
   scopeOptionsAvailable?: boolean;
+  locationOptions?: TopologyScopeOption[];
   onChange: (scope: SceneWidgetScope | undefined) => void;
 }) {
   const { platform, sites } = props;
@@ -45,6 +47,23 @@ function ScopeBinder(props: {
       },
     });
   }
+  for (const location of props.locationOptions ?? []) {
+    if (!location.id || options.some((item) => item.value === `location:${location.id}`)) continue;
+    options.push({
+      value: `location:${location.id}`,
+      label: location.path ? `位置（${location.path}）` : `位置（${location.name}）`,
+      scope: {
+        kind: "location",
+        locationId: location.id,
+        locationName: location.name,
+        locationPath: location.path,
+        siteId: platform?.siteId,
+        siteName: platform?.siteName,
+        topologyId: platform?.topologyId,
+        topologyName: platform?.topologyName,
+      },
+    });
+  }
   for (const site of sites) {
     if (site.id && !options.some((item) => item.value === `site:${site.id}`)) {
       options.push({
@@ -65,7 +84,7 @@ function ScopeBinder(props: {
           value={scopeSelectValue(props.widget.scope)}
           onChange={(value) => props.onChange(options.find((item) => item.value === value)?.scope)}
           options={[
-            { value: "", label: props.aggregate ? "选择项目空间或本场景拓扑" : "不限定，直接选设备" },
+            { value: "", label: props.aggregate ? "选择项目空间、位置或本场景拓扑" : "不限定，直接选设备" },
             ...options,
           ]}
         />
@@ -76,7 +95,7 @@ function ScopeBinder(props: {
         <p className={styles.hint}>限定范围只缩小下面的设备列表，不会自动出数，还要再选实时设备和测点。</p>
       )}
       {props.scopeOptionsAvailable ? (
-        <p className={styles.hint}>平台目前只能按项目空间或本场景拓扑列出实时设备，分组名称可以查到，但还不能按分组汇总。</p>
+        <p className={styles.hint}>位置范围会按位置根节点过滤设备。能耗历史汇总仍遵循后台已提供的项目空间统计口径。</p>
       ) : null}
     </>
   );

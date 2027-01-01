@@ -108,6 +108,25 @@ describe("pendingBindingOfWidget / 按设备逐台的卡", () => {
 });
 
 describe("pendingBindingOfWidget / 其他", () => {
+  it("能耗统计卡不需要设备遥测槽位", () => {
+    const item = pendingBindingOfWidget(widget({
+      id: "w-energy", type: "metric-card", dataSource: "energy", energyMetric: "usage",
+    }));
+    expect(item.requiredSlots).toBe(0);
+    expect(item.issues).toEqual([]);
+  });
+
+  it("项目空间聚合的环形仪表只需要测点键", () => {
+    const item = pendingBindingOfWidget(widget({
+      id: "w-gauge", type: "gauge-ring",
+      scope: { kind: "site", siteId: "site-1" },
+      slots: [{ key: "value", telemetryKey: "load_rate" }, { key: "max", constant: 100 }],
+    }));
+    expect(item.requiredSlots).toBe(2);
+    expect(item.filledSlots).toBe(2);
+    expect(item.issues).toEqual([]);
+  });
+
   it("summary-card 只要范围，不要 slot", () => {
     const item = pendingBindingOfWidget(widget({
       id: "w1", type: "summary-card",

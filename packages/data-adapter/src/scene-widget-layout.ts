@@ -131,7 +131,8 @@ export const SCENE_WIDGET_TYPE_REGISTRY: SceneWidgetTypeMeta[] = [
    * 给同一个类型加两种视觉分支，配置面板、待绑定清单、AI 生成都会变模糊
    * （「这块到底要不要绑 total？」）。类型分开，语义就清楚。
    */
-  { type: "gauge-ring", label: "环形仪表", defaultSize: { w: 20.4, h: 20 }, usesSlots: true },
+  // 天骄能效环按项目空间聚合遥测。槽位只需要测点键，范围由套件补齐。
+  { type: "gauge-ring", label: "环形仪表", defaultSize: { w: 20.4, h: 20 }, usesSlots: true, usesScope: true, scopeRequired: true, scopePerDevice: true },
   /*
    * KPI 矩阵（2026-12-04，迁移 3d-api 的四张暖通专用卡时抽出来的）。
    *
@@ -228,6 +229,8 @@ export interface SceneWidgetSlot {
    * 所以同一个字段也能用来做「阈值标注」「参考线」这类纯展示槽位。
    */
   constant?: number;
+  /** 没有实时点位时的套件初始值，实时数据到达后优先覆盖。 */
+  fallback?: number;
   /**
    * 按范围聚合（2026-11-23）。
    *
@@ -284,7 +287,7 @@ export interface SceneWidgetSlot {
  * <p>**id 是租户实例的**，换环境重建会变。这与 `topologyId` 同样的性质 ——
  * 整个 scope 体系本来就是按实例 id 跑的，不是跨环境可移植的配置。
  */
-export type SceneWidgetScopeKind = "site" | "topology" | "devices";
+export type SceneWidgetScopeKind = "site" | "topology" | "location" | "devices";
 
 /** 卡片自己的汇总范围。和模型上的「目标设备」分开，未选则这张卡未绑定。 */
 export interface SceneWidgetScope {
@@ -293,6 +296,10 @@ export interface SceneWidgetScope {
   siteName?: string;
   topologyId?: string;
   topologyName?: string;
+  /** 位置树节点。设备查询会把它作为 roots 传给后端。 */
+  locationId?: string;
+  locationName?: string;
+  locationPath?: string;
   /** `kind: "devices"` 时用：显式设备 id 白名单。 */
   deviceIds?: string[];
 }
@@ -403,6 +410,13 @@ export interface SceneWidgetFaultDiagnostic {
 export interface SceneWidget {
   id: string;
   type: string;
+  /**
+   * 组件的语义变体。基础 type 负责数据能力，variant 负责套件里的组合呈现。
+   * 这样同一套绑定契约可以复用到不同项目的外围卡片，渲染层无需按场景名称猜测。
+   */
+  variant?: string;
+  /** 组件目录定义 ID。存量卡片没有该字段时继续按类型和标题兼容。 */
+  catalogId?: string;
   x: number;
   y: number;
   w: number;
@@ -546,6 +560,9 @@ export interface SceneWidgetControl {
 
 export interface SceneWidgetLayout {
   schemaVersion: "1.0.0";
+  /** 当前套件引用。卡片仍可单独编辑，套件只记录来源和版本。 */
+  kitId?: string;
+  kitVersion?: number;
   /** 整屏玻璃默认透明度，缺省 0.72。 */
   glassOpacity?: number;
   /** 场景选中的画面模板。布局和接口以模板为准，客户绑定另存在 interfaceBindings。 */
@@ -580,8 +597,9 @@ export const EMPTY_WIDGET_LAYOUT: SceneWidgetLayout = { schemaVersion: "1.0.0", 
 /** 画布百分比安全区：给底部抽屉和右下「总览」留空，拖到附近弹开。 */
 export const WIDGET_SAFE_AREA = {
   top: 2,
-  left: 2,
-  right: 2,
+  /* 天骄外围卡片贴近屏幕边缘，设计器仍允许自由拖动。 */
+  left: 0.3,
+  right: 0.3,
   /*
    * 底部安全区 18 → 3（2026-11-23，对齐 template01）。
    *
@@ -593,7 +611,7 @@ export const WIDGET_SAFE_AREA = {
    * <p>3% 只保留抽屉收起时 handle 的高度，抽屉展开时浮在卡片之上
    * （它本来 z-index 更高，且是用户主动点出来的）。
    */
-  bottom: 3,
+  bottom: 0.5,
   /*
    * 右下角避让区已禁用（2026-11-23）。
    *
@@ -806,6 +824,11 @@ export function parseWidgetSlot(raw: unknown): SceneWidgetSlot | null {
     const constant = Number(rawConstant);
     if (Number.isFinite(constant)) slot.constant = constant;
   }
+  const rawFallback = row.fallback;
+  if (rawFallback !== undefined && rawFallback !== null && rawFallback !== "") {
+    const fallback = Number(rawFallback);
+    if (Number.isFinite(fallback)) slot.fallback = fallback;
+  }
   const aggregate = text(row.aggregate);
   if (aggregate === "sum" || aggregate === "avg" || aggregate === "max" || aggregate === "min") {
     slot.aggregate = aggregate;
@@ -863,6 +886,24 @@ export function parseWidgetScope(raw: unknown): SceneWidgetScope | undefined {
     if (siteName) scope.siteName = siteName;
     return scope;
   }
+  if (kind === "location") {
+    const locationId = text(row.locationId);
+    if (!locationId) return undefined;
+    const scope: SceneWidgetScope = { kind: "location", locationId };
+    const locationName = text(row.locationName);
+    const locationPath = text(row.locationPath);
+    const siteId = text(row.siteId);
+    const siteName = text(row.siteName);
+    const topologyId = text(row.topologyId);
+    const topologyName = text(row.topologyName);
+    if (locationName) scope.locationName = locationName;
+    if (locationPath) scope.locationPath = locationPath;
+    if (siteId) scope.siteId = siteId;
+    if (siteName) scope.siteName = siteName;
+    if (topologyId) scope.topologyId = topologyId;
+    if (topologyName) scope.topologyName = topologyName;
+    return scope;
+  }
   return undefined;
 }
 
@@ -870,6 +911,7 @@ export function widgetScopeKey(scope?: SceneWidgetScope | null): string | undefi
   if (!scope) return undefined;
   if (scope.kind === "site" && scope.siteId) return `site:${scope.siteId}`;
   if (scope.kind === "topology" && scope.topologyId) return `topology:${scope.topologyId}`;
+  if (scope.kind === "location" && scope.locationId) return `location:${scope.locationId}`;
   /*
    * devices 的 key 必须**排序后**拼接：同一批设备换个顺序要得到同一个 key，
    * 否则 `scopeDeviceIds` 缓存会命中不到，每帧都重新解析。
@@ -895,6 +937,8 @@ export function withWidgetLayout(
   glassOpacity = layout.glassOpacity,
 ): SceneWidgetLayout {
   const next: SceneWidgetLayout = { schemaVersion: "1.0.0", widgets };
+  if (layout.kitId) next.kitId = layout.kitId;
+  if (layout.kitVersion != null) next.kitVersion = layout.kitVersion;
   if (glassOpacity != null) next.glassOpacity = glassOpacity;
   if (layout.templateId) next.templateId = layout.templateId;
   if (layout.templateVersion != null) next.templateVersion = layout.templateVersion;
@@ -1164,6 +1208,10 @@ export function parseSceneWidget(raw: unknown, index = 0): SceneWidget | null {
       ...(override != null ? { opacity: override } : {}),
     },
   };
+  const variant = text(row.variant);
+  if (variant) widget.variant = variant;
+  const catalogId = text(row.catalogId) || text(row.presetId);
+  if (catalogId) widget.catalogId = catalogId;
   const title = text(row.title);
   if (title) widget.title = title;
   if (slots.length) widget.slots = slots;
@@ -1251,6 +1299,9 @@ export function parseSceneWidgetLayout(payload: unknown): SceneWidgetLayout {
   const layout: SceneWidgetLayout = glassOpacity != null
     ? { schemaVersion: "1.0.0", glassOpacity, widgets }
     : { schemaVersion: "1.0.0", widgets };
+  const kitId = text(row.kitId);
+  if (kitId) layout.kitId = kitId;
+  if (row.kitVersion != null && num(row.kitVersion, 0) > 0) layout.kitVersion = Math.floor(num(row.kitVersion, 1));
   const templateId = text(row.templateId);
   if (templateId) layout.templateId = templateId;
   if (row.templateVersion != null && num(row.templateVersion, 0) > 0) layout.templateVersion = Math.floor(num(row.templateVersion, 1));

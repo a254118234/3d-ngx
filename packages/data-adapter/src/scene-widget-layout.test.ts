@@ -25,10 +25,20 @@ import {
   overviewSituationTitle,
   layoutHasWidgets,
   widgetScopeIsBound,
+  widgetScopeKey,
   EMPTY_WIDGET_LAYOUT,
 } from "./scene-widget-layout";
 
 describe("scene widget layout", () => {
+  it("uses a location scope key for space-aligned statistics", () => {
+    expect(widgetScopeKey({
+      kind: "location",
+      locationId: "room-101",
+      locationName: "101",
+      siteId: "site-1",
+    })).toBe("location:room-101");
+  });
+
   it("parses a layout, stores style as token names, and rejects hardcoded hex colors", () => {
     const layout = parseSceneWidgetLayout({
       schemaVersion: "1.0.0",

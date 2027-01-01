@@ -1,4 +1,5 @@
 .shell { height: 100%; display: grid; grid-template-rows: 48px minmax(0, 1fr); }
+.shellHud { grid-template-rows: minmax(0, 1fr); }
 .bar {
   display: flex; align-items: center; gap: 10px;
   padding: 0 12px; background: var(--ngx-color-surface); border-bottom: 1px solid var(--ngx-color-border);

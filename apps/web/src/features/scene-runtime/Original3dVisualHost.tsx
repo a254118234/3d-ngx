@@ -20,8 +20,16 @@ import { CockpitBigScreenHud, type CockpitSceneMeta } from "../cockpit/CockpitBi
 import cockpitStyles from "../cockpit/CockpitBigScreenHud.module.css";
 import { isValidCockpitMenuKey, type CockpitMenuKey } from "../cockpit/cockpit-role";
 
+/**
+ * Runtime host boundary for the legacy 3D engine.
+ *
+ * The scene editor owns document state in React and uses EngineViewport. This
+ * component keeps iframe isolation for legacy console compatibility
+ * compatibility surfaces. New editor features must not add business state to
+ * this postMessage boundary.
+ */
 export interface Original3dVisualHostProps {
-  mode: "login" | "console" | "runtime" | "studio";
+  mode: "console" | "runtime" | "studio";
   sceneId?: string;
   riskFocus?: Focus | null;
   consumeRiskFocus?: () => void;
@@ -61,7 +69,7 @@ function roleDisplayLabel(effRole: string, energyRole: EnergyBusinessRole): stri
 }
 
 function syncEngineSessionToSessionStorage(params: {
-  mode: "login" | "console" | "runtime" | "studio";
+  mode: "console" | "runtime" | "studio";
   role: string;
   authority?: string;
   username?: string;
@@ -167,11 +175,11 @@ export function Original3dVisualHost({
 }: Original3dVisualHostProps) {
   const nav = useNavigate();
   const location = useLocation();
-  const { role, authority, username, customerId, login, logout } = useAuthSession();
+  const { role, authority, username, customerId, logout } = useAuthSession();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const initialConfigRef = useRef({ mode, sceneId, consoleView, customerIdParam, search: location.search });
   const lastLoadedSceneRef = useRef(sceneId || "");
-  const [liveMode, setLiveMode] = useState<"login" | "console" | "runtime" | "studio">(mode);
+  const [liveMode, setLiveMode] = useState<"console" | "runtime" | "studio">(mode);
   const [sceneTitle, setSceneTitle] = useState<string>("");
   const [patrol, setPatrol] = useState<PatrolSlot | null>(null);
   const [patrolReplaySeq, setPatrolReplaySeq] = useState(0);
@@ -383,6 +391,9 @@ export function Original3dVisualHost({
           );
           handledInEngine = true;
         } else if (studioMatch || runtimeMatch) {
+          // 设计态统一交给 React 设计器。旧 iframe 编辑器已经退休，
+          // 运行态仍继续留在同一个引擎边界里，避免影响大屏播放。
+          if (studioMatch && mode === "console") return false;
           const nextMode = studioMatch ? "studio" : "runtime";
           const rawMatchedId = (studioMatch || runtimeMatch)?.[1];
           const sid = rawMatchedId ? decodeURIComponent(rawMatchedId) : "";
@@ -421,7 +432,7 @@ export function Original3dVisualHost({
       }
       return handledInEngine;
     },
-    [],
+    [mode],
   );
 
   const handleHostNavigate = useCallback(
@@ -539,11 +550,6 @@ export function Original3dVisualHost({
         handleHostNavigate(customerScopePath(cid));
       } else if (msg.type === "3d-visual-back-customers") {
         handleHostNavigate(routes.selectCustomer);
-      } else if (msg.type === "3d-visual-login-success" && typeof msg.username === "string" && typeof msg.password === "string") {
-        window.dispatchEvent(new Event("idt-provider-changed"));
-        void login(msg.username, msg.password).catch(() => {
-          window.dispatchEvent(new Event("idt-provider-changed"));
-        });
       } else if (msg.type === "3d-visual-logout") {
         void logout().finally(() => {
           redirectToPlatformEntry();
@@ -613,6 +619,10 @@ export function Original3dVisualHost({
           setLiveCustomerId(routeCid);
         }
         const p = msg.path;
+        if (mode === "console" && (msg.mode === "studio" || p.startsWith("/studio/"))) {
+          nav(p);
+          return;
+        }
         if (msg.mode === "studio" || p.startsWith("/studio/")) {
           setLiveMode("studio");
           setInternalCockpitMenu("home");
@@ -630,7 +640,7 @@ export function Original3dVisualHost({
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [nav, customerId, customerIdParam, liveCustomerId, login, logout, onSceneMetaChange, handleHostNavigate]);
+  }, [nav, customerId, customerIdParam, liveCustomerId, logout, onSceneMetaChange, handleHostNavigate]);
 
   const widgetSlots = readyStats ? Math.max(0, readyStats.widgetCount) : 0;
   const showCockpitHud = !hideCockpitHud && liveMode === "runtime";

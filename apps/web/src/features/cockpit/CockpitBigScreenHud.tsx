@@ -202,6 +202,8 @@ export interface CockpitBigScreenHudProps {
   sceneMeta?: CockpitSceneMeta | null;
   onSceneCommand?: (cmd: string, extra?: Record<string, unknown>) => void;
   onNavigate?: (path: string) => void;
+  showSceneDesigner?: boolean;
+  onEnterSceneDesigner?: () => void;
   onLogout?: () => void;
   patrolReplaySeq?: number;
   is2dHmi?: boolean;
@@ -220,6 +222,8 @@ export function CockpitBigScreenHud({
   sceneMeta,
   onSceneCommand,
   onNavigate,
+  showSceneDesigner = false,
+  onEnterSceneDesigner,
   onLogout,
   patrolReplaySeq = 0,
   is2dHmi = false,
@@ -1050,6 +1054,18 @@ export function CockpitBigScreenHud({
           </div>}
 
           <div className={styles.metaCluster}>
+            {showSceneDesigner && onEnterSceneDesigner ? (
+              <button
+                type="button"
+                data-testid="enter-scene-design"
+                className={styles.aiDrawerToggleBtn}
+                onClick={onEnterSceneDesigner}
+                title="只编辑当前可视化大屏，保存后仍回到浏览模式"
+              >
+                <EnergyIcon name="edit" size={15} />
+                <span>设计模式</span>
+              </button>
+            ) : null}
             <button
               type="button"
               data-testid="cockpit-ai-harness-drawer-toggle"

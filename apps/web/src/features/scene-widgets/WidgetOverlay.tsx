@@ -12,11 +12,13 @@ import {
   effectiveHudGlassOpacity,
   EMPTY_WIDGET_LAYOUT,
   getDataProvider,
+  getConnectedGuardClient,
   getTopologyApi,
   layoutGlassOpacity,
   listRealtimeDevices,
   LOCAL_DRAFT_NOTICE,
   placeNewWidget,
+  nextWidgetId,
   relayoutStageFrame,
   SCENE_WIDGET_TYPE_REGISTRY,
   isLockedStageType,
@@ -32,12 +34,13 @@ import {
   type SceneWidgetSlot,
   type SessionRole,
   type TopologySite,
+  type TopologyScopeOption,
   widgetTypeMeta,
   withWidgetLayout,
 } from "@idt/data-adapter";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useTelemetryStore, type TelemetryPoint } from "../../stores/telemetry.store";
-import { previewDragLayout, shouldPersistWidgetDrag } from "./widget-drag";
+import { previewDragLayout, shouldPersistWidgetDrag, snapWidgetRect } from "./widget-drag";
 import {
   BarCompareCardBody,
   CaptionCardBody,
@@ -75,6 +78,8 @@ import { ScopeBinder, SlotBinder, slotPresetsForType } from "./WidgetBinders";
 import { useSiteEnergyStats, type EnergyGranularity } from "../../hooks/useSiteEnergyStats";
 import { useEnergyRollup } from "../../hooks/useEnergyRollup";
 import { EnergyKindBreakdownBody, EnergyMetricBody, EnergyTrendBody } from "./EnergyCards";
+import { TianjiaoCockpitCard } from "./TianjiaoCockpitCard";
+import { legacyWidgetLabelOf } from "./widget-definition-registry";
 import { useAssetAttributes } from "../../hooks/useAssetAttributes";
 import { shouldShowWidgetDraftMark } from "../../auth/access";
 import { useHudSkin } from "../../theme/HudSkin";
@@ -112,6 +117,16 @@ interface WidgetOverlayProps {
   onExitDeviceFocus?: () => void;
   activeWidgetId?: string | null;
   onSelectWidget?: (widgetId: string) => void;
+  /** 设计器可把卡片库中的条目拖到画布，外部负责创建布局。 */
+  showPalette?: boolean;
+  /** 设计器使用独立右侧检查器时关闭内嵌检查器。 */
+  showInspector?: boolean;
+  /** 运行态标题由统一固定菜单壳层承载，避免重复标题卡片。 */
+  hideTitleCard?: boolean;
+  /** 打开后才提供边缘和中心线吸附，默认仍然是自由摆放。 */
+  snapEnabled?: boolean;
+  /** 是否显示编辑器的分区参考线。天骄场景只保留模型、卡片和固定菜单。 */
+  showLayoutGuides?: boolean;
   /**
    * 范围解析出的设备 id 变化时上报（2026-11-23）。
    *
@@ -185,6 +200,7 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
   const latest = props.latest ?? storeLatest;
   const history = props.history ?? storeHistory;
   const arranging = Boolean(props.arranging) && !props.readOnly;
+  const showLayoutGuides = props.showLayoutGuides !== false;
   const hud = useHudSkin();
   const surface: WidgetSurfaceMode = props.surface ?? "editor";
   /*
@@ -261,6 +277,17 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
     if (selectedId === id) setSelectedId(null);
   };
 
+  const duplicateWidget = (widget: SceneWidget) => {
+    const copy = structuredClone(widget);
+    copy.id = nextWidgetId(layout.widgets);
+    copy.x = Math.min(98 - copy.w, copy.x + 3);
+    copy.y = Math.min(97 - copy.h, copy.y + 3);
+    const next = nextLayout(layout, [...layout.widgets, copy]);
+    props.onChangeLayout?.(next);
+    setSelectedId(copy.id);
+    props.onSelectWidget?.(copy.id);
+  };
+
   const beginDrag = (event: ReactPointerEvent<HTMLElement>, widget: SceneWidget, kind: DragKind) => {
     if (!arranging || isLockedStageType(widget.type)) return;
     event.preventDefault();
@@ -292,7 +319,10 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
       ? clampWidgetRect({ x: drag.orig.x, y: drag.orig.y, w: drag.orig.w + dx, h: drag.orig.h + dy })
       : clampWidgetRect({ x: drag.orig.x + dx, y: drag.orig.y + dy, w: drag.orig.w, h: drag.orig.h });
     const base = props.layout ?? EMPTY_WIDGET_LAYOUT;
-    const preview = previewDragLayout(base, drag.id, next);
+    const snapped = props.snapEnabled && drag.kind === "move"
+      ? snapWidgetRect(next, base.widgets.filter((item) => item.id !== drag.id))
+      : next;
+    const preview = previewDragLayout(base, drag.id, clampWidgetRect(snapped));
     dragLayoutRef.current = preview;
     setDragLayout(preview);
   };
@@ -353,6 +383,7 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
     selectedEntityId: props.selectedEntityId,
   });
   const [sites, setSites] = useState<TopologySite[]>([]);
+  const [locationOptions, setLocationOptions] = useState<TopologyScopeOption[]>([]);
   const [scopeDeviceIds, setScopeDeviceIds] = useState<Record<string, string[]>>({});
   const [scopeOptionsAvailable, setScopeOptionsAvailable] = useState(false);
   const platform = props.platform;
@@ -405,7 +436,7 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
      */
     assetAttrs: assetState.lookup ?? undefined,
     assetError: assetState.error,
-  });
+  }).filter((widget) => !props.hideTitleCard || widget.type !== "title");
 
   const applyOverviewSituation = () => {
     if (layoutHasWidgets(layout) && typeof window !== "undefined" && !window.confirm(OVERVIEW_SITUATION_REPLACE_CONFIRM)) {
@@ -437,8 +468,23 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
 
   useEffect(() => {
     if (!arranging) return;
+    if (!getConnectedGuardClient()) {
+      setSites([]);
+      setScopeOptionsAvailable(false);
+      setLocationOptions([]);
+      return;
+    }
+    let api: ReturnType<typeof getTopologyApi>;
+    try {
+      api = getTopologyApi();
+    } catch {
+      setSites([]);
+      setScopeOptionsAvailable(false);
+      setLocationOptions([]);
+      return;
+    }
     let cancelled = false;
-    void getTopologyApi().listAll({ customerId }).then((result) => {
+    void api.listAll({ customerId }).then((result) => {
       if (!cancelled) setSites(result.sites);
     }).catch(() => {
       if (!cancelled) setSites([]);
@@ -446,23 +492,33 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
     const siteId = platform?.siteId;
     const viewType = platform?.viewType;
     if (siteId && viewType) {
-      void getTopologyApi().scopeOptions(siteId, viewType).then((result) => {
-        if (!cancelled) setScopeOptionsAvailable(Boolean(result.data.options.length));
+      void api.scopeOptions(siteId, viewType).then((result) => {
+        if (!cancelled) {
+          setScopeOptionsAvailable(Boolean(result.data.options.length));
+          setLocationOptions(result.data.options);
+        }
       }).catch(() => {
-        if (!cancelled) setScopeOptionsAvailable(false);
+        if (!cancelled) {
+          setScopeOptionsAvailable(false);
+          setLocationOptions([]);
+        }
       });
+    } else {
+      setScopeOptionsAvailable(false);
+      setLocationOptions([]);
     }
     return () => { cancelled = true; };
   }, [arranging, customerId, platform?.siteId, platform?.viewType]);
 
   useEffect(() => {
-    const needed = new Map<string, { siteId?: string; topologyId?: string; deviceIds?: string[] }>();
+    const needed = new Map<string, { siteId?: string; topologyId?: string; roots?: string[]; deviceIds?: string[] }>();
     for (const widget of layout.widgets) {
       const key = widgetScopeKey(widget.scope);
       if (!key || !widget.scope) continue;
       needed.set(key, {
-        siteId: widget.scope.kind === "site" ? widget.scope.siteId : undefined,
-        topologyId: widget.scope.kind === "topology" ? widget.scope.topologyId : undefined,
+        siteId: widget.scope.kind === "site" || widget.scope.kind === "location" ? widget.scope.siteId : undefined,
+        topologyId: widget.scope.kind === "topology" || widget.scope.kind === "location" ? widget.scope.topologyId : undefined,
+        roots: widget.scope.kind === "location" && widget.scope.locationId ? [widget.scope.locationId] : undefined,
         /*
          * devices 白名单直接拿来用，**不发请求**（2026-12-04）。
          * 它就是一个固定的 id 列表，再去问平台「这些设备属于哪个范围」
@@ -471,7 +527,11 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
         deviceIds: widget.scope.kind === "devices" ? widget.scope.deviceIds : undefined,
       });
     }
-    if (!needed.size) return;
+    if (!needed.size) {
+      setScopeDeviceIds({});
+      props.onScopeDevicesChange?.([]);
+      return;
+    }
     let cancelled = false;
     void (async () => {
       const next: Record<string, string[]> = {};
@@ -484,6 +544,7 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
           const list = await listRealtimeDevices({
             siteId: query.siteId,
             topologyId: query.topologyId,
+            roots: query.roots,
             customerId,
           });
           next[key] = list.map((item) => item.id);
@@ -492,14 +553,14 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
         }
       }
       if (!cancelled) {
-        setScopeDeviceIds((prev) => ({ ...prev, ...next }));
+        setScopeDeviceIds(next);
         /* 把范围内所有设备上报给外壳，用于补齐实时订阅名单。 */
         const all = [...new Set(Object.values(next).flat())];
         props.onScopeDevicesChange?.(all);
       }
     })();
     return () => { cancelled = true; };
-  }, [layout.widgets, customerId]);
+  }, [layout.widgets, customerId, platform?.siteId, platform?.topologyId]);
 
   if (!arranging && !layout.widgets.length && !showDraft) return null;
 
@@ -514,7 +575,7 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
-      {arranging ? (
+      {arranging && showLayoutGuides ? (
         <div className={styles.zones} data-testid="widget-stage-zones">
           <div className={styles.zone} style={zoneStyle(frame.title)}>整屏标题</div>
           <div className={styles.zone} style={zoneStyle(frame.caption)}>右上说明</div>
@@ -537,6 +598,7 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
               styles.card,
               widget.type === "title" ? styles.titleCard : "",
               widget.type === "caption" ? styles.captionCard : "",
+              widget.variant?.startsWith("tianjiao-") ? styles.tianjiaoCard : "",
               selectedCard ? styles.cardSelected : "",
               focused ? styles.cardFocused : "",
               /*
@@ -665,7 +727,21 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
               </div>
             ) : null}
             <div className={styles.cardBody}>
-              {widget.type === "metric-card" ? (
+              {widget.variant?.startsWith("tianjiao-") ? (
+                <TianjiaoCockpitCard
+                  widget={widget}
+                  bindings={bindings}
+                  latest={latest}
+                  devices={devices}
+                  scopeDeviceIds={scopeDeviceIds}
+                  assetAttrs={assetState.lookup ?? undefined}
+                  assetError={assetState.error}
+                  energyStats={energyStats}
+                  energyRollup={energyRollup}
+                  energyGran={energyGran}
+                  onEnergyGranChange={setEnergyGran}
+                />
+              ) : widget.type === "metric-card" ? (
                 widget.dataSource === "energy" ? (
                   <EnergyMetricBody widget={widget} stats={energyStats} rollup={energyRollup} />
                 ) : (
@@ -739,7 +815,10 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
               ) : widget.type === "caption" ? (
                 <CaptionCardBody widget={widget} />
               ) : (
-                <div className={styles.empty}>未知类型：{widget.type}</div>
+                <div className={styles.legacyFallback}>
+                  <strong>{widget.title || legacyWidgetLabelOf(widget.type) || "历史卡片"}</strong>
+                  <span>这张卡片来自旧版布局，位置已保留。需要调整时可替换为新版卡片。</span>
+                </div>
               )}
             </div>
             {arranging && !isLockedStageType(widget.type) ? (
@@ -753,8 +832,31 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
         );
       })}
 
-      {arranging ? (
+      {arranging && props.showPalette !== false ? (
         <div className={styles.palette} data-testid="widget-palette">
+          {selected ? (
+            <div className={styles.selectionTools} data-testid="selected-widget-tools">
+              <span className={styles.selectionName} title={selected.title || widgetTypeMeta(selected.type)?.label}>
+                已选择：{selected.title || widgetTypeMeta(selected.type)?.label || "卡片"}
+              </span>
+              <button
+                type="button"
+                className={styles.paletteBtn}
+                data-testid="duplicate-selected-widget"
+                onClick={() => duplicateWidget(selected)}
+              >
+                复制
+              </button>
+              <button
+                type="button"
+                className={`${styles.paletteBtn} ${styles.dangerBtn}`}
+                data-testid="delete-selected-widget"
+                onClick={() => removeWidget(selected.id)}
+              >
+                删除
+              </button>
+            </div>
+          ) : null}
           <label>添加</label>
           {SCENE_WIDGET_TYPE_REGISTRY.map((item) => (
             <button
@@ -801,7 +903,7 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
         </div>
       ) : null}
 
-      {arranging && selected ? (
+      {arranging && selected && props.showInspector !== false ? (
         <WidgetInspector
           widget={selected}
           layout={layout}
@@ -810,6 +912,7 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
           platform={platform}
           sites={sites}
           scopeOptionsAvailable={scopeOptionsAvailable}
+          locationOptions={locationOptions}
           scopeDeviceIds={scopeDeviceIds}
           onChange={(patch) => updateWidget(selected.id, patch)}
           onReplace={(next) => props.onChangeLayout?.(nextLayout(layout, layout.widgets.map((item) => (item.id === next.id ? next : item))))}
@@ -830,6 +933,7 @@ function WidgetInspector(props: {
   platform?: ScenePlatformRef;
   sites?: TopologySite[];
   scopeOptionsAvailable?: boolean;
+  locationOptions?: TopologyScopeOption[];
   scopeDeviceIds?: Record<string, string[]>;
   onChange: (patch: Partial<SceneWidget>) => void;
   onReplace: (widget: SceneWidget) => void;
@@ -908,6 +1012,7 @@ function WidgetInspector(props: {
           sites={sites}
           aggregate={aggregateScope}
           scopeOptionsAvailable={props.scopeOptionsAvailable}
+          locationOptions={props.locationOptions}
           onChange={(scope) => props.onChange({ scope })}
         />
       ) : null}

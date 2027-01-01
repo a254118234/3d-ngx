@@ -36,7 +36,7 @@ interface DataSourcePanelProps {
 }
 
 /** 取一个 scope 源的范围键（与 `WidgetOverlay` 同源，保证能查到）。 */
-function widgetScopeKeyOf(source: { scope?: { kind: "site" | "topology"; siteId?: string; topologyId?: string } }): string {
+function widgetScopeKeyOf(source: { scope?: { kind: "site" | "topology" | "location"; siteId?: string; topologyId?: string; locationId?: string } }): string {
   return widgetScopeKey(source.scope as never) ?? "";
 }
 
@@ -46,9 +46,25 @@ export function DataSourcePanel(props: DataSourcePanelProps) {
   const [draftKind, setDraftKind] = useState<"device" | "asset" | "scope">("device");
   const [draftDevice, setDraftDevice] = useState<string | undefined>();
   const [draftAsset, setDraftAsset] = useState("");
-  const [draftScope, setDraftScope] = useState<"topology" | "site">("topology");
+  const [draftScope, setDraftScope] = useState<"topology" | "site" | "location">("topology");
+  const [draftLocationId, setDraftLocationId] = useState<string>();
 
   const platform = props.document?.platform;
+  const locationOptions = useMemo(() => {
+    const seen = new Set<string>();
+    return (props.document?.spatialMappings ?? [])
+      .filter((mapping) => {
+        if (!mapping.locationId || seen.has(mapping.locationId)) return false;
+        seen.add(mapping.locationId);
+        return true;
+      })
+      .map((mapping) => ({
+        value: mapping.locationId,
+        label: mapping.locationPath ? `${mapping.locationName}（${mapping.locationPath}）` : mapping.locationName,
+        locationName: mapping.locationName,
+        locationPath: mapping.locationPath,
+      }));
+  }, [props.document?.spatialMappings]);
 
   /*
    * 先解析范围设备，再解析数据源（2026-11-23）。
@@ -105,8 +121,26 @@ export function DataSourcePanel(props: DataSourcePanelProps) {
         base.scope = { kind: "topology", topologyId: platform.topologyId, topologyName: platform.topologyName };
       } else if (draftScope === "site" && platform?.siteId) {
         base.scope = { kind: "site", siteId: platform.siteId, siteName: platform.siteName };
+      } else if (draftScope === "location") {
+        const location = locationOptions.find((item) => item.value === draftLocationId);
+        if (!location) {
+          message.error("先在空间映射中绑定一个后台位置");
+          return;
+        }
+        base.scope = {
+          kind: "location",
+          siteId: platform?.siteId,
+          siteName: platform?.siteName,
+          locationId: location.value,
+          locationName: location.locationName,
+          locationPath: location.locationPath,
+        };
       } else {
-        message.error(draftScope === "site" ? "当前场景没有项目空间信息" : "当前场景没有拓扑信息");
+        message.error(
+          draftScope === "site"
+            ? "当前场景没有项目空间信息"
+            : "当前场景没有拓扑信息",
+        );
         return;
       }
     }
@@ -123,6 +157,7 @@ export function DataSourcePanel(props: DataSourcePanelProps) {
     setDraftName("");
     setDraftAsset("");
     setDraftDevice(undefined);
+    setDraftLocationId(undefined);
   };
 
   const removeSource = (id: string) => {
@@ -210,7 +245,19 @@ export function DataSourcePanel(props: DataSourcePanelProps) {
                 options={[
                   { value: "topology", label: `本场景拓扑${platform?.topologyName ? `（${platform.topologyName}）` : ""}` },
                   { value: "site", label: `本场景项目空间${platform?.siteName ? `（${platform.siteName}）` : ""}` },
+                  { value: "location", label: "已映射空间位置", disabled: !locationOptions.length },
                 ]}
+              />
+            ) : null}
+            {draftKind === "scope" && draftScope === "location" ? (
+              <Select
+                showSearch
+                placeholder="选择已映射的楼栋 / 楼层 / 房间"
+                value={draftLocationId}
+                onChange={setDraftLocationId}
+                optionFilterProp="label"
+                options={locationOptions}
+                notFoundContent="请先在空间映射面板绑定位置"
               />
             ) : null}
             <Button type="primary" size="small" data-testid="datasource-save" onClick={addSource}>

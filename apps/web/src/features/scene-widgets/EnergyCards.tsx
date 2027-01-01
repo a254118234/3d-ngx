@@ -407,12 +407,19 @@ export function EnergyMetricBody({
                   : `${item.label}累计用电 ${formatMetricNumber(item.usage)} ${view.unit}（截至现在）`
               }
             >
-              <span className={styles.rollupLabel}>{item.label}</span>
-              <b>
-                {/* null 显示「—」：0 与「没数据」必须能分开，否则会误读成"没用电" */}
-                {item.usage == null ? "—" : compactNumber(item.usage)}
-                {item.usage == null ? null : <em>{view.unit}</em>}
-              </b>
+              <div className={styles.rollupPrimary}>
+                <span className={styles.rollupLabel}>{item.label}</span>
+                <b>
+                  {/* null 显示「—」：0 与「没数据」必须能分开，否则会误读成"没用电" */}
+                  {item.usage == null ? "—" : compactNumber(item.usage)}
+                  {item.usage == null ? null : <em>{view.unit}</em>}
+                </b>
+              </div>
+              <div className={styles.rollupCompare}>
+                <span>{item.key === "today" ? "昨日同期" : item.key === "month" ? "上月同期" : "去年同期"}</span>
+                <b>—</b>
+              </div>
+              <span className={styles.rollupDelta}>{item.key === "today" ? "待对比" : "待对比"}</span>
             </div>
           ))}
         </div>

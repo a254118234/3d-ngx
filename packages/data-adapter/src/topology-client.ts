@@ -2,7 +2,7 @@
  * 平台设备拓扑（guard-server / 8090）客户端。
  * 路径以实测为准：不存在的接口会在调用处降级并留下说明，不编造 API。
  */
-import type { Device } from "@idt/shared-types";
+import type { Device, SceneScopeBinding } from "@idt/shared-types";
 import { GuardHttpError, type GuardClient } from "./guard-client";
 
 export type TopologyViewType = "physical" | "item" | "area" | "usage" | "space" | string;
@@ -111,6 +111,8 @@ export interface TopologyScopeOption {
   name: string;
   path?: string;
   type?: string;
+  kind?: string;
+  parentId?: string;
   level?: number;
 }
 
@@ -144,6 +146,7 @@ export interface TopologyCard {
   customerId?: string;
   roots?: string[];
   rootNames?: string[];
+  scopeBindings?: SceneScopeBinding[];
   packId?: string;
   packVersion?: string;
   stylePack?: string;
@@ -176,6 +179,7 @@ export interface TopologyGraph {
   customerId?: string;
   viewType?: string;
   roots?: string[];
+  scopeBindings?: SceneScopeBinding[];
   /**
    * 风格套装引用（2026-11-23 补）。
    *
@@ -282,6 +286,9 @@ function cardOf(raw: unknown): TopologyCard | null {
     .filter(Boolean);
   const listedNames = stringNames(first(row, ["rootNames"]) ?? first(info, ["rootNames"]));
   const rootNames = listedNames.length ? listedNames : namedFromObjects;
+  const scopeBindings = asArray(first(row, ["scopeBindings"]) ?? first(info, ["scopeBindings"]))
+    .map(scopeBindingOf)
+    .filter((item): item is SceneScopeBinding => Boolean(item));
   return {
     id,
     name: text(first(row, ["name", "title"]), id),
@@ -292,6 +299,7 @@ function cardOf(raw: unknown): TopologyCard | null {
     customerId: idOf(first(row, ["customerId"]) ?? first(customer, ["id"]) ?? first(info, ["customerId"])),
     roots: roots.length ? roots : undefined,
     rootNames: rootNames.length ? rootNames : undefined,
+    scopeBindings: scopeBindings.length ? scopeBindings : undefined,
     packId: text(first(row, ["packId"]) || first(info, ["packId"])) || undefined,
     packVersion: text(first(row, ["packVersion"]) || first(info, ["packVersion"])) || undefined,
     stylePack: text(first(row, ["stylePack"]) || first(info, ["stylePack"])) || undefined,
@@ -327,6 +335,22 @@ function scopeOptionOf(raw: unknown): TopologyScopeOption | null {
     name: text(first(row, ["name", "label", "title"]), id),
     path: text(first(row, ["path", "fullName"])),
     type: text(first(row, ["type", "entityType"])),
+    kind: text(first(row, ["kind", "nodeType", "entityType", "type"])) || undefined,
+    parentId: text(first(row, ["parentId", "parentEntityId", "parentLocationId"])) || undefined,
+    level: typeof row.level === "number" ? row.level : undefined,
+  };
+}
+
+function scopeBindingOf(raw: unknown): SceneScopeBinding | null {
+  const row = asRecord(raw);
+  const id = text(first(row, ["id", "entityId", "value"]));
+  if (!id) return null;
+  return {
+    id,
+    name: text(first(row, ["name", "label", "title"]), id),
+    kind: text(first(row, ["kind", "nodeType", "entityType", "type"]), "location"),
+    path: text(first(row, ["path", "fullName"])) || undefined,
+    parentId: text(first(row, ["parentId", "parentEntityId", "parentLocationId"])) || undefined,
     level: typeof row.level === "number" ? row.level : undefined,
   };
 }
@@ -476,6 +500,7 @@ export class TopologyApi {
     templateVersion?: string;
     listOrder?: number;
     roots?: string[];
+    scopeBindings?: SceneScopeBinding[];
     packId?: string;
     packVersion?: string;
     stylePack?: string;
@@ -497,6 +522,7 @@ export class TopologyApi {
       templateVersion: input.templateVersion || undefined,
       listOrder: input.listOrder,
       roots: input.roots && input.roots.length ? input.roots : undefined,
+      scopeBindings: input.scopeBindings && input.scopeBindings.length ? input.scopeBindings : undefined,
       packId: input.packId,
       packVersion: input.packVersion,
       stylePack: input.stylePack,
@@ -516,6 +542,7 @@ export class TopologyApi {
     viewType?: string;
     description?: string;
     roots?: string[];
+    scopeBindings?: SceneScopeBinding[];
     packId?: string;
     packVersion?: string;
     stylePack?: string;
@@ -558,6 +585,9 @@ export class TopologyApi {
       customerId: idOf(first(row, ["customerId"]) ?? first(graph, ["customerId"])) || undefined,
       viewType: text(first(row, ["viewType"]) || first(graph, ["viewType"])),
       roots: asArray(first(row, ["roots"]) || first(graph, ["roots"])).map((item) => text(item)).filter(Boolean),
+      scopeBindings: asArray(first(row, ["scopeBindings"]) || first(graph, ["scopeBindings"]))
+        .map(scopeBindingOf)
+        .filter((item): item is SceneScopeBinding => Boolean(item)),
       /* 与 card 路径保持一致（见 TopologyGraph 类型的说明） */
       packId: text(first(row, ["packId"]) || first(graph, ["packId"])) || undefined,
       packVersion: text(first(row, ["packVersion"]) || first(graph, ["packVersion"])) || undefined,

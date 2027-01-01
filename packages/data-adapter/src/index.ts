@@ -72,6 +72,20 @@ export {
 } from "./scene-data-sources";
 export type { ResolvedDataSource } from "./scene-data-sources";
 
+export { resolveSceneVisual } from "./scene-visual";
+export type { ResolvedSceneVisual, SceneVisualResolutionInput } from "./scene-visual";
+
+export {
+  SCENE_KIT_SCHEMA,
+  SCENE_KIT_REGISTRY,
+  listSceneKits,
+  getSceneKit,
+  sceneKitSupportsVisual,
+  applySceneKit,
+  bindSceneKitScopes,
+} from "./scene-kit";
+export type { SceneKit, SceneKitApplyContext, SceneKitZone, SceneKitWidgetPreset } from "./scene-kit";
+
 export { SceneTemplateApi, parseSceneTemplate, parseSceneTemplateList } from "./scene-template-client";
 export type {
   SceneTemplateCard,

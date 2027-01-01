@@ -1,7 +1,6 @@
 import { TbInput } from "@/components/TbFields";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Device, TelemetryRecord } from "@idt/shared-types";
-import { getConnectedGuardClient } from "@idt/data-adapter";
 import {
   executeControlledReset,
   executeControlledSwitch,
@@ -9,6 +8,7 @@ import {
 } from "../../features/hmi-editor/api/platform";
 import { getAdoptedRoleProfile } from "../../auth/adopt-session-from-url";
 import type { AuthHeadersConfig } from "../../core/vfsClient";
+import { useStudioBusStore } from "../../stores/useStudioBusStore";
 import { assetUrl } from "../../config/asset-base";
 import {
   CANVAS_ENV_THEMES,
@@ -103,6 +103,8 @@ export interface ShowcaseViewportProps {
   onTogglePureScene?: () => void;
   hudFramed?: boolean;
   hasBottomCards?: boolean;
+  /** 运行态使用固定场景菜单时隐藏引擎调试控件，设计态仍保留它们。 */
+  showEngineControls?: boolean;
   onHudVeilChange?: (veiled: boolean) => void;
   onLoadedNodes?: (nodeNames: string[]) => void;
   portalTarget?: { topologyId: string; label: string } | null;
@@ -290,6 +292,7 @@ export function ShowcaseViewport({
   onTogglePureScene,
   hudFramed,
   hasBottomCards,
+  showEngineControls = true,
   onHudVeilChange,
   onLoadedNodes,
   portalTarget,
@@ -298,6 +301,7 @@ export function ShowcaseViewport({
   controlScopeId,
   children,
 }: ShowcaseViewportProps) {
+  const auth = useStudioBusStore((s) => s.auth as AuthHeadersConfig);
   const isCampusScene = Boolean(sceneSpec.campusEnv);
   const effectiveHudFramed = hudFramed ?? !pureScene;
   const effectiveBottomCards = hasBottomCards ?? (!pureScene && !isCampusScene);
@@ -524,6 +528,7 @@ export function ShowcaseViewport({
     guideOpen,
     portalTarget,
     onHudVeilChange,
+    onLoadedNodes,
     resolveNodeStatus,
     bindingByNode,
     catalogByNode,
@@ -584,6 +589,7 @@ export function ShowcaseViewport({
   liveRefs.current.guideOpen = guideOpen;
   liveRefs.current.portalTarget = portalTarget;
   liveRefs.current.onHudVeilChange = onHudVeilChange;
+  liveRefs.current.onLoadedNodes = onLoadedNodes;
   liveRefs.current.resolveNodeStatus = resolveNodeStatus;
   liveRefs.current.bindingByNode = bindingByNode;
   liveRefs.current.catalogByNode = catalogByNode;
@@ -996,7 +1002,11 @@ export function ShowcaseViewport({
       const rightDrawerOpen = Boolean(lr.floorPanel || (!isCampus && lr.selectedNodeKey) || lr.legendOpen || lr.guideOpen);
       const targetShiftX =
         lr.directoryOpen && !rightDrawerOpen ? 0.14 : rightDrawerOpen && !lr.directoryOpen ? -0.14 : 0.0;
-      const targetShiftY = lr.effectiveHudFramed && lr.effectiveBottomCards ? 0.155 : 0.0;
+      // 天骄目标图的机组主体位于画布下半区。通用 HUD 偏移会把它推到顶部，
+      // 这里保留场景专属的光学偏移，避免修改模型坐标或布局数据。
+      const targetShiftY = lr.effectiveHudFramed && lr.effectiveBottomCards
+        ? (lr.sceneSpec.kind === "tianjiao-chiller" ? -0.13 : 0.155)
+        : 0.0;
       c.shiftX += (targetShiftX - c.shiftX) * 0.12;
       c.shiftY += (targetShiftY - c.shiftY) * 0.12;
 
@@ -1306,9 +1316,13 @@ export function ShowcaseViewport({
             : Promise.resolve();
 
         const resolvedGlbUrl = assetUrl(sceneSpec.modelUrl);
-        const entry = await renderer.loadGlb(resolvedGlbUrl, {
+        const isTianjiaoCosUrl = sceneSpec.kind === "tianjiao-chiller" && /\/api\/energy\/topology-assets\?/.test(resolvedGlbUrl);
+        const loadOptions = {
           sceneSpec,
           objectBindings: sceneSpec.objectBindings,
+          // COS remains the first source. Do not silently replace a failed COS
+          // request with procedural boxes before trying the verified Tianjiao GLB.
+          allowProceduralFallback: !isTianjiaoCosUrl,
           onProgress: (p01: number, stageHint?: string) => {
             if (cancelled) return;
             setLoaderProgress({
@@ -1320,7 +1334,21 @@ export function ShowcaseViewport({
               status: stageHint || (p01 < 0.7 ? "正在流式加载 GLB 几何缓冲区…" : "正在构建材质与管网流向索引…"),
             });
           },
-        });
+        };
+        let entry;
+        try {
+          entry = await renderer.loadGlb(resolvedGlbUrl, loadOptions);
+        } catch (primaryError) {
+          if (!isTianjiaoCosUrl) throw primaryError;
+          // Project read-only sessions may be denied the object endpoint while
+          // the same released model is available from the verified static asset.
+          // Keep COS as the primary path and use this visual-safe fallback only
+          // when the authorized download fails.
+          entry = await renderer.loadGlb(assetUrl("/models/tianjiao.glb"), {
+            ...loadOptions,
+            allowProceduralFallback: false,
+          });
+        }
         await lineArtPromise;
         if (cancelled) return;
 
@@ -1329,7 +1357,7 @@ export function ShowcaseViewport({
           setHasPipes(renderer.hasActivePipes());
           const bldgs = renderer.getActiveBuildings().map((b) => resolveEffectiveBuilding(b)).filter(Boolean);
           setActiveBuildings(bldgs);
-          onLoadedNodes?.(bldgs.map((b) => String(b.nodeName)));
+          liveRefs.current.onLoadedNodes?.(bldgs.map((b) => String(b.nodeName)));
 
           if (sceneSpec.camera) {
             const homePose = {
@@ -1357,7 +1385,7 @@ export function ShowcaseViewport({
 
         if (!playCampusChoreo) {
           renderer.loaderOverlayState = null;
-          setLoaderProgress({ active: true, mode: campus ? "campus" : "plant", pct: 100, status: "三维数字孪生就绪" });
+          setLoaderProgress({ active: true, mode: campus ? "campus" : "plant", pct: 100, status: "模型已加载，可继续调整" });
           setTimeout(() => {
             if (!cancelled) {
               setLoaderProgress((prev) => ({ ...prev, active: false }));
@@ -1381,7 +1409,7 @@ export function ShowcaseViewport({
       liveRefs.current.choreo.active = false;
       liveRefs.current.onHudVeilChange?.(false);
     };
-  }, [sceneSpec, mode, applyCameraPose, computePoseTuple, resolveEffectiveBuilding, onLoadedNodes]);
+  }, [sceneSpec, mode, applyCameraPose, computePoseTuple, resolveEffectiveBuilding]);
 
   // Pointer & Wheel Camera Controls + Raycast Picking
   useEffect(() => {
@@ -1610,7 +1638,7 @@ export function ShowcaseViewport({
     };
   }, [selectedNodeKey, isCampusScene, activeBuildings, catalogByNode, bindingByNode, nodeDeviceMap, resolveNodeStatus]);
 
-  // Execute RPC command (ThingsBoard one-way RPC + immediate visual feedback)
+  // Execute through the controlled platform endpoint. Local preview remains visual-only.
   const triggerEquipmentCommand = async (
     nodeName: string,
     action: "start" | "stop" | "reset_fault" | "standby" | "maint",
@@ -1628,28 +1656,48 @@ export function ShowcaseViewport({
               : "running";
     setManualStatusMap((prev) => ({ ...prev, [nodeName]: nextVisual }));
 
-    const client = getConnectedGuardClient();
-    if (!client || !dev?.id) {
+    const profile = getAdoptedRoleProfile();
+    const controlBlockReason = !dev?.id
+      ? "当前模型节点未绑定平台设备"
+      : !isValidPlatformUuid(dev.id)
+        ? "当前设备不是平台实体 UUID"
+        : !auth?.token
+          ? "当前为本地预览会话，未接入平台控制"
+          : profile?.energyRole === "viewer" || profile?.allowEnergyControl === false
+            ? "当前账号没有设备控制权限"
+            : null;
+    if (controlBlockReason) {
       setRpcToast(
-        `已切换 ${nodeName}# 本地孪生工况：${STATUS_BADGE_META[nextVisual]?.label || nextVisual}（待现场网关上线后直发 Modbus）`,
+        `已切换 ${nodeName}# 本地孪生工况：${STATUS_BADGE_META[nextVisual]?.label || nextVisual}（${controlBlockReason}）`,
       );
       return;
     }
     setRpcBusy(true);
     try {
-      const rpcMethod = action === "reset_fault" ? "resetUnitFault" : "setSystemPower";
-      const rpcParams =
-        action === "reset_fault"
-          ? { register: 40057, reset: 1, unitNode: nodeName }
-          : { register: 40051, power: action === "start" ? 1 : 0, mode: nextVisual, unitNode: nodeName };
-      await client.requestJson("POST", `/api/plugins/rpc/oneway/${dev.id}`, {
-        method: rpcMethod,
-        params: rpcParams,
-        timeout: 5000,
-      });
-      setRpcToast(`已向平台设备「${dev.label || dev.name}」下发 Modbus RPC 指令：${rpcMethod}`);
-    } catch {
-      setRpcToast(`平台已记录指令（现场网关离线缓存中），三维状态已同步为「${STATUS_BADGE_META[nextVisual]?.label}」`);
+      const response = action === "reset_fault"
+        ? await executeControlledReset(auth, {
+            deviceId: dev!.id,
+            reason: `三维运行态设备「${dev!.label || dev!.name}」受控故障复位`,
+            sceneId: controlScopeId,
+          })
+        : action === "start" || action === "stop"
+          ? await executeControlledSwitch(auth, {
+              deviceId: dev!.id,
+              targetState: action === "start" ? "START" : "STOP",
+              reason: `三维运行态设备「${dev!.label || dev!.name}」受控${action === "start" ? "启动" : "停机"}`,
+              sceneId: controlScopeId,
+            })
+          : null;
+      if (response && response.ok === false) {
+        throw new Error(response.blockedReason || "平台护栏或现场联锁拒绝了本次操作");
+      }
+      setRpcToast(
+        response
+          ? `平台已受理设备「${dev!.label || dev!.name}」的受控指令，三维状态暂显示为「${STATUS_BADGE_META[nextVisual]?.label}」`
+          : `已切换 ${nodeName}# 本地孪生工况：${STATUS_BADGE_META[nextVisual]?.label || nextVisual}（该动作需通过专用受控接口）`,
+      );
+    } catch (err) {
+      setRpcToast(err instanceof Error ? err.message : "平台未确认本次受控指令");
     } finally {
       setRpcBusy(false);
     }
@@ -1750,7 +1798,7 @@ export function ShowcaseViewport({
       </div>
 
       {/* Top-Center View Presets + Weather/Day-Noon-Night + Pipe Controls (Positioned inside safe center 3D stage) */}
-      <div className={styles.topFloatingBar}>
+      {showEngineControls ? <div className={styles.topFloatingBar}>
         <div className={styles.pillRow}>
           {sceneSpec.viewPresets.map((vp) => (
             <button
@@ -2083,7 +2131,7 @@ export function ShowcaseViewport({
             ) : null}
           </div>
         ) : null}
-      </div>
+      </div> : null}
 
       {/* 18px Breathing Edge Grips when in Pure Scene Mode (click either side to summon HUD columns back) */}
       {pureScene && onTogglePureScene ? (
@@ -2556,7 +2604,7 @@ export function ShowcaseViewport({
       ) : null}
 
       {/* Bottom 6-State Equipment Filter Dock (Positioned cleanly ABOVE bottom chart strip) */}
-      {!isCampusScene && statusCounts.all > 0 ? (
+      {showEngineControls && !isCampusScene && statusCounts.all > 0 ? (
         <div className={styles.bottomDock}>
           <span className={styles.rowLabel}>工况</span>
           {(

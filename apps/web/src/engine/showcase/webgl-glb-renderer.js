@@ -2455,7 +2455,7 @@
           this.activeKey = url;
           return entry;
         } catch (err) {
-          if (/plant|chiller|basement/i.test(url) || opts?.allowProceduralFallback || opts?.sceneSpec?.plantEnv) {
+          if (opts?.allowProceduralFallback !== false && (/plant|chiller|basement/i.test(url) || opts?.allowProceduralFallback || opts?.sceneSpec?.plantEnv)) {
             console.warn("[procedural.js fallback] GLB unavailable, generating contract-driven equivalent plant:", err?.message || err);
             const pEntry = this.buildProceduralPlantFallback(url, opts);
             this.lruCache.set(url, pEntry);
@@ -4020,6 +4020,9 @@
         if (!gl || !entry || entry.isSplat || !entry.normTransform) return;
         const campusEnv = sceneSpec?.campusEnv || null;
         const plantEnv = sceneSpec?.plantEnv || null;
+        // 天骄机房模型的管道应持续呈现水流。仅在没有任何设备状态可用时
+        // 使用演示流动，真实遥测到达后仍由设备运行状态决定分支是否流动。
+        entry.forcePipeFlow = sceneSpec?.kind === "tianjiao-chiller";
         const sig = JSON.stringify({ sId: sceneSpec?.id, tier, hasC: Boolean(campusEnv), hasP: Boolean(plantEnv) });
         if (entry.procSig === sig) return;
         entry.procSig = sig;
@@ -5334,10 +5337,12 @@
         const hpDevs = typeof this.hostState.roleDevices === "function" ? this.hostState.roleDevices("heat_pump_units") : [];
         const unitStates = [];
         let anyUnitRunning = false;
+        let allUnitStatesUnknown = true;
         for (let u = 0; u < Math.max(9, hpDevs.length); u++) {
           const ust = typeof resolveChillerUnitState === "function" ? resolveChillerUnitState(u, hpDevs) : { isFault: false, isRun: false, statusKey: "unknown" };
           unitStates.push(ust);
           if (ust.isRun) anyUnitRunning = true;
+          if (ust.statusKey && ust.statusKey !== "unknown") allUnitStatesUnknown = false;
         }
         const equipStateCache = new Map();
         const getEquipState = (d) => {
@@ -5367,7 +5372,8 @@
           return st;
         };
 
-        if (pipeFlowEnabled && anyUnitRunning) {
+        const fallbackPipeFlow = Boolean(entry.forcePipeFlow && allUnitStatesUnknown);
+        if (pipeFlowEnabled && (anyUnitRunning || fallbackPipeFlow)) {
           this._flowPhase = (this._flowPhase + dt * 1.15) % 520.0;
         }
 
@@ -5558,7 +5564,7 @@
           }
 
           const branchActive = d.pipeUnitIdx >= 0 ? Boolean(unitStates[d.pipeUnitIdx]?.isRun) : anyUnitRunning;
-          const effFlowMode = (pipeFlowEnabled && branchActive && isPipe) ? (d.flowMode || 0) : 0;
+          const effFlowMode = (pipeFlowEnabled && (branchActive || fallbackPipeFlow) && isPipe) ? (d.flowMode || 0) : 0;
           gl.uniform1f(this.uFlowMode, effFlowMode);
           gl.uniform1f(this.uPipeLen, d.pipeLen || 1.5);
           gl.uniform1f(this.uHasPipeArc, (effFlowMode > 0.5 && d.hasPipeArc) ? 1.0 : 0.0);

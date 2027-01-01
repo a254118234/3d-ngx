@@ -14,9 +14,11 @@ import { StudioShell } from "./components/StudioShell";
 export function HmiEditorPage({
   forceRuntime = false,
   hideRuntimeHud = false,
+  projectId,
 }: {
   forceRuntime?: boolean;
   hideRuntimeHud?: boolean;
+  projectId?: string;
 }) {
   const [searchParams] = useSearchParams();
   const location = useLocation();
@@ -120,7 +122,7 @@ export function HmiEditorPage({
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", minHeight: 0, minWidth: 0, overflow: "hidden" }}>
-      <StudioShell runtimeOnly={isRuntimeMode} hideRuntimeHud={hideRuntimeHud} />
+      <StudioShell runtimeOnly={isRuntimeMode} hideRuntimeHud={hideRuntimeHud} projectId={projectId} />
     </div>
   );
 }

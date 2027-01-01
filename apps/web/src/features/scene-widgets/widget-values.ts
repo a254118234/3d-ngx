@@ -262,6 +262,16 @@ export function readSlotValue(
       constant: slot.constant,
     };
   }
+  if (slot.fallback != null && Number.isFinite(slot.fallback)) {
+    return {
+      label: slot.label || slot.key,
+      text: formatTelemetryText(slot.fallback, slot.displayType, slot.unit),
+      unit: slot.unit,
+      bound: true,
+      missing: false,
+      numeric: slot.fallback,
+    };
+  }
   const binding = findBindingForSlot(slot, bindings);
 
   if (slot.assetId && slot.attributeKey) {
@@ -1350,6 +1360,9 @@ export function widgetHasResolvableValue(
   if (widget.type === "caption") {
     return Boolean(widget.title?.trim());
   }
+  // 天骄外围套件的五块业务卡必须保留固定位置。无遥测时由卡片显示“暂无数据”，
+  // 不能因为接口暂时无值而改变整屏布局。
+  if (widget.variant?.startsWith("tianjiao-")) return true;
   if (widget.type === "summary-card") {
     if (!widgetScopeIsBound(widget.scope)) return false;
     const ids = widgetScopeDeviceIds(widget, input.scopeDeviceIds);
@@ -1474,6 +1487,9 @@ export function widgetHasResolvableValue(
       .some((ring) => Boolean(ring.value?.bound));
   }
   if (widget.type === "trend-chart") {
+    // 天骄套件的近 7 日能耗卡是固定外围部件。统计接口暂时没有数据时也要保留卡位，
+    // 由卡片内部显示读取状态，避免运行态与设计态出现不同布局。
+    if (widget.variant === "tianjiao-energy-trend") return true;
     /*
      * 原来要求「累积到 ≥2 个点」才显示 —— 刚打开页面必然不足 2 点，
      * 于是趋势图在最初几秒整个不渲染，用户以为这张卡不存在。

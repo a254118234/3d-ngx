@@ -36,6 +36,7 @@ interface BindingConfigDrawerProps {
   onChangeLayout?: (layout: SceneWidgetLayout) => void;
   onChangeBindings?: (bindings: DeviceBinding[]) => void;
   onSelectEntity?: (entityId: string, nodeName?: string) => void;
+  onFocusWidget?: (widgetId: string) => void;
   onClose: () => void;
 }
 
@@ -103,6 +104,7 @@ export function BindingConfigDrawer(props: BindingConfigDrawerProps) {
   const cardItems = review.cards;
   const objectItems = review.objects;
   const focusedObject = props.focusEntity;
+  const isTianjiaoKit = props.layout?.kitId === "tianjiao-cockpit";
 
   return (
     <aside className={styles.panel} data-testid="binding-config-drawer">
@@ -112,7 +114,9 @@ export function BindingConfigDrawer(props: BindingConfigDrawerProps) {
       </div>
       <div className={styles.body}>
         <p className={styles.note}>
-          数据绑定不用在这里一项项手填。按模板接口说明用 skill 生成对接结果，再用「应用对接结果」加载。这个抽屉只用来核对：已对接什么、哪些不对。
+          {isTianjiaoKit
+            ? "这里核对天骄五张统计卡片是否已经接入当前项目空间。点击待配置卡片即可继续设置。"
+            : "数据绑定不用在这里一项项手填。按模板接口说明生成对接结果，再用「应用对接结果」加载。这个抽屉只用来核对：已对接什么、哪些不对。"}
         </p>
         <div className={styles.actions}>
           <Upload accept=".json,application/json" showUploadList={false} beforeUpload={(file) => applyFile(file)}>
@@ -140,15 +144,16 @@ export function BindingConfigDrawer(props: BindingConfigDrawerProps) {
           <PendingBindingsPanel
             layout={props.layout}
             onFocusWidget={(widgetId) => {
-              /* 跳到那张卡：切回 cards 并选中它，用户接着在那里补绑定。 */
+              /* 直接关闭核对面板并选中卡片，回到所见即所得的卡片数据配置。 */
               setActiveId(widgetId);
-              props.onSectionChange("cards");
+              props.onFocusWidget?.(widgetId);
+              props.onClose();
             }}
           />
         ) : props.section === "cards" ? (
           <div className={styles.section} data-testid="binding-config-cards">
             {!cardItems.length ? (
-              <p className={styles.empty}>还没有画面接口。新建场景时请先选「综合态势」模板。</p>
+              <p className={styles.empty}>{isTianjiaoKit ? "天骄套件卡片会在右侧检查器中直接配置数据。" : "还没有画面接口。新建场景时请先选「综合态势」模板。"}</p>
             ) : null}
             {cardItems.map((item) => (
               <article

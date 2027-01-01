@@ -38,7 +38,7 @@ vi.mock("@idt/data-adapter", async (importOriginal) => {
 });
 
 import { SCENE_OPEN_ERRORS } from "../services/scene/open-scene";
-import { setSceneLoadTimeoutForTests, useSceneStore } from "./scene.store";
+import { migrateSceneKitLayout, setSceneLoadTimeoutForTests, useSceneStore } from "./scene.store";
 
 function doc(topologyId: string, name = "项目空间总览"): SceneDocument {
   return {
@@ -116,6 +116,23 @@ describe("scene store load cancellation", () => {
   });
 });
 
+describe("scene kit migration", () => {
+  it("upgrades an old Tianjiao layout while retaining data sources and opacity", () => {
+    const migrated = migrateSceneKitLayout({
+      schemaVersion: "1.0.0",
+      kitId: "tianjiao-cockpit",
+      kitVersion: 1,
+      glassOpacity: 0.72,
+      dataSources: [{ id: "scope", name: "项目空间", kind: "scope", scope: { kind: "site", siteId: "site-1" } }],
+      widgets: [{ id: "old-card", type: "summary-card", x: 2, y: 2, w: 20, h: 20 }],
+    });
+    expect(migrated.kitVersion).toBeGreaterThan(1);
+    expect(migrated.widgets.map((widget) => widget.variant)).toContain("tianjiao-running");
+    expect(migrated.glassOpacity).toBe(0.72);
+    expect(migrated.dataSources).toHaveLength(1);
+  });
+});
+
 describe("scene store open path", () => {
   beforeEach(() => {
     mocks.getSceneByTopologyId.mockReset();
@@ -158,6 +175,23 @@ describe("scene store open path", () => {
     expect(mocks.hydrateRootModelFromPlatform).toHaveBeenCalled();
     expect(useSceneStore.getState().error).toBeNull();
     expect(useSceneStore.getState().document?.rootAssetId).toBe("asset-local-1");
+  });
+
+  it("keeps an external COS key on the Tianjiao showcase topology", async () => {
+    const topologyId = "e0fa36b0-04db-11f2-995e-4f5ac42be4fb";
+    const stub = doc(topologyId, "天骄科技园 · 风冷热泵冷热机柜组");
+    const objectKey = "topology/site-1/e0fa36b0/model.glb";
+    stub.platform = {
+      ...stub.platform!,
+      siteName: "天骄科技园",
+      glb: { objectKey, fileName: "model.glb" },
+    };
+    mocks.getSceneByTopologyId.mockResolvedValue(undefined);
+    mocks.getScene.mockResolvedValue(undefined);
+    mocks.inspectTopologyScene.mockResolvedValue({ status: "ok", document: stub });
+    await useSceneStore.getState().load(topologyId, { role: "tenant" });
+    expect(useSceneStore.getState().document?.platform?.glb?.objectKey).toBe(objectKey);
+    expect(mocks.hydrateRootModelFromPlatform).toHaveBeenCalled();
   });
 
   it("passes the customer id into inspect", async () => {

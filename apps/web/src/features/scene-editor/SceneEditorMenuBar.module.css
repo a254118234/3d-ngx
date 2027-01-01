@@ -1,0 +1,31 @@
+.bar {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  background: var(--ngx-color-surface);
+  border-bottom: 1px solid var(--ngx-color-border);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.identity { min-width: 0; display: flex; align-items: center; gap: 8px; flex: 0 1 auto; }
+.back { height: var(--ngx-ctl-h, 32px); padding: 0 10px; border: 1px solid var(--ngx-color-border); background: var(--ngx-color-surface); border-radius: var(--ngx-radius-ctl, 6px); color: var(--ngx-color-text); font-size: var(--ngx-fs-body, 13px); cursor: pointer; }
+.back:hover { border-color: var(--ngx-color-primary); color: var(--ngx-color-primary); }
+.name { width: 190px; max-width: 190px; flex: 0 1 190px; }
+.scope { display: flex; align-items: center; gap: 6px; min-width: 0; padding-left: 10px; border-left: 1px solid var(--ngx-insp-border, #1f324d); }
+.scopeCrumb { min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ngx-color-muted); font-size: 12px; }
+.scopeCurrent { color: var(--ngx-color-text); font-weight: 600; }
+.scopeSep { flex: none; color: var(--ngx-color-muted); font-size: 12px; opacity: .4; user-select: none; }
+.fixedMenu { min-width: max-content; margin-left: auto; display: flex; align-items: center; gap: 7px; }
+.menuGroupLabel { color: var(--ngx-color-muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+.modeBadge { padding: 4px 8px; border: 1px solid rgba(56,189,248,.28); border-radius: 999px; background: rgba(14,165,233,.1); color: #7dd3fc; font-size: 11px; white-space: nowrap; }
+.divider { width: 1px; height: 22px; margin: 0 3px; background: var(--ngx-color-border); }
+
+.bar :global(.ant-btn) { flex: none; min-width: max-content; white-space: nowrap; }
+.bar :global(.ant-input) { background: var(--ngx-color-bg); color: var(--ngx-color-text); }
+
+@media (max-width: 1500px) {
+  .scope { display: none; }
+}

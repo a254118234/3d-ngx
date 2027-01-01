@@ -65,6 +65,7 @@ export async function publishSceneToPlatform(input: {
     const card = await api.update(topologyId, {
       name: doc.scene.name,
       glb: { objectKey: glb.objectKey, fileName: glb.fileName },
+      ...(doc.platform?.scopeBindings?.length ? { scopeBindings: doc.platform.scopeBindings } : {}),
     });
     if (card.glb?.objectKey) glb = card.glb;
   }

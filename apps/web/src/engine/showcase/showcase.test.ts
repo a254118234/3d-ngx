@@ -62,11 +62,39 @@ describe("3d-visual authentic showcase scene resolution & Studio HMI synthesis",
     expect(spec.modelUrl).toBe("/models/tianjiao.glb");
     expect(spec.camera.space).toBe("norm");
     expect(spec.campusEnv).toBeNull();
+    const supplyRule = spec.plantEnv?.pipeColorRules?.find((rule: { medium?: string }) => rule.medium === "supply_water");
+    expect(supplyRule?.hex).toBe("#3E7CA6");
+    expect(spec.plantEnv?.flowLoops?.[0]?.color).toBe("#3E7CA6");
     const heatPumps = spec.equipmentCatalog.filter((e) => e.role === "heat_pump_units");
     expect(heatPumps.length).toBe(9);
 
     const hmi = buildSyntheticHmiFromShowcaseSpec(spec);
     expect(hmi.devices.length).toBe(13);
+  });
+
+  it("keeps Tianjiao visual rules while loading a copied model from COS", () => {
+    const spec = resolveDeclarativeShowcaseScene({
+      topologyId: "topology-new-tianjiao-copy",
+      sceneName: "天骄科技园 · 新架构复刻样板",
+      siteName: "天骄科技园",
+      glbObjectKey: "topology/site-1/topology-new-tianjiao-copy/tianjiao.glb",
+      glbFileName: "tianjiao.glb",
+    });
+    expect(isShowcaseBuiltinScene(spec)).toBe(true);
+    expect(spec.kind).toBe("tianjiao-chiller");
+    expect(spec.modelUrl).toBe("/api/energy/topology-assets?objectKey=topology%2Fsite-1%2Ftopology-new-tianjiao-copy%2Ftianjiao.glb");
+    expect(spec.plantEnv?.pipeColorRules?.find((rule: { medium?: string }) => rule.medium === "supply_water")?.hex).toBe("#3E7CA6");
+  });
+
+  it("uses the external object key for the real Tianjiao topology instead of the static model", () => {
+    const spec = resolveDeclarativeShowcaseScene({
+      topologyId: "e0fa36b0-04db-11f2-995e-4f5ac42be4fb",
+      sceneName: "天骄科技园 · 风冷热泵冷热机柜组",
+      glbObjectKey: "topology/site-1/e0fa36b0/model.glb",
+      glbFileName: "model.glb",
+    });
+    expect(spec.kind).toBe("tianjiao-chiller");
+    expect(spec.modelUrl).toBe("/api/energy/topology-assets?objectKey=topology%2Fsite-1%2Fe0fa36b0%2Fmodel.glb");
   });
 
   it("filters out any obsolete Tianjiao campus card from customer scene lists", () => {

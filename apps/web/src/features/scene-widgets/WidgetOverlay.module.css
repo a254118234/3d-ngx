@@ -7,6 +7,527 @@
   overflow: hidden;
 }
 
+/* 天骄套件的组合卡。数据仍由槽位和项目空间范围提供，样式只负责信息层级。 */
+.tianjiaoRunning {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+}
+
+.tianjiaoCard {
+  background: linear-gradient(180deg, rgba(7, 30, 62, 0.94), rgba(4, 18, 41, 0.96));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.tianjiaoEfficiency {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.tianjiaoEfficiencyRings {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: start;
+  padding-top: 10px;
+}
+
+.tianjiaoEfficiencyRing {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px 8px;
+  background: color-mix(in srgb, #1b4770 55%, transparent);
+  min-height: 220px;
+}
+
+.tianjiaoEfficiencyDial {
+  position: relative;
+  width: min(100%, 140px);
+  aspect-ratio: 1;
+}
+
+.tianjiaoEfficiencyDial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.tianjiaoEfficiencyDial circle {
+  fill: none;
+  stroke-width: 8;
+}
+
+.tianjiaoEfficiencyDial .gaugeProgress {
+  stroke-linecap: round;
+}
+
+.tianjiaoEfficiencyDial .gaugeCenter {
+  inset: 0;
+}
+
+.tianjiaoEfficiencyFoot {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 8px 10px;
+  border-top: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 22%, transparent);
+  color: var(--ngx-hud-muted, #a6c5dc);
+  font-size: 11px;
+}
+
+.tianjiaoEfficiencyFoot b {
+  color: var(--ngx-hud-accent, #42d9ff);
+  font-weight: 500;
+}
+
+.tianjiaoRunningHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 2px 4px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 25%, transparent);
+  color: var(--ngx-hud-muted, #a6c5dc);
+  font-size: 11px;
+}
+
+.tianjiaoRunningHead b {
+  color: var(--ngx-hud-text, #f2fbff);
+  font-size: clamp(22px, 2.1vw, 32px);
+  line-height: 1;
+}
+
+.tianjiaoRunningMeters {
+  display: grid;
+  min-height: 88px;
+  max-height: 104px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tianjiaoRunningMeter {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 4px 3px;
+  background: color-mix(in srgb, #1b4770 52%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 12%, transparent);
+}
+
+.tianjiaoRunningMeter svg {
+  width: min(100%, 180px);
+  height: 58px;
+}
+
+.tianjiaoRunningMeterTrack,
+.tianjiaoRunningMeterValue {
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.tianjiaoRunningMeterTrack { stroke: color-mix(in srgb, var(--ngx-hud-muted, #a6c5dc) 24%, transparent); }
+.tianjiaoRunningMeterValue { stroke: var(--ngx-hud-accent, #42d9ff); }
+
+.tianjiaoRunningMeter strong {
+  margin-top: -17px;
+  color: var(--ngx-hud-text, #f2fbff);
+  font-size: clamp(16px, 1.4vw, 23px);
+  line-height: 1;
+}
+
+.tianjiaoRunningMeter strong small {
+  margin-left: 2px;
+  color: var(--ngx-hud-muted, #a6c5dc);
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.tianjiaoRunningMeter span {
+  margin-top: 3px;
+  color: var(--ngx-hud-muted, #a6c5dc);
+  font-size: 10px;
+}
+
+.tianjiaoRunningGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-height: 0;
+  flex: 1;
+}
+
+.tianjiaoRunningCell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, #1b4770 58%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 12%, transparent);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+
+.tianjiaoRunningCell span,
+.tianjiaoRunningFoot {
+  color: var(--ngx-hud-muted, #a6c5dc);
+  font-size: 10px;
+}
+
+.tianjiaoRunningCell span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tianjiaoRunningCell span i {
+  color: var(--ngx-hud-accent, #42d9ff);
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1;
+}
+
+.tianjiaoRunningCell strong {
+  overflow: hidden;
+  color: var(--ngx-hud-text, #f2fbff);
+  font-size: clamp(13px, 1.2vw, 20px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tianjiaoRunningFoot {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 6px 0;
+  border-top: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 18%, transparent);
+}
+
+.tianjiaoRunningFoot b {
+  color: var(--ngx-hud-accent, #42d9ff);
+}
+
+.tianjiaoAi {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--ngx-hud-text, #f2fbff);
+}
+
+.tianjiaoAiToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  color: var(--ngx-hud-muted, #a6c5dc);
+  font-size: 10px;
+}
+
+.tianjiaoAiToolbar span,
+.tianjiaoAiToolbar b,
+.tianjiaoAiSummary em {
+  padding: 3px 6px;
+  border: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 30%, transparent);
+  border-radius: 4px;
+  font-style: normal;
+  font-weight: 500;
+}
+
+.tianjiaoAiToolbar b,
+.tianjiaoAiActive {
+  color: var(--ngx-hud-accent, #42d9ff);
+}
+
+.tianjiaoAiSteps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 20%, transparent);
+}
+
+.tianjiaoAiStep {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--ngx-hud-muted, #a6c5dc);
+  font-size: 10px;
+  text-align: center;
+}
+
+.tianjiaoAiStep i {
+  display: block;
+  color: var(--ngx-hud-accent, #42d9ff);
+  font-size: 16px;
+  line-height: 18px;
+  font-style: normal;
+}
+
+.tianjiaoAiStep:not(:last-child)::after {
+  position: absolute;
+  top: 9px;
+  right: -2px;
+  width: 32%;
+  border-top: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 28%, transparent);
+  content: "";
+}
+
+.tianjiaoAiStep span {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tianjiaoAiSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ngx-hud-muted, #a6c5dc);
+  font-size: 11px;
+}
+
+.tianjiaoAiSummary span {
+  color: #d8ebff;
+}
+
+.tianjiaoAiFlow {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  place-content: center;
+}
+
+.tianjiaoAiDiagram {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 150px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: rgba(3, 21, 45, 0.86);
+  background-image: linear-gradient(rgba(44, 111, 163, 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(44, 111, 163, 0.12) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.tianjiaoAiDiagram svg {
+  position: absolute;
+  inset: 6% 8%;
+  width: 84%;
+  height: 88%;
+  overflow: visible;
+}
+
+.tianjiaoAiDiagram path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 70%, #2a5480);
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 60%, transparent));
+}
+
+.tianjiaoAiCore {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: clamp(64px, 34%, 120px);
+  aspect-ratio: 1;
+  place-items: center;
+  border: 2px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 75%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(circle, #173d68 0%, #09203c 62%, #061429 100%);
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 10%, transparent), 0 0 24px color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 45%, transparent);
+  color: var(--ngx-hud-accent, #42d9ff);
+  font-size: clamp(24px, 3vw, 42px);
+}
+
+.tianjiaoAiCore::before,
+.tianjiaoAiCore::after {
+  position: absolute;
+  inset: -9px;
+  border: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 38%, transparent);
+  border-radius: 50%;
+  content: "";
+}
+
+.tianjiaoAiCore::after {
+  inset: -16px;
+  border-style: dashed;
+  opacity: 0.55;
+}
+
+.tianjiaoAiStatus {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  min-width: 100px;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 3px 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ngx-hud-muted, #a6c5dc);
+  font-size: 10px;
+}
+
+.tianjiaoAiStatus strong {
+  grid-row: span 2;
+  color: var(--ngx-hud-accent, #42d9ff);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.tianjiaoAiStatus small {
+  font-size: 9px;
+}
+
+.tianjiaoAiStatusTopLeft { top: 12%; left: 12%; }
+.tianjiaoAiStatusTopRight { top: 12%; right: 12%; }
+.tianjiaoAiStatusBottomLeft { bottom: 12%; left: 12%; }
+.tianjiaoAiStatusBottomRight { right: 12%; bottom: 12%; }
+
+.tianjiaoAiFlow div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 4px 8px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 12%, transparent);
+  background: color-mix(in srgb, #0b2745 62%, transparent);
+}
+
+.tianjiaoAiFlow span,
+.tianjiaoAiFlow small {
+  color: var(--ngx-hud-muted, #a6c5dc);
+  font-size: 10px;
+}
+
+.tianjiaoAiFlow strong {
+  grid-row: span 2;
+  color: var(--ngx-hud-accent, #42d9ff);
+  font-size: 26px;
+  line-height: 1;
+}
+
+.tianjiaoAiFoot {
+  color: var(--ngx-hud-muted, #a6c5dc);
+  font-size: 10px;
+  text-align: center;
+}
+
+.tianjiaoAiCheckSummary {
+  color: var(--ngx-hud-text, #dff4ff);
+  font-size: 10px;
+  text-align: center;
+}
+
+.tianjiaoAiCheckRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 28%, transparent);
+  color: var(--ngx-hud-text, #dff4ff);
+  font-size: 10px;
+}
+
+.tianjiaoAiCheckRow span {
+  color: var(--ngx-hud-accent, #42d9ff);
+  font-size: 14px;
+}
+
+.tianjiaoUsage {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.tianjiaoUsageRow {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px 7px 6px;
+  background: linear-gradient(180deg, rgba(24, 65, 105, 0.72), rgba(12, 39, 72, 0.68));
+  border-bottom: 1px solid rgba(112, 183, 234, 0.2);
+}
+
+.tianjiaoUsageIcon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid rgba(125, 211, 252, 0.65);
+  border-radius: 50%;
+  color: #d8f3ff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.tianjiaoUsagePrimary,
+.tianjiaoUsageCompare {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tianjiaoUsagePrimary span,
+.tianjiaoUsageCompare span {
+  color: var(--ngx-hud-muted, #a6c5dc);
+  font-size: 10px;
+}
+
+.tianjiaoUsagePrimary b {
+  overflow: hidden;
+  color: var(--ngx-hud-text, #f2fbff);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tianjiaoUsageCompare b {
+  color: var(--ngx-hud-text, #f2fbff);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tianjiaoUsageDelta {
+  color: #ffab42;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
 .zones,
 .palette,
 .inspector,
@@ -208,6 +729,25 @@
   line-height: 1.45;
 }
 
+.legacyFallback {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 2px;
+  color: var(--widget-muted, var(--ngx-color-muted));
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.legacyFallback strong {
+  color: var(--widget-text, var(--ngx-color-text));
+  font-size: 13px;
+  font-weight: 650;
+}
+
 .hint {
   margin: 0 0 10px;
   font-size: 12px;
@@ -279,6 +819,26 @@
   margin-right: 2px;
 }
 
+.selectionTools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding-bottom: 5px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--ngx-color-border);
+}
+
+.selectionName {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--ngx-color-text);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .paletteBtn,
 .iconBtn {
   height: 26px;
@@ -296,6 +856,11 @@
 .iconBtn:hover {
   border-color: var(--ngx-color-primary);
   color: var(--ngx-color-primary);
+}
+
+.dangerBtn:hover {
+  border-color: var(--ngx-color-danger);
+  color: var(--ngx-color-danger);
 }
 
 .paletteBtn:disabled {
@@ -945,6 +1510,16 @@
    * ★ 改这里必须同步 `.cardTitle` 的负 margin（上面），否则标题条错位。
    */
   padding: 8px 10px 6px;
+}
+
+/* 天骄外围卡使用更明确的悬浮信息框边界。普通卡继续保持轻边框，
+   这五块套件需要在深色 3D 背景上清楚分区。 */
+:global([data-ngx-hud]) .tianjiaoCard {
+  border: 1.5px solid rgba(91, 177, 238, 0.72);
+  box-shadow:
+    inset 0 0 0 1px rgba(104, 196, 248, 0.16),
+    0 5px 20px rgba(0, 0, 0, 0.24),
+    0 0 12px rgba(37, 151, 220, 0.08);
 }
 
 /*
@@ -1733,11 +2308,10 @@
 /*
  * 今日 / 本周 / 本月 / 本年 用电汇总（2026-11-23）。
  *
- * <h3>为什么是 2×2 而不是一行四格</h3>
+ * <h3>为什么按纵向三行</h3>
  *
- * <p>卡片正文可用宽约 335px。四格并排时每格只剩 ~80px，
- * 「625135.88」这类数字必然折行或被截。2×2 每格 ~165px，
- * 足够放「本月」+「62.51万 kW·h」。
+ * <p>目标大屏需要同时显示今日、本月、本年。纵向排列让周期和数值保持
+ * 与目标图一致，也避免窄卡中多列挤压单位。
  *
  * <p>这也是它替换「峰值 / 谷值」的原因之一：峰谷是两行文本，
  * 四区间汇总占同样的高度，但信息量是 4 倍。
@@ -1748,18 +2322,35 @@
   padding-top: 6px;
   border-top: 1px solid color-mix(in srgb, var(--widget-muted, var(--ngx-color-muted)) 22%, transparent);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
 }
 
 .rollupCell {
   min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(112px, 1.15fr) minmax(112px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--widget-muted, var(--ngx-color-muted)) 15%, transparent);
+}
+
+.rollupPrimary,
+.rollupCompare {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 1px;
 }
 
-.rollupLabel {
+.rollupCompare {
+  align-items: flex-start;
+}
+
+.rollupLabel,
+.rollupCompare span,
+.rollupDelta {
   font-size: 10px;
   line-height: 1.2;
   color: var(--widget-muted, var(--ngx-color-muted));
@@ -1772,6 +2363,16 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.rollupCompare b {
+  font-size: 14px;
+  color: var(--widget-muted, var(--ngx-color-muted));
+}
+
+.rollupDelta {
+  white-space: nowrap;
+  color: #8db4d3;
 }
 
 :global([data-ngx-hud]) .rollupCell b {

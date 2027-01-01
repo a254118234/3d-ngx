@@ -1,0 +1,61 @@
+.panel {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ngx-insp-bg, #0c1626);
+  color: var(--ngx-color-text, #e6f0fc);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ngx-color-border, #1f324d);
+}
+
+.header div { min-width: 0; }
+.header strong, .header span { display: block; }
+.header strong { font-size: 14px; }
+.header span { margin-top: 3px; color: var(--ngx-color-muted, #94a3b8); font-size: 11px; }
+
+.alert { margin: 10px 12px 0; }
+
+.content {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-template-rows: minmax(180px, 45%) minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.entityList, .detail { min-height: 0; overflow: auto; padding: 12px; }
+.entityList { border-bottom: 1px solid var(--ngx-color-border, #1f324d); }
+.sectionTitle { margin-bottom: 8px; color: var(--ngx-color-muted, #94a3b8); font-size: 11px; letter-spacing: .06em; }
+
+.entity {
+  width: 100%;
+  display: block;
+  padding: 9px 10px;
+  margin-bottom: 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: rgba(18, 38, 63, .62);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.entity:hover { border-color: rgba(56, 189, 248, .55); }
+.entityActive { border-color: var(--ngx-color-primary, #38bdf8); background: rgba(20, 64, 96, .72); }
+.entityName { display: block; font-size: 12px; font-weight: 650; }
+.entityMeta { display: flex; gap: 4px; margin-top: 6px; }
+.entityMeta :global(.ant-tag) { margin-inline-end: 0; font-size: 10px; line-height: 18px; }
+
+.detailTitle { font-size: 14px; font-weight: 700; }
+.nodeName { margin-top: 4px; color: var(--ngx-color-muted, #94a3b8); font-family: monospace; font-size: 11px; }
+.field { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 14px; font-size: 12px; }
+.field > :global(.ant-select) { min-width: 0; }
+.hint { margin-top: 16px; padding: 10px; border: 1px solid rgba(56, 189, 248, .18); border-radius: 7px; color: var(--ngx-color-muted, #94a3b8); font-size: 11px; line-height: 1.55; }

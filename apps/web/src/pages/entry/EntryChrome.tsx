@@ -66,6 +66,12 @@ export function EntryChrome(props: {
           </Link>
         ) : null}
         {chrome.showPlatformSettings ? (
+          <Link className={styles.ghost} to={routes.studioAssets} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+            <EnergyGlyph name="layers" size={18} style={{ color: "#22d3ee" }} />
+            模型库
+          </Link>
+        ) : null}
+        {chrome.showPlatformSettings ? (
           <Link className={styles.ghost} to={routes.settings} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
             <EnergyGlyph name="sliders" size={18} style={{ color: "#94a3b8" }} />
             设置

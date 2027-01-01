@@ -128,6 +128,29 @@ export async function importAssetFile(file: File, metadata?: Record<string, unkn
   return asset;
 }
 
+/** 将本地草稿关联到平台对象存储，保留 blob 作为离线回退。 */
+export async function attachRemoteAsset(
+  id: string,
+  remote: { objectKey?: string; url?: string; fileName?: string; size?: number },
+): Promise<StoredAsset | undefined> {
+  const current = await db.assets.get(id);
+  if (!current) return undefined;
+  const objectKey = typeof remote.objectKey === "string" ? remote.objectKey : undefined;
+  const url = remote.url || (objectKey ? assetUrl(objectKey) : current.url);
+  await db.assets.update(id, {
+    url,
+    fileSize: remote.size ?? current.fileSize,
+    updatedAt: new Date().toISOString(),
+    metadata: {
+      ...(current.metadata ?? {}),
+      source: "tencent-cos",
+      ...(objectKey ? { objectKey } : {}),
+      ...(remote.fileName ? { fileName: remote.fileName } : {}),
+    },
+  });
+  return db.assets.get(id);
+}
+
 export async function listAssets(): Promise<StoredAsset[]> {
   await ensureBaselineModelAssets();
   return db.assets.orderBy("updatedAt").reverse().toArray();

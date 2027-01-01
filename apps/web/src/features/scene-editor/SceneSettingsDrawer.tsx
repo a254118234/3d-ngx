@@ -8,11 +8,10 @@ import styles from "./SceneSettingsDrawer.module.css";
  * <h2>为什么要有这个</h2>
  *
  * <p>客户要求顶栏只保留 11 个入口。而原来顶栏挤了 **18 个**按钮
- * （撤销、重做、查找对象、应用对接结果、核对绑定、模板配置、数据源、
- * 告警、在线编程、选择模板、主题、导入模型、导入示例…）——
+ * （撤销、重做、查找对象、绑定、数据源、模型管理等）——
  * 1920 屏上根本排不下，窄屏直接换行成两三层。
  *
- * <p>**功能一个都没删**，只是把「配置类」的收进这里。判断标准：
+ * <p>通用编辑器把低频配置收进这里。天骄 3D 设计器使用精简模式，只保留模型、空间和数据绑定。判断标准：
  * <ul>
  *   <li>顶栏留下的是**频繁操作**（保存、运行、发布、导出）；</li>
  *   <li>收进来的是**低频配置**（绑定、模板、数据源、告警、编程）。</li>
@@ -26,6 +25,7 @@ import styles from "./SceneSettingsDrawer.module.css";
 export function SceneSettingsDrawer({
   open,
   onClose,
+  compact = false,
   history,
   object,
   wiring,
@@ -37,6 +37,8 @@ export function SceneSettingsDrawer({
 }: {
   open: boolean;
   onClose: () => void;
+  /** 天骄 3D 设计器只展示模型、绑定和画面对象相关设置。 */
+  compact?: boolean;
   /** 撤销 / 重做 */
   history?: ReactNode;
   /** 查找画面对象 */
@@ -64,22 +66,22 @@ export function SceneSettingsDrawer({
   const groups: Array<{ key: string; title: string; hint: string; body?: ReactNode }> = [
     { key: "history", title: "编辑历史", hint: "撤销 / 重做最近的操作", body: history },
     { key: "object", title: "画面对象", hint: "按名称查找并定位到某个对象", body: object },
-    { key: "wiring", title: "对接结果", hint: "把画面接线文件应用到当前场景", body: wiring },
+    { key: "wiring", title: "对接结果", hint: "把画面接线文件应用到当前场景", body: compact ? undefined : wiring },
     {
       key: "panels",
-      title: "配置面板",
-      hint: "绑定核对、模板配置、数据源、告警、在线编程",
+      title: compact ? "数据与空间" : "配置面板",
+      hint: compact ? "卡片数据绑定、项目空间和数据源" : "绑定核对、模板配置、数据源、告警、在线编程",
       body: panels,
     },
-    { key: "templates", title: "画面模板", hint: "为这个场景选用预置大屏模板", body: templates },
+    { key: "templates", title: "画面模板", hint: "为这个场景选用预置大屏模板", body: compact ? undefined : templates },
     {
       key: "template-files",
       title: "模板文件",
       hint: "编辑场景模板的样式与配置（css / js / json）",
-      body: templateFiles,
+      body: compact ? undefined : templateFiles,
     },
-    { key: "appearance", title: "外观", hint: "编辑器主题", body: appearance },
-    { key: "assets", title: "模型与示例", hint: "导入自己的 GLB，或加载演示模型", body: assets },
+    { key: "appearance", title: "外观", hint: "编辑器主题", body: compact ? undefined : appearance },
+    { key: "assets", title: compact ? "模型管理" : "模型与示例", hint: compact ? "上传模型并保存到腾讯云 COS" : "导入自己的 GLB，或加载演示模型", body: assets },
   ];
 
   return (

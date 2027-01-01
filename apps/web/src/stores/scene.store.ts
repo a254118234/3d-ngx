@@ -3,16 +3,17 @@ import { create } from "zustand";
 import type { ParsedHmiScene, SceneDocument, SceneEntity } from "@idt/shared-types";
 import {
   EMPTY_WIDGET_LAYOUT,
+  applySceneKit,
+  bindSceneKitScopes,
   getConnectedGuardClient,
+  getSceneKit,
   resolveSceneBindings,
   resolveSceneWidgets,
-  saveSceneBindings,
-  saveSceneWidgets,
   writeSceneWidgetDraft,
   type SceneWidgetsDocument,
 } from "@idt/data-adapter";
-import { emptyScene, getScene, getSceneByTopologyId, inspectTopologyScene, saveScene } from "../services/scene/sceneService";
-import { SX5H_CAMPUS_INSTANCE_ID, SX5H_CHILLER_INSTANCE_ID, buildRationalizedSceneWidgets, ensureBaselineCustomerScenes } from "../services/scene/baseline-customer-scenes";
+import { emptyScene, getScene, getSceneByTopologyId, inspectTopologyScene } from "../services/scene/sceneService";
+import { SX5H_CAMPUS_INSTANCE_ID, SX5H_CHILLER_INSTANCE_ID, ensureBaselineCustomerScenes } from "../services/scene/baseline-customer-scenes";
 import { hydrateRootModelFromPlatform } from "../services/scene/hydrate-platform-model";
 import { publishSceneToPlatform } from "../services/scene/publish-scene-to-platform";
 import { resolveOpenScene, SCENE_OPEN_ERRORS, type SceneOpenAccess } from "../services/scene/open-scene";
@@ -24,6 +25,7 @@ import {
 } from "../engine/showcase/declarative-scenes";
 import { useEditorStore } from "./editor.store";
 import { createLoadSession } from "./scene-load-session";
+import { isLegacySceneWidgetsDocument, persistSceneAggregate } from "../services/scene/scene-persistence";
 
 /** 三维场景首次打开需下载并解析最高 37MB GLB 模型，超时上限设为 90s（列表页仍保持 15s）。 */
 const SCENE_LOAD_TIMEOUT_MS = 90_000;
@@ -43,6 +45,49 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
       (error) => { clearTimeout(timer); reject(error); },
     );
   });
+}
+
+function isStreamingViewportRoute(): boolean {
+  if (typeof window === "undefined") return false;
+  const path = window.location.pathname.replace(/\/+$/, "");
+  // /runtime 现在也直接挂载 React RuntimeShell，不能在这里再预热一份同模型。
+  return path.endsWith("/runtime") || path.includes("/digital-twin/runtime/") || path.includes("/studio/editor/");
+}
+
+/**
+ * 把平台里保存的旧版天骄套件布局升级到当前套件声明。
+ * 套件升级只重建外围卡片，保留透明度和数据源，设备绑定仍由项目空间决定。
+ */
+export function migrateSceneKitLayout(layout: SceneWidgetsDocument): SceneWidgetsDocument {
+  if (layout.kitId !== "tianjiao-cockpit") return layout;
+  const kit = getSceneKit(layout.kitId);
+  if (!kit || (layout.kitVersion ?? 0) >= kit.version) return layout;
+  return applySceneKit(layout, kit);
+}
+
+function ensureTianjiaoSceneKit(layout: SceneWidgetsDocument, document: SceneDocument): SceneWidgetsDocument {
+  const kit = getSceneKit("tianjiao-cockpit");
+  const context = {
+    siteId: document.platform?.siteId,
+    siteName: document.platform?.siteName,
+    topologyId: document.platform?.topologyId,
+    topologyName: document.platform?.topologyName,
+  };
+  if (layout.kitId === "tianjiao-cockpit" && kit) {
+    layout = bindSceneKitScopes(layout, kit, context);
+  }
+  if (layout.widgets.length > 0 && !isLegacySceneWidgetsDocument(layout)) return layout;
+  const spec = resolveDeclarativeShowcaseScene({
+    topologyId: document.platform?.topologyId,
+    sceneName: document.platform?.topologyName || document.scene.name,
+    siteName: document.platform?.siteName,
+    packId: document.platform?.packId ?? document.settings?.packId,
+    glbObjectKey: document.platform?.glb?.objectKey,
+    glbFileName: document.platform?.glb?.fileName,
+    glbUrl: document.platform?.glb?.url,
+  });
+  if (spec.kind !== "tianjiao-chiller") return layout;
+  return kit ? applySceneKit(layout, kit, context) : layout;
 }
 
 
@@ -165,11 +210,14 @@ export const useSceneStore = create<SceneState>((set, get) => ({
             sceneName: document.platform?.topologyName || document.scene.name,
             siteName: document.platform?.siteName,
             packId: document.platform?.packId ?? document.settings?.packId,
+            glbObjectKey: document.platform?.glb?.objectKey,
             glbFileName: document.platform?.glb?.fileName,
             glbUrl: document.platform?.glb?.url,
           });
           if (isShowcaseBuiltinScene(showcaseSpec)) {
-            const canonicalFileName = showcaseSpec.modelUrl.split("/").pop() || "model.glb";
+            const externalObjectKey = document.platform?.glb?.objectKey?.trim() || "";
+            const hasExternalModel = Boolean(externalObjectKey) && !externalObjectKey.startsWith("builtin-model:");
+            const canonicalFileName = document.platform?.glb?.fileName || showcaseSpec.modelUrl.split("/").pop() || "model.glb";
             initialHmi = buildSyntheticHmiFromShowcaseSpec(showcaseSpec);
             const synthEntities = buildEntitiesFromShowcaseSpec(
               showcaseSpec,
@@ -185,7 +233,9 @@ export const useSceneStore = create<SceneState>((set, get) => ({
                     : document.scene.name || showcaseSpec.name,
               },
               entities: document.entities.length > 0 ? document.entities : synthEntities,
-              ...(document.platform
+              // 只有 builtin-model 才能使用站点静态基准模型。平台 objectKey 必须原样保留，
+              // 这样设计态和运行态都会从 COS 拿到该项目自己的 GLB。
+              ...(!hasExternalModel && document.platform
                 ? {
                     platform: {
                       ...document.platform,
@@ -199,12 +249,23 @@ export const useSceneStore = create<SceneState>((set, get) => ({
                   }
                 : {}),
             };
+            if (hasExternalModel && !document.rootAssetId) {
+              const streamingViewport = isStreamingViewportRoute();
+              if (streamingViewport) {
+                // ShowcaseViewport 直接使用平台 objectKey 流式加载。这里若再后台 hydrate，
+                // 同一 GLB 会重复下载并解析，拖慢首屏且占用两份内存。
+              } else {
+                try {
+                  document = await hydrateRootModelFromPlatform(document);
+                } catch {
+                  /* 平台对象存储不可达时允许进入设计页手动替换或走静态回退，不直接报错阻断 */
+                }
+              }
+            }
           } else if (!document.rootAssetId && document.platform?.glb?.objectKey) {
-            const isStreamingViewportRoute =
-              window.location.pathname.includes("/digital-twin/runtime/") ||
-              window.location.pathname.includes("/studio/editor/");
-            if (isStreamingViewportRoute) {
-              void hydrateRootModelFromPlatform(document).catch(() => {});
+            const streamingViewport = isStreamingViewportRoute();
+            if (streamingViewport) {
+              // ShowcaseViewport 直接使用平台 objectKey 流式加载，避免重复 hydrate。
             } else {
               try {
                 document = await hydrateRootModelFromPlatform(document);
@@ -234,36 +295,12 @@ export const useSceneStore = create<SceneState>((set, get) => ({
             source: "empty" as const,
             document: EMPTY_WIDGET_LAYOUT,
           }));
-          sceneWidgets = widgets.document;
-          if (
-            isBrowserLive &&
-            (!sceneWidgets || !sceneWidgets.widgets || sceneWidgets.widgets.length === 0)
-          ) {
-            const specCheck = resolveDeclarativeShowcaseScene({
-              topologyId,
-              sceneName: document.platform?.topologyName || document.scene.name,
-              siteName: document.platform?.siteName,
-              packId: document.platform?.packId ?? document.settings?.packId,
-              glbFileName: document.platform?.glb?.fileName,
-              glbUrl: document.platform?.glb?.url,
-            });
-            if (isShowcaseBuiltinScene(specCheck)) {
-              sceneWidgets = buildRationalizedSceneWidgets(
-                specCheck.kind === "sx5h-campus" ? "campus" : "chiller",
-                {
-                  siteId: document.platform?.siteId || "asset-park-001",
-                  siteName:
-                    document.platform?.siteName ||
-                    (specCheck.kind === "tianjiao-chiller" ? "天骄科技园" : "医院"),
-                  topologyId,
-                  topologyName: document.scene.name,
-                  devices: [],
-                },
-              );
-            }
-          }
-          if (widgets.document?.dataSources?.length) {
-            document = { ...document, dataSources: widgets.document.dataSources };
+          const migratedWidgets = ensureTianjiaoSceneKit(migrateSceneKitLayout(widgets.document), document);
+          sceneWidgets = isLegacySceneWidgetsDocument(migratedWidgets)
+            ? EMPTY_WIDGET_LAYOUT
+            : migratedWidgets;
+          if (migratedWidgets?.dataSources?.length) {
+            document = { ...document, dataSources: migratedWidgets.dataSources };
           }
           persistence = {
             available: bindings.source === "platform" || widgets.source === "platform",
@@ -272,7 +309,7 @@ export const useSceneStore = create<SceneState>((set, get) => ({
           };
         } else {
           const widgets = await resolveSceneWidgets(null, null, undefined, undefined, sceneId);
-          sceneWidgets = widgets.document;
+          sceneWidgets = ensureTianjiaoSceneKit(migrateSceneKitLayout(widgets.document), document);
           persistence = {
             available: false,
             bindingsSource: persistence.bindingsSource,
@@ -396,40 +433,13 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   persist: async (note) => {
     const document = get().document;
     if (!document) return;
-    const saved = await saveScene(document, note);
-    const topologyId = saved.platform?.topologyId;
-    const client = getConnectedGuardClient();
-    let persistence = get().persistence;
-    let sceneWidgets = get().sceneWidgets;
-    const sceneId = saved.scene.id;
-    if (topologyId) {
-      const bindings = await saveSceneBindings(client, topologyId, saved.bindings);
-      /*
-       * 数据源随布局存平台（2026-11-23）—— 理由同上。
-       *
-       * <p>后端实测会原样保留未知字段（PUT 后读回仍在），所以放在布局里
-       * 不需要改后端。`dataSources` 为 undefined 时不写，避免把已有值冲掉。
-       */
-      const layoutWithSources = sceneWidgets && saved.dataSources
-        ? { ...sceneWidgets, dataSources: saved.dataSources }
-        : sceneWidgets;
-      const widgets = await saveSceneWidgets(client, topologyId, layoutWithSources, undefined, sceneId);
-      sceneWidgets = widgets.document;
-      persistence = {
-        available: bindings.source === "platform" || widgets.source === "platform",
-        bindingsSource: bindings.source,
-        widgetsSource: widgets.source,
-      };
-    } else if (sceneWidgets) {
-      const widgets = await saveSceneWidgets(null, null, sceneWidgets, undefined, sceneId);
-      sceneWidgets = widgets.document;
-      persistence = {
-        ...persistence,
-        available: false,
-        widgetsSource: "local-draft",
-      };
-    }
-    set({ document: saved, persistence, sceneWidgets });
+    const result = await persistSceneAggregate({
+      document,
+      sceneWidgets: get().sceneWidgets,
+      client: getConnectedGuardClient(),
+      note,
+    });
+    set(result);
     useEditorStore.getState().markDirty(false);
   },
 

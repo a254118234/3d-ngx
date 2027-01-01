@@ -65,6 +65,9 @@ export interface PendingBindingsReport {
  * 就说明它必须绑东西才能出数。
  */
 function requiredSlotCount(widget: SceneWidget): number {
+  // 能耗统计卡从平台能耗接口取数，不使用设备遥测槽位。
+  // 这类卡片即使没有 slots 也已经完成数据配置，不能继续报“未绑定测点”。
+  if (widget.dataSource === "energy") return 0;
   const meta = widgetTypeMeta(widget.type);
   if (!meta?.usesSlots) return 0;
   const declared = widget.slots?.length ?? 0;

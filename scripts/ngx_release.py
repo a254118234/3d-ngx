@@ -54,7 +54,9 @@ def allowed(name):
 
 def entry(files):
     check(PAGES <= files.keys(), '关键静态文件不全')
-    refs = re.findall(rb'["\']/ngx/(assets/[^"\']+)["\']', files[INDEX])
+    # COS 加速构建会把入口依赖写成绝对地址，发布包校验仍需提取其中的
+    # /ngx/assets 相对路径，不能只匹配站内相对 URL。
+    refs = re.findall(rb'["\'](?:https?://[^/"\']+)?/ngx/(assets/[^"\']+)["\']', files[INDEX])
     check(refs and all(r.decode() in files for r in refs), '入口存在未包含在包中的静态依赖')
     mains = [r.decode() for r in refs if re.fullmatch(rb'assets/index-[\w-]+\.js', r)]
     check(len(mains) == 1, '未找到唯一的 /ngx/assets/index-*.js')
@@ -349,7 +351,19 @@ def client(apply):
     rev = re.search(r'const\s+engineRev\s*=\s*"([^"]+)"', host)[1]
     check(('twin-api-bridge-v3.js?_v=' + rev).encode() in files[TWIN], '请按铁律重新构建并核对引擎版本')
     for name in (TWIN, BRIDGE):
-        check(files[name] == (root / 'public' / name).read_bytes(), '构建未包含最新引擎')
+        expected = (root / 'public' / name).read_bytes()
+        actual = files[name]
+        if name == TWIN and actual != expected:
+            # COS 加速构建会把 twin 页面内的桥接脚本改写为绝对地址。
+            # 先还原成源码里的相对引用再比较，仍然保持引擎正文逐字一致。
+            actual = re.sub(
+                rb'<script>window\.__NGX_ASSET_BASE=.*?</script>\s*'
+                rb'<script crossorigin="anonymous" src="https?://[^"/]+(?:/[^"/]*)*/ngx/twin-api-bridge-v3\.js\?_v=([^" ]+)"></script>',
+                rb'<script src="./twin-api-bridge-v3.js?_v=\1"></script>',
+                actual,
+                count=1,
+            )
+        check(actual == expected, '构建未包含最新引擎')
     with tempfile.TemporaryDirectory(prefix='ngx-bundle-') as temp:
         package = Path(temp).resolve() / 'upload.zip'
         sha = archive(package, files)

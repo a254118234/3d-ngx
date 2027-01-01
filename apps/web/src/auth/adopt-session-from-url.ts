@@ -53,6 +53,13 @@ export function getAdoptedRoleProfile(): AdoptedEnergyRoleProfile | null {
   return latestRoleProfile;
 }
 
+/** 项目侧大屏设计只给项目管理员，存量未拉到画像时交给后端继续做权限校验。 */
+export function canDesignProjectScene(role?: string | null): boolean {
+  if (role !== "customer") return false;
+  const profile = latestRoleProfile;
+  return !profile || profile.energyRole === "manager";
+}
+
 export function normalizeCustomerEnergyRole(
   rawRole: unknown,
   allowEnergyControl: boolean,

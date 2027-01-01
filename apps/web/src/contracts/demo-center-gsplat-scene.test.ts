@@ -103,4 +103,11 @@ describe("平台演示中心 · 兴隆湖办公楼 PlayCanvas LCC2 高斯泼溅�
     expect(engineHtml).toContain("stepGt150LoaderChoreography(Math.min(0.05");
     expect(engineHtml).toContain("lcc2-tour-pill");
   });
+
+  it("5. 演示中心运行时挂载 COS 六栋楼入口，并保留旧场景回退", () => {
+    expect(engineHtml).toContain('frame.src = "/models/xinglonghu_6b_20261229/index.html?v=a3e41c4f"');
+    expect(engineHtml).toContain('frame.title = "兴隆湖六栋办公楼"');
+    expect(engineHtml).toContain('restore.textContent = "原版场景"');
+    expect(engineHtml).toContain("frame.contentDocument?.getElementById(\"scene\")");
+  });
 });

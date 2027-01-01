@@ -327,12 +327,15 @@ function RuntimeFloatingHud() {
 function StudioShellInner({
   runtimeOnly = false,
   hideRuntimeHud = false,
+  projectId,
 }: {
   runtimeOnly?: boolean;
   hideRuntimeHud?: boolean;
+  projectId?: string;
 }) {
   const { store, setStatusMessage, setInspectorOpen } = useStudio();
-  const { hmiId } = useParams<{ hmiId?: string }>();
+  const routeParams = useParams<{ hmiId?: string }>();
+  const hmiId = projectId || routeParams.hmiId;
   const screenBooting = useHmiBindingStore((s) => s.screenBooting);
   const setScreenBooting = useHmiBindingStore((s) => s.setScreenBooting);
   const screenMeta = useHmiBindingStore((s) => s.screenMeta);
@@ -528,7 +531,7 @@ function StudioShellInner({
   const bootTitle = screenMeta.title || resolveCachedHmiScreenTitle(hmiId);
 
   return (
-    <main className="studio integrated-studio sgue-studio relative flex h-screen w-full flex-col overflow-hidden bg-sgue-app text-sgue-fg max-[1180px]:h-auto max-[1180px]:min-h-screen max-[1180px]:overflow-visible">
+    <main className={`studio integrated-studio sgue-studio relative flex ${projectId ? "h-full min-h-0" : "h-screen max-[1180px]:h-auto max-[1180px]:min-h-screen max-[1180px]:overflow-visible"} w-full flex-col overflow-hidden bg-sgue-app text-sgue-fg`}>
       <HmiBootTransitionOverlay
         booting={initialHold || screenBooting}
         screenTitle={bootTitle}
@@ -585,13 +588,15 @@ function StudioShellInner({
 export function StudioShell({
   runtimeOnly = false,
   hideRuntimeHud = false,
+  projectId,
 }: {
   runtimeOnly?: boolean;
   hideRuntimeHud?: boolean;
+  projectId?: string;
 }) {
   return (
     <StudioProvider startEmpty>
-      <StudioShellInner runtimeOnly={runtimeOnly} hideRuntimeHud={hideRuntimeHud} />
+      <StudioShellInner runtimeOnly={runtimeOnly} hideRuntimeHud={hideRuntimeHud} projectId={projectId} />
     </StudioProvider>
   );
 }

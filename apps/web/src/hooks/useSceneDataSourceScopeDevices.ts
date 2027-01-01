@@ -8,7 +8,7 @@ import { displayNameOf } from "../utils/display-name";
  *
  * <h2>解决什么</h2>
  *
- * <p>数据源里的 `kind: "scope"` 声明的是一段范围（场站 / 场景拓扑），
+ * <p>数据源里的 `kind: "scope"` 声明的是一段范围（项目空间 / 场景拓扑 / 空间位置），
  * 它对应**一批**设备。不解析出来，面板只能显示「范围内 0 台」、
  * 脚本里 `ctx.keysOf("units")` 永远是空 —— 等于范围源不能用。
  *
@@ -21,14 +21,14 @@ import { displayNameOf } from "../utils/display-name";
  * <h2>键必须与 WidgetOverlay 一致</h2>
  *
  * <p>用它算出的键交给 `resolveSceneDataSources(..., { scopeDeviceIds })`，
- * 而 `WidgetOverlay` 填的是 `topology:<id>` / `site:<id>`。
+ * 而 `WidgetOverlay` 填的是 `topology:<id>` / `site:<id>` / `location:<id>`。
  * 两边都用 `widgetScopeKey` 生成，不自己拼字符串 ——
  * 拼错过一次：范围源静默返回空，面板说「范围内暂无设备」，
  * 人会去怀疑范围选错，而实际是键名不一致。
  */
 
 export interface ScopeDeviceResolution {
-  /** 范围 key（`topology:<id>` / `site:<id>`）→ 设备 id。 */
+  /** 范围 key（`topology:<id>` / `site:<id>` / `location:<id>`）→ 设备 id。 */
   scopeDeviceIds: Record<string, string[]>;
   /** 同样的 key → 设备显示名。面板要展示「是哪几台」，不能只有数量。 */
   names: Record<string, string[]>;
@@ -45,7 +45,7 @@ export function useSceneDataSourceScopeDevices(document: SceneDocument | null | 
    * 同一范围在多个源里出现只拉一次。
    */
   const requested = useMemo(() => {
-    const map = new Map<string, { siteId?: string; topologyId?: string }>();
+    const map = new Map<string, { siteId?: string; topologyId?: string; roots?: string[] }>();
     for (const source of document?.dataSources ?? []) {
       if (source.kind !== "scope" || !source.scope) continue;
       const key = widgetScopeKey(source.scope);
@@ -53,24 +53,33 @@ export function useSceneDataSourceScopeDevices(document: SceneDocument | null | 
       map.set(key, {
         ...(source.scope.siteId ? { siteId: source.scope.siteId } : {}),
         ...(source.scope.topologyId ? { topologyId: source.scope.topologyId } : {}),
+          ...(source.scope.kind === "location" && source.scope.locationId ? { roots: [source.scope.locationId] } : {}),
       });
     }
     return map;
   }, [document?.dataSources]);
+  const customerId = document?.platform?.customerId?.trim();
 
   /* 依赖用内容签名；requested 是每次渲染新建的 Map。 */
   const signature = useMemo(
-    () => [...requested.entries()].map(([key, query]) => `${key}|${query.siteId ?? ""}|${query.topologyId ?? ""}`).join(";"),
-    [requested],
+    () => `${customerId ?? ""};${[...requested.entries()]
+      .map(([key, query]) => `${key}|${query.siteId ?? ""}|${query.topologyId ?? ""}|${query.roots?.join(",") ?? ""}`)
+      .join(";")}`,
+    [customerId, requested],
   );
 
   useEffect(() => {
     if (!requested.size) {
       setScopeDeviceIds({});
       setNames({});
+      setLoading(false);
       return;
     }
     let cancelled = false;
+    // 清掉上一组范围的快照，避免切换位置时短暂显示旧位置设备。
+    // 新范围解析完成前，数据源应保持收口状态。
+    setScopeDeviceIds({});
+    setNames({});
     setLoading(true);
 
     void (async () => {
@@ -83,6 +92,8 @@ export function useSceneDataSourceScopeDevices(document: SceneDocument | null | 
           const list = await listRealtimeDevices({
             ...(query.siteId ? { siteId: query.siteId } : {}),
             ...(query.topologyId ? { topologyId: query.topologyId } : {}),
+            ...(query.roots ? { roots: query.roots } : {}),
+            ...(customerId ? { customerId } : {}),
           });
           ids[key] = list.map((item) => item.id);
           display[key] = list.map((item) => displayNameOf(item));
@@ -100,8 +111,8 @@ export function useSceneDataSourceScopeDevices(document: SceneDocument | null | 
       }
 
       if (!cancelled) {
-        setScopeDeviceIds((prev) => ({ ...prev, ...ids }));
-        setNames((prev) => ({ ...prev, ...display }));
+        setScopeDeviceIds(ids);
+        setNames(display);
         setLoading(false);
       }
     })();
@@ -109,7 +120,7 @@ export function useSceneDataSourceScopeDevices(document: SceneDocument | null | 
     return () => {
       cancelled = true;
     };
-  }, [signature]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [customerId, requested, signature]);
 
   return { scopeDeviceIds, names, loading };
 }

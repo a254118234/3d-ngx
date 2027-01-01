@@ -198,10 +198,10 @@ export type TopologySceneInspect =
 
 export function sceneDocumentFromTopologyInspect(input: {
   topologyId: string;
-  card?: Pick<TopologyCard, "name" | "siteId" | "siteName" | "customerId" | "viewType" | "roots" | "rootNames" | "packId" | "packVersion" | "stylePack" | "publishState" | "glb"> | null;
+  card?: Pick<TopologyCard, "name" | "siteId" | "siteName" | "customerId" | "viewType" | "roots" | "rootNames" | "scopeBindings" | "packId" | "packVersion" | "stylePack" | "publishState" | "glb"> | null;
   graph?: Pick<
     TopologyGraph,
-    | "name" | "siteId" | "siteName" | "customerId" | "viewType" | "roots"
+    | "name" | "siteId" | "siteName" | "customerId" | "viewType" | "roots" | "scopeBindings"
     | "publishState" | "glb" | "packId" | "packVersion" | "stylePack"
   > | null;
 }): SceneDocument {
@@ -220,6 +220,7 @@ export function sceneDocumentFromTopologyInspect(input: {
       viewType: card?.viewType || graph?.viewType || "",
       roots: card?.roots || graph?.roots,
       rootNames: card?.rootNames,
+      scopeBindings: card?.scopeBindings || graph?.scopeBindings,
       /*
        * ★ 四项都要 `card ?? graph` 回落（2026-11-23）。
        *
@@ -278,15 +279,17 @@ export async function inspectTopologyScene(topologyId: string, customerId?: stri
   if (!topologyId) return { status: "not-found" };
   try {
     const api = getTopologyApi();
-    let graph: Awaited<ReturnType<typeof api.load>> | undefined;
-    let loadFailed: unknown;
-    try {
-      graph = await api.load(topologyId);
-    } catch (error) {
-      loadFailed = error;
-    }
     const query = customerId ? { customerId } : undefined;
-    const listed = await api.listAll({ ...query, sceneInstance: true });
+    // 图详情与场景卡片互不依赖，首屏并发读取，避免旧实现串行等待两次接口。
+    const [graphResult, listed] = await Promise.all([
+      api
+        .load(topologyId)
+        .then((value) => ({ graph: value, loadFailed: undefined as unknown }))
+        .catch((error) => ({ graph: undefined, loadFailed: error as unknown })),
+      api.listAll({ ...query, sceneInstance: true }),
+    ]);
+    const graph = graphResult.graph;
+    const loadFailed = graphResult.loadFailed;
     const sceneCard = listed.items.find((item) => item.id === topologyId);
     let graphCard: TopologyCard | undefined;
     if (!sceneCard) {

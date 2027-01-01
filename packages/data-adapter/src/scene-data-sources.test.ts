@@ -148,6 +148,25 @@ describe("resolveDataSourceEntities / 三种解析方式", () => {
     expect(result.entityIds).toEqual(["d9"]);
   });
 
+  it("空间位置范围用 location:<id> 作键，并保留位置路径", () => {
+    const source: SceneDataSource = {
+      id: "room",
+      name: "101 房间",
+      kind: "scope",
+      scope: {
+        kind: "location",
+        locationId: "room-101",
+        locationName: "101 房间",
+        locationPath: "一号楼 / 一层 / 101 房间",
+      },
+    };
+    const result = resolveDataSourceEntities(source, {
+      scopeDeviceIds: { "location:room-101": ["d101"] },
+    });
+    expect(result.entityIds).toEqual(["d101"]);
+    expect(source.scope?.locationPath).toContain("一号楼");
+  });
+
   it("scope 传了映射但该范围确实没设备 → 这才是问题", () => {
     const result = resolveDataSourceEntities(
       { id: "units", name: "9 台", kind: "scope", scope: { kind: "topology", topologyId: "t1" } },
@@ -204,6 +223,13 @@ describe("validateSceneDataSources / 保存前挡一道", () => {
   it("kind=scope 缺 scope 要报", () => {
     const problems = validateSceneDataSources([{ id: "s", name: "S", kind: "scope" }]);
     expect(problems[0]).toContain("范围");
+  });
+
+  it("kind=scope 的空间位置缺 locationId 要报", () => {
+    const problems = validateSceneDataSources([
+      { id: "room", name: "房间", kind: "scope", scope: { kind: "location", locationName: "101" } },
+    ]);
+    expect(problems[0]).toContain("没选位置");
   });
 
   it("空/未定义清单不报（合法状态：还没配）", () => {

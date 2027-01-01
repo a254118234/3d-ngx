@@ -1,0 +1,286 @@
+import { Alert, Button, Empty, Select, Spin, Tag } from "antd";
+import { useEffect, useMemo, useState } from "react";
+import type { Device, SceneDocument, SceneSpatialMapping } from "@idt/shared-types";
+import { getConnectedGuardClient, getTopologyApi, listRealtimeDevices, type TopologyScopeOption } from "@idt/data-adapter";
+import styles from "./SpatialMappingPanel.module.css";
+
+function mappingId(entityId: string): string {
+  return `spatial-${entityId}`;
+}
+
+export function SpatialMappingPanel({
+  document,
+  devices,
+  onChange,
+  onSelectEntity,
+  onClose,
+}: {
+  document: SceneDocument;
+  devices: Device[];
+  onChange: (next: SceneDocument, history: string) => void;
+  onSelectEntity?: (entityId: string, nodeName?: string) => void;
+  onClose: () => void;
+}) {
+  const [locations, setLocations] = useState<TopologyScopeOption[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [loadNote, setLoadNote] = useState<string>();
+  const [locationDevices, setLocationDevices] = useState<Device[]>([]);
+  const [locationDeviceState, setLocationDeviceState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [selectedId, setSelectedId] = useState<string | null>(document.entities[0]?.id ?? null);
+  const selected = document.entities.find((entity) => entity.id === selectedId);
+  const selectedMapping = document.spatialMappings?.find((item) => item.sceneEntityId === selectedId);
+  const selectedBinding = document.bindings.find((item) => item.sceneEntityId === selectedId);
+
+  // 模型导入/替换后实体列表可能变化，避免面板继续引用已不存在的节点，
+  // 或在面板打开时一直停留在空选中态。
+  useEffect(() => {
+    if (selectedId && document.entities.some((entity) => entity.id === selectedId)) return;
+    setSelectedId(document.entities[0]?.id ?? null);
+  }, [document.entities, selectedId]);
+
+  useEffect(() => {
+    const locationId = selectedMapping?.locationId;
+    const siteId = document.platform?.siteId;
+    if (!locationId || !siteId) {
+      setLocationDevices([]);
+      setLocationDeviceState("idle");
+      return;
+    }
+    if (!getConnectedGuardClient()) {
+      setLocationDevices([]);
+      setLocationDeviceState("error");
+      return;
+    }
+    let cancelled = false;
+    // 切换位置后先清掉上一位置的设备，等待新范围返回期间保持收口。
+    setLocationDevices([]);
+    setLocationDeviceState("loading");
+    void listRealtimeDevices({
+      siteId,
+      topologyId: document.platform?.topologyId,
+      roots: [locationId],
+      customerId: document.platform?.customerId,
+    })
+      .then((result) => {
+        if (cancelled) return;
+        setLocationDevices(result);
+        setLocationDeviceState("ready");
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLocationDevices([]);
+        setLocationDeviceState("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [document.platform?.customerId, document.platform?.siteId, document.platform?.topologyId, selectedMapping?.locationId]);
+
+  useEffect(() => {
+    const siteId = document.platform?.siteId;
+    if (!siteId) {
+      setLocations([]);
+      setLoadNote("当前场景没有关联项目空间");
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setLoadNote(undefined);
+    let api: ReturnType<typeof getTopologyApi>;
+    try {
+      api = getTopologyApi();
+    } catch {
+      setLocations([]);
+      setLoadNote("后台连接尚未就绪，可先使用场景已有范围或手动映射");
+      setLoading(false);
+      return;
+    }
+    void api
+      .scopeOptions(siteId, document.platform?.viewType || "space")
+      .then((result) => {
+        if (cancelled) return;
+        setLocations(result.data.options);
+        if (result.missing) setLoadNote("后台位置接口暂不可用，可先使用场景已有范围或手动映射");
+        else if (!result.data.options.length) setLoadNote("后台没有返回可选位置，请检查项目空间范围配置");
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLocations([]);
+          setLoadNote("后台位置读取失败，未修改现有映射");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [document.platform?.siteId, document.platform?.viewType]);
+
+  const locationOptions = useMemo(
+    () => locations.map((item) => ({ value: item.id, label: item.path ? `${item.name}（${item.path}）` : item.name })),
+    [locations],
+  );
+  const deviceOptions = useMemo(
+    () => {
+      const candidates = selectedMapping?.locationId
+        ? locationDevices
+        : devices;
+      return candidates.map((item) => ({ value: item.id, label: `${item.label || item.name} · ${item.id}` }));
+    },
+    [devices, locationDevices, selectedMapping?.locationId],
+  );
+
+  const changeLocation = (locationId: string | undefined) => {
+    if (!selected) return;
+    const location = locations.find((item) => item.id === locationId);
+    const locationChanged = selectedMapping?.locationId !== location?.id;
+    const rest = (document.spatialMappings ?? []).filter((item) => item.sceneEntityId !== selected.id);
+    const nextMappings: SceneSpatialMapping[] = location
+      ? [
+          ...rest,
+          {
+            id: mappingId(selected.id),
+            sceneEntityId: selected.id,
+            nodeName: selected.nodeName,
+            locationId: location.id,
+            locationName: location.name,
+            locationPath: location.path,
+            level: location.level,
+            source: "topology",
+            status: "mapped",
+          },
+        ]
+      : rest;
+    // 位置是设备可见范围的上界。位置切换后，旧设备绑定不能继续留在文档里，
+    // 否则编辑器会显示一个不属于新位置的设备，运行态也会产生跨位置数据。
+    const nextBindings = locationChanged
+      ? document.bindings.filter((item) => item.sceneEntityId !== selected.id)
+      : document.bindings;
+    onChange(
+      {
+        ...document,
+        spatialMappings: nextMappings.length ? nextMappings : undefined,
+        bindings: nextBindings,
+      },
+      locationChanged ? "切换后台空间位置并清理设备映射" : "映射后台空间位置",
+    );
+  };
+
+  const changeDevice = (deviceId: string | undefined) => {
+    if (!selected) return;
+    const rest = document.bindings.filter((item) => item.sceneEntityId !== selected.id);
+    if (!deviceId) {
+      onChange({ ...document, bindings: rest }, "解除设备映射");
+      return;
+    }
+    const device = (selectedMapping?.locationId ? locationDevices : devices).find((item) => item.id === deviceId);
+    if (!device) return;
+    const existing = document.bindings.find((item) => item.sceneEntityId === selected.id);
+    onChange(
+      {
+        ...document,
+        bindings: [
+          ...rest,
+          {
+            id: existing?.id || `binding-${selected.id}`,
+            sceneEntityId: selected.id,
+            deviceId: device.id,
+            deviceName: device.label || device.name,
+            telemetryMappings: existing?.telemetryMappings ?? [],
+            actionMappings: existing?.actionMappings ?? [],
+            statusMapping: existing?.statusMapping,
+            target: { entityType: "DEVICE", entityId: device.id, name: device.label || device.name },
+            points: existing?.points ?? [],
+          },
+        ],
+      },
+      "映射后台设备",
+    );
+  };
+
+  return (
+    <aside className={styles.panel} data-testid="spatial-mapping-panel">
+      <header className={styles.header}>
+        <div>
+          <strong>空间 / 位置 / 设备</strong>
+          <span>{document.platform?.siteName || "未关联项目空间"}</span>
+        </div>
+        <Button type="text" onClick={onClose}>关闭</Button>
+      </header>
+      {loadNote ? <Alert type="warning" showIcon message={loadNote} className={styles.alert} /> : null}
+      <div className={styles.content}>
+        <section className={styles.entityList} aria-label="模型节点">
+          <div className={styles.sectionTitle}>模型节点</div>
+          {!document.entities.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="模型暂无可映射节点" /> : null}
+          {document.entities.map((entity) => {
+            const mapping = document.spatialMappings?.find((item) => item.sceneEntityId === entity.id);
+            const binding = document.bindings.find((item) => item.sceneEntityId === entity.id);
+            return (
+              <button
+                type="button"
+                key={entity.id}
+                className={`${styles.entity} ${selectedId === entity.id ? styles.entityActive : ""}`}
+                onClick={() => {
+                  setSelectedId(entity.id);
+                  onSelectEntity?.(entity.id, entity.nodeName);
+                }}
+              >
+                <span className={styles.entityName}>{entity.name}</span>
+                <span className={styles.entityMeta}>
+                  <Tag color={mapping ? "green" : "default"}>{mapping ? "已映射位置" : "未映射位置"}</Tag>
+                  <Tag color={binding ? "blue" : "default"}>{binding ? "已绑定设备" : "未绑定设备"}</Tag>
+                </span>
+              </button>
+            );
+          })}
+        </section>
+        <section className={styles.detail} aria-label="映射详情">
+          {!selected ? (
+            <Empty description="选择一个模型节点" />
+          ) : (
+            <>
+              <div className={styles.detailTitle}>{selected.name}</div>
+              <div className={styles.nodeName}>{selected.nodeName || selected.id}</div>
+              <label className={styles.field}>
+                <span>后台位置</span>
+                {loading ? <Spin size="small" /> : null}
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  value={selectedMapping?.locationId}
+                  options={locationOptions}
+                  placeholder="选择项目空间中的位置"
+                  onChange={changeLocation}
+                />
+              </label>
+              <label className={styles.field}>
+                <span>后台设备</span>
+                {selectedMapping?.locationId && locationDeviceState === "loading" ? <Spin size="small" /> : null}
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  value={selectedBinding?.deviceId}
+                  options={deviceOptions}
+                  placeholder="选择该位置对应的设备"
+                  onChange={changeDevice}
+                />
+              </label>
+              {selectedMapping?.locationId && locationDeviceState === "ready" && !locationDevices.length ? (
+                <div className={styles.hint}>该位置当前没有可见设备，设备绑定已按位置范围收口。</div>
+              ) : null}
+              {selectedMapping?.locationId && locationDeviceState === "error" ? (
+                <Alert type="warning" showIcon message="位置设备读取失败，已隐藏项目内其他位置的设备，避免跨位置误绑。" />
+              ) : null}
+              <div className={styles.hint}>
+                位置映射只保存后台位置 ID，设备绑定继续保存设备 ID。模型坐标仍由 GLB 节点和实体 transform 管理。
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </aside>
+  );
+}

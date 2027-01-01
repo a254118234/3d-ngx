@@ -1,6 +1,8 @@
 import { Spin } from "antd";
-import { useEffect } from "react";
+import { lazy, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
+import { canDesignProjectScene } from "../../auth/adopt-session-from-url";
 import { customerScopePath } from "../../auth/access";
 import { usableCustomerId, writeLastCustomerId } from "../../auth/customer-scope";
 import { RuntimeShell } from "../../features/scene-runtime/RuntimeShell";
@@ -17,8 +19,12 @@ import { useCustomerName } from "../entry/useCustomerName";
 import { useSceneStore } from "../../stores/scene.store";
 import { useSelectionStore } from "../../stores/selection.store";
 
+const EditorShell = lazy(() => import("../../features/scene-editor/EditorShell").then((m) => ({ default: m.EditorShell })));
+
 export default function ClassicTwinRuntime({ sceneId }: { sceneId?: string }) {
   const { role, customerId } = useAuthSession();
+  const [searchParams] = useSearchParams();
+  const designMode = canDesignProjectScene(role) && searchParams.get("mode") === "design";
   const load = useSceneStore((s) => s.load);
   const reset = useSceneStore((s) => s.reset);
   const loading = useSceneStore((s) => s.loading);
@@ -87,5 +93,6 @@ export default function ClassicTwinRuntime({ sceneId }: { sceneId?: string }) {
       />
     );
   }
+  if (designMode) return <EditorShell />;
   return <RuntimeShell />;
 }
