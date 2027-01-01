@@ -134,6 +134,14 @@ export async function listRealtimeDevicesFrom(
   /* 空串与纯空白都当「没给」；分组可能给多个（多选场景） */
   const roots = (query?.roots ?? []).map((r) => r.trim()).filter((r) => r.length > 0);
   if (!siteId && !topologyId && roots.length === 0) return realtime;
+  /*
+   * 逻辑区域不一定是平台 ASSET UUID。无论是否连接后台，无法解析的根都
+   * 不能退化成整站设备，否则一个逻辑分组查询失败会把全量设备展示给用户。
+   * 可解析的物理/逻辑资产根仍走下方关系接口，接口不可用时维持既有的
+   * site/topology 交集降级策略。
+   */
+  const validRoots = roots.filter(isPlatformEntityUuid);
+  if (roots.length > 0 && validRoots.length === 0) return [];
   if (!client) return realtime;
 
   let allowed: Set<string> | null = null;
@@ -166,7 +174,6 @@ export async function listRealtimeDevicesFrom(
    *
    * 与 siteId 相交见下方 `allowed` 的收敛逻辑。
    */
-  const validRoots = roots.filter(isPlatformEntityUuid);
   if (validRoots.length > 0) {
     try {
       const perRoot = await Promise.all(validRoots.map((root) => listGroupDeviceIds(client, root)));

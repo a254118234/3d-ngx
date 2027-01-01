@@ -45,6 +45,36 @@ describe("scene scope context", () => {
     expect(result.logicalGroupIds).toEqual([]);
   });
 
+  it("prioritizes explicit binding dimension over node kind and view type", () => {
+    const result = resolveSceneScope(doc({
+      platform: {
+        siteId: "site-1",
+        topologyId: "topo-1",
+        viewType: "space",
+        scopeBindings: [
+          { id: "group-explicit-physical", name: "物理机房", kind: "logical-group", dimension: "physical" },
+          { id: "room-explicit-logical", name: "逻辑组", kind: "room", scopeDimension: "logical" },
+          { id: "group-by-kind", name: "逻辑组 2", kind: "logical-group" },
+        ],
+      },
+    }));
+    expect(result.physicalNodeIds).toEqual(["group-explicit-physical"]);
+    expect(result.logicalGroupIds).toEqual(["room-explicit-logical", "group-by-kind"]);
+  });
+
+  it("falls back to view type when binding kind is ambiguous", () => {
+    const result = resolveSceneScope(doc({
+      platform: {
+        siteId: "site-1",
+        topologyId: "topo-1",
+        viewType: "area",
+        scopeBindings: [{ id: "area-1", name: "区域", kind: "area" }],
+      },
+    }));
+    expect(result.logicalGroupIds).toEqual(["area-1"]);
+    expect(result.physicalNodeIds).toEqual([]);
+  });
+
   it("preserves explicit empty roots and bindings so the platform can clear old values", () => {
     const result = sceneScopeTopologyPatch(doc({
       platform: {

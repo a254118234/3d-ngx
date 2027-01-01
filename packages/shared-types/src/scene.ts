@@ -73,6 +73,8 @@ export interface SceneScopeBinding {
   parentId?: string;
   level?: number;
   dimension?: SceneScopeDimension;
+  /** 兼容旧平台载荷，有些接口使用 scopeDimension 命名。 */
+  scopeDimension?: SceneScopeDimension;
   nodeKind?: string;
   source?: "topology" | "group" | "manual" | "imported";
 }

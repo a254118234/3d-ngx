@@ -29,8 +29,34 @@ function inferredDimension(viewType?: string): SceneScopeDimension {
   return normalized === "item" || normalized === "area" || normalized === "usage" ? "logical" : "physical";
 }
 
-function normalizeBinding(binding: SceneScopeBinding, dimension: SceneScopeDimension): SceneScopeBinding {
-  return { ...binding, dimension: binding.dimension ?? dimension, source: binding.source ?? "topology" };
+function dimensionToken(value: unknown): SceneScopeDimension | undefined {
+  const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return normalized === "physical" || normalized === "logical" ? normalized : undefined;
+}
+
+/**
+ * 绑定维度优先使用记录自身的明确字段，再看节点类型，最后才回退场景 viewType。
+ * 这样旧接口即使没有 dimension，只要返回了 logical/group 这类稳定类型，也不会
+ * 被一个物理 viewType 误归类。含义不明确的 `area` 等词继续交给 viewType 判定。
+ */
+function bindingDimension(binding: SceneScopeBinding, fallback: SceneScopeDimension): SceneScopeDimension {
+  const explicit = dimensionToken(binding.dimension) ?? dimensionToken(binding.scopeDimension);
+  if (explicit) return explicit;
+  const tokens = [binding.kind, binding.nodeKind]
+    .map((value) => value?.trim().toLowerCase())
+    .filter(Boolean);
+  if (tokens.some((value) => ["logical", "logical-group", "group", "item", "usage", "category", "energy-item", "分项", "逻辑区域", "逻辑分组", "用能分项"].includes(value!))) {
+    return "logical";
+  }
+  if (tokens.some((value) => ["physical", "site", "project", "project-space", "building", "floor", "room", "location", "space", "项目空间", "楼", "层", "房间", "位置", "物理区域"].includes(value!))) {
+    return "physical";
+  }
+  return fallback;
+}
+
+function normalizeBinding(binding: SceneScopeBinding, fallback: SceneScopeDimension): SceneScopeBinding {
+  const dimension = bindingDimension(binding, fallback);
+  return { ...binding, dimension, scopeDimension: dimension, source: binding.source ?? "topology" };
 }
 
 function mappingScopeId(mapping: SceneSpatialMapping): string | undefined {
@@ -45,10 +71,10 @@ export function resolveSceneScope(
   const fallbackDimension = inferredDimension(platform?.viewType);
   const rawBindings = platform?.scopeBindings ?? [];
   const physicalBindings = rawBindings
-    .filter((binding) => (binding.dimension ?? fallbackDimension) === "physical")
-    .map((binding) => normalizeBinding(binding, "physical"));
+    .map((binding) => normalizeBinding(binding, fallbackDimension))
+    .filter((binding) => binding.dimension === "physical");
   const logicalBindings = [
-    ...rawBindings.filter((binding) => (binding.dimension ?? fallbackDimension) === "logical"),
+    ...rawBindings.map((binding) => normalizeBinding(binding, fallbackDimension)).filter((binding) => binding.dimension === "logical"),
     ...(platform?.logicalScopeBindings ?? []),
   ].map((binding) => normalizeBinding(binding, "logical"));
   const dimension = platform?.scopeDimension

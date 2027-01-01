@@ -105,6 +105,7 @@ export const sceneScopeBindingSchema = z.object({
   parentId: z.string().optional(),
   level: z.number().optional(),
   dimension: z.enum(["physical", "logical"]).optional(),
+  scopeDimension: z.enum(["physical", "logical"]).optional(),
   nodeKind: z.string().optional(),
   source: z.enum(["topology", "group", "manual", "imported"]).optional(),
 });
