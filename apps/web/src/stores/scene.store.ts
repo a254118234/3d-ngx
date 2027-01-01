@@ -54,6 +54,33 @@ function isStreamingViewportRoute(): boolean {
   return path.endsWith("/runtime") || path.includes("/digital-twin/runtime/") || path.includes("/studio/editor/");
 }
 
+const TIANJIAO_CORE_VARIANTS = [
+  "tianjiao-efficiency",
+  "tianjiao-running",
+  "tianjiao-energy-trend",
+  "tianjiao-usage",
+  "tianjiao-ai",
+] as const;
+
+const TIANJIAO_RETIRED_WIDGET_TYPES = new Set([
+  "alarm-ticker",
+  "fault-diagnostic",
+  "control-bar",
+]);
+
+/**
+ * v7 的天骄套件有一个固定的核心组成。平台里曾出现过 kitVersion 已经写成
+ * 7、但 widgets 仍混入旧模板卡片的脏布局。只看版本号会让旧的「告警」和
+ * 「故障诊断」重新出现在右侧，因此这里同时校验套件内容。
+ */
+function isCompleteTianjiaoKitLayout(layout: SceneWidgetsDocument): boolean {
+  if (layout.kitId !== "tianjiao-cockpit") return true;
+  const variants = new Set(layout.widgets.map((widget) => widget.variant));
+  const hasCoreCards = TIANJIAO_CORE_VARIANTS.every((variant) => variants.has(variant));
+  const hasRetiredCards = layout.widgets.some((widget) => TIANJIAO_RETIRED_WIDGET_TYPES.has(widget.type));
+  return hasCoreCards && !hasRetiredCards;
+}
+
 /**
  * 把平台里保存的旧版天骄套件布局升级到当前套件声明。
  * 套件升级只重建外围卡片，保留透明度和数据源，设备绑定仍由项目空间决定。
@@ -61,7 +88,7 @@ function isStreamingViewportRoute(): boolean {
 export function migrateSceneKitLayout(layout: SceneWidgetsDocument): SceneWidgetsDocument {
   if (layout.kitId !== "tianjiao-cockpit") return layout;
   const kit = getSceneKit(layout.kitId);
-  if (!kit || (layout.kitVersion ?? 0) >= kit.version) return layout;
+  if (!kit || ((layout.kitVersion ?? 0) >= kit.version && isCompleteTianjiaoKitLayout(layout))) return layout;
   return applySceneKit(layout, kit);
 }
 

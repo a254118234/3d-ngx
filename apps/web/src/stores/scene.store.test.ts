@@ -131,6 +131,30 @@ describe("scene kit migration", () => {
     expect(migrated.glassOpacity).toBe(0.72);
     expect(migrated.dataSources).toHaveLength(1);
   });
+
+  it("repairs a v7 Tianjiao layout that still contains retired alarm cards", () => {
+    const migrated = migrateSceneKitLayout({
+      schemaVersion: "1.0.0",
+      kitId: "tianjiao-cockpit",
+      kitVersion: 7,
+      widgets: [
+        { id: "old-efficiency", type: "gauge-ring", variant: "tianjiao-efficiency", x: 1, y: 1, w: 20, h: 20 },
+        { id: "old-running", type: "summary-card", variant: "tianjiao-running", x: 1, y: 22, w: 20, h: 20 },
+        { id: "old-trend", type: "trend-chart", variant: "tianjiao-energy-trend", x: 1, y: 44, w: 20, h: 20 },
+        { id: "old-alarm", type: "alarm-ticker", title: "告警管理", x: 80, y: 50, w: 20, h: 30 },
+        { id: "old-diagnostic", type: "fault-diagnostic", title: "故障诊断", x: 80, y: 80, w: 20, h: 20 },
+      ],
+    });
+    expect(migrated.widgets.map((widget) => widget.variant).filter(Boolean)).toEqual([
+      "tianjiao-efficiency",
+      "tianjiao-running",
+      "tianjiao-energy-trend",
+      "tianjiao-usage",
+      "tianjiao-ai",
+    ]);
+    expect(migrated.widgets.some((widget) => widget.type === "alarm-ticker")).toBe(false);
+    expect(migrated.widgets.some((widget) => widget.type === "fault-diagnostic")).toBe(false);
+  });
 });
 
 describe("scene store open path", () => {
