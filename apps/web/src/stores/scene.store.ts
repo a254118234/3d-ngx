@@ -60,18 +60,18 @@ const TIANJIAO_CORE_VARIANTS = [
   "tianjiao-energy-trend",
   "tianjiao-usage",
   "tianjiao-ai",
+  "tianjiao-alarms",
 ] as const;
 
 const TIANJIAO_RETIRED_WIDGET_TYPES = new Set([
-  "alarm-ticker",
   "fault-diagnostic",
   "control-bar",
 ]);
 
 /**
- * v7 的天骄套件有一个固定的核心组成。平台里曾出现过 kitVersion 已经写成
- * 7、但 widgets 仍混入旧模板卡片的脏布局。只看版本号会让旧的「告警」和
- * 「故障诊断」重新出现在右侧，因此这里同时校验套件内容。
+ * 天骄套件有一个固定的核心组成。平台里曾出现过 kitVersion 已经写成旧版本、
+ * 但 widgets 仍混入旧模板卡片的脏布局。只看版本号会让旧的故障诊断和控制卡
+ * 重新出现在右侧，因此这里同时校验套件内容。
  */
 function isCompleteTianjiaoKitLayout(layout: SceneWidgetsDocument): boolean {
   if (layout.kitId !== "tianjiao-cockpit") return true;

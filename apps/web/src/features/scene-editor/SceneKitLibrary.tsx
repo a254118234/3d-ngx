@@ -42,22 +42,29 @@ function TianjiaoCardThumbnail({ widget }: { widget: SceneKit["widgets"][number]
       </span>
       <span className={styles.cardThumbBody}>
         {variant === "tianjiao-efficiency" ? (
-          <span className={styles.thumbRings}><i /><i /></span>
+          <span className={styles.thumbRings}>
+            <span><i /><b>2.53</b><small>综合能效</small></span>
+            <span><i /><b>-15.0%</b><small>参考节能率</small></span>
+          </span>
         ) : null}
         {variant === "tianjiao-running" ? (
           <span className={styles.thumbRunning}>
-            <span className={styles.thumbMeters}><i /><i /></span>
-            <span className={styles.thumbCells}><i /><i /><i /><i /></span>
+            <span className={styles.thumbMeters}><span><i /><b>360.7 kW</b><small>总功率</small></span><span><i /><b>—%</b><small>负荷率</small></span></span>
+            <span className={styles.thumbCells}><i><b>供 / 回水温</b><small>39.4 / 35.8°C</small></i><i><b>室外环境</b><small>2.6°C</small></i><i><b>在运设备</b><small>24 / 25 台</small></i><i><b>智控状态</b><small>只监测</small></i></span>
           </span>
         ) : null}
         {variant === "tianjiao-energy-trend" ? (
           <span className={styles.thumbBars}><i /><i /><i /><i /><i /><i /><i /></span>
         ) : null}
         {variant === "tianjiao-usage" ? (
-          <span className={styles.thumbUsage}><i /><i /><i /></span>
+          <span className={styles.thumbUsage}>
+            <i><b>今日　2428.8度</b><small>昨日同期　2079.0度</small><em>多用 349.8度</em></i>
+            <i><b>本月　2.23万度</b><small>上月同期　—</small><em>待对比</em></i>
+            <i><b>本年　2.23万度</b><small>去年同期　—</small><em>待对比</em></i>
+          </span>
         ) : null}
         {variant === "tianjiao-ai" ? (
-          <span className={styles.thumbAi}><i /><i /><i /><i /><b /></span>
+          <span className={styles.thumbAi}><i /><i /><i /><i /><b /><small className={styles.thumbAiLabel}>AI智控</small><em className={styles.thumbAiTopLeft}>未解除 0</em><em className={styles.thumbAiTopRight}>有建议 1</em><em className={styles.thumbAiBottomLeft}>待核实 8</em><em className={styles.thumbAiBottomRight}>无待办 0</em></span>
         ) : null}
       </span>
     </span>

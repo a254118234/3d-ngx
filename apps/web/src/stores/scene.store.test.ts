@@ -132,7 +132,7 @@ describe("scene kit migration", () => {
     expect(migrated.dataSources).toHaveLength(1);
   });
 
-  it("repairs a v7 Tianjiao layout that still contains retired alarm cards", () => {
+  it("repairs an old Tianjiao layout and restores the canonical alarm card", () => {
     const migrated = migrateSceneKitLayout({
       schemaVersion: "1.0.0",
       kitId: "tianjiao-cockpit",
@@ -151,8 +151,9 @@ describe("scene kit migration", () => {
       "tianjiao-energy-trend",
       "tianjiao-usage",
       "tianjiao-ai",
+      "tianjiao-alarms",
     ]);
-    expect(migrated.widgets.some((widget) => widget.type === "alarm-ticker")).toBe(false);
+    expect(migrated.widgets.filter((widget) => widget.variant === "tianjiao-alarms")).toHaveLength(1);
     expect(migrated.widgets.some((widget) => widget.type === "fault-diagnostic")).toBe(false);
   });
 });

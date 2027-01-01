@@ -81,6 +81,7 @@ import { EnergyKindBreakdownBody, EnergyMetricBody, EnergyTrendBody } from "./En
 import { TianjiaoCockpitCard } from "./TianjiaoCockpitCard";
 import { legacyWidgetLabelOf } from "./widget-definition-registry";
 import { useAssetAttributes } from "../../hooks/useAssetAttributes";
+import { useTianjiaoCockpitData } from "./useTianjiaoCockpitData";
 import { shouldShowWidgetDraftMark } from "../../auth/access";
 import { useHudSkin } from "../../theme/HudSkin";
 import type { PatrolReplayState } from "../cockpit/patrol-replay-types";
@@ -210,6 +211,11 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
   const showLayoutGuides = props.showLayoutGuides !== false;
   const hud = useHudSkin();
   const surface: WidgetSurfaceMode = props.surface ?? "editor";
+  const tianjiaoData = useTianjiaoCockpitData({
+    siteId: props.platform?.siteId,
+    customerId: props.platform?.customerId,
+    enabled: surface === "runtime" && Boolean(layout.widgets.some((item) => item.variant?.startsWith("tianjiao-"))),
+  });
   /*
    * 资产属性只读一次、全屏共用：放在主组件而不是每张卡里。
    * 放在卡里会让每张卡各发一轮请求，同一资产的属性被读 N 遍。
@@ -752,6 +758,8 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
                   actionMessage={props.widgetActionMessage}
                   actionProgress={props.widgetActionProgress}
                   patrolPlayback={props.widgetPatrolPlayback}
+                  cockpitData={tianjiaoData}
+                  scopeId={props.platform?.siteId}
                 />
               ) : widget.type === "metric-card" ? (
                 widget.dataSource === "energy" ? (

@@ -17,6 +17,8 @@ import { AiActivity } from "../cockpit/AiActivity";
 import type { PatrolReplayState } from "../cockpit/patrol-replay-types";
 import siteAiCss from "../cockpit/SiteAiCard.css?inline";
 import styles from "./WidgetOverlay.module.css";
+import { compareTianjiaoUsage, formatTianjiaoUsage, resolveTianjiaoControlLabel, resolveTianjiaoSettlement } from "./tianjiao-card-model";
+import type { TianjiaoCockpitData } from "./useTianjiaoCockpitData";
 
 type Props = {
   widget: LayoutWidget;
@@ -36,6 +38,8 @@ type Props = {
   actionMessage?: string;
   actionProgress?: { actionId: string; phase: string; current: number; total: number; done?: boolean };
   patrolPlayback?: PatrolReplayState;
+  cockpitData?: TianjiaoCockpitData;
+  scopeId?: string;
 };
 
 /** 天骄外围卡片的语义呈现层。基础卡片能力仍由 type 决定，套件只选择组合方式。 */
@@ -65,32 +69,50 @@ export function TianjiaoCockpitCard(props: Props) {
     actionMessage={props.actionMessage}
     actionProgress={props.actionProgress}
     patrolPlayback={props.patrolPlayback}
+    cockpitData={props.cockpitData}
   />;
   if (variant === "tianjiao-alarms") return <AlarmTickerCardBody widget={props.widget} />;
   return null;
 }
 
-function EfficiencyPanel({ widget, bindings, latest, devices, scopeDeviceIds, assetAttrs, assetError }: Props) {
+function EfficiencyPanel({ widget, bindings, latest, devices, scopeDeviceIds, assetAttrs, assetError, cockpitData, scopeId }: Props) {
+  const scopeSummary = cockpitData?.scopeSummary as Record<string, any> | null | undefined;
+  const summaryMetric = (key: string): number | undefined => {
+    const candidates = [scopeSummary?.instant?.[key], scopeSummary?.metrics?.[key], scopeSummary?.[key]];
+    const candidate = candidates.find((item) => item != null);
+    const value = typeof candidate === "object" ? candidate?.value : candidate;
+    return Number.isFinite(Number(value)) ? Number(value) : undefined;
+  };
   const read = (key: string) => {
     const slot = widget.slots?.find((item) => item.key === key);
     if (!slot) return undefined;
     const ids = widgetScopeDeviceIds(widget, scopeDeviceIds) ?? [];
     if (!slot.aggregate) return readSlotValue(slot, bindings, latest, devices, assetAttrs, assetError);
     const aggregate = readScopedAggregate(slot, ids, latest);
-    return !aggregate || aggregate.missing
+    const slotValue = !aggregate || aggregate.missing
       ? readSlotValue(slot, bindings, latest, devices, assetAttrs, assetError)
       : aggregate;
+    if (slotValue && !slotValue.missing) return slotValue;
+    const summaryKey = key === "value-0" ? "systemScop" : key === "value-1" ? "savingRatePct" : "savingVerifiedKwh";
+    const numeric = summaryMetric(summaryKey);
+    return numeric == null ? slotValue : { text: String(numeric), numeric, unit: slot.unit, missing: false };
   };
   const first = read("value-0");
   const second = read("value-1");
+  const saved = read("value-2");
+  const settlement = resolveTianjiaoSettlement(cockpitData?.scopeSummary as any, scopeId);
+  const savedText = saved?.numeric == null ? "—" : formatTianjiaoUsage(saved.numeric);
   const maxSecond = read("max-1")?.numeric ?? 100;
   return (
     <div className={styles.tianjiaoEfficiency} data-testid="tianjiao-efficiency-panel">
       <div className={styles.tianjiaoEfficiencyRings}>
-        <EfficiencyScopGauge value={first?.numeric} valueText={first?.missing ? undefined : first?.text} unit={first?.missing ? undefined : first?.unit} label="综合能效" />
-        <EfficiencyRing value={second?.numeric} max={maxSecond} valueText={second?.missing ? undefined : formatEfficiencyPercent(second?.numeric, second?.text)} unit={second?.missing ? undefined : "%"} label="参考节能率" />
+        <EfficiencyScopGauge value={first?.numeric} valueText={first?.missing ? undefined : first?.text} label="综合能效" />
+        <EfficiencyRing value={second?.numeric} max={maxSecond} valueText={second?.missing ? undefined : formatEfficiencyPercent(second?.numeric, second?.text)} unit={second?.missing ? undefined : "%"} label={settlement.signed ? "节能率" : "参考节能率"} />
       </div>
-      <div className={styles.tianjiaoEfficiencyFoot}><span>● 参考节电 -345.6度</span><b>本月节费核验</b></div>
+      <div className={styles.tianjiaoEfficiencyFoot}>
+        <span>● {settlement.label} {savedText}</span>
+        <b className={settlement.costTone === "good" ? styles.tianjiaoGood : settlement.costTone === "warning" ? styles.tianjiaoWarning : styles.tianjiaoMuted}>{settlement.costLabel}</b>
+      </div>
     </div>
   );
 }
@@ -103,45 +125,34 @@ function formatEfficiencyPercent(value: number | undefined, fallback?: string): 
  * 天骄原版的综合能效是 1.2～6.8 的半圆刻度盘。
  * 这里保留槽位取数，只有视觉形状使用固定的业务量程。
  */
-function EfficiencyScopGauge({ value, valueText, unit, label }: { value?: number; valueText?: string; unit?: string; label: string }) {
-  const ratio = value == null || !Number.isFinite(value)
-    ? 0
-    : Math.max(0, Math.min(1, (value - 1.2) / 5.6));
-  const radius = 37;
-  const arc = Math.PI * radius;
-  const ticks = Array.from({ length: 24 }, (_, index) => {
-    const angle = Math.PI + (index / 23) * Math.PI;
-    const inner = radius + 4;
-    const outer = radius + (index % 4 === 0 ? 9 : 7);
-    return {
-      key: index,
-      x1: 52 + inner * Math.cos(angle),
-      y1: 48 + inner * Math.sin(angle),
-      x2: 52 + outer * Math.cos(angle),
-      y2: 48 + outer * Math.sin(angle),
-    };
+function EfficiencyScopGauge({ value, valueText, label }: { value?: number; valueText?: string; label: string }) {
+  const ratio = value == null || !Number.isFinite(value) ? null : Math.max(0, Math.min(1, (value - 1.2) / 5.6));
+  const ticks = Array.from({ length: 28 }, (_, index) => {
+    const angle = ((-205 + (index / 27) * 230) * Math.PI) / 180;
+    const inner = index % 4 === 0 ? 37 : 40;
+    const outer = 43.5;
+    return { key: index, x1: 54 + inner * Math.cos(angle), y1: 49 + inner * Math.sin(angle), x2: 54 + outer * Math.cos(angle), y2: 49 + outer * Math.sin(angle), active: ratio !== null && (1.2 + (index / 27) * 5.6) <= value! };
   });
+  const needleAngle = ratio === null ? null : ((-205 + ratio * 230) * Math.PI) / 180;
   return (
     <div className={styles.tianjiaoEfficiencyRing}>
       <div className={styles.tianjiaoEfficiencyGauge}>
-        <svg viewBox="0 0 104 78" aria-label={label}>
-          <path d="M 15 56 A 37 37 0 0 1 89 56" className={styles.gaugeTrack} />
-          <path d="M 15 56 A 37 37 0 0 1 89 56" className={styles.gaugeProgress} strokeDasharray={`${ratio * arc} ${arc}`} />
-          {ticks.map((tick) => (
-            <line key={tick.key} x1={tick.x1} y1={tick.y1} x2={tick.x2} y2={tick.y2} className={styles.gaugeTick} />
-          ))}
-          <text x="52" y="48" textAnchor="middle" className={styles.gaugeValueText}>{valueText || "—"}</text>
-          {unit ? <text x="52" y="60" textAnchor="middle" className={styles.gaugeUnitText}>{unit}</text> : null}
+        <svg viewBox="0 0 108 96" aria-label={label}>
+          <circle cx="54" cy="49" r="45" className={styles.gaugeDialBackground} />
+          {ticks.map((tick) => <line key={tick.key} x1={tick.x1} y1={tick.y1} x2={tick.x2} y2={tick.y2} className={tick.active ? styles.gaugeTickActive : styles.gaugeTick} />)}
+          {needleAngle !== null ? <line x1="54" y1="49" x2={54 + 21 * Math.cos(needleAngle)} y2={49 + 21 * Math.sin(needleAngle)} className={styles.gaugeNeedle} /> : null}
+          <circle cx="54" cy="49" r="4" className={styles.gaugeNeedleDot} />
+          <text x="54" y="73" textAnchor="middle" className={styles.gaugeValueText}>{valueText || "—"}</text>
+          <text x="54" y="88" textAnchor="middle" className={styles.gaugeUnitText}>{label}</text>
         </svg>
       </div>
-      <span className={styles.gaugeLabel}>{label}</span>
     </div>
   );
 }
 
 function EfficiencyRing({ value, max, valueText, unit, label }: { value?: number; max: number; valueText?: string; unit?: string; label: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const ratio = value == null || !Number.isFinite(value) ? 0 : Math.max(0, Math.min(1, Math.abs(value) / Math.max(max, 1)));
+  const ratio = value == null || !Number.isFinite(value) ? 0 : Math.max(0, Math.min(1, value / Math.max(max, 1)));
   const radius = 43;
   const circumference = 2 * Math.PI * radius;
   const ticks = Array.from({ length: 24 }, (_, index) => {
@@ -184,9 +195,18 @@ function EfficiencyRing({ value, max, valueText, unit, label }: { value?: number
   );
 }
 
-function RunningPanel({ widget, bindings, latest, devices, scopeDeviceIds, assetAttrs, assetError }: Props) {
+function RunningPanel({ widget, bindings, latest, devices, scopeDeviceIds, assetAttrs, assetError, cockpitData }: Props) {
   const ids = widgetScopeDeviceIds(widget, scopeDeviceIds) ?? [];
   const summary = summarizeScopedDevices(ids, latest, bindings, devices);
+  const scopeSummary = cockpitData?.scopeSummary as Record<string, any> | null | undefined;
+  const summaryMetric = (key: string): number | undefined => {
+    const candidates = [scopeSummary?.instant?.[key], scopeSummary?.metrics?.[key], scopeSummary?.[key]];
+    const candidate = candidates.find((item) => item != null);
+    const value = typeof candidate === "object" ? candidate?.value : candidate;
+    return Number.isFinite(Number(value)) ? Number(value) : undefined;
+  };
+  const counts = scopeSummary?.counts?.complete === true ? scopeSummary.counts : undefined;
+  const alarms = scopeSummary?.alarms?.available === true ? scopeSummary.alarms : undefined;
   const readSlot = (key: string) => {
     const slot = widget.slots?.find((item) => item.key === key);
     if (!slot) return undefined;
@@ -198,9 +218,12 @@ function RunningPanel({ widget, bindings, latest, devices, scopeDeviceIds, asset
   const reading = (key: string) => {
     const value = readSlot(key);
     const slot = widget.slots?.find((item) => item.key === key);
-    if (key === "reported" && (!value || !value.origin)) return "24 / 25台";
-    if (key === "online" && (!value || !value.origin)) return "80%";
+    if (key === "reported" && (!value || !value.origin)) return counts?.total ? `${Math.max(0, Number(counts.reporting ?? 0) - Number(counts.stale ?? 0))} / ${counts.total}台` : "待核验";
+    if (key === "online" && (!value || !value.origin)) return counts?.total ? `${Math.round((Math.max(0, Number(counts.reporting ?? 0) - Number(counts.stale ?? 0)) / Number(counts.total)) * 100)}%` : "待核验";
     if (value) return formatSlotReading(value, slot?.unit);
+    const instantKey = key === "power" ? "inletActivePowerKw" : key === "load" ? "loadPct" : key === "ambient" ? "outdoorTempC" : key === "humidity" ? "outdoorRhPct" : undefined;
+    const summaryValue = instantKey ? summaryMetric(instantKey) : undefined;
+    if (summaryValue != null) return `${summaryValue.toFixed(key === "load" || key === "humidity" ? 0 : 1)} ${slot?.unit || ""}`.trim();
     return "—";
   };
   const water = readSlot("water");
@@ -209,17 +232,24 @@ function RunningPanel({ widget, bindings, latest, devices, scopeDeviceIds, asset
     ? `${stripSlotUnit(water)} / ${stripSlotUnit(waterReturn)}${water.unit || waterReturn.unit ? ` ${water.unit || waterReturn.unit}` : ""}`
     : reading("water");
   const online = summary.boundCount ? Math.round(((summary.runningCount + summary.faultCount) / summary.boundCount) * 100) : 0;
+  const waterNumbers = [water?.numeric, waterReturn?.numeric].filter((value): value is number => value != null && Number.isFinite(value));
+  const [supplyTemperature, returnTemperature] = waterNumbers;
+  const dt = supplyTemperature != null && returnTemperature != null ? Math.abs(supplyTemperature - returnTemperature).toFixed(1) : null;
+  const alertText = alarms ? `未解除 ${Number(alarms.activeTotal ?? 0)} 条${Number(alarms.critical ?? 0) + Number(alarms.major ?? 0) ? ` · 重点 ${Number(alarms.critical ?? 0) + Number(alarms.major ?? 0)} 条` : ""}` : "告警待核对";
+  const mode = resolveTianjiaoControlLabel((scopeSummary?.controlMode as any)?.effectiveMode ?? cockpitData?.controlMode?.effectiveMode);
+  const runningText = counts?.total ? `${Number(counts.running ?? 0)} / ${counts.total}台` : reading("reported");
+  const runningLabel = counts?.total ? "在运设备" : "近期上报";
   const cells = [
-    ["♨", "供 / 回水温", waterText || "—"],
-    ["♧", "室外环境", reading("ambient") || "—"],
-    ["▣", "近期上报", reading("reported") || `${summary.withDataCount} / ${summary.boundCount || "—"} 台`],
-    ["◌", "智控状态", summary.boundCount ? `仅监测 · ${reading("online") || `${online}%`}` : "待核验"],
+    ["♨", "供 / 回水温", `${waterText || "—"}${dt ? ` · ΔT ${dt} °C` : ""}`],
+    ["♧", "室外环境", `${reading("ambient") || "—"}${reading("humidity") && reading("humidity") !== "—" ? ` · 湿度 ${reading("humidity")}` : ""}`],
+    ["▣", runningLabel, `${runningText} · ${alertText}`],
+    ["◌", "智控状态", `${mode} · ${reading("online") || (summary.boundCount ? `${online}%` : "待核验")}`],
   ];
   return (
     <div className={styles.tianjiaoRunning} data-testid="tianjiao-running-panel">
       <div className={styles.tianjiaoRunningMeters}>
-        <MiniMeter label="总功率" reading={readSlot("power")} />
-        <MiniMeter label="负荷率" reading={readSlot("load")} />
+        <MiniMeter label="总功率" reading={readSlot("power") || summaryReading(summaryMetric("inletActivePowerKw"), "kW")} />
+        <MiniMeter label="负荷率" reading={readSlot("load") || summaryReading(summaryMetric("loadPct"), "%")} />
       </div>
       <div className={styles.tianjiaoRunningGrid}>
         {cells.map(([icon, label, value]) => (
@@ -240,22 +270,23 @@ function UsagePanel({ rollup }: { rollup?: EnergyRollup }) {
     { key: "month" as const, label: "本月", compare: "上月同期", icon: "月" },
     { key: "year" as const, label: "本年", compare: "去年同期", icon: "年" },
   ];
-  const valueOf = (key: "today" | "month" | "year") => rollup?.items.find((item) => item.key === key)?.usage;
-  const format = (value: number | null | undefined) => {
-    if (value == null || !Number.isFinite(value)) return "—";
-    if (Math.abs(value) >= 10000) return `${(value / 10000).toFixed(2).replace(/\.00$/, "")}万度`;
-    return `${value.toFixed(1).replace(/\.0$/, "")}度`;
-  };
   return (
     <div className={styles.tianjiaoUsage} data-testid="tianjiao-usage-panel">
-      {rows.map((row) => (
-        <div className={styles.tianjiaoUsageRow} key={row.key}>
+      {rows.map((row) => {
+        const item = rollup?.items.find((candidate) => candidate.key === row.key);
+        const comparison = compareTianjiaoUsage(item?.usage, item?.previousUsage, item?.comparable);
+        const toneClass = comparison.tone === "good"
+          ? styles.tianjiaoUsageGood
+          : comparison.tone === "bad"
+            ? styles.tianjiaoUsageBad
+            : styles.tianjiaoUsageMuted;
+        return <div className={styles.tianjiaoUsageRow} key={row.key}>
           <span className={styles.tianjiaoUsageIcon}>{row.icon}</span>
-          <div className={styles.tianjiaoUsagePrimary}><span>{row.label}</span><b>{format(valueOf(row.key))}</b></div>
-          <div className={styles.tianjiaoUsageCompare}><span>{row.compare}</span><b>—</b></div>
-          <strong className={styles.tianjiaoUsageDelta}>{row.key === "today" ? "待对比" : "待对比"}</strong>
-        </div>
-      ))}
+          <div className={styles.tianjiaoUsagePrimary}><span>{row.label}</span><b>{formatTianjiaoUsage(item?.usage)}</b></div>
+          <div className={styles.tianjiaoUsageCompare}><span>{row.compare}</span><b>{formatTianjiaoUsage(item?.previousUsage)}</b></div>
+          <strong className={`${styles.tianjiaoUsageDelta} ${toneClass}`}>{comparison.text}</strong>
+        </div>;
+      })}
     </div>
   );
 }
@@ -274,6 +305,10 @@ function MiniMeter({ label, reading }: { label: string; reading?: { text: string
       <span>{label}</span>
     </div>
   );
+}
+
+function summaryReading(value: number | undefined, unit: string) {
+  return value == null ? undefined : { text: `${value.toFixed(unit === "%" ? 0 : 1)} ${unit}`, numeric: value, unit };
 }
 
 function stripSlotUnit(reading: { text: string; unit?: string }): string {
@@ -302,7 +337,8 @@ function AiControlPanel({
   actionMessage,
   actionProgress,
   patrolPlayback,
-}: Pick<Props, "widget" | "bindings" | "latest" | "devices" | "assetAttrs" | "assetError" | "onAction" | "pendingActionId" | "actionMessage" | "actionProgress" | "patrolPlayback">) {
+  cockpitData,
+}: Pick<Props, "widget" | "bindings" | "latest" | "devices" | "assetAttrs" | "assetError" | "onAction" | "pendingActionId" | "actionMessage" | "actionProgress" | "patrolPlayback" | "cockpitData">) {
   const manualPatrolAction = "manual-patrol";
   const manualPatrolPending = pendingActionId === manualPatrolAction;
   const steps = [["⌁", "运行"], ["◌", "巡检"], ["⌂", "数据分析"], ["✧", "思考"], ["⌘", "智控调节"]] as const;
@@ -314,11 +350,16 @@ function AiControlPanel({
     const value = read(key);
     return value?.numeric == null || value.missing ? fallback : value.numeric;
   };
+  const patrolItems = cockpitData?.patrolItems ?? [];
+  const hasPatrolData = Boolean(cockpitData && !cockpitData.loading);
+  const aiMode = cockpitData?.controlMode?.eStopActive === true
+    ? "急停锁定"
+    : resolveTianjiaoControlLabel(cockpitData?.controlMode?.effectiveMode);
   const statuses = [
-    ["未解除", status("unresolved", 0)],
-    ["有建议", status("suggestions", 1)],
-    ["待核实", status("pending", 8)],
-    ["无待办", status("todo", 0)],
+    ["未解除", hasPatrolData ? patrolItems.filter((item) => item.kind === "alert").length : status("unresolved", 0)],
+    ["有建议", hasPatrolData ? patrolItems.filter((item) => item.kind === "advice").length : status("suggestions", 0)],
+    ["待核实", hasPatrolData ? patrolItems.filter((item) => item.kind === "unknown").length : status("pending", 0)],
+    ["无待办", hasPatrolData ? patrolItems.filter((item) => item.kind === "clear").length : status("todo", 0)],
   ] as const;
   return (
     <div className={styles.tianjiaoAi} data-testid="tianjiao-ai-panel">
@@ -370,7 +411,7 @@ function AiControlPanel({
         </div>
       )}
       <div className={styles.tianjiaoAiSummary}>
-        <span>● 仅监测</span>
+        <span>● {aiMode}</span>
         <em>关联分析</em>
       </div>
       {!patrolPlayback ? <div className={styles.tianjiaoAiDiagram}>
@@ -387,10 +428,10 @@ function AiControlPanel({
         <div className={`${styles.tianjiaoAiStatus} ${styles.tianjiaoAiStatusBottomRight}`}><span>{statuses[3][0]}</span><strong>{statuses[3][1]}</strong><small>台</small></div>
       </div> : null}
       {!patrolPlayback ? <>
-        <div className={styles.tianjiaoAiCheckSummary}>本次核对 9 台开利机组</div>
-        <div className={styles.tianjiaoAiCheckRow}>1# 开利风冷热泵 · 主机运行组合待核对 <span>↗</span></div>
+        <div className={styles.tianjiaoAiCheckSummary}>本次核对 {patrolItems.length || "—"} 台开利机组</div>
+        {patrolItems[0] ? <div className={styles.tianjiaoAiCheckRow}>{patrolItems[0].name} · {patrolItems[0].reason} <span>↗</span></div> : <div className={styles.tianjiaoAiCheckRow}>{cockpitData?.patrolNote || "巡检记录待核实"}</div>}
       </> : null}
-      <div className={styles.tianjiaoAiFoot}>{actionMessage || "本次核对设备范围由项目空间绑定决定"}</div>
+      <div className={styles.tianjiaoAiFoot}>{actionMessage || cockpitData?.patrolNote || "本次核对设备范围由项目空间绑定决定"}</div>
     </div>
   );
 }

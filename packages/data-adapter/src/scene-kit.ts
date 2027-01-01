@@ -84,10 +84,10 @@ export const SCENE_KIT_REGISTRY: ReadonlyArray<SceneKit> = [
     schemaVersion: SCENE_KIT_SCHEMA,
     id: "tianjiao-cockpit",
     name: "冷热源监控",
-    description: "天骄科技园式冷热源总览，包含固定菜单与中央画面周边的五个核心套件。",
-    // v5 收口天骄外围卡片宽度与运行监控槽位。旧平台布局即使误写成 v4，
+    description: "天骄科技园式冷热源总览，包含固定菜单与中央画面周边的六个核心套件。",
+    // v8 收口天骄外围卡片宽度与数据槽位。旧平台布局即使误写成旧版本，
     // 也必须再次进入迁移，避免旧几何继续覆盖当前套件声明。
-    version: 7,
+    version: 8,
     supportedVisualTypes: MODEL_VISUAL_TYPES,
     widgets: [
       // 标题跟随场景名称。若在套件里写死项目名，左侧“项目名称”修改不会同步到画布。
@@ -96,23 +96,25 @@ export const SCENE_KIT_REGISTRY: ReadonlyArray<SceneKit> = [
         variant: "tianjiao-efficiency",
         scopeKind: "site",
         slots: [
-          { key: "value-0", label: "综合能效", telemetryKey: "sys_scop", aggregate: "avg", fallback: 2.53 },
+          { key: "value-0", label: "综合能效", telemetryKey: "sys_scop", aggregate: "avg" },
           { key: "max-0", label: "综合能效量程", constant: 10 },
-          { key: "value-1", label: "参考节能率", telemetryKey: "saving_rate_pct", unit: "%", aggregate: "avg", fallback: -15.0 },
+          { key: "value-1", label: "参考节能率", telemetryKey: "saving_rate_pct", unit: "%", aggregate: "avg" },
           { key: "max-1", label: "参考节能率量程", constant: 100 },
+          { key: "value-2", label: "累计节电", telemetryKey: "saving_verified_kwh", unit: "kWh", aggregate: "sum" },
         ],
       }),
       preset("monitor", "summary-card", "left", { x: 0.3, y: 38.5, w: 20, h: 38.5 }, "运行监控", "RUNNING MONITOR", "lib-plant-summary", {
         variant: "tianjiao-running",
         scopeKind: "site",
         slots: [
-          { key: "power", label: "总功率", telemetryKey: "power_total", unit: "kW", aggregate: "sum", fallback: 360.7 },
+          { key: "power", label: "总功率", telemetryKey: "power_total", unit: "kW", aggregate: "sum" },
           { key: "load", label: "负荷率", telemetryKey: "load_rate", unit: "%", aggregate: "avg" },
-          { key: "water", label: "供 / 回水温", telemetryKey: "water_out_temp", unit: "°C", aggregate: "avg", fallback: 39.4 },
-          { key: "water-return", label: "回水温", telemetryKey: "water_in_temp", unit: "°C", aggregate: "avg", fallback: 35.8 },
-          { key: "ambient", label: "室外环境", telemetryKey: "ambient_temp", unit: "°C", aggregate: "avg", fallback: 2.6 },
-          { key: "reported", label: "近期上报", unit: "台", fallback: 24 },
-          { key: "online", label: "在线率", unit: "%", fallback: 80 },
+          { key: "water", label: "供 / 回水温", telemetryKey: "water_out_temp", unit: "°C", aggregate: "avg" },
+          { key: "water-return", label: "回水温", telemetryKey: "water_in_temp", unit: "°C", aggregate: "avg" },
+          { key: "ambient", label: "室外环境", telemetryKey: "ambient_temp", unit: "°C", aggregate: "avg" },
+          { key: "humidity", label: "室外湿度", telemetryKey: "ambient_rh", unit: "%", aggregate: "avg" },
+          { key: "reported", label: "近期上报", unit: "台" },
+          { key: "online", label: "在线率", unit: "%" },
         ],
       }),
       preset("energy", "trend-chart", "left", { x: 0.3, y: 77.7, w: 20, h: 21.2 }, "近7日能耗", "7-DAY ENERGY", "lib-site-energy-trend", {
@@ -129,15 +131,19 @@ export const SCENE_KIT_REGISTRY: ReadonlyArray<SceneKit> = [
         energyMetric: "usage",
         energyKind: "elec",
       }),
-      preset("ai", "summary-card", "right", { x: 78.6, y: 28.2, w: 21.1, h: 70.4 }, "AI智控", "AI CONTROL", "lib-plant-summary", {
+      preset("ai", "summary-card", "right", { x: 78.6, y: 28.2, w: 21.1, h: 40.4 }, "AI智控", "AI CONTROL", "lib-plant-summary", {
         variant: "tianjiao-ai",
         scopeKind: "site",
         slots: [
-          { key: "unresolved", label: "未解除", constant: 0, unit: "台" },
-          { key: "suggestions", label: "有建议", constant: 1, unit: "台" },
-          { key: "pending", label: "待核实", constant: 8, unit: "台" },
-          { key: "todo", label: "无待办", constant: 0, unit: "台" },
+          { key: "unresolved", label: "未解除", unit: "台" },
+          { key: "suggestions", label: "有建议", unit: "台" },
+          { key: "pending", label: "待核实", unit: "台" },
+          { key: "todo", label: "无待办", unit: "台" },
         ],
+      }),
+      preset("alarms", "alarm-ticker", "right", { x: 78.6, y: 69.2, w: 21.1, h: 29.6 }, "告警管理", "ALARM MANAGEMENT", "lib-manual-alarm-ticker", {
+        variant: "tianjiao-alarms",
+        scopeKind: "site",
       }),
     ],
   },

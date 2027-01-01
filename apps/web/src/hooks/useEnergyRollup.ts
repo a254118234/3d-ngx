@@ -1,29 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getDataProvider } from "@idt/data-adapter";
+import { fetchPeriodComparison } from "../features/cockpit/cockpit-api";
 
 /**
- * 今日 / 本周 / 本月 / 本年的用电汇总（2026-11-23 客户要求）。
+ * 今日 / 本月 / 本年的用电汇总（2026-11-23 客户要求）。
  *
  * <h2>为什么要单独一个 hook</h2>
  *
  * <p>`useSiteEnergyStats` 是「选一个粒度 + 一个窗口」的模型 —— 它服务趋势图
  * 和 KPI 大数字，同一时刻只有一个 `from/to`。而客户要在同一张卡里**同时**
- * 看到四个不同区间的汇总。硬塞进那个 hook 会让它变成「多窗口」的怪物，
+ * 看到三个不同区间的汇总。硬塞进那个 hook 会让它变成「多窗口」的怪物，
  * 并且拖慢趋势图那条主链路。
  *
- * <h2>四次请求 vs 一次接口改造</h2>
+ * <h2>一次接口完成三行同期比较</h2>
  *
- * <p>平台现有接口 `GET /api/energy/comprehensive?siteId&from&to&gran`
- * 一次只能算一个窗口。要一次拿到四个区间，得改 Java 侧加一个新接口 ——
- * 那需要重编 jar + 重启容器，且影响面比这大得多。
- *
- * <p>所以这里**并发发四次**。这是固定 4 个请求，不是 N+1（N 是设备数）：
- * 设备涨到 100 台也还是 4 个请求。并且：
- * <ul>
- *   <li>四个请求并发，不是串行；</li>
- *   <li>按「日期」做进程内缓存 —— 同一天内反复渲染不再打平台；</li>
- *   <li>60 秒才刷新一次（与统计主链路同频）。</li>
- * </ul>
+ * <p>原版已经提供 `GET /api/energy/period-comparison`，一次返回日、月、年
+ * 的当前值、同期值和可比性。套件直接使用这条接口，避免设计器运行时重复发起
+ * 六次窗口查询。页面每 60 秒刷新一次。
  *
  * <h2>★ 0 与「没有数据」必须分开</h2>
  *
@@ -47,6 +40,10 @@ export interface RollupItem {
    * **不是** 0。界面必须区别对待，否则会把「没上报」渲染成「没用电」。
    */
   usage: number | null;
+  /** 同期窗口用量。没有完整可比数据时为 null。 */
+  previousUsage: number | null;
+  /** 后端是否提供了完整可比的同期窗口。 */
+  comparable: boolean;
   /** 窗口是否包含「今天」这种正在累积的区间 —— 界面上要说明「截至现在」 */
   partial: boolean;
 }
@@ -99,39 +96,12 @@ const LABELS: Record<RollupKey, string> = {
   year: "本年",
 };
 
-interface RawComprehensive {
-  byKind?: Array<{ code?: string; usage?: unknown }>;
-  series?: unknown[];
-}
-
-/**
- * 解析一个窗口的返回值。
- *
- * <p>判据用 `series` 而不是 `byKind`：`byKind` 即使没有任何数据也可能
- * 返回该品种的一行（usage=0）。而 `series` 为空代表**该窗口一个桶都没有**，
- * 那才是「没有数据」。两者结合：series 非空才认 usage。
- */
-function parseUsage(raw: RawComprehensive | null): number | null {
-  if (!raw) return null;
-  const buckets = Array.isArray(raw.series) ? raw.series.length : 0;
-  if (!buckets) return null;
-  const elec = (raw.byKind ?? []).find((k) => k?.code === "elec");
-  if (!elec) return null;
-  const usage = Number(elec.usage);
-  return Number.isFinite(usage) ? usage : null;
-}
-
-/**
- * 进程内缓存：`siteId + 当天日期 + 区间` → 数值。
- *
- * <p>同一天内「今日」的量会随时间增长，所以缓存**只在同一分钟内**有效 ——
- * 加 `minute` 而不是整天，否则页面上「今日」永远不会更新。
- */
-const cache = new Map<string, number | null>();
-
-function cacheKey(siteId: string, key: RollupKey, now: Date): string {
-  const stamp = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${now.getMinutes()}`;
-  return `${siteId}|${key}|${stamp}`;
+function comparisonWindow(window: { currentKwh?: number | null; previousKwh?: number | null; metersCounted?: number; prevMetersCounted?: number } | undefined) {
+  return {
+    current: window?.currentKwh != null && Number.isFinite(Number(window.currentKwh)) ? Number(window.currentKwh) : null,
+    previous: window?.previousKwh != null && Number.isFinite(Number(window.previousKwh)) ? Number(window.previousKwh) : null,
+    comparable: Number(window?.metersCounted) > 0 && Number(window?.metersCounted) === Number(window?.prevMetersCounted),
+  };
 }
 
 export function useEnergyRollup(
@@ -154,26 +124,10 @@ export function useEnergyRollup(
       return;
     }
     const provider = getDataProvider();
-    if (!provider.requestJson) {
+    if (!knownSiteId && topologyId && !provider.requestJson) {
       setState({ loading: false, error: "当前数据源不支持统计接口", items: [] });
       return;
     }
-    /*
-     * ★ 必须 `bind(provider)`，不能直接解构（2026-11-23 实测踩过）。
-     *
-     * <p>`requestJson` 是类方法，内部用 `this.client` 发请求。
-     * 解构出来的函数 `this` 是 undefined —— 四个请求全部抛
-     * `TypeError: Cannot read properties of undefined (reading 'client')`，
-     * 被 catch 吞成 `usage: null`，界面上就是四个「—」。
-     *
-     * <p>`useSiteEnergyStats` 里写的是 `provider.requestJson(...)`（点调用，
-     * this 正确），所以 KPI 有数字、四格全空 —— 看起来像「接口不通」。
-     *
-     * <p>绑定的另一个好处：`requestJson` 收窄成非可选类型，
-     * TS 在 async 闭包内不会再报可能 undefined。
-     */
-    const requestJson = provider.requestJson.bind(provider);
-
     setState((prev) => ({ ...prev, loading: true, error: null }));
 
     try {
@@ -184,44 +138,32 @@ export function useEnergyRollup(
         return;
       }
 
-      const now = new Date();
-      const windows = rollupWindows(now);
-      /* 目标大屏展示今日、本月、本年三行汇总，不展示本周。 */
+      const comparison = await fetchPeriodComparison(siteId);
+      const comparisonData = comparison.ok && comparison.data?.includeDescendants !== false
+        ? comparison.data
+        : null;
+      const previousByKey: Record<"today" | "month" | "year", { usage: number | null; comparable: boolean }> = {
+        today: comparisonData ? { usage: comparisonWindow(comparisonData.day).previous, comparable: comparisonWindow(comparisonData.day).comparable } : { usage: null, comparable: false },
+        month: comparisonData ? { usage: comparisonWindow(comparisonData.month).previous, comparable: comparisonWindow(comparisonData.month).comparable } : { usage: null, comparable: false },
+        year: comparisonData ? { usage: comparisonWindow(comparisonData.year).previous, comparable: comparisonWindow(comparisonData.year).comparable } : { usage: null, comparable: false },
+      };
+      const currentByKey: Record<"today" | "month" | "year", number | null> = {
+        today: comparisonData ? comparisonWindow(comparisonData.day).current : null,
+        month: comparisonData ? comparisonWindow(comparisonData.month).current : null,
+        year: comparisonData ? comparisonWindow(comparisonData.year).current : null,
+      };
       const keys: RollupKey[] = ["today", "month", "year"];
-
-      /*
-       * 并发三个请求。用 `Promise.all` + 每个自己 catch：
-       * 某一个区间失败不该让整块卡报错，另外两个数字仍然有用。
-       */
-      const results = await Promise.all(
-        keys.map(async (key) => {
-          const cached = cache.get(cacheKey(siteId, key, now));
-          if (cached !== undefined) return { key, usage: cached };
-          const { from, to } = windows[key];
-          try {
-            const raw = await requestJson<RawComprehensive>(
-              "GET",
-              `/api/energy/comprehensive?siteId=${encodeURIComponent(siteId)}`
-              + `&from=${from}&to=${to}&gran=day`,
-            );
-            const usage = parseUsage(raw);
-            cache.set(cacheKey(siteId, key, now), usage);
-            return { key, usage };
-          } catch {
-            /* 单区间失败：返回 null（界面显示 —），不污染其它区间 */
-            return { key, usage: null };
-          }
-        }),
-      );
       if (mySeq !== seq.current) return;
 
       setState({
         loading: false,
         error: null,
-        items: results.map(({ key, usage }) => ({
+        items: keys.map((key) => ({
           key,
           label: LABELS[key],
-          usage,
+          usage: currentByKey[key as "today" | "month" | "year"],
+          previousUsage: previousByKey[key as "today" | "month" | "year"].usage,
+          comparable: previousByKey[key as "today" | "month" | "year"].comparable,
           /* 今日/本周/本月/本年都是「进行中」的区间，数字会继续增长 */
           partial: true,
         })),

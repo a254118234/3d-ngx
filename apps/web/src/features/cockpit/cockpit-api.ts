@@ -319,6 +319,30 @@ export function fetchComprehensiveEnergy(
   return cockpitRequest<Record<string, unknown>>("GET", `/api/energy/comprehensive?${qs.toString()}`);
 }
 
+export interface PeriodComparisonWindow {
+  currentKwh?: number | null;
+  previousKwh?: number | null;
+  metersCounted?: number;
+  prevMetersCounted?: number;
+}
+
+export interface PeriodComparisonResponse {
+  ok?: boolean;
+  siteId?: string;
+  includeDescendants?: boolean;
+  day?: PeriodComparisonWindow;
+  month?: PeriodComparisonWindow;
+  year?: PeriodComparisonWindow;
+}
+
+/** 天骄外围卡片使用的同期比较接口。一次请求返回日/月/年三组口径。 */
+export function fetchPeriodComparison(siteId?: string, customerId?: string | null) {
+  const qs = new URLSearchParams({ includeDescendants: "true" });
+  if (siteId) qs.set("siteId", siteId);
+  if (customerId) qs.set("customerId", customerId);
+  return cockpitRequest<PeriodComparisonResponse>("GET", `/api/energy/period-comparison?${qs.toString()}`);
+}
+
 export function fetchSiteDevices(siteId?: string, customerId?: string | null) {
   const qs = new URLSearchParams({ includeDescendants: "true", pageSize: "200" });
   if (siteId) qs.set("siteId", siteId);

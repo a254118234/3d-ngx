@@ -137,6 +137,10 @@
   font-weight: 500;
 }
 
+.tianjiaoEfficiencyFoot .tianjiaoGood { color: #6ee7b7; }
+.tianjiaoEfficiencyFoot .tianjiaoWarning { color: #fda477; }
+.tianjiaoEfficiencyFoot .tianjiaoMuted { color: #a5c5e6; }
+
 .tianjiaoRunningHead {
   display: flex;
   align-items: baseline;
@@ -660,6 +664,10 @@
   font-size: 10px;
   white-space: nowrap;
 }
+
+.tianjiaoUsageGood { color: #6ee7b7; }
+.tianjiaoUsageBad { color: #fda477; }
+.tianjiaoUsageMuted { color: #a5c5e6; }
 
 .zones,
 .palette,
