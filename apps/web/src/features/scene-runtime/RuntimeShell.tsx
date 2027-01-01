@@ -206,6 +206,7 @@ export function RuntimeShell() {
       setWidgetActionMessage("手动巡检已启动，正在读取巡检记录");
       setWidgetActionProgress({ actionId, phase: "采集核验", current: 1, total: 3, startedAt: Date.now() });
       started = true;
+      window.dispatchEvent(new CustomEvent("ngx-tianjiao-patrol-started", { detail: { siteId } }));
       const runId = ++patrolRunRef.current;
       setWidgetPatrolPlayback({
         phase: "inspect",

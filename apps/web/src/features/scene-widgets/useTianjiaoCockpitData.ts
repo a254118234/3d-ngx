@@ -74,6 +74,11 @@ export function useTianjiaoCockpitData({ siteId, customerId, enabled }: { siteId
     if (!enabled || !siteId) return undefined;
     let cancelled = false;
     let observedActive = false;
+    const onPatrolStarted = (event: Event) => {
+      const detail = (event as CustomEvent<{ siteId?: string }>).detail;
+      if (detail?.siteId === siteId) observedActive = true;
+    };
+    window.addEventListener("ngx-tianjiao-patrol-started", onPatrolStarted);
     const poll = async () => {
       const response = await fetchPatrolProgress(siteId);
       if (cancelled) return;
@@ -122,7 +127,11 @@ export function useTianjiaoCockpitData({ siteId, customerId, enabled }: { siteId
     };
     void poll();
     const timer = window.setInterval(() => void poll(), 6_000);
-    return () => { cancelled = true; window.clearInterval(timer); };
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("ngx-tianjiao-patrol-started", onPatrolStarted);
+    };
   }, [enabled, siteId]);
   return state;
 }
