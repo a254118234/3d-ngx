@@ -1316,8 +1316,14 @@ export function ShowcaseViewport({
                 .catch(() => {})
             : Promise.resolve();
 
-        const resolvedGlbUrl = assetUrl(sceneSpec.modelUrl);
-        const isTianjiaoCosUrl = sceneSpec.kind === "tianjiao-chiller" && /\/api\/energy\/topology-assets\?/.test(resolvedGlbUrl);
+        const requestedGlbUrl = assetUrl(sceneSpec.modelUrl);
+        const isTianjiaoTopologyUrl =
+          sceneSpec.kind === "tianjiao-chiller" && /\/api\/energy\/topology-assets\?/.test(requestedGlbUrl);
+        // The Tianjiao release is managed as a versioned COS static model.
+        // Its old topology object key is no longer present, so avoid a doomed
+        // protected request and load the verified COS-backed release directly.
+        const resolvedGlbUrl = isTianjiaoTopologyUrl ? assetUrl("/models/tianjiao.glb") : requestedGlbUrl;
+        const isTianjiaoCosUrl = isTianjiaoTopologyUrl;
         const loadOptions = {
           sceneSpec,
           objectBindings: sceneSpec.objectBindings,
