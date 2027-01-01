@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { parseHmiGlb } from "@idt/engine-adapter";
 import {
-  decideObjectClick,
   getConnectedGuardClient,
   resolveSceneJumps,
   resolveSceneVisual,
@@ -13,7 +12,7 @@ import { ShowcaseViewport } from "../../engine/showcase/ShowcaseViewport";
 import { resolveDeclarativeShowcaseScene } from "../../engine/showcase/declarative-scenes";
 import { WidgetOverlay } from "../scene-widgets/WidgetOverlay";
 import { screenHasAnyTelemetry } from "../scene-widgets/widget-values";
-import { EngineManager, type HvacZonePreset, type PipeLookMode } from "../../engine/core/EngineManager";
+import { EngineManager } from "../../engine/core/EngineManager";
 import { getAsset, readAssetBuffer, resolveAssetUrl } from "../../services/asset/assetService";
 import {
   SX5H_CAMPUS_INSTANCE_ID,
@@ -30,7 +29,6 @@ import { useSceneFeedDeviceIds } from "../../hooks/useSceneFeedDeviceIds";
 import { useStylePackRenderRules } from "../../hooks/useStylePackRenderRules";
 import { useTelemetryStore } from "../../stores/telemetry.store";
 import { resolveSceneEntity } from "../../utils/scene-entity";
-import { isControlDrawerOpen, isControlOrScreenPart, resolveSelectableNode } from "../../utils/selectable-node";
 import { visibleSceneLabel } from "../../services/scene/scene-label";
 import { routes } from "../../constants/routes";
 import { customerScopePath } from "../../auth/access";
@@ -99,7 +97,6 @@ export function RuntimeShell() {
   const [modelUrl, setModelUrl] = useState<string>();
   const [pureScene, setPureScene] = useState(false);
   const [hudVeiled, setHudVeiled] = useState(false);
-  const [pinnedDrawer, setPinnedDrawer] = useState(false);
   const [choices, setChoices] = useState<SceneJumpTarget[] | null>(null);
   const [focusWidgetId, setFocusWidgetId] = useState<string | null>(null);
   const [jumpLinks, setJumpLinks] = useState<SceneJumpLink[]>([]);
@@ -116,10 +113,6 @@ export function RuntimeShell() {
   }>();
   const [widgetPatrolPlayback, setWidgetPatrolPlayback] = useState<PatrolReplayState>();
   const patrolRunRef = useRef(0);
-  const [pipeLook, setPipeLook] = useState<PipeLookMode>("solid");
-  const [flowEnabled, setFlowEnabled] = useState(true);
-  const [activeZone, setActiveZone] = useState<HvacZonePreset>("overview");
-  const [isolatedNode, setIsolatedNode] = useState<string | null>(null);
   const [warpOverlay, setWarpOverlay] = useState<{
     phase: SciFiTransitionPhase;
     targetName: string;
@@ -180,6 +173,20 @@ export function RuntimeShell() {
     if (!isTianjiaoScene(topologyId, sceneName) || !selectedEntityId) return null;
     return devices.find((device) => device.id === selectedEntityId) ?? null;
   }, [devices, sceneName, selectedEntityId, topologyId]);
+
+  /* AI 巡检结果点击后复用同一设备选择链路，打开天骄设备检查器。 */
+  useEffect(() => {
+    const inspect = (event: Event) => {
+      const detail = (event as CustomEvent<{ id?: string; scene?: string }>).detail;
+      if (!detail?.id || (detail.scene && detail.scene !== topologyId)) return;
+      const device = devices.find((item) => item.id === detail.id);
+      if (!device || !isTianjiaoScene(topologyId, sceneName)) return;
+      select(device.id, device.name || device.label || device.id);
+    };
+    window.addEventListener("ngx-inspect-patrol-device", inspect);
+    return () => window.removeEventListener("ngx-inspect-patrol-device", inspect);
+  }, [devices, sceneName, select, topologyId]);
+
   const handleWidgetAction = useCallback(async (actionId: string) => {
     if (actionId !== "manual-patrol") return;
     const siteId = document?.platform?.siteId;
@@ -190,6 +197,7 @@ export function RuntimeShell() {
     }
     setPendingWidgetActionId(actionId);
     setWidgetActionMessage("正在触发手动巡检…");
+    let started = false;
     try {
       const result = await triggerSiteAiPatrolRun(siteId, customerId);
       if (!result.ok || result.data?.ok !== true) {
@@ -198,6 +206,7 @@ export function RuntimeShell() {
       }
       setWidgetActionMessage("手动巡检已启动，正在读取巡检记录");
       setWidgetActionProgress({ actionId, phase: "采集核验", current: 1, total: 3, startedAt: Date.now() });
+      started = true;
       const runId = ++patrolRunRef.current;
       setWidgetPatrolPlayback({
         phase: "inspect",
@@ -215,7 +224,8 @@ export function RuntimeShell() {
     } catch {
       setWidgetActionMessage("手动巡检触发失败，请稍后重试");
     } finally {
-      setPendingWidgetActionId(undefined);
+      // Keep the button busy until the backend progress endpoint reports completion.
+      if (!started) setPendingWidgetActionId(undefined);
     }
   }, [customerId, document?.platform?.siteId, loadPatrolPlayback, pendingWidgetActionId, topologyId]);
 
@@ -259,9 +269,7 @@ export function RuntimeShell() {
             : updated.phase === "think"
               ? { phase: "建议归档", current: 3 }
               : { phase: "巡检完成", current: 3 };
-        setWidgetActionProgress((value) => value && !value.done
-          ? { ...value, ...progress, ...(updated.finished ? { done: true } : {}) }
-          : value);
+        setWidgetActionProgress((value) => value && !value.done ? { ...value, ...progress } : value);
         if (updated.finished) setWidgetActionMessage("本次巡检已完成，结果已留在右下卡片");
         return updated;
       });
@@ -283,6 +291,8 @@ export function RuntimeShell() {
     const poll = async () => {
       const result = await fetchPatrolProgress(siteId);
       if (stopped) return;
+      // Do not treat a temporary progress request failure as an idle patrol.
+      if (!result.ok) return;
       const stages = Array.isArray(result.data?.activePatrolStages)
         ? result.data.activePatrolStages as Array<Record<string, unknown>>
         : [];
@@ -295,6 +305,7 @@ export function RuntimeShell() {
       if (Date.now() - progress.startedAt > 30_000) {
         setWidgetActionProgress((current) => current ? { ...current, phase: "巡检完成", current: current.total, done: true } : current);
         setWidgetActionMessage("本次巡检已完成，结果已留在右下卡片");
+        setPendingWidgetActionId(undefined);
       }
     };
     void poll();
@@ -339,13 +350,6 @@ export function RuntimeShell() {
    * 名称正则只留给**老数据**（没有 packId 的存量场景）。
    */
   const scenePackId = document?.platform?.packId ?? document?.settings?.packId ?? "";
-  const isChillerScene = Boolean(
-    scenePackId === "hvac-hud-v1" ||
-      (!scenePackId &&
-        (topologyId === SX5H_CHILLER_INSTANCE_ID ||
-          (/机柜|机组|热泵/i.test(sceneName) && !/院区总览/i.test(sceneName)))),
-  );
-
   const sceneNameRef = useRef(sceneName);
   sceneNameRef.current = sceneName;
   const handleWarpComplete = useCallback(() => setWarpOverlay(null), []);
@@ -357,12 +361,8 @@ export function RuntimeShell() {
     };
   }, []);
 
-  /* 切换场景时重置管道三态、水流开关与单体隔离状态 */
+  /* 切换场景时恢复引擎默认表现，避免跨场景残留渲染状态。 */
   useEffect(() => {
-    setPipeLook("solid");
-    setFlowEnabled(true);
-    setActiveZone("overview");
-    setIsolatedNode(null);
     EngineManager.instance.setIsolatedNode(null);
     EngineManager.instance.setPipeLook("solid");
     EngineManager.instance.setFlowMasterEnabled(true);
@@ -560,9 +560,6 @@ export function RuntimeShell() {
     scenePlace: document?.platform?.weatherSite ?? null,
   });
 
-  const resolveNode = (raw: string | null) => resolveSelectableNode(hmi, document, raw);
-  const drawerOpen = isControlDrawerOpen(selectedNode, pinnedDrawer);
-
   const navState = customerId ? readSceneNav(customerId) : null;
   const crumbs = navState?.path?.length ? navState.path : topologyId ? [{ topologyId, name: sceneName }] : [];
 
@@ -647,61 +644,6 @@ export function RuntimeShell() {
     });
   };
 
-  /*
-   * 下钻 / 返回按钮（2026-12-04 重写）。
-   *
-   * <h3>为什么不再按场景类型分支</h3>
-   *
-   * <p>旧写法是「`isCampusScene` → 下钻，`isChillerScene` → 返回」：
-   * 两个布尔都是 false 时按钮直接消失（天骄那两屏就是这个情况，见上方注释）。
-   *
-   * <h3>现在按「有没有数据」判</h3>
-   *
-   * <ul>
-   *   <li>有配置的下钻跳转（`jumpLinks` 非空）→ 下钻按钮。
-   *       目标从平台数据里取，不写任何 id。</li>
-   *   <li>有上级面包屑（`crumbs.length > 1`）→ 返回按钮。</li>
-   * </ul>
-   *
-   * <p>这比「先猜场景类型、再按类型写死目标 id」稳：换一个客户、
-   * 换一套场景名、多一层下钻，都不需要改代码。
-   *
-   * <p>注意：**不配反向跳转**。后端拒绝环形（`跳转不能形成环`），
-   * 返回本来就该走导航栈。
-   */
-  const chillerToolbar = isChillerScene
-    ? {
-        pipeLook,
-        onChangePipeLook: (mode: PipeLookMode) => {
-          setPipeLook(mode);
-          EngineManager.instance.setPipeLook(mode);
-        },
-        flowEnabled,
-        onToggleFlow: () => {
-          const next = !flowEnabled;
-          setFlowEnabled(next);
-          EngineManager.instance.setFlowMasterEnabled(next);
-        },
-        activeZone,
-        onSelectZone: (zone: HvacZonePreset) => {
-          setActiveZone(zone);
-          setIsolatedNode(null);
-          EngineManager.instance.focusZonePreset(zone);
-        },
-        canIsolate: Boolean(selectedNode),
-        isolatedNode,
-        onToggleIsolate: () => {
-          if (isolatedNode) {
-            setIsolatedNode(null);
-            EngineManager.instance.setIsolatedNode(null);
-          } else if (selectedNode) {
-            setIsolatedNode(selectedNode);
-            EngineManager.instance.setIsolatedNode(selectedNode);
-          }
-        },
-      }
-    : null;
-
   const showcaseSpec = useMemo(
     () =>
       resolveDeclarativeShowcaseScene({
@@ -778,12 +720,6 @@ export function RuntimeShell() {
     if (topologyId) params.set("sceneId", topologyId);
     nav(`${location.pathname}?${params.toString()}`);
   }, [location.pathname, location.search, nav, topologyId]);
-  void chillerToolbar;
-  void drawerOpen;
-  void resolveNode;
-  void isControlOrScreenPart;
-  void decideObjectClick;
-  void resolveSceneEntity;
 
   return (
     <HudSkinProvider enabled>
@@ -890,11 +826,7 @@ export function RuntimeShell() {
                   widgetActionProgress={widgetActionProgress}
                   widgetPatrolPlayback={widgetPatrolPlayback}
                   onExitDeviceFocus={() => {
-                    if (isolatedNode) {
-                      setIsolatedNode(null);
-                    }
                     select(null, null);
-                    setPinnedDrawer(false);
                   }}
                 />
               </div>

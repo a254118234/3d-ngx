@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Device, TelemetryRecord } from "@idt/shared-types";
-import { useDeviceHistory, type DeviceHistoryPoint } from "../../hooks/useDeviceHistory";
+import { useDeviceHistory, type DeviceHistoryPoint, type DeviceHistoryWindow } from "../../hooks/useDeviceHistory";
 import { useMetricDiagnoses } from "../../hooks/useMetricDiagnoses";
 import { fetchDeviceFaultCodes, fetchVendorModels } from "../cockpit/cockpit-api";
 import { platformAuthedFetch } from "../../auth/platform-token-refresh";
@@ -140,17 +140,22 @@ export interface TianjiaoDeviceInspectorProps {
   onClose: () => void;
 }
 
-export function TianjiaoDeviceInspector({ device, latest, onClose }: TianjiaoDeviceInspectorProps) {
+export function TianjiaoDeviceInspector({ device, latest, siteId, onClose }: TianjiaoDeviceInspectorProps) {
   const auth = useStudioBusStore((state) => state.auth as AuthHeadersConfig);
   const [tab, setTab] = useState<"trend" | "health">("trend");
   const [activeMetric, setActiveMetric] = useState("");
+  const [historyWindow, setHistoryWindow] = useState<DeviceHistoryWindow>("24h");
   const [faultRows, setFaultRows] = useState<FaultRow[]>([]);
   const [manualRows, setManualRows] = useState<ManualRow[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const values = useMemo(() => readValues(latest, device.id), [latest, device.id]);
+  const activeSiteId = String(siteId ?? "").trim().toLowerCase();
+  const scopedDevice = device as Device & { siteId?: string | null; site?: { id?: string | null } | null };
+  const deviceSiteId = String(scopedDevice.siteId ?? scopedDevice.site?.id ?? "").trim().toLowerCase();
+  const scopeMismatch = Boolean(activeSiteId && deviceSiteId && activeSiteId !== deviceSiteId);
   const defs = useMemo(() => metricDefs(device, values), [device, values]);
   const historyKeys = useMemo(() => defs.map((item) => item.key), [defs]);
-  const history = useDeviceHistory(device.id, historyKeys, true);
+  const history = useDeviceHistory(device.id, historyKeys, !scopeMismatch, historyWindow);
   const diagnoses = useMetricDiagnoses(true);
   const selectedMetric = activeMetric || historyKeys.find((key) => history.series[key]?.length) || historyKeys[0] || "";
   const points = history.series[selectedMetric] ?? [];
@@ -174,6 +179,10 @@ export function TianjiaoDeviceInspector({ device, latest, onClose }: TianjiaoDev
   useEffect(() => {
     let alive = true;
     setCatalogLoading(true);
+    if (scopeMismatch) {
+      setCatalogLoading(false);
+      return () => { alive = false; };
+    }
     void Promise.all([fetchDeviceFaultCodes(device.id), fetchVendorModels()]).then(([fault, models]) => {
       if (!alive) return;
       setFaultRows(normalizeFaultCodeRows(fault.data));
@@ -181,7 +190,7 @@ export function TianjiaoDeviceInspector({ device, latest, onClose }: TianjiaoDev
       setCatalogLoading(false);
     }).catch(() => { if (alive) setCatalogLoading(false); });
     return () => { alive = false; };
-  }, [device]);
+  }, [device, scopeMismatch]);
 
   const metricJudgements = defs.map((def) => {
     const value = numberValue(values[def.key]);
@@ -211,6 +220,13 @@ export function TianjiaoDeviceInspector({ device, latest, onClose }: TianjiaoDev
     }
   };
 
+  if (scopeMismatch) {
+    return <aside className={styles.panel} data-testid="tianjiao-device-inspector" role="dialog" aria-label="设备详情检查器">
+      <header className={styles.header}><div><strong>设备范围校验</strong><span>项目空间</span></div><button type="button" className={styles.close} onClick={onClose} aria-label="关闭">×</button></header>
+      <section className={styles.content}><div className={styles.empty}>当前设备不属于此项目空间，已停止读取设备数据。</div></section>
+    </aside>;
+  }
+
   return <aside className={styles.panel} data-testid="tianjiao-device-inspector" role="dialog" aria-label="设备详情检查器">
     <header className={styles.header}>
       <div><strong>{device.label || device.name}</strong><span>{device.type || "现场设备"}</span></div>
@@ -225,7 +241,14 @@ export function TianjiaoDeviceInspector({ device, latest, onClose }: TianjiaoDev
     {tab === "trend" ? <section className={styles.content}>
       <h3>实时测点</h3>
       <div className={styles.metricGrid}>{defs.slice(0, 4).map((def) => <div className={styles.metric} key={def.key}><span>{def.label}</span><b>{formatValue(values[def.key], def.unit)}</b></div>)}</div>
-      <h3>近24小时趋势</h3>
+      <h3>运行趋势 · {historyWindow === "1h" ? "近1小时" : historyWindow === "7d" ? "近7天" : "近24小时"}</h3>
+      <div className={styles.metricPills} aria-label="趋势时间范围">
+        {(["1h", "24h", "7d"] as const).map((windowKey) => (
+          <button key={windowKey} type="button" className={historyWindow === windowKey ? styles.metricActive : ""} onClick={() => setHistoryWindow(windowKey)}>
+            {windowKey === "1h" ? "1小时" : windowKey === "7d" ? "7天" : "24小时"}
+          </button>
+        ))}
+      </div>
       <div className={styles.metricPills}>{defs.map((def) => <button key={def.key} type="button" className={selectedMetric === def.key ? styles.metricActive : ""} onClick={() => setActiveMetric(def.key)}>{def.label}</button>)}</div>
       <div className={styles.chartBox}>{history.loading ? <div className={styles.emptyChart}>正在读取历史采样…</div> : renderSparkline(points)}</div>
       <div className={styles.stats}><div><span>当前</span><b>{formatValue(stats.current, defs.find((d) => d.key === selectedMetric)?.unit)}</b></div><div><span>均值</span><b>{formatValue(stats.mean, defs.find((d) => d.key === selectedMetric)?.unit)}</b></div><div><span>最高</span><b>{formatValue(stats.max, defs.find((d) => d.key === selectedMetric)?.unit)}</b></div><div><span>最低</span><b>{formatValue(stats.min, defs.find((d) => d.key === selectedMetric)?.unit)}</b></div></div>

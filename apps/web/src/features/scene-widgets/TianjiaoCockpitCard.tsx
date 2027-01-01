@@ -355,6 +355,11 @@ function AiControlPanel({
   const aiMode = cockpitData?.controlMode?.eStopActive === true
     ? "急停锁定"
     : resolveTianjiaoControlLabel(cockpitData?.controlMode?.effectiveMode);
+  const remoteProgress = cockpitData?.patrolProgress?.active
+    ? { actionId: manualPatrolAction, phase: cockpitData.patrolProgress.phase, current: cockpitData.patrolProgress.current, total: cockpitData.patrolProgress.total, done: false }
+    : undefined;
+  const visibleProgress = actionProgress ?? remoteProgress;
+  const firstPatrolItem = patrolItems[0];
   const statuses = [
     ["未解除", hasPatrolData ? patrolItems.filter((item) => item.kind === "alert").length : status("unresolved", 0)],
     ["有建议", hasPatrolData ? patrolItems.filter((item) => item.kind === "advice").length : status("suggestions", 0)],
@@ -381,11 +386,11 @@ function AiControlPanel({
           {manualPatrolPending ? "巡检中…" : "手动巡检"}
         </button>
       </div>
-      {actionProgress?.actionId === manualPatrolAction ? (
+      {visibleProgress?.actionId === manualPatrolAction ? (
         <div className={styles.tianjiaoAiActionStatus} role="status" data-testid="tianjiao-patrol-progress">
-          <div><strong>{actionProgress.done ? "巡检完成" : "巡检进行中"}</strong><span>{actionProgress.phase}</span><b>{actionProgress.current}/{actionProgress.total}</b></div>
+          <div><strong>{visibleProgress.done ? "巡检完成" : "巡检进行中"}</strong><span>{visibleProgress.phase}</span><b>{visibleProgress.current}/{visibleProgress.total}</b></div>
           <div className={styles.tianjiaoAiProgressTrack}>
-            <i style={{ width: `${Math.round((actionProgress.current / Math.max(actionProgress.total, 1)) * 100)}%` }} />
+            <i style={{ width: `${Math.round((visibleProgress.current / Math.max(visibleProgress.total, 1)) * 100)}%` }} />
           </div>
         </div>
       ) : actionMessage ? <div className={styles.tianjiaoAiActionStatus} role="status">{actionMessage}</div> : null}
@@ -429,7 +434,19 @@ function AiControlPanel({
       </div> : null}
       {!patrolPlayback ? <>
         <div className={styles.tianjiaoAiCheckSummary}>本次核对 {patrolItems.length || "—"} 台开利机组</div>
-        {patrolItems[0] ? <div className={styles.tianjiaoAiCheckRow}>{patrolItems[0].name} · {patrolItems[0].reason} <span>↗</span></div> : <div className={styles.tianjiaoAiCheckRow}>{cockpitData?.patrolNote || "巡检记录待核实"}</div>}
+        {firstPatrolItem ? (
+          <button
+            type="button"
+            className={styles.tianjiaoAiCheckRow}
+            onClick={(event) => {
+              event.stopPropagation();
+              window.dispatchEvent(new CustomEvent("ngx-inspect-patrol-device", { detail: { id: firstPatrolItem.id } }));
+            }}
+            title="打开设备详情"
+          >
+            {firstPatrolItem.name} · {firstPatrolItem.reason} <span>↗</span>
+          </button>
+        ) : <div className={styles.tianjiaoAiCheckRow}>{cockpitData?.patrolNote || "巡检记录待核实"}</div>}
       </> : null}
       <div className={styles.tianjiaoAiFoot}>{actionMessage || cockpitData?.patrolNote || "本次核对设备范围由项目空间绑定决定"}</div>
     </div>

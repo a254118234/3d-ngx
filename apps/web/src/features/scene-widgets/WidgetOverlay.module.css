@@ -592,6 +592,20 @@
   font-size: 10px;
 }
 
+button.tianjiaoAiCheckRow {
+  width: 100%;
+  background: rgba(5, 28, 54, .58);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.tianjiaoAiCheckRow:hover,
+button.tianjiaoAiCheckRow:focus-visible {
+  border-color: var(--ngx-hud-accent, #42d9ff);
+  outline: none;
+}
+
 .tianjiaoAiCheckRow span {
   color: var(--ngx-hud-accent, #42d9ff);
   font-size: 14px;

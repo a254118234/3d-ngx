@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { fetchAiPatrolConfig, fetchAiPatrolOverview, fetchAlarmEvents, fetchScopeSummary, fetchSiteDevices, fetchSiteMode } from "../cockpit/cockpit-api";
+import { fetchAiPatrolConfig, fetchAiPatrolOverview, fetchAlarmEvents, fetchPatrolProgress, fetchScopeSummary, fetchSiteDevices, fetchSiteMode } from "../cockpit/cockpit-api";
 import { patrolSnapshot } from "../cockpit/PatrolPlayback";
 import type { PatrolItem } from "../cockpit/patrol-matching";
 
@@ -11,6 +11,7 @@ export interface TianjiaoCockpitData {
   patrolItems: PatrolItem[];
   patrolNote: string;
   patrolComplete: boolean;
+  patrolProgress: { active: boolean; phase: string; current: number; total: number; startedAt?: number } | null;
 }
 
 const EMPTY: TianjiaoCockpitData = {
@@ -21,6 +22,7 @@ const EMPTY: TianjiaoCockpitData = {
   patrolItems: [],
   patrolNote: "正在读取项目空间记录…",
   patrolComplete: false,
+  patrolProgress: null,
 };
 
 function carrierOnly(items: PatrolItem[]): PatrolItem[] {
@@ -50,7 +52,10 @@ export function useTianjiaoCockpitData({ siteId, customerId, enabled }: { siteId
         ? patrolSnapshot(siteId, overview.data, devices, alarms)
         : { items: [], note: "巡检记录待核实", inventoryComplete: false };
       const items = carrierOnly(snapshot.items);
-      setState({
+      // Keep an in-flight patrol progress snapshot while the slower cockpit
+      // inventory refresh completes. The progress poll owns this field and
+      // clearing it here made the card briefly jump back to its idle state.
+      setState((previous) => ({
         loading: false,
         scopeSummary: summary.ok ? summary.data : null,
         controlMode: mode.ok ? mode.data : null,
@@ -58,11 +63,46 @@ export function useTianjiaoCockpitData({ siteId, customerId, enabled }: { siteId
         patrolItems: items,
         patrolNote: items.length && items.length !== snapshot.items.length ? `已匹配 ${items.length} 台开利机组` : snapshot.note,
         patrolComplete: snapshot.inventoryComplete === true,
-      });
+        patrolProgress: previous.patrolProgress,
+      }));
     };
     void load();
     const timer = window.setInterval(() => void load(), 60_000);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [customerId, enabled, siteId]);
+  useEffect(() => {
+    if (!enabled || !siteId) return undefined;
+    let cancelled = false;
+    const poll = async () => {
+      const response = await fetchPatrolProgress(siteId);
+      if (cancelled) return;
+      // A transient API failure is not a completed patrol. Keep the last
+      // server snapshot until a successful poll can confirm it is idle.
+      if (!response.ok) return;
+      const stages = Array.isArray(response.data?.activePatrolStages)
+        ? response.data.activePatrolStages as Array<Record<string, unknown>>
+        : [];
+      const task = stages.find((item) => String(item.siteId || "") === siteId);
+      if (!task) {
+        setState((current) => ({ ...current, patrolProgress: null }));
+        return;
+      }
+      const phase = String(task.phase || "INSPECTING").toUpperCase();
+      const current = phase === "ANALYZING" ? 2 : phase === "THINKING" ? 3 : 1;
+      setState((previous) => ({
+        ...previous,
+        patrolProgress: {
+          active: true,
+          phase: phase === "ANALYZING" ? "结果分析" : phase === "THINKING" ? "建议归档" : "采集核验",
+          current,
+          total: 3,
+          startedAt: typeof task.startedAt === "number" ? task.startedAt : undefined,
+        },
+      }));
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 6_000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [enabled, siteId]);
   return state;
 }

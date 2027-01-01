@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getDataProvider } from "@idt/data-adapter";
 
 /**
- * 单台设备的近 24 小时历史（2026-11-23）。
+ * 单台设备的可切换时间窗历史（2026-11-23）。
  *
  * <h2>为什么不用 store 里的 history</h2>
  *
@@ -11,6 +11,7 @@ import { getDataProvider } from "@idt/data-adapter";
  * 正是客户点开设备时最想看的，不能等页面开够久才有。
  *
  * <p>所以这里直接问平台要历史（`getTelemetryHistory` → 服务端按 interval 聚合）。
+ * 时间窗支持 1 小时、24 小时和 7 天，调用方按场景需要选择。
  *
  * <h2>请求预算（A5）</h2>
  *
@@ -29,6 +30,8 @@ export interface DeviceHistoryState {
   series: Record<string, DeviceHistoryPoint[]>;
 }
 
+export type DeviceHistoryWindow = "1h" | "24h" | "7d";
+
 const HOUR_MS = 3_600_000;
 
 const EMPTY: DeviceHistoryState = { loading: false, error: null, series: {} };
@@ -37,6 +40,7 @@ export function useDeviceHistory(
   deviceId: string | null | undefined,
   keys: string[],
   enabled = true,
+  windowKey: DeviceHistoryWindow = "24h",
 ): DeviceHistoryState {
   const [state, setState] = useState<DeviceHistoryState>(EMPTY);
   const seq = useRef(0);
@@ -58,15 +62,13 @@ export function useDeviceHistory(
     setState({ loading: true, error: null, series: {} });
 
     const toTs = Date.now();
-    const fromTs = toTs - 24 * HOUR_MS;
+    const windowHours = windowKey === "1h" ? 1 : windowKey === "7d" ? 24 * 7 : 24;
+    const fromTs = toTs - windowHours * HOUR_MS;
     /*
-     * 5 分钟一个点：24h = 288 点。
-     *
-     * 太密（1 分钟 = 1440 点）在 200px 宽的 sparkline 上完全看不出差别，
-     * 只是多传 1000 多个点；太疏（1 小时 = 24 点）会把短时尖峰抹平 ——
-     * 而尖峰正是判断「这台机器是不是在频繁启停」的关键。
+     * 24 小时按 5 分钟聚合，7 天按 30 分钟聚合，1 小时保留 1 分钟粒度。
+     * 短窗需要保留尖峰，长窗则控制传输量，避免历史抽屉打开时阻塞运行画面。
      */
-    const INTERVAL_MS = 5 * 60_000;
+    const INTERVAL_MS = windowKey === "1h" ? 60_000 : windowKey === "7d" ? 30 * 60_000 : 5 * 60_000;
 
     void provider
       .getTelemetryHistory(deviceId, keySig.split(","), { fromTs, toTs, intervalMs: INTERVAL_MS })
@@ -93,7 +95,7 @@ export function useDeviceHistory(
       /* 组件卸载或切设备：让迟到的响应失效 */
       seq.current += 1;
     };
-  }, [deviceId, keySig, enabled]);
+  }, [deviceId, keySig, enabled, windowKey]);
 
   return state;
 }
