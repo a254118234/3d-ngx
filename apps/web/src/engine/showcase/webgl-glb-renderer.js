@@ -2383,8 +2383,8 @@
         }
         return out;
       }
-      async _fetchBufferWithProgress(url, onProgress = null) {
-        const resp = await fetch(url);
+      async _fetchBufferWithProgress(url, onProgress = null, fetcher = fetch) {
+        const resp = await fetcher(url);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const total = Number(resp.headers.get("Content-Length")) || 0;
         if (!resp.body || typeof resp.body.getReader !== "function") {
@@ -2443,7 +2443,8 @@
           pill.textContent = `正在加载 GLB 三维模型 (${url.split("/").pop()})...`;
         }
         try {
-          const buf = await this._fetchBufferWithProgress(url, onProgress);
+          const fetcher = typeof opts?.fetcher === "function" ? opts.fetcher : fetch;
+          const buf = await this._fetchBufferWithProgress(url, onProgress, fetcher);
           const jsonLen = new DataView(buf).getUint32(12, true);
           const headerPeek = new TextDecoder("utf-8").decode(new Uint8Array(buf, 20, jsonLen));
           if (onProgress) onProgress(0.80, "正在解析几何与材质…");

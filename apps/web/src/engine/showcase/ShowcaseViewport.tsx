@@ -7,6 +7,7 @@ import {
   isValidPlatformUuid,
 } from "../../features/hmi-editor/api/platform";
 import { getAdoptedRoleProfile } from "../../auth/adopt-session-from-url";
+import { platformAuthedFetch } from "../../auth/platform-token-refresh";
 import type { AuthHeadersConfig } from "../../core/vfsClient";
 import { useStudioBusStore } from "../../stores/useStudioBusStore";
 import { assetUrl } from "../../config/asset-base";
@@ -1320,6 +1321,15 @@ export function ShowcaseViewport({
         const loadOptions = {
           sceneSpec,
           objectBindings: sceneSpec.objectBindings,
+          // Topology assets are protected by guard-server. Keep the GLB loader
+          // on the same authenticated fetch path as the rest of the runtime
+          // instead of issuing an unauthenticated native fetch that can loop
+          // on 401 responses.
+          fetcher: (url: string) =>
+            platformAuthedFetch(url, { cache: "no-store" }, auth, (effectiveAuth) => ({
+              Accept: "application/octet-stream",
+              ...(effectiveAuth.token ? { "X-Authorization": `Bearer ${effectiveAuth.token}` } : {}),
+            })),
           // COS remains the first source. Do not silently replace a failed COS
           // request with procedural boxes before trying the verified Tianjiao GLB.
           allowProceduralFallback: !isTianjiaoCosUrl,
