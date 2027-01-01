@@ -36,7 +36,7 @@ interface DataSourcePanelProps {
 }
 
 /** 取一个 scope 源的范围键（与 `WidgetOverlay` 同源，保证能查到）。 */
-function widgetScopeKeyOf(source: { scope?: { kind: "site" | "topology" | "location"; siteId?: string; topologyId?: string; locationId?: string } }): string {
+function widgetScopeKeyOf(source: { scope?: { kind: "site" | "topology" | "location" | "logical"; siteId?: string; topologyId?: string; locationId?: string; logicalGroupId?: string } }): string {
   return widgetScopeKey(source.scope as never) ?? "";
 }
 
@@ -46,7 +46,7 @@ export function DataSourcePanel(props: DataSourcePanelProps) {
   const [draftKind, setDraftKind] = useState<"device" | "asset" | "scope">("device");
   const [draftDevice, setDraftDevice] = useState<string | undefined>();
   const [draftAsset, setDraftAsset] = useState("");
-  const [draftScope, setDraftScope] = useState<"topology" | "site" | "location">("topology");
+  const [draftScope, setDraftScope] = useState<"topology" | "site" | "location" | "logical">("topology");
   const [draftLocationId, setDraftLocationId] = useState<string>();
 
   const platform = props.document?.platform;
@@ -54,15 +54,19 @@ export function DataSourcePanel(props: DataSourcePanelProps) {
     const seen = new Set<string>();
     return (props.document?.spatialMappings ?? [])
       .filter((mapping) => {
-        if (!mapping.locationId || seen.has(mapping.locationId)) return false;
-        seen.add(mapping.locationId);
+        const scopeId = mapping.scopeId || mapping.locationId;
+        if (!scopeId || seen.has(scopeId)) return false;
+        seen.add(scopeId);
         return true;
       })
       .map((mapping) => ({
-        value: mapping.locationId,
-        label: mapping.locationPath ? `${mapping.locationName}（${mapping.locationPath}）` : mapping.locationName,
-        locationName: mapping.locationName,
-        locationPath: mapping.locationPath,
+        value: mapping.scopeId || mapping.locationId || "",
+        label: mapping.scopePath || mapping.locationPath
+          ? `${mapping.scopeName || mapping.locationName}（${mapping.scopePath || mapping.locationPath}）`
+          : (mapping.scopeName || mapping.locationName),
+        locationName: mapping.scopeName || mapping.locationName,
+        locationPath: mapping.scopePath || mapping.locationPath,
+        dimension: mapping.scopeDimension || "physical",
       }));
   }, [props.document?.spatialMappings]);
 
@@ -134,6 +138,20 @@ export function DataSourcePanel(props: DataSourcePanelProps) {
           locationId: location.value,
           locationName: location.locationName,
           locationPath: location.locationPath,
+        };
+      } else if (draftScope === "logical") {
+        const group = locationOptions.find((item) => item.value === draftLocationId && item.dimension === "logical");
+        if (!group) {
+          message.error("先在空间映射中绑定一个逻辑区域");
+          return;
+        }
+        base.scope = {
+          kind: "logical",
+          siteId: platform?.siteId,
+          siteName: platform?.siteName,
+          logicalGroupId: group.value,
+          logicalGroupName: group.locationName,
+          logicalGroupPath: group.locationPath,
         };
       } else {
         message.error(
@@ -245,18 +263,19 @@ export function DataSourcePanel(props: DataSourcePanelProps) {
                 options={[
                   { value: "topology", label: `本场景拓扑${platform?.topologyName ? `（${platform.topologyName}）` : ""}` },
                   { value: "site", label: `本场景项目空间${platform?.siteName ? `（${platform.siteName}）` : ""}` },
-                  { value: "location", label: "已映射空间位置", disabled: !locationOptions.length },
+                  { value: "location", label: "已映射物理位置", disabled: !locationOptions.some((item) => item.dimension === "physical") },
+                  { value: "logical", label: "已映射逻辑区域", disabled: !locationOptions.some((item) => item.dimension === "logical") },
                 ]}
               />
             ) : null}
-            {draftKind === "scope" && draftScope === "location" ? (
+            {draftKind === "scope" && (draftScope === "location" || draftScope === "logical") ? (
               <Select
                 showSearch
                 placeholder="选择已映射的楼栋 / 楼层 / 房间"
                 value={draftLocationId}
                 onChange={setDraftLocationId}
                 optionFilterProp="label"
-                options={locationOptions}
+                options={locationOptions.filter((item) => item.dimension === (draftScope === "logical" ? "logical" : "physical"))}
                 notFoundContent="请先在空间映射面板绑定位置"
               />
             ) : null}

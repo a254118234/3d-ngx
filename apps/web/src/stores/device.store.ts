@@ -22,14 +22,15 @@ export const useDeviceStore = create<DeviceState>((set) => ({
       /*
        * 设备候选按**场站 + 分组**收窄，而不是拉全租户设备再让用户自己找。
        *
-       * `platform.roots` 是场景绑定的分组根（用能分项 / 区域 / 用能性质 /
-       * 空间位置四种视图之一）。为空时退回整个场站。
+       * `platform.scopeRoots` 是大屏绑定的分组根（物理位置或逻辑区域）。
+       * 旧场景没有该字段时才回退到平台兼容字段 `platform.roots`。GLB 只通过
+       * `platform.glb.objectKey` 引用 COS，不参与设备范围查询。
        */
       const devices = await listDevices({
         siteId: platform?.siteId,
         topologyId: platform?.topologyId,
         customerId: platform?.customerId,
-        roots: platform?.roots,
+        roots: platform?.scopeRoots ?? platform?.roots,
       });
       if (seq !== refreshSeq) return;
       set({ devices, loading: false });

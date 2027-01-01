@@ -73,4 +73,30 @@ describe("persistSceneAggregate", () => {
     expect(result.sceneWidgets).toMatchObject({ dataSources: document.dataSources });
     expect(result.persistence.widgetsSource).toBe("platform");
   });
+
+  it("用当前客户端同步物理或逻辑范围，不读取全局客户端", async () => {
+    const requestJson = vi.fn(async () => ({ id: "topology-1", name: "测试场景" }));
+    const scoped = {
+      ...document,
+      platform: {
+        ...document.platform,
+        scopeDimension: "physical" as const,
+        scopeRoots: ["room-1"],
+        scopeBindings: [{ id: "room-1", name: "冷冻机房", kind: "room", dimension: "physical" as const }],
+      },
+    } as SceneDocument;
+    await persistSceneAggregate({
+      document: scoped,
+      sceneWidgets: { schemaVersion: "1.0.0", widgets: [] },
+      client: { requestJson } as never,
+    });
+    expect(requestJson).toHaveBeenCalledWith(
+      "POST",
+      "/api/energy/topologies/topology-1",
+      expect.objectContaining({
+        roots: ["room-1"],
+        scopeBindings: [expect.objectContaining({ id: "room-1", dimension: "physical" })],
+      }),
+    );
+  });
 });

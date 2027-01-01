@@ -493,3 +493,44 @@ describe("parseSceneWidgetLayout / 数据源", () => {
     expect(twice.dataSources).toEqual(once.dataSources);
   });
 });
+
+describe("parseSceneWidgetLayout / 3D 空间映射", () => {
+  it("保留物理和逻辑区域映射，坏条目不影响布局", () => {
+    const layout = parseSceneWidgetLayout({
+      widgets: [],
+      spatialMappings: [
+        {
+          id: "map-physical",
+          sceneEntityId: "node-a",
+          nodeName: "1#模块机",
+          locationId: "room-1",
+          locationName: "机房",
+          scopeDimension: "physical",
+          scopeId: "room-1",
+          source: "topology",
+          status: "mapped",
+        },
+        {
+          id: "map-logical",
+          sceneEntityId: "node-b",
+          scopeDimension: "logical",
+          scopeId: "group-1",
+          scopeName: "冷源组",
+          scopeKind: "energy-group",
+        },
+        { sceneEntityId: "missing-id" },
+      ],
+    });
+    expect(layout.spatialMappings).toHaveLength(2);
+    expect(layout.spatialMappings?.[0]).toMatchObject({ scopeDimension: "physical", locationId: "room-1" });
+    expect(layout.spatialMappings?.[1]).toMatchObject({ scopeDimension: "logical", scopeId: "group-1" });
+  });
+
+  it("模板化时删除场景实例的空间映射", () => {
+    const layout = parseSceneWidgetLayout({
+      widgets: [],
+      spatialMappings: [{ id: "map", sceneEntityId: "node", scopeDimension: "logical", scopeId: "group" }],
+    });
+    expect(toTemplateWidgetLayout(layout).spatialMappings).toBeUndefined();
+  });
+});

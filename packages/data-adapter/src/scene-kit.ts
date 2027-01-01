@@ -29,7 +29,7 @@ export interface SceneKitWidgetPreset {
   /** energy 口径下的品种编码，默认由应用层按 elec 处理。 */
   energyKind?: string;
   /** 套件声明的范围语义，应用时由当前场景上下文补齐实例 ID。 */
-  scopeKind?: "site" | "topology" | "location";
+  scopeKind?: "site" | "topology" | "location" | "logical";
   zone: SceneKitZone;
   x: number;
   y: number;
@@ -54,9 +54,13 @@ export interface SceneKitApplyContext {
   siteName?: string;
   topologyId?: string;
   topologyName?: string;
+  scopeDimension?: "physical" | "logical";
   locationId?: string;
   locationName?: string;
   locationPath?: string;
+  logicalGroupId?: string;
+  logicalGroupName?: string;
+  logicalGroupPath?: string;
 }
 
 /** 新版场景套件只服务 3D 与高斯泼溅设计器，二维工艺组态保持独立体系。 */
@@ -239,7 +243,8 @@ export function applySceneKit(
     widgets,
   };
   if (current?.glassOpacity != null) next.glassOpacity = current.glassOpacity;
-  if (current?.dataSources?.length) next.dataSources = current.dataSources;
+  if (current?.dataSources !== undefined) next.dataSources = current.dataSources;
+  if (current?.spatialMappings !== undefined) next.spatialMappings = current.spatialMappings;
   return next;
 }
 
@@ -265,6 +270,30 @@ export function bindSceneKitScopes(
 
 function scopeForKitWidget(item: SceneKitWidgetPreset, context?: SceneKitApplyContext): SceneWidgetScope | undefined {
   if (!item.scopeKind || !context) return undefined;
+  if (item.scopeKind === "site" && context.scopeDimension === "logical" && context.logicalGroupId) {
+    return {
+      kind: "logical",
+      logicalGroupId: context.logicalGroupId,
+      logicalGroupName: context.logicalGroupName,
+      logicalGroupPath: context.logicalGroupPath,
+      siteId: context.siteId,
+      siteName: context.siteName,
+      topologyId: context.topologyId,
+      topologyName: context.topologyName,
+    };
+  }
+  if (item.scopeKind === "site" && context.scopeDimension === "physical" && context.locationId) {
+    return {
+      kind: "location",
+      locationId: context.locationId,
+      ...(context.locationName ? { locationName: context.locationName } : {}),
+      ...(context.locationPath ? { locationPath: context.locationPath } : {}),
+      ...(context.topologyId ? { topologyId: context.topologyId } : {}),
+      ...(context.topologyName ? { topologyName: context.topologyName } : {}),
+      ...(context.siteId ? { siteId: context.siteId } : {}),
+      ...(context.siteName ? { siteName: context.siteName } : {}),
+    };
+  }
   if (item.scopeKind === "site" && context.siteId) {
     return { kind: "site", siteId: context.siteId, ...(context.siteName ? { siteName: context.siteName } : {}) };
   }
@@ -287,6 +316,18 @@ function scopeForKitWidget(item: SceneKitWidgetPreset, context?: SceneKitApplyCo
       ...(context.topologyName ? { topologyName: context.topologyName } : {}),
       ...(context.siteId ? { siteId: context.siteId } : {}),
       ...(context.siteName ? { siteName: context.siteName } : {}),
+    };
+  }
+  if (item.scopeKind === "logical" && context.logicalGroupId) {
+    return {
+      kind: "logical",
+      logicalGroupId: context.logicalGroupId,
+      logicalGroupName: context.logicalGroupName,
+      logicalGroupPath: context.logicalGroupPath,
+      siteId: context.siteId,
+      siteName: context.siteName,
+      topologyId: context.topologyId,
+      topologyName: context.topologyName,
     };
   }
   return undefined;

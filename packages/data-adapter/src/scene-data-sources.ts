@@ -149,6 +149,10 @@ export function resolveDataSourceEntities(
     problems.push("scope.kind=location 但没有填 locationId");
     return { entityIds: [], problems };
   }
+  if (scope.kind === "logical" && !scope.logicalGroupId) {
+    problems.push("scope.kind=logical 但没有填 logicalGroupId");
+    return { entityIds: [], problems };
+  }
 
   /*
    * 范围键必须用 `widgetScopeKey` 生成，不能自己拼（2026-11-23 修正）。
@@ -166,6 +170,7 @@ export function resolveDataSourceEntities(
     ...(scope.siteId ? { siteId: scope.siteId } : {}),
     ...(scope.topologyId ? { topologyId: scope.topologyId } : {}),
     ...(scope.locationId ? { locationId: scope.locationId } : {}),
+    ...(scope.logicalGroupId ? { logicalGroupId: scope.logicalGroupId } : {}),
   });
   /*
    * 没传映射 = 「还没解析」，不是「解析出 0 台」。
@@ -242,6 +247,8 @@ export function validateSceneDataSources(sources: SceneDataSource[] | undefined)
         problems.push(`${label}：范围是场景拓扑但没选拓扑`);
       } else if (source.scope.kind === "location" && !source.scope.locationId) {
         problems.push(`${label}：范围是空间位置但没选位置`);
+      } else if (source.scope.kind === "logical" && !source.scope.logicalGroupId) {
+        problems.push(`${label}：范围是逻辑区域但没选分组`);
       }
     }
   }

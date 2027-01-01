@@ -2,6 +2,9 @@ import type { SceneDocument } from "@idt/shared-types";
 import {
   saveSceneBindings,
   saveSceneWidgets,
+  sceneScopeTopologyPatch,
+  validateSceneScopeContext,
+  TopologyApi,
   type GuardClient,
   type SceneWidgetsDocument,
 } from "@idt/data-adapter";
@@ -50,6 +53,10 @@ export function isLegacySceneWidgetsDocument(layout: SceneWidgetsDocument | null
 export async function persistSceneAggregate(
   input: SceneAggregatePersistenceInput,
 ): Promise<SceneAggregatePersistenceResult> {
+  const scopeProblems = validateSceneScopeContext(input.document);
+  if (scopeProblems.length) {
+    throw new Error(`大屏范围绑定无效：${scopeProblems.join("；")}`);
+  }
   const saved = await saveScene(input.document, input.note);
   const topologyId = saved.platform?.topologyId;
   let persistence: ScenePersistenceState = {
@@ -60,9 +67,22 @@ export async function persistSceneAggregate(
   let sceneWidgets = input.sceneWidgets;
 
   if (topologyId) {
+    if (input.client) {
+      // 保存链路使用本次会话的客户端，避免读取全局客户端造成跨账号串请求。
+      const topologyApi = new TopologyApi(input.client);
+      await topologyApi.update(topologyId, {
+        name: saved.scene.name,
+        ...sceneScopeTopologyPatch(saved),
+      });
+    }
     const bindings = await saveSceneBindings(input.client, topologyId, saved.bindings);
-    const layoutWithSources = sceneWidgets && saved.dataSources
-      ? { ...sceneWidgets, dataSources: saved.dataSources }
+    const layoutWithSources = sceneWidgets
+      ? {
+          ...sceneWidgets,
+          dataSources: saved.dataSources ?? [],
+          // 空间映射属于 3D 场景实例，和部件布局一起落到平台，避免换浏览器丢失。
+          spatialMappings: saved.spatialMappings ?? [],
+        }
       : sceneWidgets;
     const widgets = await saveSceneWidgets(input.client, topologyId, layoutWithSources, undefined, saved.scene.id);
     sceneWidgets = widgets.document;

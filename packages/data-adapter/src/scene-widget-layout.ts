@@ -1,5 +1,5 @@
 import type { ScreenTemplate, TemplateInterfaceBinding } from "./screen-template";
-import type { SceneDataSource } from "@idt/shared-types";
+import type { SceneDataSource, SceneSpatialMapping } from "@idt/shared-types";
 
 /** 布局样式只引用 --ngx-* token 名，不写死某一套主题的十六进制色。 */
 export const DEFAULT_WIDGET_STYLE_TOKENS = {
@@ -287,7 +287,7 @@ export interface SceneWidgetSlot {
  * <p>**id 是租户实例的**，换环境重建会变。这与 `topologyId` 同样的性质 ——
  * 整个 scope 体系本来就是按实例 id 跑的，不是跨环境可移植的配置。
  */
-export type SceneWidgetScopeKind = "site" | "topology" | "location" | "devices";
+export type SceneWidgetScopeKind = "site" | "topology" | "location" | "logical" | "devices";
 
 /** 卡片自己的汇总范围。和模型上的「目标设备」分开，未选则这张卡未绑定。 */
 export interface SceneWidgetScope {
@@ -300,6 +300,10 @@ export interface SceneWidgetScope {
   locationId?: string;
   locationName?: string;
   locationPath?: string;
+  /** 逻辑区域使用平台资产分组 id，取数时同样作为 roots。 */
+  logicalGroupId?: string;
+  logicalGroupName?: string;
+  logicalGroupPath?: string;
   /** `kind: "devices"` 时用：显式设备 id 白名单。 */
   deviceIds?: string[];
 }
@@ -589,6 +593,13 @@ export interface SceneWidgetLayout {
    * 见 `EditorShell` 的加载回填。
    */
   dataSources?: SceneDataSource[];
+  /**
+   * 3D 模型节点到项目物理/逻辑区域的映射。
+   *
+   * 这份信息与卡片布局一起存到 scene-widgets，保证设计器在另一台浏览器
+   * 或运行态打开时仍能恢复区域绑定。模板化时会删除它，因为它属于场景实例。
+   */
+  spatialMappings?: SceneSpatialMapping[];
   widgets: SceneWidget[];
 }
 
@@ -904,6 +915,24 @@ export function parseWidgetScope(raw: unknown): SceneWidgetScope | undefined {
     if (topologyName) scope.topologyName = topologyName;
     return scope;
   }
+  if (kind === "logical") {
+    const logicalGroupId = text(row.logicalGroupId);
+    if (!logicalGroupId) return undefined;
+    const scope: SceneWidgetScope = { kind: "logical", logicalGroupId };
+    const logicalGroupName = text(row.logicalGroupName);
+    const logicalGroupPath = text(row.logicalGroupPath);
+    const siteId = text(row.siteId);
+    const siteName = text(row.siteName);
+    const topologyId = text(row.topologyId);
+    const topologyName = text(row.topologyName);
+    if (logicalGroupName) scope.logicalGroupName = logicalGroupName;
+    if (logicalGroupPath) scope.logicalGroupPath = logicalGroupPath;
+    if (siteId) scope.siteId = siteId;
+    if (siteName) scope.siteName = siteName;
+    if (topologyId) scope.topologyId = topologyId;
+    if (topologyName) scope.topologyName = topologyName;
+    return scope;
+  }
   return undefined;
 }
 
@@ -912,6 +941,7 @@ export function widgetScopeKey(scope?: SceneWidgetScope | null): string | undefi
   if (scope.kind === "site" && scope.siteId) return `site:${scope.siteId}`;
   if (scope.kind === "topology" && scope.topologyId) return `topology:${scope.topologyId}`;
   if (scope.kind === "location" && scope.locationId) return `location:${scope.locationId}`;
+  if (scope.kind === "logical" && scope.logicalGroupId) return `logical:${scope.logicalGroupId}`;
   /*
    * devices 的 key 必须**排序后**拼接：同一批设备换个顺序要得到同一个 key，
    * 否则 `scopeDeviceIds` 缓存会命中不到，每帧都重新解析。
@@ -945,6 +975,7 @@ export function withWidgetLayout(
   if (layout.templateDraft) next.templateDraft = layout.templateDraft;
   if (layout.interfaceBindings) next.interfaceBindings = layout.interfaceBindings;
   if (layout.regionTitles) next.regionTitles = layout.regionTitles;
+  if (layout.spatialMappings) next.spatialMappings = layout.spatialMappings;
   return next;
 }
 
@@ -1291,6 +1322,43 @@ function parseStoredInterfaceBinding(raw: unknown): TemplateInterfaceBinding | n
   return binding;
 }
 
+/** scene-widgets 里的空间映射使用白名单解析，坏条目不能拖垮整份布局。 */
+function parseStoredSpatialMapping(raw: unknown): SceneSpatialMapping | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const row = raw as Record<string, unknown>;
+  const id = text(row.id);
+  const sceneEntityId = text(row.sceneEntityId);
+  if (!id || !sceneEntityId) return null;
+  const mapping: SceneSpatialMapping = { id, sceneEntityId };
+  const nodeName = text(row.nodeName);
+  const locationId = text(row.locationId);
+  const locationName = text(row.locationName);
+  const locationPath = text(row.locationPath);
+  const parentLocationId = text(row.parentLocationId);
+  const scopeId = text(row.scopeId);
+  const scopeName = text(row.scopeName);
+  const scopePath = text(row.scopePath);
+  const scopeKind = text(row.scopeKind);
+  const level = optionalNumber(row.level);
+  const scopeDimension = text(row.scopeDimension);
+  const source = text(row.source);
+  const status = text(row.status);
+  if (nodeName) mapping.nodeName = nodeName;
+  if (locationId) mapping.locationId = locationId;
+  if (locationName) mapping.locationName = locationName;
+  if (locationPath) mapping.locationPath = locationPath;
+  if (parentLocationId) mapping.parentLocationId = parentLocationId;
+  if (scopeId) mapping.scopeId = scopeId;
+  if (scopeName) mapping.scopeName = scopeName;
+  if (scopePath) mapping.scopePath = scopePath;
+  if (scopeKind) mapping.scopeKind = scopeKind;
+  if (level !== undefined) mapping.level = level;
+  if (scopeDimension === "physical" || scopeDimension === "logical") mapping.scopeDimension = scopeDimension;
+  if (source === "manual" || source === "topology" || source === "imported") mapping.source = source;
+  if (status === "mapped" || status === "conflict") mapping.status = status;
+  return mapping;
+}
+
 export function parseSceneWidgetLayout(payload: unknown): SceneWidgetLayout {
   const row = payload && typeof payload === "object" && !Array.isArray(payload) ? (payload as Record<string, unknown>) : {};
   const rawWidgets = Array.isArray(row.widgets) ? row.widgets : Array.isArray(payload) ? payload : [];
@@ -1330,6 +1398,12 @@ export function parseSceneWidgetLayout(payload: unknown): SceneWidgetLayout {
     const sources = row.dataSources.map((item) => parseSceneDataSource(item)).filter((item): item is SceneDataSource => Boolean(item));
     if (sources.length) layout.dataSources = sources;
   }
+  if (Array.isArray(row.spatialMappings)) {
+    const mappings = row.spatialMappings
+      .map((item) => parseStoredSpatialMapping(item))
+      .filter((item): item is SceneSpatialMapping => Boolean(item));
+    layout.spatialMappings = mappings;
+  }
   return layout;
 }
 
@@ -1359,7 +1433,7 @@ function parseSceneDataSource(payload: unknown): SceneDataSource | undefined {
   if (row.scope && typeof row.scope === "object" && !Array.isArray(row.scope)) {
     const scopeRow = row.scope as Record<string, unknown>;
     const scopeKind = text(scopeRow.kind);
-    if (scopeKind === "site" || scopeKind === "topology") {
+    if (scopeKind === "site" || scopeKind === "topology" || scopeKind === "location" || scopeKind === "logical") {
       const scope: NonNullable<SceneDataSource["scope"]> = { kind: scopeKind };
       const siteId = text(scopeRow.siteId);
       const topologyId = text(scopeRow.topologyId);
@@ -1369,6 +1443,18 @@ function parseSceneDataSource(payload: unknown): SceneDataSource | undefined {
       if (topologyId) scope.topologyId = topologyId;
       if (siteName) scope.siteName = siteName;
       if (topologyName) scope.topologyName = topologyName;
+      const locationId = text(scopeRow.locationId);
+      const locationName = text(scopeRow.locationName);
+      const locationPath = text(scopeRow.locationPath);
+      const logicalGroupId = text(scopeRow.logicalGroupId);
+      const logicalGroupName = text(scopeRow.logicalGroupName);
+      const logicalGroupPath = text(scopeRow.logicalGroupPath);
+      if (locationId) scope.locationId = locationId;
+      if (locationName) scope.locationName = locationName;
+      if (locationPath) scope.locationPath = locationPath;
+      if (logicalGroupId) scope.logicalGroupId = logicalGroupId;
+      if (logicalGroupName) scope.logicalGroupName = logicalGroupName;
+      if (logicalGroupPath) scope.logicalGroupPath = logicalGroupPath;
       source.scope = scope;
     }
   }
@@ -1408,6 +1494,7 @@ export function toTemplateWidgetLayout(layout: SceneWidgetLayout): SceneWidgetLa
   const next = withWidgetLayout(layout, widgets, layout.glassOpacity != null ? clampGlassOpacity(layout.glassOpacity) : undefined);
   delete next.interfaceBindings;
   delete next.regionTitles;
+  delete next.spatialMappings;
   return next;
 }
 

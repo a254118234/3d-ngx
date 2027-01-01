@@ -11,7 +11,7 @@ describe("TopologyApi customer list", () => {
     const requestJson = vi.fn().mockResolvedValue({
       sites: [{ id: "site-1", name: "天骄科技园" }],
       items: [
-        { id: "topo-a", name: "项目空间总览", siteName: "天骄科技园", customerId: "cust-1", roots: ["root-1"], rootNames: ["整站"], scopeBindings: [{ id: "room-1", name: "冷冻机房", kind: "room", path: "一号楼 / 一层 / 冷冻机房", parentId: "floor-1", level: 2 }], packVersion: "1.0.0", sceneInstance: true },
+        { id: "topo-a", name: "项目空间总览", siteName: "天骄科技园", customerId: "cust-1", roots: ["root-1"], rootNames: ["整站"], scopeBindings: [{ id: "room-1", name: "冷冻机房", kind: "room", dimension: "physical", source: "topology", path: "一号楼 / 一层 / 冷冻机房", parentId: "floor-1", level: 2 }], packVersion: "1.0.0", sceneInstance: true },
         { id: "topo-b", name: "别的项目", customerId: "cust-2" },
         { id: "topo-c", name: "未标项目" },
       ],
@@ -27,7 +27,7 @@ describe("TopologyApi customer list", () => {
     expect(mine.map((item) => item.id)).toEqual(["topo-a"]);
     expect(mine[0]?.rootNames).toEqual(["整站"]);
     expect(mine[0]?.packVersion).toBe("1.0.0");
-    expect(mine[0]?.scopeBindings?.[0]).toMatchObject({ id: "room-1", kind: "room", parentId: "floor-1", level: 2 });
+    expect(mine[0]?.scopeBindings?.[0]).toMatchObject({ id: "room-1", kind: "room", parentId: "floor-1", level: 2, dimension: "physical", source: "topology" });
     expect(mine[0]?.sceneInstance).toBe(true);
     expect(filterTopologiesForCustomer(result.items, "cust-2").map((item) => item.id)).toEqual(["topo-b"]);
   });

@@ -209,6 +209,8 @@ export function sceneDocumentFromTopologyInspect(input: {
   const name = card?.name || graph?.name || "未命名场景";
   const doc = emptyScene(name);
   const glb = card?.glb || graph?.glb;
+  const viewType = card?.viewType || graph?.viewType || "";
+  const scopeRoots = card?.roots || graph?.roots;
   return {
     ...doc,
     platform: {
@@ -217,8 +219,11 @@ export function sceneDocumentFromTopologyInspect(input: {
       customerId: card?.customerId || graph?.customerId,
       topologyId,
       topologyName: name,
-      viewType: card?.viewType || graph?.viewType || "",
-      roots: card?.roots || graph?.roots,
+      viewType,
+      // `roots` 是平台接口的兼容字段，3D 场景内部统一使用 `scopeRoots`。
+      roots: scopeRoots,
+      scopeRoots,
+      scopeDimension: viewType === "item" || viewType === "area" || viewType === "usage" ? "logical" : "physical",
       rootNames: card?.rootNames,
       scopeBindings: card?.scopeBindings || graph?.scopeBindings,
       /*

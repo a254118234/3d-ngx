@@ -6,6 +6,8 @@ import {
   SceneStorageApi,
   SCENE_WIDGETS_EMPTY,
   type SceneWidgetsDocument,
+  sceneScopeTopologyPatch,
+  validateSceneScopeContext,
 } from "@idt/data-adapter";
 import type { SceneDocument } from "@idt/shared-types";
 import { getAsset, readAssetBuffer } from "../asset/assetService";
@@ -25,6 +27,8 @@ export async function publishSceneToPlatform(input: {
   widgets?: SceneWidgetsDocument | null;
 }): Promise<SceneDocument> {
   const doc = input.document;
+  const scopeProblems = validateSceneScopeContext(doc);
+  if (scopeProblems.length) throw new Error(`大屏范围绑定无效：${scopeProblems.join("；")}`);
   const topologyId = doc.platform?.topologyId?.trim();
   if (!topologyId) throw new Error(PUBLISH_NEED_TOPOLOGY_MESSAGE);
 
@@ -65,14 +69,21 @@ export async function publishSceneToPlatform(input: {
     const card = await api.update(topologyId, {
       name: doc.scene.name,
       glb: { objectKey: glb.objectKey, fileName: glb.fileName },
-      ...(doc.platform?.scopeBindings?.length ? { scopeBindings: doc.platform.scopeBindings } : {}),
+      ...sceneScopeTopologyPatch(doc),
     });
     if (card.glb?.objectKey) glb = card.glb;
   }
 
   const storage = new SceneStorageApi(client);
   const bindings = await storage.putBindings(topologyId, { schemaVersion: "1.0.0", bindings: doc.bindings ?? [] });
-  await storage.putWidgets(topologyId, input.widgets ?? { ...SCENE_WIDGETS_EMPTY });
+  // 发布时以 SceneDocument 的 3D 实例状态为准，避免调用方漏传 layout 时丢掉
+  // 物理/逻辑空间映射或数据源。2D HMI 不走该发布链路。
+  const widgets = {
+    ...(input.widgets ?? { ...SCENE_WIDGETS_EMPTY }),
+    dataSources: doc.dataSources ?? [],
+    spatialMappings: doc.spatialMappings ?? [],
+  };
+  await storage.putWidgets(topologyId, widgets);
   clearSceneWidgetDraft({ topologyId, sceneId: doc.scene.id });
 
   const customerId = doc.platform?.customerId?.trim() || "";

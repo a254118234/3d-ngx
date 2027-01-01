@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@idt/data-adapter", () => ({
   getTopologyApi: mocks.getTopologyApi,
+  validateSceneScopeContext: vi.fn(() => []),
+  sceneScopeTopologyPatch: vi.fn(() => ({})),
   getConnectedGuardClient: mocks.getConnectedGuardClient,
   readSceneJumpDraft: mocks.readSceneJumpDraft,
   clearSceneWidgetDraft: mocks.clearSceneWidgetDraft,

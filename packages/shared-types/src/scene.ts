@@ -27,13 +27,20 @@ export interface SceneSpatialMapping {
   id: string;
   sceneEntityId: string;
   nodeName?: string;
-  locationId: string;
-  locationName: string;
+  locationId?: string;
+  locationName?: string;
   locationPath?: string;
   parentLocationId?: string;
   level?: number;
   source?: "manual" | "topology" | "imported";
   status?: "mapped" | "conflict";
+  /** 3D 作用域维度。旧数据缺省时按 locationId 解释为物理区域。 */
+  scopeDimension?: SceneScopeDimension;
+  /** 作用域节点的稳定 id。逻辑区域使用它，物理区域兼容 locationId。 */
+  scopeId?: string;
+  scopeName?: string;
+  scopePath?: string;
+  scopeKind?: string;
 }
 
 export type SceneBaseType = "auto" | "steel-rail" | "concrete-pad" | "none";
@@ -47,6 +54,9 @@ export interface SceneAssetRef {
 
 /** 中央画面的渲染类型。卡片布局与中央画面解耦。 */
 export type SceneVisualType = "3d" | "2d" | "gsplat";
+
+/** 仅用于 3D 大屏的绑定维度。2D 文档不使用此字段。 */
+export type SceneScopeDimension = "physical" | "logical";
 
 export interface SceneVisualRef {
   type: SceneVisualType;
@@ -62,6 +72,9 @@ export interface SceneScopeBinding {
   path?: string;
   parentId?: string;
   level?: number;
+  dimension?: SceneScopeDimension;
+  nodeKind?: string;
+  source?: "topology" | "group" | "manual" | "imported";
 }
 
 export interface ScenePlatformRef {
@@ -75,6 +88,12 @@ export interface ScenePlatformRef {
   rootNames?: string[];
   /** 选中的项目空间层级节点，优先于 roots/rootNames 用于作用域回显。 */
   scopeBindings?: SceneScopeBinding[];
+  /** 当前 3D 大屏选择的绑定维度。缺省时由 viewType 推断。 */
+  scopeDimension?: SceneScopeDimension;
+  /** 作用域根节点。与 roots 分开，避免和模型资产根语义混用。 */
+  scopeRoots?: string[];
+  /** 逻辑区域引用。设备主数据仍由平台统一维护。 */
+  logicalScopeBindings?: SceneScopeBinding[];
   packId?: string;
   packVersion?: string;
   stylePack?: string;
@@ -192,7 +211,7 @@ export interface SceneDataSource {
   assetId?: string;
   /** kind=scope 必填，复用卡片的范围结构 */
   scope?: {
-    kind: "site" | "topology" | "location";
+    kind: "site" | "topology" | "location" | "logical";
     siteId?: string;
     siteName?: string;
     topologyId?: string;
@@ -200,6 +219,9 @@ export interface SceneDataSource {
     locationId?: string;
     locationName?: string;
     locationPath?: string;
+    logicalGroupId?: string;
+    logicalGroupName?: string;
+    logicalGroupPath?: string;
   };
   /** 这块数据是干什么的，给人看。 */
   note?: string;

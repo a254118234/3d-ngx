@@ -72,6 +72,13 @@ export {
 } from "./scene-data-sources";
 export type { ResolvedDataSource } from "./scene-data-sources";
 
+export {
+  resolveSceneScope,
+  validateSceneScopeContext,
+  sceneScopeTopologyPatch,
+} from "./scene-scope-context";
+export type { ResolvedSceneScope } from "./scene-scope-context";
+
 export { resolveSceneVisual } from "./scene-visual";
 export type { ResolvedSceneVisual, SceneVisualResolutionInput } from "./scene-visual";
 

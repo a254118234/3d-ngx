@@ -110,6 +110,16 @@ describe("screen template contract", () => {
     expect(rematerializeLayout(parsed, "一号站").widgets[2]?.scope).toEqual({ kind: "site", siteId: "site-1", siteName: "一号站" });
   });
 
+  it("重建模板布局时保留 3D 物理/逻辑空间映射", () => {
+    const template = getBuiltinScreenTemplate(OVERVIEW_SITUATION_TEMPLATE_ID)!;
+    const layout = {
+      ...applyScreenTemplate(undefined, template, "一号站"),
+      spatialMappings: [{ id: "map-1", sceneEntityId: "node-1", scopeDimension: "logical" as const, scopeId: "group-1" }],
+    };
+    expect(rematerializeLayout(layout, "一号站").spatialMappings).toEqual(layout.spatialMappings);
+    expect(adoptScreenTemplate(layout, template, "一号站").spatialMappings).toEqual(layout.spatialMappings);
+  });
+
   it("saves an online template draft onto the scene layout without writing customer bindings into the draft", () => {
     const template = getBuiltinScreenTemplate(OVERVIEW_SITUATION_TEMPLATE_ID)!;
     const layout = upsertInterfaceBinding(
@@ -157,6 +167,22 @@ describe("screen template contract", () => {
       siteId: "site-2",
       siteName: "二号站",
     });
+  });
+
+  it("keeps 3D spatial mappings while rematerializing or adopting a screen template", () => {
+    const current = buildOverviewSituationLayout("天骄科技园");
+    current.spatialMappings = [
+      {
+        id: "mapping-1",
+        sceneEntityId: "entity-1",
+        scopeDimension: "physical",
+        scopeId: "room-1",
+      },
+    ];
+    const template = getBuiltinScreenTemplate(OVERVIEW_SITUATION_TEMPLATE_ID)!;
+    expect(rematerializeLayout(current, "天骄科技园").spatialMappings).toEqual(current.spatialMappings);
+    expect(adoptScreenTemplate(current, template, "天骄科技园").spatialMappings).toEqual(current.spatialMappings);
+    expect(saveTemplateDraft(current, template, "天骄科技园").spatialMappings).toEqual(current.spatialMappings);
   });
 
   it("materialize does not inject sample numbers", () => {

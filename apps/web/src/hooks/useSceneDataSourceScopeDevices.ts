@@ -53,7 +53,8 @@ export function useSceneDataSourceScopeDevices(document: SceneDocument | null | 
       map.set(key, {
         ...(source.scope.siteId ? { siteId: source.scope.siteId } : {}),
         ...(source.scope.topologyId ? { topologyId: source.scope.topologyId } : {}),
-          ...(source.scope.kind === "location" && source.scope.locationId ? { roots: [source.scope.locationId] } : {}),
+        ...(source.scope.kind === "location" && source.scope.locationId ? { roots: [source.scope.locationId] } : {}),
+        ...(source.scope.kind === "logical" && source.scope.logicalGroupId ? { roots: [source.scope.logicalGroupId] } : {}),
       });
     }
     return map;

@@ -11,6 +11,7 @@ import {
   type SceneWidgetSlot,
   type WidgetStageZone,
 } from "./scene-widget-layout";
+import type { SceneSpatialMapping } from "@idt/shared-types";
 
 export const SCREEN_TEMPLATE_SCHEMA = "1.0.0" as const;
 export const OVERVIEW_SITUATION_TEMPLATE_ID = "overview-situation";
@@ -582,6 +583,7 @@ export function materializeScreenTemplate(
     regionTitles?: Record<string, string>;
     glassOpacity?: number;
     templateDraft?: ScreenTemplate;
+    spatialMappings?: SceneSpatialMapping[];
   } = {},
 ): SceneWidgetLayout {
   const bindings = options.interfaceBindings ?? [];
@@ -650,6 +652,7 @@ export function materializeScreenTemplate(
   if (options.templateDraft) layout.templateDraft = options.templateDraft;
   if (bindings.length) layout.interfaceBindings = bindings.filter(isFilledBinding);
   if (options.regionTitles && Object.keys(options.regionTitles).length) layout.regionTitles = options.regionTitles;
+  if (options.spatialMappings !== undefined) layout.spatialMappings = options.spatialMappings;
   return layout;
 }
 
@@ -664,13 +667,15 @@ export function applyScreenTemplate(
 export function rematerializeLayout(layout: SceneWidgetLayout, sceneName?: string): SceneWidgetLayout {
   const template = resolveScreenTemplate(layout);
   if (!template) return layout;
-  return materializeScreenTemplate(template, {
+  const next = materializeScreenTemplate(template, {
     sceneName,
     interfaceBindings: layout.interfaceBindings,
     regionTitles: layout.regionTitles,
     glassOpacity: layout.glassOpacity,
     templateDraft: layout.templateDraft,
   });
+  if (layout.spatialMappings !== undefined) next.spatialMappings = layout.spatialMappings;
+  return next;
 }
 
 export function upsertInterfaceBinding(
@@ -708,6 +713,7 @@ export function saveTemplateDraft(layout: SceneWidgetLayout, draft: ScreenTempla
     regionTitles: titles,
     glassOpacity: layout.glassOpacity,
     templateDraft: next,
+    spatialMappings: layout.spatialMappings,
   });
 }
 
@@ -753,10 +759,12 @@ export function extractInterfaceBindingsFromWidgets(template: ScreenTemplate, wi
 
 export function adoptScreenTemplate(layout: SceneWidgetLayout, template: ScreenTemplate, sceneName?: string): SceneWidgetLayout {
   const extracted = extractInterfaceBindingsFromWidgets(template, layout.widgets);
-  return materializeScreenTemplate(template, {
+  const next = materializeScreenTemplate(template, {
     sceneName,
     interfaceBindings: extracted.interfaceBindings,
     regionTitles: extracted.regionTitles,
     glassOpacity: layout.glassOpacity,
   });
+  if (layout.spatialMappings !== undefined) next.spatialMappings = layout.spatialMappings;
+  return next;
 }

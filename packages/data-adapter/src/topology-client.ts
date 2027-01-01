@@ -345,6 +345,9 @@ function scopeBindingOf(raw: unknown): SceneScopeBinding | null {
   const row = asRecord(raw);
   const id = text(first(row, ["id", "entityId", "value"]));
   if (!id) return null;
+  const dimension = text(first(row, ["dimension", "scopeDimension"]));
+  const nodeKind = text(first(row, ["nodeKind", "nodeType", "entityType", "type"]));
+  const source = text(first(row, ["source"]));
   return {
     id,
     name: text(first(row, ["name", "label", "title"]), id),
@@ -352,6 +355,9 @@ function scopeBindingOf(raw: unknown): SceneScopeBinding | null {
     path: text(first(row, ["path", "fullName"])) || undefined,
     parentId: text(first(row, ["parentId", "parentEntityId", "parentLocationId"])) || undefined,
     level: typeof row.level === "number" ? row.level : undefined,
+    ...(dimension === "physical" || dimension === "logical" ? { dimension } : {}),
+    ...(nodeKind ? { nodeKind } : {}),
+    ...(source === "topology" || source === "group" || source === "manual" || source === "imported" ? { source } : {}),
   };
 }
 

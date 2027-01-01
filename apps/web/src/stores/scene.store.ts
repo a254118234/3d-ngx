@@ -7,6 +7,7 @@ import {
   bindSceneKitScopes,
   getConnectedGuardClient,
   getSceneKit,
+  resolveSceneScope,
   resolveSceneBindings,
   resolveSceneWidgets,
   writeSceneWidgetDraft,
@@ -93,11 +94,29 @@ export function migrateSceneKitLayout(layout: SceneWidgetsDocument): SceneWidget
 
 function ensureTianjiaoSceneKit(layout: SceneWidgetsDocument, document: SceneDocument): SceneWidgetsDocument {
   const kit = getSceneKit("tianjiao-cockpit");
+  const resolvedScope = resolveSceneScope(document);
+  const physical = resolvedScope.physicalBindings[0];
+  const logical = resolvedScope.logicalBindings[0];
   const context = {
     siteId: document.platform?.siteId,
     siteName: document.platform?.siteName,
     topologyId: document.platform?.topologyId,
     topologyName: document.platform?.topologyName,
+    scopeDimension: resolvedScope.dimension,
+    ...(physical?.id
+      ? {
+          locationId: physical.id,
+          locationName: physical.name,
+          locationPath: physical.path,
+        }
+      : {}),
+    ...(logical?.id
+      ? {
+          logicalGroupId: logical.id,
+          logicalGroupName: logical.name,
+          logicalGroupPath: logical.path,
+        }
+      : {}),
   };
   if (layout.kitId === "tianjiao-cockpit" && kit) {
     layout = bindSceneKitScopes(layout, kit, context);
@@ -325,8 +344,21 @@ export const useSceneStore = create<SceneState>((set, get) => ({
           sceneWidgets = isLegacySceneWidgetsDocument(migratedWidgets)
             ? EMPTY_WIDGET_LAYOUT
             : migratedWidgets;
-          if (migratedWidgets?.dataSources?.length) {
-            document = { ...document, dataSources: migratedWidgets.dataSources };
+          if (migratedWidgets?.dataSources !== undefined) {
+            document = {
+              ...document,
+              dataSources: migratedWidgets.dataSources.length ? migratedWidgets.dataSources : undefined,
+            };
+          }
+          // scene-widgets 是跨浏览器共享的 3D 编辑结果。映射存在时以平台布局为准，
+          // 让设计器和运行态都能恢复物理/逻辑区域绑定。2D HMI 不走这里。
+          if (migratedWidgets?.spatialMappings !== undefined) {
+            document = {
+              ...document,
+              spatialMappings: migratedWidgets.spatialMappings.length
+                ? migratedWidgets.spatialMappings
+                : undefined,
+            };
           }
           persistence = {
             available: bindings.source === "platform" || widgets.source === "platform",
@@ -427,6 +459,7 @@ export const useSceneStore = create<SceneState>((set, get) => ({
         ...current,
         entities: current.entities.filter((e) => e.id !== id),
         bindings: current.bindings.filter((b) => b.sceneEntityId !== id),
+        spatialMappings: current.spatialMappings?.filter((mapping) => mapping.sceneEntityId !== id),
       },
       "删除实体",
     );

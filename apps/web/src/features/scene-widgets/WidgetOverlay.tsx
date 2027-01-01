@@ -529,9 +529,13 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
       const key = widgetScopeKey(widget.scope);
       if (!key || !widget.scope) continue;
       needed.set(key, {
-        siteId: widget.scope.kind === "site" || widget.scope.kind === "location" ? widget.scope.siteId : undefined,
-        topologyId: widget.scope.kind === "topology" || widget.scope.kind === "location" ? widget.scope.topologyId : undefined,
-        roots: widget.scope.kind === "location" && widget.scope.locationId ? [widget.scope.locationId] : undefined,
+        siteId: widget.scope.kind === "site" || widget.scope.kind === "location" || widget.scope.kind === "logical" ? widget.scope.siteId : undefined,
+        topologyId: widget.scope.kind === "topology" || widget.scope.kind === "location" || widget.scope.kind === "logical" ? widget.scope.topologyId : undefined,
+        roots: widget.scope.kind === "location" && widget.scope.locationId
+          ? [widget.scope.locationId]
+          : widget.scope.kind === "logical" && widget.scope.logicalGroupId
+            ? [widget.scope.logicalGroupId]
+            : undefined,
         /*
          * devices 白名单直接拿来用，**不发请求**（2026-12-04）。
          * 它就是一个固定的 id 列表，再去问平台「这些设备属于哪个范围」

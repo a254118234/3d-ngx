@@ -9,6 +9,7 @@ export interface SceneScopeLabels {
   siteFull: string;
   group: string;
   groupFull: string;
+  dimension?: "physical" | "logical";
 }
 
 export interface SceneEditorMenuBarProps {
@@ -93,6 +94,7 @@ export function SceneEditorMenuBar({
           <span className={`${styles.scopeCrumb} ${styles.scopeCurrent}`} title={`分组 — ${scope.groupFull}`}>
             {scope.group}
           </span>
+          {scope.dimension ? <span className={styles.scopeDimension}>{scope.dimension === "logical" ? "逻辑区域" : "物理区域"}</span> : null}
         </nav>
       </div>
 

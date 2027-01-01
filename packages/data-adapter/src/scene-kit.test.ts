@@ -39,6 +39,32 @@ describe("scene kits", () => {
     expect(running?.slots?.map((slot) => slot.key)).toEqual(["power", "load", "water", "water-return", "ambient", "humidity", "reported", "online"]);
   });
 
+  it("套件卡片跟随物理或逻辑范围取数", () => {
+    const kit = getSceneKit("tianjiao-cockpit")!;
+    const physical = applySceneKit(null, kit, {
+      siteId: "site-tj",
+      siteName: "天骄科技园",
+      scopeDimension: "physical",
+      locationId: "room-1",
+      locationName: "冷冻机房",
+    });
+    expect(physical.widgets.find((widget) => widget.id.endsWith(":monitor"))?.scope).toMatchObject({
+      kind: "location",
+      locationId: "room-1",
+    });
+    const logical = applySceneKit(null, kit, {
+      siteId: "site-tj",
+      siteName: "天骄科技园",
+      scopeDimension: "logical",
+      logicalGroupId: "group-hvac",
+      logicalGroupName: "空调系统",
+    });
+    expect(logical.widgets.find((widget) => widget.id.endsWith(":monitor"))?.scope).toMatchObject({
+      kind: "logical",
+      logicalGroupId: "group-hvac",
+    });
+  });
+
   it("套件升级保留已有范围绑定", () => {
     const kit = getSceneKit("tianjiao-cockpit")!;
     const current = applySceneKit(null, kit, { siteId: "site-tj", siteName: "天骄科技园" });

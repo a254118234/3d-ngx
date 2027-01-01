@@ -83,13 +83,18 @@ export const sceneSpatialMappingSchema = z.object({
   id: z.string().min(1),
   sceneEntityId: z.string().min(1),
   nodeName: z.string().optional(),
-  locationId: z.string().min(1),
-  locationName: z.string().min(1),
+  locationId: z.string().min(1).optional(),
+  locationName: z.string().min(1).optional(),
   locationPath: z.string().optional(),
   parentLocationId: z.string().optional(),
   level: z.number().optional(),
   source: z.enum(["manual", "topology", "imported"]).optional(),
   status: z.enum(["mapped", "conflict"]).optional(),
+  scopeDimension: z.enum(["physical", "logical"]).optional(),
+  scopeId: z.string().optional(),
+  scopeName: z.string().optional(),
+  scopePath: z.string().optional(),
+  scopeKind: z.string().optional(),
 });
 
 export const sceneScopeBindingSchema = z.object({
@@ -99,6 +104,9 @@ export const sceneScopeBindingSchema = z.object({
   path: z.string().optional(),
   parentId: z.string().optional(),
   level: z.number().optional(),
+  dimension: z.enum(["physical", "logical"]).optional(),
+  nodeKind: z.string().optional(),
+  source: z.enum(["topology", "group", "manual", "imported"]).optional(),
 });
 
 export const sceneSettingsSchema = z.object({
@@ -153,7 +161,7 @@ export const sceneKitWidgetPresetSchema = z.object({
   dataSource: z.enum(["telemetry", "energy"]).optional(),
   energyMetric: z.enum(["usage", "cost", "carbon", "tce", "trend", "ranking"]).optional(),
   energyKind: z.string().min(1).optional(),
-  scopeKind: z.enum(["site", "topology", "location"]).optional(),
+  scopeKind: z.enum(["site", "topology", "location", "logical"]).optional(),
   filterText: z.string().optional(),
   zone: z.enum(["top", "left", "right", "bottom", "floating"]),
   x: z.number().min(0).max(100),
@@ -220,6 +228,9 @@ const platformSchema = z.object({
   roots: z.array(z.string()).optional(),
   rootNames: z.array(z.string()).optional(),
   scopeBindings: z.array(sceneScopeBindingSchema).optional(),
+  scopeDimension: z.enum(["physical", "logical"]).optional(),
+  scopeRoots: z.array(z.string()).optional(),
+  logicalScopeBindings: z.array(sceneScopeBindingSchema).optional(),
   packId: z.string().optional(),
   packVersion: z.string().optional(),
   stylePack: z.string().optional(),
@@ -256,7 +267,7 @@ export const sceneDataSourceSchema = z.object({
   assetId: z.string().optional(),
   scope: z
     .object({
-      kind: z.enum(["site", "topology", "location"]),
+      kind: z.enum(["site", "topology", "location", "logical"]),
       siteId: z.string().optional(),
       siteName: z.string().optional(),
       topologyId: z.string().optional(),
@@ -264,6 +275,9 @@ export const sceneDataSourceSchema = z.object({
       locationId: z.string().optional(),
       locationName: z.string().optional(),
       locationPath: z.string().optional(),
+      logicalGroupId: z.string().optional(),
+      logicalGroupName: z.string().optional(),
+      logicalGroupPath: z.string().optional(),
     })
     .optional(),
   note: z.string().optional(),

@@ -17,6 +17,7 @@
 .scope { display: flex; align-items: center; gap: 6px; min-width: 0; padding-left: 10px; border-left: 1px solid var(--ngx-insp-border, #1f324d); }
 .scopeCrumb { min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ngx-color-muted); font-size: 12px; }
 .scopeCurrent { color: var(--ngx-color-text); font-weight: 600; }
+.scopeDimension { flex: none; padding: 2px 7px; border: 1px solid var(--ngx-color-border); border-radius: 999px; color: var(--ngx-color-muted); font-size: 11px; }
 .scopeSep { flex: none; color: var(--ngx-color-muted); font-size: 12px; opacity: .4; user-select: none; }
 .fixedMenu { min-width: max-content; margin-left: auto; display: flex; align-items: center; gap: 7px; }
 .menuGroupLabel { color: var(--ngx-color-muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; }

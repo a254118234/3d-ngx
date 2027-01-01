@@ -185,6 +185,8 @@ export function EditorShell() {
       groupFull: platform?.topologyName
         ? (scopeFull ? `${platform.topologyName} · 绑定层级：${scopeFull}` : platform.topologyName)
         : (scopeFull ? `绑定层级：${scopeFull}` : platform?.packId ? `模板包 ${platform.packId}` : "场景没有关联分组"),
+      dimension: platform?.scopeDimension
+        ?? (platform?.viewType === "item" || platform?.viewType === "area" || platform?.viewType === "usage" ? "logical" : "physical"),
     };
   }, [document?.platform, customerName]);
 
