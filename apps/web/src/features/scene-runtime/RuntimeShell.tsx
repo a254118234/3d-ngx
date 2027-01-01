@@ -39,7 +39,17 @@ import { useAuthSession } from "../../auth/AuthSession";
 import { redirectToPlatformEntry } from "../../auth/PlatformEntryRedirect";
 import { HudSkinProvider } from "../../theme/HudSkin";
 import { CockpitBigScreenHud, type CockpitSceneMeta } from "../cockpit/CockpitBigScreenHud";
-import { fetchPatrolProgress, triggerSiteAiPatrolRun } from "../cockpit/cockpit-api";
+import {
+  fetchAiPatrolOverview,
+  fetchAlarmEvents,
+  fetchPatrolProgress,
+  fetchSiteDevices,
+  triggerSiteAiPatrolRun,
+} from "../cockpit/cockpit-api";
+import { patrolSnapshot } from "../cockpit/PatrolPlayback";
+import { isCarrierUnit, isTianjiao } from "../cockpit/plant-inventory";
+import type { PatrolReplayState } from "../cockpit/patrol-replay-types";
+import type { PatrolItem } from "../cockpit/patrol-matching";
 import { sceneSurfaceChrome } from "./runtime-surface";
 import {
   fetchRemoteTransitionConfig,
@@ -54,6 +64,7 @@ import {
   type SciFiTransitionPhase,
 } from "./SciFiSceneTransition";
 import { UnitManualDrawer } from "./UnitManualDrawer";
+import { TianjiaoDeviceInspector } from "./TianjiaoDeviceInspector";
 import { useWeatherPlace } from "./useWeatherPlace";
 import { ViewportFrame } from "./ViewportFrame";
 import {
@@ -103,6 +114,8 @@ export function RuntimeShell() {
     startedAt: number;
     done?: boolean;
   }>();
+  const [widgetPatrolPlayback, setWidgetPatrolPlayback] = useState<PatrolReplayState>();
+  const patrolRunRef = useRef(0);
   const [pipeLook, setPipeLook] = useState<PipeLookMode>("solid");
   const [flowEnabled, setFlowEnabled] = useState(true);
   const [activeZone, setActiveZone] = useState<HvacZonePreset>("overview");
@@ -125,6 +138,48 @@ export function RuntimeShell() {
     document?.platform?.rootNames,
     document?.platform?.topologyId,
   );
+  const loadPatrolPlayback = useCallback(async (siteId: string, customer?: string | null, runId?: number) => {
+    try {
+      const [overview, siteDevices, alarms] = await Promise.all([
+        fetchAiPatrolOverview(siteId, customer),
+        fetchSiteDevices(siteId, customer),
+        fetchAlarmEvents({ tab: "active", customerId: customer, pageSize: 200 }),
+      ]);
+      if (runId != null && patrolRunRef.current !== runId) return;
+      const snapshot = patrolSnapshot(siteId, overview.ok && overview.data || {}, siteDevices, alarms);
+      let items: PatrolItem[] = snapshot.items;
+      let note = snapshot.note;
+      if (isTianjiao(siteId)) {
+        items = items
+          .filter((item) => isCarrierUnit(item.id))
+          .sort((left, right) => left.name.localeCompare(right.name, "zh-CN", { numeric: true }));
+        if (items.length !== 9) note = `已匹配 ${items.length} / 9 台开利机组，请核对设备绑定。`;
+      }
+      setWidgetPatrolPlayback((current) => current ? {
+        ...current,
+        phase: "inspect",
+        items,
+        step: 0,
+        note,
+        loaded: true,
+        finished: undefined,
+      } : current);
+    } catch {
+      if (runId != null && patrolRunRef.current !== runId) return;
+      setWidgetPatrolPlayback((current) => current ? {
+        ...current,
+        phase: "inspect",
+        items: [],
+        step: 0,
+        note: "暂时无法读取巡检记录，请稍后重试",
+        loaded: true,
+      } : current);
+    }
+  }, []);
+  const selectedTianjiaoDevice = useMemo(() => {
+    if (!isTianjiaoScene(topologyId, sceneName) || !selectedEntityId) return null;
+    return devices.find((device) => device.id === selectedEntityId) ?? null;
+  }, [devices, sceneName, selectedEntityId, topologyId]);
   const handleWidgetAction = useCallback(async (actionId: string) => {
     if (actionId !== "manual-patrol") return;
     const siteId = document?.platform?.siteId;
@@ -143,6 +198,15 @@ export function RuntimeShell() {
       }
       setWidgetActionMessage("手动巡检已启动，正在读取巡检记录");
       setWidgetActionProgress({ actionId, phase: "采集核验", current: 1, total: 3, startedAt: Date.now() });
+      const runId = ++patrolRunRef.current;
+      setWidgetPatrolPlayback({
+        phase: "inspect",
+        items: [],
+        step: 0,
+        note: "正在读取项目空间记录…",
+        loaded: false,
+      });
+      void loadPatrolPlayback(siteId, customerId, runId);
       // 右下 AI 智控卡片是常驻摘要区。手动巡检在当前卡片内反馈，
       // 详细 AI 菜单由用户主动点击顶部菜单进入，不能由卡片动作强制跳转。
       window.dispatchEvent(new CustomEvent("ngx-patrol-replay", {
@@ -153,13 +217,57 @@ export function RuntimeShell() {
     } finally {
       setPendingWidgetActionId(undefined);
     }
-  }, [customerId, document?.platform?.siteId, pendingWidgetActionId, topologyId]);
+  }, [customerId, document?.platform?.siteId, loadPatrolPlayback, pendingWidgetActionId, topologyId]);
 
   useEffect(() => {
     setPendingWidgetActionId(undefined);
     setWidgetActionMessage(undefined);
     setWidgetActionProgress(undefined);
+    patrolRunRef.current += 1;
+    setWidgetPatrolPlayback(undefined);
   }, [topologyId]);
+
+  /* 复用原版 SiteAiCard 的巡检节奏，在当前右下卡片内逐设备回放。 */
+  useEffect(() => {
+    const playback = widgetPatrolPlayback;
+    if (!playback || !playback.loaded) return;
+    let delay = 0;
+    let next: ((current: PatrolReplayState) => PatrolReplayState) | undefined;
+    if (playback.phase === "inspect") {
+      delay = playback.items.length > 20 ? 720 : 1250;
+      if (!playback.items.length || playback.step >= playback.items.length - 1) {
+        next = (current) => ({ ...current, phase: "analyze", step: 0 });
+      } else {
+        next = (current) => ({ ...current, step: current.step + 1 });
+      }
+    } else if (playback.phase === "analyze") {
+      delay = 2_400;
+      next = (current) => ({ ...current, phase: "think" });
+    } else if (playback.phase === "think") {
+      delay = 3_200;
+      next = (current) => ({ ...current, phase: null, finished: "playback" });
+    }
+    if (!next) return;
+    const timer = window.setTimeout(() => {
+      setWidgetPatrolPlayback((current) => {
+        if (!current || current.phase !== playback.phase || current.step !== playback.step) return current;
+        const updated = next!(current);
+        const progress = updated.phase === "inspect"
+          ? { phase: "采集核验", current: 1 }
+          : updated.phase === "analyze"
+            ? { phase: "结果分析", current: 2 }
+            : updated.phase === "think"
+              ? { phase: "建议归档", current: 3 }
+              : { phase: "巡检完成", current: 3 };
+        setWidgetActionProgress((value) => value && !value.done
+          ? { ...value, ...progress, ...(updated.finished ? { done: true } : {}) }
+          : value);
+        if (updated.finished) setWidgetActionMessage("本次巡检已完成，结果已留在右下卡片");
+        return updated;
+      });
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [widgetPatrolPlayback?.loaded, widgetPatrolPlayback?.phase, widgetPatrolPlayback?.step, widgetPatrolPlayback?.items.length]);
 
   useEffect(() => {
     const progress = widgetActionProgress;
@@ -729,6 +837,7 @@ export function RuntimeShell() {
               onHudVeilChange={setHudVeiled}
               portalTarget={defaultJumpTarget}
               onEnterPortal={(tid, lbl, focusNode) => enterTopology(tid, lbl, focusNode)}
+              hideEquipmentDetail={Boolean(selectedTianjiaoDevice)}
               onSelectNode={(nodeName, entityId) => {
                 if (!nodeName) {
                   select(null, null);
@@ -737,6 +846,14 @@ export function RuntimeShell() {
                 select(entityId ?? nodeName, nodeName);
               }}
             />
+            {selectedTianjiaoDevice ? (
+              <TianjiaoDeviceInspector
+                device={selectedTianjiaoDevice}
+                latest={latest}
+                siteId={document?.platform?.siteId}
+                onClose={() => select(null, null)}
+              />
+            ) : null}
             <ViewportFrame variant="hud" />
             {!pureScene ? (
               <div
@@ -771,6 +888,7 @@ export function RuntimeShell() {
                   pendingWidgetActionId={pendingWidgetActionId}
                   widgetActionMessage={widgetActionMessage}
                   widgetActionProgress={widgetActionProgress}
+                  widgetPatrolPlayback={widgetPatrolPlayback}
                   onExitDeviceFocus={() => {
                     if (isolatedNode) {
                       setIsolatedNode(null);

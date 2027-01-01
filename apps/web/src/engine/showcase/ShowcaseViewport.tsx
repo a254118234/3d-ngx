@@ -111,6 +111,8 @@ export interface ShowcaseViewportProps {
   portalTarget?: { topologyId: string; label: string } | null;
   onEnterPortal?: (topologyId: string, label: string, nodeName?: string | null) => void;
   onSelectNode?: (nodeName: string | null, entityId?: string | null) => void;
+  /** 运行态由 TianjiaoDeviceInspector 接管设备详情时，隐藏引擎内置的精简卡片。 */
+  hideEquipmentDetail?: boolean;
   /** 当前运行态绑定的项目空间，用于服务端设备范围校验。 */
   controlScopeId?: string;
   children?: ReactNode;
@@ -299,6 +301,7 @@ export function ShowcaseViewport({
   portalTarget,
   onEnterPortal,
   onSelectNode,
+  hideEquipmentDetail = false,
   controlScopeId,
   children,
 }: ShowcaseViewportProps) {
@@ -2347,7 +2350,7 @@ export function ShowcaseViewport({
       ) : null}
 
       {/* Selected Equipment TechSpec + Isolation + Modbus RPC Control Card */}
-      {selectedEquipDetail ? (
+      {selectedEquipDetail && !hideEquipmentDetail ? (
         <aside className={styles.equipDetailCard}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
             <div>

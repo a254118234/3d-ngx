@@ -83,6 +83,7 @@ import { legacyWidgetLabelOf } from "./widget-definition-registry";
 import { useAssetAttributes } from "../../hooks/useAssetAttributes";
 import { shouldShowWidgetDraftMark } from "../../auth/access";
 import { useHudSkin } from "../../theme/HudSkin";
+import type { PatrolReplayState } from "../cockpit/patrol-replay-types";
 import styles from "./WidgetOverlay.module.css";
 
 type DragKind = "move" | "resize";
@@ -132,6 +133,7 @@ interface WidgetOverlayProps {
   pendingWidgetActionId?: string;
   widgetActionMessage?: string;
   widgetActionProgress?: { actionId: string; phase: string; current: number; total: number; done?: boolean };
+  widgetPatrolPlayback?: PatrolReplayState;
   /**
    * 范围解析出的设备 id 变化时上报（2026-11-23）。
    *
@@ -749,6 +751,7 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
                   pendingActionId={props.pendingWidgetActionId}
                   actionMessage={props.widgetActionMessage}
                   actionProgress={props.widgetActionProgress}
+                  patrolPlayback={props.widgetPatrolPlayback}
                 />
               ) : widget.type === "metric-card" ? (
                 widget.dataSource === "energy" ? (

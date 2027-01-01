@@ -284,6 +284,24 @@
   line-height: 1.35;
 }
 
+.tianjiaoAiPlayback {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.tianjiaoAiPlayback > :global(.sa-card) {
+  width: 100%;
+  min-height: 0;
+  gap: 5px;
+}
+
+.tianjiaoAiPlayback :global(.sa-activity) {
+  min-height: 0;
+  gap: 5px;
+}
+
 .tianjiaoAiActionStatus > div:first-child {
   display: flex;
   align-items: center;

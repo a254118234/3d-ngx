@@ -13,6 +13,9 @@ import {
 import { AlarmTickerCardBody } from "./AlarmTickerCard";
 import { EnergyTrendBody } from "./EnergyCards";
 import type { EnergyGranularity } from "../../hooks/useSiteEnergyStats";
+import { AiActivity } from "../cockpit/AiActivity";
+import type { PatrolReplayState } from "../cockpit/patrol-replay-types";
+import siteAiCss from "../cockpit/SiteAiCard.css?inline";
 import styles from "./WidgetOverlay.module.css";
 
 type Props = {
@@ -32,6 +35,7 @@ type Props = {
   pendingActionId?: string;
   actionMessage?: string;
   actionProgress?: { actionId: string; phase: string; current: number; total: number; done?: boolean };
+  patrolPlayback?: PatrolReplayState;
 };
 
 /** 天骄外围卡片的语义呈现层。基础卡片能力仍由 type 决定，套件只选择组合方式。 */
@@ -60,6 +64,7 @@ export function TianjiaoCockpitCard(props: Props) {
     pendingActionId={props.pendingActionId}
     actionMessage={props.actionMessage}
     actionProgress={props.actionProgress}
+    patrolPlayback={props.patrolPlayback}
   />;
   if (variant === "tianjiao-alarms") return <AlarmTickerCardBody widget={props.widget} />;
   return null;
@@ -257,7 +262,8 @@ function AiControlPanel({
   pendingActionId,
   actionMessage,
   actionProgress,
-}: Pick<Props, "widget" | "bindings" | "latest" | "devices" | "assetAttrs" | "assetError" | "onAction" | "pendingActionId" | "actionMessage" | "actionProgress">) {
+  patrolPlayback,
+}: Pick<Props, "widget" | "bindings" | "latest" | "devices" | "assetAttrs" | "assetError" | "onAction" | "pendingActionId" | "actionMessage" | "actionProgress" | "patrolPlayback">) {
   const manualPatrolAction = "manual-patrol";
   const manualPatrolPending = pendingActionId === manualPatrolAction;
   const steps = [["⌁", "运行"], ["◌", "巡检"], ["⌂", "数据分析"], ["✧", "思考"], ["⌘", "智控调节"]] as const;
@@ -303,14 +309,32 @@ function AiControlPanel({
           </div>
         </div>
       ) : actionMessage ? <div className={styles.tianjiaoAiActionStatus} role="status">{actionMessage}</div> : null}
-      <div className={styles.tianjiaoAiSteps}>
-        {steps.map(([icon, step]) => <div key={step} className={styles.tianjiaoAiStep}><i>{icon}</i><span>{step}</span></div>)}
-      </div>
+      {patrolPlayback ? (
+        <div className={styles.tianjiaoAiPlayback} data-testid="tianjiao-patrol-replay">
+          <style>{siteAiCss}</style>
+          <div className="sa-card">
+            <AiActivity
+              phase={patrolPlayback.phase}
+              items={patrolPlayback.items}
+              auto={false}
+              step={patrolPlayback.step}
+              empty={patrolPlayback.note}
+              finished={patrolPlayback.finished}
+              reduced={false}
+              live={false}
+            />
+          </div>
+        </div>
+      ) : (
+        <div className={styles.tianjiaoAiSteps}>
+          {steps.map(([icon, step]) => <div key={step} className={styles.tianjiaoAiStep}><i>{icon}</i><span>{step}</span></div>)}
+        </div>
+      )}
       <div className={styles.tianjiaoAiSummary}>
         <span>● 仅监测</span>
         <em>关联分析</em>
       </div>
-      <div className={styles.tianjiaoAiDiagram}>
+      {!patrolPlayback ? <div className={styles.tianjiaoAiDiagram}>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           <path d="M50 50 C39 49 31 39 24 26 C20 19 15 18 9 19" />
           <path d="M50 50 C61 49 69 39 76 26 C80 19 85 18 91 19" />
@@ -322,9 +346,11 @@ function AiControlPanel({
         <div className={`${styles.tianjiaoAiStatus} ${styles.tianjiaoAiStatusTopRight}`}><span>{statuses[1][0]}</span><strong>{statuses[1][1]}</strong><small>台</small></div>
         <div className={`${styles.tianjiaoAiStatus} ${styles.tianjiaoAiStatusBottomLeft}`}><span>{statuses[2][0]}</span><strong>{statuses[2][1]}</strong><small>台</small></div>
         <div className={`${styles.tianjiaoAiStatus} ${styles.tianjiaoAiStatusBottomRight}`}><span>{statuses[3][0]}</span><strong>{statuses[3][1]}</strong><small>台</small></div>
-      </div>
-      <div className={styles.tianjiaoAiCheckSummary}>本次核对 9 台开利机组</div>
-      <div className={styles.tianjiaoAiCheckRow}>1# 开利风冷热泵 · 主机运行组合待核对 <span>↗</span></div>
+      </div> : null}
+      {!patrolPlayback ? <>
+        <div className={styles.tianjiaoAiCheckSummary}>本次核对 9 台开利机组</div>
+        <div className={styles.tianjiaoAiCheckRow}>1# 开利风冷热泵 · 主机运行组合待核对 <span>↗</span></div>
+      </> : null}
       <div className={styles.tianjiaoAiFoot}>{actionMessage || "本次核对设备范围由项目空间绑定决定"}</div>
     </div>
   );

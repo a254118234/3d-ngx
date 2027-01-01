@@ -1,0 +1,37 @@
+.panel { position: absolute; z-index: 22; right: 22px; top: 74px; width: min(410px, calc(100% - 44px)); max-height: calc(100% - 96px); overflow: auto; color: #e6f5ff; background: linear-gradient(180deg, rgba(7,24,44,.97), rgba(5,15,30,.98)); border: 1px solid rgba(79,194,255,.55); border-radius: 10px; box-shadow: 0 14px 45px rgba(0,0,0,.5), inset 0 0 28px rgba(24,142,207,.08); backdrop-filter: blur(14px); }
+.header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 14px 16px 8px; border-bottom: 1px solid rgba(113,184,223,.2); }
+.header strong { display: block; font-size: 16px; letter-spacing: .3px; }
+.header span { display: block; margin-top: 4px; color: #82b0c8; font-size: 11px; }
+.close { border: 0; background: transparent; color: #9ac4d9; font-size: 24px; line-height: 20px; cursor: pointer; }
+.statusLine { margin: 0 16px; padding: 8px 0; color: #8db6ca; font-size: 11px; }
+.statusLine i { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #3ee58b; box-shadow: 0 0 8px #3ee58b; }
+.nameplate { margin: 0 16px 8px; padding: 8px 10px; border: 1px solid rgba(85,174,218,.22); border-radius: 6px; background: rgba(10,43,68,.32); }
+.nameplate h3 { margin: 0 0 5px; color: #70d9ff; font-size: 11px; font-weight: 700; }
+.nameplate div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: 10.5px; }
+.nameplate span { color: #7696a8; }.nameplate b { color: #dff7ff; font-weight: 600; text-align: right; }
+.tabs { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid rgba(113,184,223,.2); }
+.tabs button { flex: 1; padding: 9px 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #7da4b8; font-size: 12px; cursor: pointer; }
+.tabs button:hover, .activeTab { color: #5ed8ff !important; border-bottom-color: #42cbfa !important; }
+.content { padding: 12px 16px 16px; }
+.content h3 { margin: 11px 0 8px; color: #70d9ff; font-size: 12px; font-weight: 700; }
+.metricGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.metric { padding: 8px 10px; border: 1px solid rgba(85,174,218,.25); border-radius: 6px; background: rgba(16,57,88,.38); }
+.metric span, .metric b { display: block; }
+.metric span { color: #86a9bc; font-size: 10px; }
+.metric b { margin-top: 3px; color: #e5f8ff; font-size: 15px; }
+.metricPills { display: flex; flex-wrap: wrap; gap: 5px; }
+.metricPills button { padding: 4px 8px; border: 1px solid rgba(85,174,218,.33); border-radius: 999px; background: rgba(14,42,66,.75); color: #8db5c8; font-size: 10px; cursor: pointer; }
+.metricPills button:hover, .metricActive { border-color: #36cdfc !important; color: #5ed8ff !important; background: rgba(21,115,158,.35) !important; }
+.chartBox { height: 126px; margin-top: 9px; padding: 7px 4px; border: 1px solid rgba(85,174,218,.22); border-radius: 6px; background: linear-gradient(180deg, rgba(4,26,47,.75), rgba(8,31,52,.35)); }
+.chart { width: 100%; height: 100%; overflow: visible; }
+.emptyChart, .empty { display: grid; place-items: center; height: 100%; color: #7996a7; font-size: 11px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 8px; }
+.stats div { padding: 7px 5px; text-align: center; border: 1px solid rgba(85,174,218,.18); border-radius: 5px; background: rgba(10,43,68,.35); }
+.stats span, .stats b { display: block; }
+.stats span { color: #7696a8; font-size: 9px; }.stats b { margin-top: 3px; font-size: 11px; color: #dff7ff; }
+.muted { margin: 8px 0; color: #7491a3; font-size: 11px; }
+.fault, .diagnosis, .manual { border: 1px solid rgba(85,174,218,.22); border-radius: 6px; background: rgba(12,45,70,.38); }
+.fault { margin-bottom: 7px; padding: 9px 10px; }.fault b { color: #ffc970; font-size: 12px; }.fault p { margin: 5px 0; color: #c8e1eb; font-size: 11px; line-height: 1.45; }.fault small { color: #86a9ba; font-size: 10px; line-height: 1.45; }
+.diagnosis { padding: 4px 9px; margin-bottom: 8px; }.diagnosis div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(85,174,218,.13); font-size: 10px; }.diagnosis div:last-child { border-bottom: 0; }.diagnosis b { color: #d8f4ff; }.diagnosis span { color: #77afc6; text-align: right; }.diagnosis .bad b, .diagnosis .bad span { color: #ff9b85; }
+.manual { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 6px; font-size: 11px; }.manual span { min-width: 0; }.manual small { display: block; margin-top: 3px; color: #7599ad; font-size: 9px; }.manual button { flex: none; padding: 4px 7px; border: 1px solid rgba(57,202,255,.45); border-radius: 4px; background: rgba(18,96,135,.3); color: #67d7ff; font-size: 10px; cursor: pointer; }
+@media (max-width: 820px) { .panel { right: 10px; top: 62px; width: min(390px, calc(100% - 20px)); } }

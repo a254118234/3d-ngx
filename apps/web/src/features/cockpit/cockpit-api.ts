@@ -177,6 +177,24 @@ export async function cockpitRequest<T = Record<string, unknown>>(
   }
 }
 
+/** Tianjiao 设备检查器使用的原厂故障码查询。返回体兼容旧版 entries/items 两种形状。 */
+export function fetchDeviceFaultCodes(deviceId: string) {
+  return cockpitRequest<{
+    total?: number;
+    items?: Array<Record<string, unknown>>;
+    entries?: Array<Record<string, unknown>>;
+    data?: Array<Record<string, unknown>>;
+  }>("GET", `/api/energy/fault-codes?deviceId=${encodeURIComponent(deviceId)}`);
+}
+
+/** 原厂型号及 COS 手册目录。下载动作仍由服务端按权限签发。 */
+export function fetchVendorModels() {
+  return cockpitRequest<{
+    vendors?: Array<Record<string, unknown>>;
+    models?: Array<Record<string, unknown>>;
+  }>("GET", "/api/energy/vendor-models");
+}
+
 export async function fetchCockpitSites(customerId?: string | null): Promise<{
   restricted: boolean;
   sites: CockpitSiteItem[];
