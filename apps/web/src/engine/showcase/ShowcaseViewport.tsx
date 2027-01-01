@@ -1325,6 +1325,7 @@ export function ShowcaseViewport({
         // protected request and load the verified COS-backed release directly.
         const resolvedGlbUrl = isTianjiaoTopologyUrl ? assetUrl("/models/tianjiao.glb") : requestedGlbUrl;
         const isTianjiaoCosUrl = isTianjiaoTopologyUrl;
+        const isStaticModelUrl = /\/models\//i.test(resolvedGlbUrl) && !/\/api\//i.test(resolvedGlbUrl);
         const loadOptions = {
           sceneSpec,
           objectBindings: sceneSpec.objectBindings,
@@ -1333,7 +1334,10 @@ export function ShowcaseViewport({
           // instead of issuing an unauthenticated native fetch that can loop
           // on 401 responses.
           fetcher: (url: string) =>
-            platformAuthedFetch(url, { cache: "no-store", signal: loadAbortController.signal }, auth, (effectiveAuth) => ({
+            platformAuthedFetch(url, {
+              cache: isStaticModelUrl ? "force-cache" : "no-store",
+              signal: loadAbortController.signal,
+            }, auth, (effectiveAuth) => ({
               Accept: "application/octet-stream",
               ...(effectiveAuth.token ? { "X-Authorization": `Bearer ${effectiveAuth.token}` } : {}),
             })),
