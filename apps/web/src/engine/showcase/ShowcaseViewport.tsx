@@ -1271,6 +1271,7 @@ export function ShowcaseViewport({
     const renderer = rendererRef.current;
     if (!renderer) return;
     let cancelled = false;
+    const loadAbortController = new AbortController();
     // Hide the previous scene immediately before starting a new scene generation.
     renderer.loaderOverlayState = {
       active: true,
@@ -1332,7 +1333,7 @@ export function ShowcaseViewport({
           // instead of issuing an unauthenticated native fetch that can loop
           // on 401 responses.
           fetcher: (url: string) =>
-            platformAuthedFetch(url, { cache: "no-store" }, auth, (effectiveAuth) => ({
+            platformAuthedFetch(url, { cache: "no-store", signal: loadAbortController.signal }, auth, (effectiveAuth) => ({
               Accept: "application/octet-stream",
               ...(effectiveAuth.token ? { "X-Authorization": `Bearer ${effectiveAuth.token}` } : {}),
             })),
@@ -1355,6 +1356,9 @@ export function ShowcaseViewport({
         try {
           entry = await renderer.loadGlb(resolvedGlbUrl, loadOptions);
         } catch (primaryError) {
+          // React StrictMode and scene changes cancel the first load. Do not
+          // immediately retry an already-aborted request with the same signal.
+          if (loadAbortController.signal.aborted) throw primaryError;
           if (!isTianjiaoCosUrl) throw primaryError;
           // Project read-only sessions may be denied the object endpoint while
           // the same released model is available from the verified static asset.
@@ -1421,6 +1425,7 @@ export function ShowcaseViewport({
 
     return () => {
       cancelled = true;
+      loadAbortController.abort();
       renderer.loaderOverlayState = null;
       liveRefs.current.choreo.active = false;
       liveRefs.current.onHudVeilChange?.(false);
