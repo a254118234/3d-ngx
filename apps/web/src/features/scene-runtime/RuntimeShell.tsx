@@ -516,13 +516,15 @@ export function RuntimeShell() {
 
   const effectiveBindings = useMemo(() => {
     if (document?.bindings && document.bindings.length > 0) return document.bindings;
+    // 平台返回的空数组是作者明确清空后的权威状态，不能被 HMI 兼容回填重新绑定。
+    if (document?.platform?.bindingPolicy === "explicit") return document.bindings ?? [];
     if (!hmi || devices.length === 0) return document?.bindings ?? [];
     return autoBindHmiSchemaToDevices({
       hmi,
       devices,
       siteAssetId: document?.platform?.siteId,
     });
-  }, [document?.bindings, document?.platform?.siteId, hmi, devices]);
+  }, [document?.bindings, document?.platform?.bindingPolicy, document?.platform?.siteId, hmi, devices]);
 
   const effectiveWidgets = useMemo(
     () => (sceneWidgets?.widgets?.length ? sceneWidgets : null),

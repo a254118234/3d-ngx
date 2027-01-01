@@ -230,6 +230,7 @@ describe("scene store open path", () => {
     await useSceneStore.getState().load("topo-clear-bindings", { role: "tenant" });
     expect(useSceneStore.getState().error).toBeNull();
     expect(useSceneStore.getState().document?.bindings).toEqual([]);
+    expect(useSceneStore.getState().document?.platform?.bindingPolicy).toBe("explicit");
   });
 
   it("hydrates a platform glb when the browser has no local rootAssetId", async () => {

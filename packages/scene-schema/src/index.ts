@@ -231,6 +231,7 @@ const platformSchema = z.object({
   scopeDimension: z.enum(["physical", "logical"]).optional(),
   scopeRoots: z.array(z.string()).optional(),
   logicalScopeBindings: z.array(sceneScopeBindingSchema).optional(),
+  bindingPolicy: z.enum(["auto", "explicit"]).optional(),
   packId: z.string().optional(),
   packVersion: z.string().optional(),
   stylePack: z.string().optional(),

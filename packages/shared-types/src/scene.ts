@@ -94,6 +94,8 @@ export interface ScenePlatformRef {
   scopeRoots?: string[];
   /** 逻辑区域引用。设备主数据仍由平台统一维护。 */
   logicalScopeBindings?: SceneScopeBinding[];
+  /** 设备绑定来源策略。平台明确返回空数组时必须禁止运行态自动回填。 */
+  bindingPolicy?: "auto" | "explicit";
   packId?: string;
   packVersion?: string;
   stylePack?: string;

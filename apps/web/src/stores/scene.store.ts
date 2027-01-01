@@ -336,7 +336,13 @@ export const useSceneStore = create<SceneState>((set, get) => ({
           // 平台返回的空数组也是权威结果，必须清掉本地残留绑定，避免跨浏览器
           // 删除后又被旧 IndexedDB 草稿复活。2D HMI 不经过这条 3D 场景链路。
           if (bindings.source === "platform") {
-            document = { ...document, bindings: bindings.document.bindings };
+            document = {
+              ...document,
+              bindings: bindings.document.bindings,
+              platform: document.platform
+                ? { ...document.platform, bindingPolicy: "explicit" }
+                : document.platform,
+            };
           }
           const widgets = await resolveSceneWidgets(client, topologyId, undefined, undefined, sceneId).catch(() => ({
             source: "empty" as const,
