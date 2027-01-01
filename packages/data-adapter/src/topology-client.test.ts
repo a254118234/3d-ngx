@@ -170,6 +170,17 @@ describe("TopologyApi glb metadata", () => {
     expect(card.glb?.objectKey).toBe("topology/tenant/topo-a/model.glb");
   });
 
+  it("keeps empty roots and scopeBindings in update payload so old scope can be cleared", async () => {
+    const requestJson = vi.fn().mockResolvedValue({ id: "topo-a", name: "项目空间总览" });
+    const api = new TopologyApi({ requestJson } as unknown as GuardClient);
+    await api.update("topo-a", { roots: [], scopeBindings: [] });
+    expect(requestJson).toHaveBeenCalledWith(
+      "POST",
+      "/api/energy/topologies/topo-a",
+      { roots: [], scopeBindings: [] },
+    );
+  });
+
   it("uploads a model with kind only in the query, not also in the form body", async () => {
     const requestForm = vi.fn().mockResolvedValue({
       kind: "glb",
