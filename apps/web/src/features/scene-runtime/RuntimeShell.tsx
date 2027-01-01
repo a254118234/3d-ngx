@@ -134,9 +134,8 @@ export function RuntimeShell() {
         return;
       }
       setWidgetActionMessage("手动巡检已启动，正在读取巡检记录");
-      window.dispatchEvent(new CustomEvent("ngx-open-patrol-replay", {
-        detail: { siteId, sceneId: topologyId },
-      }));
+      // 右下 AI 智控卡片是常驻摘要区。手动巡检在当前卡片内反馈，
+      // 详细 AI 菜单由用户主动点击顶部菜单进入，不能由卡片动作强制跳转。
       window.dispatchEvent(new CustomEvent("ngx-patrol-replay", {
         detail: { siteId, sceneId: topologyId },
       }));

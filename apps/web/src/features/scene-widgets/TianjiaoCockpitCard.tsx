@@ -292,6 +292,7 @@ function AiControlPanel({
           {manualPatrolPending ? "巡检中…" : "手动巡检"}
         </button>
       </div>
+      {actionMessage ? <div className={styles.tianjiaoAiActionStatus} role="status">{actionMessage}</div> : null}
       <div className={styles.tianjiaoAiSteps}>
         {steps.map(([icon, step]) => <div key={step} className={styles.tianjiaoAiStep}><i>{icon}</i><span>{step}</span></div>)}
       </div>

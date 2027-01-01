@@ -274,6 +274,16 @@
   color: var(--ngx-hud-accent, #42d9ff);
 }
 
+.tianjiaoAiActionStatus {
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 28%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 7%, transparent);
+  color: var(--ngx-hud-accent, #42d9ff);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
 .tianjiaoAiSteps {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

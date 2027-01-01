@@ -390,16 +390,13 @@ export function CockpitBigScreenHud({
   useEffect(() => {
     const onOpenAiDrawer = () => void openCompanion();
     window.addEventListener("ngx-open-ai-companion-drawer", onOpenAiDrawer);
-    const showPatrol = () => {
-      setL2Map(prev => ({ ...prev, ai: "prescriptions" }));
-      setMenu("ai");
-    };
+    const showPatrol = () => setL2Map(prev => ({ ...prev, ai: "prescriptions" }));
     window.addEventListener("ngx-open-patrol-replay", showPatrol);
     return () => {
       window.removeEventListener("ngx-open-ai-companion-drawer", onOpenAiDrawer);
       window.removeEventListener("ngx-open-patrol-replay", showPatrol);
     };
-  }, [openCompanion, setMenu]);
+  }, [openCompanion]);
 
   useEffect(() => {
     clearFocus();
