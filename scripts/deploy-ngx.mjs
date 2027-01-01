@@ -517,7 +517,8 @@ for gz in "$PUBLIC_DIR"/models/*.gz; do
   cp -alf "$gz" "$TARGET/models/$(basename "$gz")"
 done
 if [ -f "$TARGET/models/sx5h_basement_plant.glb.gz" ]; then
-  raw_sz=$(du -h "$TARGET/models/sx5h_basement_plant.glb" | cut -f1)
+  raw_sz=$(du -h "$TARGET/models/sx5h_basement_plant.glb" 2>/dev/null | cut -f1)
+  raw_sz="\${raw_sz:-远端已有源文件}"
   gz_sz=$(du -h "$TARGET/models/sx5h_basement_plant.glb.gz" | cut -f1)
   echo "  ✓ 预压缩就绪（新增/更新 \${count} 个 .gz，医院地下机房模型 \${raw_sz} -> \${gz_sz}）"
 else
