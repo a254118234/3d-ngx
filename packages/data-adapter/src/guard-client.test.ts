@@ -93,7 +93,10 @@ describe("GuardClient", () => {
       refreshToken: "expired-refresh",
     });
 
+    const expired = vi.fn();
+    client.setSessionExpiredListener(expired);
     await expect(client.refreshSession()).rejects.toBeInstanceOf(GuardHttpError);
+    expect(expired).toHaveBeenCalledTimes(1);
     const state = client.getState();
     expect(state.token).toBeUndefined();
     expect(state.refreshToken).toBeUndefined();

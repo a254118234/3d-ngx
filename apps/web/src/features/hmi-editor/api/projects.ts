@@ -256,22 +256,33 @@ function readLocalHmiStore(): Record<string, LocalHmiScreenRecord> {
   }
 }
 
-function writeLocalHmiStore(map: Record<string, LocalHmiScreenRecord>): void {
+/**
+ * 写本机镜像。返回 full=工程本体已存住；slim=配额不足只存了元信息；failed=什么都没存住。
+ * 调用方必须据此判断“仅本机暂存”是否成立（可用整改 A5）。
+ */
+export type LocalHmiWriteResult = "full" | "slim" | "failed";
+
+function writeLocalHmiStore(map: Record<string, LocalHmiScreenRecord>): LocalHmiWriteResult {
   try {
     localStorage.setItem(HMI_LOCAL_STORE_KEY, JSON.stringify(map));
+    return "full";
   } catch {
-    /* 超出 localStorage 5MB 配额时剥离大体积 project 位图本体，确保标题/customerId/绑定范围绝不丢失 */
+    /* 超出 localStorage 配额时剥离大体积 project 本体，保住标题/customerId/绑定范围 */
     try {
       const slimMap: Record<string, LocalHmiScreenRecord> = {};
       for (const [k, rec] of Object.entries(map)) {
         slimMap[k] = { ...rec, project: null };
       }
       localStorage.setItem(HMI_LOCAL_STORE_KEY, JSON.stringify(slimMap));
+      return "slim";
     } catch {
-      /* ignore quota errors */
+      return "failed";
     }
   }
 }
+
+export const HMI_LOCAL_SAVE_FAILED_MESSAGE =
+  "平台保存失败，且本机浏览器存储空间不足，本次改动没有保存。请不要关闭页面，导出 JSON 备份后重试";
 
 /** 列出本租户的全部工艺图工程（按更新时间倒序由平台保证）。 */
 export async function listHmiProjects(auth: AuthHeadersConfig): Promise<HmiProjectSummary[]> {
@@ -767,7 +778,7 @@ export async function saveHmiProject(
       project: projectToSave,
       bindingDocument: input.bindingDocument ?? prev?.bindingDocument ?? EMPTY_TB_HMI_BINDING_DOC,
     };
-    writeLocalHmiStore(localMap);
+    const written = writeLocalHmiStore(localMap);
     markPending2dHandoffPersisted(finalId, projectToSave);
     if (input.assetId && input.assetId !== finalId) {
       markPending2dHandoffPersisted(input.assetId, projectToSave);
@@ -781,6 +792,7 @@ export async function saveHmiProject(
         localStorage.setItem("3dvisual.savedConfigs.v1", JSON.stringify(savedCfgs));
       }
     } catch { /* ignore */ }
+    return written;
   };
 
   const originalLocalId = assetId && !UUID_RE.test(assetId) ? assetId : "";
@@ -874,7 +886,12 @@ export async function saveHmiProject(
   } catch (err) {
     const fallbackId = assetId || `hmi-${Date.now().toString(36)}`;
     const wasNew = !localMap[fallbackId];
-    saveLocalCopy(fallbackId);
+    const written = saveLocalCopy(fallbackId);
+    if (written !== "full") {
+      // 平台没存上、本机也没存住工程本体：不能再提示“已暂存本机”。
+      const reason = err instanceof Error ? err.message : String(err);
+      throw new Error(`${HMI_LOCAL_SAVE_FAILED_MESSAGE}（${reason}）`);
+    }
     return {
       id: fallbackId,
       created: wasNew,

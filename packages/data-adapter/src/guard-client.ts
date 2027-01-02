@@ -34,6 +34,7 @@ export class GuardClient {
   private state: GuardAuthState;
   private refreshing: Promise<void> | null = null;
   private sessionListener?: (state: GuardAuthState) => void;
+  private sessionExpiredListener?: () => void;
 
   constructor(state: GuardAuthState) {
     this.state = { ...state, apiBase: state.apiBase || "/api" };
@@ -43,6 +44,11 @@ export class GuardClient {
 
   setSessionListener(listener?: (state: GuardAuthState) => void): void {
     this.sessionListener = listener;
+  }
+
+  /** 刷新令牌失败（会话真正失效）时回调，让界面提示重新登录（可用整改 A6）。 */
+  setSessionExpiredListener(listener?: () => void): void {
+    this.sessionExpiredListener = listener;
   }
 
   getState(): GuardAuthState {
@@ -94,6 +100,7 @@ export class GuardClient {
     this.refreshing = (async () => {
       if (!this.state.refreshToken) {
         this.clearSecrets();
+        this.sessionExpiredListener?.();
         throw new GuardHttpError("登录已过期，请重新连接后端", 401);
       }
       try {
@@ -108,6 +115,7 @@ export class GuardClient {
         this.sessionListener?.(this.getState());
       } catch (error) {
         this.clearSecrets();
+        this.sessionExpiredListener?.();
         if (error instanceof GuardHttpError) throw error;
         throw new GuardHttpError("登录已过期，请重新连接后端", 401);
       }

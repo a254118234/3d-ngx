@@ -3,9 +3,12 @@ import {
   disconnectGuard,
   getAuthSnapshot,
   loadSavedGuardSettings,
+  SESSION_EXPIRED_EVENT,
+  SESSION_EXPIRED_MESSAGE,
   type AuthSnapshot,
   type SessionRole,
 } from "@idt/data-adapter";
+import { Modal } from "antd";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAppStore } from "../stores/app.store";
@@ -80,11 +83,29 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
         sync();
       }
     };
+    let expiredOpen = false;
+    const onExpired = () => {
+      sync();
+      if (expiredOpen) return;
+      expiredOpen = true;
+      // 不自动跳走：编辑器里可能有未保存改动。新窗口登录后回来刷新再保存。
+      Modal.warning({
+        title: "登录已过期",
+        content: SESSION_EXPIRED_MESSAGE,
+        okText: "去重新登录",
+        onOk: () => {
+          expiredOpen = false;
+          window.open(platformEntryHref(), "_blank", "noopener");
+        },
+      });
+    };
     sync();
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
     window.addEventListener("idt-provider-changed", sync);
     window.addEventListener("storage", sync);
     window.addEventListener("message", onMessage);
     return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
       window.removeEventListener("idt-provider-changed", sync);
       window.removeEventListener("storage", sync);
       window.removeEventListener("message", onMessage);

@@ -77,9 +77,15 @@ export async function persistSceneAggregate(
       // 保存链路使用本次会话的客户端，避免读取全局客户端造成跨账号串请求。
       // 拓扑元数据接口仅企业/系统管理员可写；项目用户调用必然 403，故跳过（可用整改 A1）。
       const topologyApi = new TopologyApi(input.client);
+      const glb = saved.platform?.glb;
+      const platformGlb = glb?.objectKey && !glb.objectKey.startsWith("builtin-model:")
+        ? { objectKey: glb.objectKey, fileName: glb.fileName }
+        : undefined;
       await topologyApi.update(topologyId, {
         name: saved.scene.name,
         ...sceneScopeTopologyPatch(saved),
+        // 换模型后保存即写入平台引用，换浏览器也能看到新模型（可用整改 A3）。
+        ...(platformGlb ? { glb: platformGlb } : {}),
       });
     }
     const bindings = await saveSceneBindings(input.client, topologyId, saved.bindings);

@@ -3,7 +3,7 @@ import { Button, Upload, message } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { parseHmiGlb } from "@idt/engine-adapter";
-import type { ParsedHmiScene, SceneEntity, SceneVisualType } from "@idt/shared-types";
+import type { ParsedHmiScene, SceneAssetRef, SceneEntity, SceneVisualType } from "@idt/shared-types";
 import { EngineViewport } from "../../engine/react/EngineViewport";
 import { ShowcaseViewport } from "../../engine/showcase/ShowcaseViewport";
 import {
@@ -49,6 +49,7 @@ import { useEditorStore } from "../../stores/editor.store";
 import { useSceneStore } from "../../stores/scene.store";
 import { useSelectionStore } from "../../stores/selection.store";
 import { publishSceneAsTemplate } from "../../services/scene/publish-scene-as-template";
+import { ensurePlatformModel } from "../../services/scene/platform-model-upload";
 import { uniqueEntitiesFromParsed } from "../../utils/hmi-entities";
 import { FindObjectPopover } from "./FindObjectPopover";
 import { SceneSettingsDrawer } from "./SceneSettingsDrawer";
@@ -271,45 +272,40 @@ export function EditorShell() {
    * <p>提示文案用返回的 `note`，它会明说「布局与绑定不会进模板」。
    * 不说的后果：用户以为模板存了大屏布局，新建场景发现是空骨架，回头报 bug。
    */
-  const publishAsTemplate = useCallback(() => {
+  /** 发布大屏：只保存并发布当前场景，不再顺带新建模板（可用整改）。 */
+  const publishScreen = useCallback(() => {
     void (async () => {
-      /*
-       * 「进行中」反馈（2026-11-24 补）。
-       *
-       * <h3>为什么必须加</h3>
-       *
-       * <p>实测：点这个按钮后，浏览器依次发 persist（2 个 PUT）→
-       * 建模板（POST）→ **下载 10MB 模型再上传 10MB** → update 档案 →
-       * publish。本地跑要十几秒，慢网更久。
-       *
-       * <p>而原来的实现**全程没有任何提示** —— 按钮点下去像没反应，
-       * 用户会以为坏了并反复点，于是重复建出多条同名模板。
-       * 这比「慢」严重得多：重复的模板档案要手工删，还得逐个清对象存储。
-       *
-       * <p>用 `message.loading` 拿一个可关闭的句柄，在 finally 里关掉 ——
-       * 不能只在成功分支关，抛错时也必须关，否则 loading 会一直转。
-       */
-      const hint = message.loading("正在发布为模板：保存场景 → 建模板 → 上传模型…", 0);
+      const hint = message.loading("正在发布大屏…", 0);
       try {
         await persist("发布前保存");
-        const doc = useSceneStore.getState().document;
-        if (!doc) throw new Error("场景不存在");
-        const result = await publishSceneAsTemplate(doc);
         await publish();
         hint();
-        /*
-         * 成功用 success / 部分成功用 warning：note 里会说清
-         * 「模型没传上去」或「布局与绑定不进模板」。两种情况都是真的完成了
-         * 一次发布，只是结果不完全一样，不能用同一个绿勾含糊过去。
-         */
-        if (result.modelUploaded) message.success(result.note, 8);
-        else message.warning(result.note, 8);
+        message.success("大屏已发布，运行态刷新后可见");
       } catch (error: unknown) {
         hint();
         message.error(error instanceof Error ? error.message : "发布失败");
       }
     })();
   }, [persist, publish]);
+
+  /** 另存为模板：单独入口，只建模板档案并上传模型，不改变场景发布状态。 */
+  const saveAsTemplate = useCallback(() => {
+    void (async () => {
+      const hint = message.loading("正在另存为模板：保存场景 → 建模板 → 上传模型…", 0);
+      try {
+        await persist("另存模板前保存");
+        const doc = useSceneStore.getState().document;
+        if (!doc) throw new Error("场景不存在");
+        const result = await publishSceneAsTemplate(doc);
+        hint();
+        if (result.modelUploaded) message.success(result.note, 8);
+        else message.warning(result.note, 8);
+      } catch (error: unknown) {
+        hint();
+        message.error(error instanceof Error ? error.message : "另存模板失败");
+      }
+    })();
+  }, [persist]);
 
   /*
    * 当前场景的在线编程边界（2026-11-24）。
@@ -437,7 +433,13 @@ export function EditorShell() {
 
 
   const applyParsedScene = useCallback(
-    async (parsed: ParsedHmiScene, assetId: string, sceneName?: string, visualType: SceneVisualType = "3d") => {
+    async (
+      parsed: ParsedHmiScene,
+      assetId: string,
+      sceneName?: string,
+      visualType: SceneVisualType = "3d",
+      platformModel?: SceneAssetRef | null,
+    ) => {
       if (!document) return;
       const entities: SceneEntity[] = uniqueEntitiesFromParsed(parsed).map((item) => ({
         id: item.node,
@@ -475,6 +477,11 @@ export function EditorShell() {
           entities,
           bindings: reconciled.bindings,
           spatialMappings: spatialMappings.length ? spatialMappings : undefined,
+          // 换模型后平台引用必须跟着换：已上传就指向新 objectKey，
+          // 没传上就清掉旧引用，让发布时重新上传（可用整改 A3）。
+          platform: document.platform
+            ? { ...document.platform, glb: platformModel ?? undefined }
+            : document.platform,
         },
         parsed,
       );
@@ -610,7 +617,8 @@ export function EditorShell() {
       const parsed = gsplat
         ? emptyGsplatHmiScene(asset.name)
         : parseHmiGlb(await readAssetBuffer(asset.id));
-      await applyParsedScene(parsed, asset.id, asset.name, gsplat ? "gsplat" : "3d");
+      const platformModel = gsplat ? null : await ensurePlatformModel(asset, document?.platform, (text) => message.warning(text, 6));
+      await applyParsedScene(parsed, asset.id, asset.name, gsplat ? "gsplat" : "3d", platformModel);
       try {
         await persist("从模型库切换模型");
       } catch (error) {
@@ -622,7 +630,7 @@ export function EditorShell() {
       setLoadState("模型切换失败");
       message.error(error instanceof Error ? error.message : "模型切换失败");
     }
-  }, [applyParsedScene, persist]);
+  }, [applyParsedScene, persist, document?.platform]);
 
   const importGlb = async (file: File) => {
     try {
@@ -632,7 +640,8 @@ export function EditorShell() {
         ? emptyGsplatHmiScene(file.name.replace(/\.[^.]+$/, ""))
         : await parseHmiGlb(await file.arrayBuffer());
       const asset = await importAssetFile(file, { hmiName: parsed.name, bindables: parsed.bindables.length });
-      await applyParsedScene(parsed, asset.id, parsed.name, gsplat ? "gsplat" : "3d");
+      const platformModel = gsplat ? null : await ensurePlatformModel(asset, document?.platform, (text) => message.warning(text, 6));
+      await applyParsedScene(parsed, asset.id, parsed.name, gsplat ? "gsplat" : "3d", platformModel);
       let saved = false;
       try {
         await persist("导入后自动保存");
@@ -866,7 +875,7 @@ export function EditorShell() {
           nav(customerScopePath(document.platform?.customerId));
         }}
         onRename={(name) => setDocument({ ...document, scene: { ...document.scene, name } }, "重命名")}
-        onPublishAsTemplate={publishAsTemplate}
+        onPublishAsTemplate={publishScreen}
         onToggleSettings={() => setSettingsOpen((value) => !value)}
         onSaveOrBuild={saveOrBuild}
         onPreview={() => {
@@ -996,6 +1005,9 @@ export function EditorShell() {
               <Button>{isTianjiaoScene ? "上传并替换中央模型" : "导入并替换模型"}</Button>
             </Upload>
             {!isTianjiaoScene ? <Button onClick={() => void importSample()}>导入示例</Button> : null}
+            {role === "tenant" ? (
+              <Button data-testid="save-as-template" onClick={saveAsTemplate}>另存为模板</Button>
+            ) : null}
           </>
         }
         panels={

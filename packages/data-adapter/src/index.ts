@@ -24,6 +24,9 @@ export {
   getSceneTemplateApi,
   getAssetApi,
   listRealtimeDevices,
+  isSessionExpired,
+  SESSION_EXPIRED_EVENT,
+  SESSION_EXPIRED_MESSAGE,
 } from "./registry";
 export { PLATFORM_CONNECTION_FAILED_MESSAGE } from "./guard-session";
 export type { RealtimeDeviceQuery } from "./registry";

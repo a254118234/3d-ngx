@@ -67,6 +67,13 @@ const disconnectedPlatformProvider: DeviceDataProvider & DeviceCommandProvider =
   },
 };
 
+export const SESSION_EXPIRED_EVENT = "idt-session-expired";
+export const SESSION_EXPIRED_MESSAGE = "登录已过期，请重新登录后再保存。当前页面的改动不会丢失";
+
+export function isSessionExpired(): boolean {
+  return guardStatus.message === SESSION_EXPIRED_MESSAGE && !guardStatus.connected;
+}
+
 function notifyProviderChanged(): void {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("idt-provider-changed"));
@@ -212,6 +219,21 @@ export async function connectGuard(settings: GuardConnectionSettings): Promise<G
     });
     syncEngineSessionStorage(nextState);
     notifyProviderChanged();
+  });
+  client.setSessionExpiredListener(() => {
+    // 只处理当前活动客户端，避免旧会话的迟到失败把新登录打掉。
+    if (guardClient !== client) return;
+    clearRefreshToken(browserSessionStorage());
+    attachDisconnectedPlatform({
+      connected: false,
+      kind: "guard",
+      apiBase: state.apiBase,
+      username: state.username,
+      authority: state.authority,
+      message: SESSION_EXPIRED_MESSAGE,
+    });
+    notifyProviderChanged();
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   });
   notifyProviderChanged();
   return { ...guardStatus };

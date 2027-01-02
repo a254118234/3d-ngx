@@ -7,6 +7,8 @@ import {
   bindSceneKitScopes,
   getConnectedGuardClient,
   getSceneKit,
+  isSessionExpired,
+  SESSION_EXPIRED_MESSAGE,
   resolveSceneScope,
   resolveSceneBindings,
   resolveSceneWidgets,
@@ -512,10 +514,15 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   persist: async (note) => {
     const document = get().document;
     if (!document) return;
+    const client = getConnectedGuardClient();
+    if (document.platform?.topologyId && !client) {
+      // 已挂平台的场景在断连/登录过期时不能“保存成功”，改动留在页面和本机草稿里。
+      throw new Error(isSessionExpired() ? SESSION_EXPIRED_MESSAGE : "平台未连接，改动尚未保存，请检查网络或重新登录后再保存");
+    }
     const result = await persistSceneAggregate({
       document,
       sceneWidgets: get().sceneWidgets,
-      client: getConnectedGuardClient(),
+      client,
       note,
     });
     set(result);

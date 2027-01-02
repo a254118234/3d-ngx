@@ -1447,6 +1447,12 @@ describe("跨企业容错保存、项目只读路由重定向与实装种子回�
       text: async () => "Token expired",
     });
     vi.stubGlobal("fetch", fetchMock);
+    const mem = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+      removeItem: (k: string) => void mem.delete(k),
+    });
     try {
       const res = await saveHmiProject(
         {
@@ -1471,6 +1477,23 @@ describe("跨企业容错保存、项目只读路由重定向与实装种子回�
       );
       expect(res.savedLocallyOnly).toBe(true);
       expect(Boolean(res.syncError && res.syncError.length > 0)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("保存失败且本机存储已满时明确报错，不再提示已暂存本机（可用整改 A5）", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500, statusText: "x", text: async () => "down" }));
+    vi.stubGlobal("localStorage", {
+      getItem: () => null,
+      setItem: () => { throw new Error("QuotaExceededError"); },
+      removeItem: () => undefined,
+    });
+    try {
+      await expect(saveHmiProject(
+        { token: "t", role: "TENANT_ADMIN", tenantId: "tenant-1", actor: "a" },
+        { name: "大图", project: { app: "industrial-config-editor", version: 1 }, canvas: { width: 1920, height: 1080 } },
+      )).rejects.toThrow("本机浏览器存储空间不足");
     } finally {
       vi.unstubAllGlobals();
     }

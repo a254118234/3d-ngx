@@ -740,7 +740,11 @@ export function ProjectLibrary({ hidden }: { hidden?: boolean }) {
         bindingDocument: useHmiBindingStore.getState().getBindingDocument(),
       });
       setPlatformAssetId(result.id);
-      setPlatformMsg(result.created ? `已新建并保存「${name}」` : `已覆盖保存「${name}」`);
+      setPlatformMsg(
+        result.savedLocallyOnly
+          ? `仅暂存本机浏览器，未同步至平台（${result.syncError || "请检查登录或网络后重新保存"}）`
+          : result.created ? `已新建并保存「${name}」` : `已覆盖保存「${name}」`,
+      );
       await refreshPlatformProjects();
     } catch (error) {
       setPlatformMsg(`保存失败：${error instanceof Error ? error.message : String(error)}`);
