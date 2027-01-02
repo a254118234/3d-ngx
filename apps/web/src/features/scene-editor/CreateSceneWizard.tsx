@@ -1,4 +1,4 @@
-import { Button, Form, Input, Modal, Radio, Select, Space, Typography, Upload, message } from "antd";
+import { Button, Form, Input, Modal, Radio, Select, Space, Typography, Upload, message, Collapse } from "antd";
 import { useEffect, useState } from "react";
 import type { SceneBaseType, SceneDocument, SceneOwnerRef, SceneScopeBinding } from "@idt/shared-types";
 import {
@@ -653,103 +653,24 @@ export function CreateSceneWizard({
       }
     >
       <Form layout="vertical" style={{ marginTop: 8 }}>
-        <Form.Item label="场景名称" required>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={WIZARD_COPY.namePlaceholder} maxLength={80} />
-        </Form.Item>
-        {/*
-         * 模板选择（2026-11-23 改）。
-         *
-         * <p>客户要求：「平台应该有一个地方存储公共的场景模板，3d-ngx 在创建场景的时候
-         * 从模板库中选择模板……点击选择模板应该出现弹出框」。
-         *
-         * <p>原来是两个 Radio（综合态势 / 天骄冷热站），只能选代码里的内置布局，
-         * 平台模板库里的模板**在建场景时根本看不到**。现在换成一个入口：
-         * 显示当前选中项，点「选择模板」开模板中心弹框。
-         *
-         * <p>为什么不再保留 Radio：布局已经由所选模板决定（见 template-picker.ts
-         * 的映射规则），再给一组 Radio 就会出现「选了热泵模板却手动改成综合态势」
-         * 这种自相矛盾的组合，而系统还得决定听谁的。
-         */}
-        <Form.Item
-          label="场景模板"
-          required
-          extra="从平台模板库选择。选中后会带过来模型、风格套装和对应的画面布局。"
-        >
-          <div className={wizardStyles.templateRow} data-testid="wizard-template-row">
-            <div className={wizardStyles.templateCurrent}>
-              <b>{pickedTemplate?.name ?? "未选择模板"}</b>
-              <span>
-                {pickedTemplate
-                  ? resolveLayoutForSceneTemplate(pickedTemplate).note
-                  : `默认布局：${resolveLayoutForSceneTemplate(null).layoutName}`}
-              </span>
-            </div>
-            <Button
-              data-testid="wizard-open-template-picker"
-              onClick={() => setPickerOpen(true)}
-            >
-              选择模板
-            </Button>
-          </div>
-        </Form.Item>
-
-        {/*
-         * 风格套装紧跟在场景模板下面（2026-11-24 客户要求「把风格套装放在场景模板
-         * 资源」）。两者本来就是一对：模板带过来默认套装，用户可以在这里改。
-         *
-         * <p>位置也说明层级关系：**先有模板（模型 + 默认套装），再调套装**。
-         * 以前套装排在模型上传之后，中间隔着场站/视图/拓扑，读者要往上翻
-         * 才知道模板已经给过一个值了。
-         */}
-        <Form.Item label="风格套装" required extra={stylePackSelectExtra(packsFallback)}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-            {packs.map((item) => {
-              const active = stylePack === item.stylePack;
-              return (
-                <button
-                  key={item.stylePack}
-                  type="button"
-                  onClick={() => setStylePack(item.stylePack)}
-                  style={{
-                    textAlign: "left",
-                    padding: "12px 14px",
-                    borderRadius: 8,
-                    border: active ? "2px solid var(--ngx-color-primary)" : "1px solid var(--ngx-color-border)",
-                    background: "var(--ngx-color-surface)",
-                    color: "var(--ngx-color-text)",
-                    cursor: "pointer",
-                  }}
-                >
-                  <div style={{ fontWeight: 650 }}>{item.label}</div>
-                  <div style={{ color: "var(--ngx-color-muted)", fontSize: 12, marginTop: 4, lineHeight: 1.45 }}>
-                    {item.description}
-                    {item.suitability ? `（${item.suitability}）` : ""}
-                  </div>
-                  <div style={{ color: "var(--ngx-color-muted)", fontSize: 11, marginTop: 6 }}>{item.stylePack}</div>
-                </button>
-              );
-            })}
-          </div>
-        </Form.Item>
-
         {connected ? (
           <>
             {loadError ? <Typography.Paragraph type="danger">{loadError}</Typography.Paragraph> : null}
-            <Form.Item label="项目空间" required>
+            <Form.Item label="所属项目" required extra="大屏建在哪个项目下，就只显示该项目的设备。">
               <Select
-                placeholder="选择项目空间"
+                placeholder="选择项目"
                 value={siteId}
                 onChange={setSiteId}
                 options={sites.map((item) => ({ value: item.id, label: item.name }))}
               />
             </Form.Item>
             <Form.Item
-              label="视图类型"
+              label="按什么范围看设备"
               required
-              extra={viewsFallback ? "视图字典接口不可用，已用内置类型兜底" : undefined}
+              extra={viewsFallback ? "平台暂时读不到范围类型，已使用默认选项" : undefined}
             >
               <Select
-                placeholder="选择视图类型"
+                placeholder="例如：按楼栋、按机房"
                 value={viewType}
                 onChange={setViewType}
                 options={views.map((item) => ({ value: item.code, label: item.label }))}
@@ -780,8 +701,47 @@ export function CreateSceneWizard({
             尚未连接服务端，可先建本地场景并导入模型。按场站筛选设备请先在「设置」中连接。
           </Typography.Paragraph>
         )}
-
-        <Form.Item label="模型库" extra="可直接复用已上传的 GLB / GLTF / 高斯泼溅模型，也可以在下方上传新模型。">
+        <Form.Item label="场景名称" required>
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={WIZARD_COPY.namePlaceholder} maxLength={80} />
+        </Form.Item>
+        <Form.Item
+          label="场景模板"
+          required
+          extra="模板里已经包含三维模型、画面风格和卡片布局，选好模板就能直接创建。"
+        >
+          <div className={wizardStyles.templateRow} data-testid="wizard-template-row">
+            <div className={wizardStyles.templateCurrent}>
+              <b>{pickedTemplate?.name ?? "未选择模板"}</b>
+              <span>
+                {pickedTemplate
+                  ? resolveLayoutForSceneTemplate(pickedTemplate).note
+                  : `默认布局：${resolveLayoutForSceneTemplate(null).layoutName}`}
+              </span>
+            </div>
+            <Button
+              data-testid="wizard-open-template-picker"
+              onClick={() => setPickerOpen(true)}
+            >
+              选择模板
+            </Button>
+          </div>
+        </Form.Item>
+        {needWeather ? (
+          <Form.Item label="天气地点" required validateStatus={!weatherSite.trim() ? "error" : undefined} help={!weatherSite.trim() ? "园区风格需要填写地点，用于显示当地天气" : undefined}>
+            <Input value={weatherSite} onChange={(e) => setWeatherSite(e.target.value)} placeholder="例如：南京市江宁区" />
+          </Form.Item>
+        ) : null}
+        <Collapse
+          ghost
+          size="small"
+          data-testid="wizard-advanced"
+          items={[{
+            key: "advanced",
+            label: "高级设置（更换模型、画面风格、设备底座，可不填）",
+            forceRender: true,
+            children: (
+              <>
+        <Form.Item label="换用模型库里的模型" extra="不选就用模板自带的模型。">
           <Select
             allowClear
             showSearch
@@ -795,8 +755,7 @@ export function CreateSceneWizard({
             onChange={(value) => { void chooseLibraryModel(value); }}
           />
         </Form.Item>
-
-        <Form.Item label="上传模型" extra={WIZARD_COPY.uploadExtra}>
+        <Form.Item label="或上传新模型" extra={WIZARD_COPY.uploadExtra}>
           <Upload
             accept=".glb,.gltf,.splat,.ply,.sog,.ksplat"
             maxCount={1}
@@ -822,7 +781,35 @@ export function CreateSceneWizard({
             </Typography.Text>
           ) : null}
         </Form.Item>
-
+        <Form.Item label="画面风格" extra={stylePackSelectExtra(packsFallback)}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            {packs.map((item) => {
+              const active = stylePack === item.stylePack;
+              return (
+                <button
+                  key={item.stylePack}
+                  type="button"
+                  onClick={() => setStylePack(item.stylePack)}
+                  style={{
+                    textAlign: "left",
+                    padding: "12px 14px",
+                    borderRadius: 8,
+                    border: active ? "2px solid var(--ngx-color-primary)" : "1px solid var(--ngx-color-border)",
+                    background: "var(--ngx-color-surface)",
+                    color: "var(--ngx-color-text)",
+                    cursor: "pointer",
+                  }}
+                >
+                  <div style={{ fontWeight: 650 }}>{item.label}</div>
+                  <div style={{ color: "var(--ngx-color-muted)", fontSize: 12, marginTop: 4, lineHeight: 1.45 }}>
+                    {item.description}
+                    {item.suitability ? `（${item.suitability}）` : ""}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </Form.Item>
         <Form.Item label="设备底座" extra={baseType === "auto" ? "模块机和冷机用钢结构，水泵和冷却塔用混凝土" : undefined}>
           <Radio.Group value={baseType} onChange={(e) => setBaseType(e.target.value)}>
             {PEDESTAL_OPTIONS.map((item) => (
@@ -832,13 +819,10 @@ export function CreateSceneWizard({
             ))}
           </Radio.Group>
         </Form.Item>
-
-        {needWeather ? (
-          <Form.Item label="天气地点" required validateStatus={!weatherSite.trim() ? "error" : undefined} help={!weatherSite.trim() ? "全景套装必须填写 weatherSite" : undefined}>
-            <Input value={weatherSite} onChange={(e) => setWeatherSite(e.target.value)} placeholder="例如：南京市江宁区" />
-          </Form.Item>
-        ) : null}
-
+              </>
+            ),
+          }]}
+        />
         {storeHint ? <Typography.Paragraph type="secondary">{storeHint}</Typography.Paragraph> : null}
       </Form>
 

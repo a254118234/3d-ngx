@@ -391,8 +391,8 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-size: 13.5px;
+  gap: 5px;
+  font-size: 14px;
   font-weight: 700;
   line-height: 1.15;
 }
@@ -407,6 +407,19 @@
 
 .menuBtnActive .menuEn {
   color: #dcf0ff;
+}
+
+.menuIcon {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.roDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fbbf24;
+  margin-left: 2px;
 }
 
 .roMark {

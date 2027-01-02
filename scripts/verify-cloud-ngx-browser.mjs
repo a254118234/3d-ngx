@@ -21,7 +21,10 @@
  */
 
 import { spawn } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+
+// 设置 SHOT_DIR 时，逐屏保存运行态截图，便于人工核对视觉效果。
+const SHOT_DIR = process.env.SHOT_DIR || "";
 
 const CHROME =
   process.env.CHROME_PATH ||
@@ -371,6 +374,13 @@ try {
       ),
       `showcase=${rtState?.hasShowcase}, nav=${rtState?.hasRuntimeNav}, weather=${rtState?.hasWeatherBtn}, ${elapsedSec}s, path=${rtState?.pathname}${rtState?.hasErr ? `, text="${rtState?.bodySnippet}"` : ""}`,
     );
+    if (SHOT_DIR) {
+      mkdirSync(SHOT_DIR, { recursive: true });
+      // 等模型加载和过场动画结束再截图
+      await sleep(Number(process.env.SHOT_WAIT_MS || 40_000));
+      const shot = await send("Page.captureScreenshot", { format: "png" }, sessionId, 180_000);
+      if (shot?.data) writeFileSync(`${SHOT_DIR}/runtime-${sceneId.slice(0, 8)}.png`, Buffer.from(shot.data, "base64"));
+    }
   }
 
   console.log(`\n━━ 4) 逐屏验收 ${SCENES.length} 个 3D 数字孪生场景设计页 (${APP_PREFIX}/studio/editor/:sceneId) ━━`);

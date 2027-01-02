@@ -78,9 +78,12 @@ export async function persistSceneAggregate(
       // 拓扑元数据接口仅企业/系统管理员可写；项目用户调用必然 403，故跳过（可用整改 A1）。
       const topologyApi = new TopologyApi(input.client);
       const glb = saved.platform?.glb;
-      const platformGlb = glb?.objectKey && !glb.objectKey.startsWith("builtin-model:")
-        ? { objectKey: glb.objectKey, fileName: glb.fileName }
-        : undefined;
+      // 内置模型也要写回，否则换成上传模型后再也恢复不到原版（后端只接受 /models/ 下的 glb/gltf）。
+      const objectKey = glb?.objectKey?.trim() || "";
+      const savable = objectKey.startsWith("builtin-model:")
+        ? /^builtin-model:\/models\/[A-Za-z0-9._-]+\.(glb|gltf)$/.test(objectKey)
+        : Boolean(objectKey);
+      const platformGlb = savable ? { objectKey, fileName: glb?.fileName } : undefined;
       await topologyApi.update(topologyId, {
         name: saved.scene.name,
         ...sceneScopeTopologyPatch(saved),

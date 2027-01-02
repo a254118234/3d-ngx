@@ -114,14 +114,9 @@ const MENU_ICONS = {
   emc: "saving", config: "settings", log: "log", user: "users",
 } as const satisfies Record<CockpitMenuKey, EnergyIconName>;
 
-function MenuCaption({ menu, label }: { menu: CockpitMenuKey; label: string }) {
-  // Keep icons in the secondary row so compact layouts can hide it with the English label.
-  return (
-    <span className={styles.menuEn}>
-      <EnergyIcon name={MENU_ICONS[menu]} size={12} strokeWidth={2} style={{ marginRight: 3, verticalAlign: "-2px" }} />
-      {label}
-    </span>
-  );
+function MenuCaption({ menu }: { menu: CockpitMenuKey }) {
+  // 图标与中文同行显示，不再叠一行英文。
+  return <EnergyIcon name={MENU_ICONS[menu]} size={14} strokeWidth={2} className={styles.menuIcon} />;
 }
 
 function MenuItemLabel({ icon, children }: { icon: EnergyIconName; children: ReactNode }) {
@@ -991,13 +986,14 @@ export function CockpitBigScreenHud({
                   type="button"
                   data-testid={`cockpit-menu-${m.key}`}
                   className={`${styles.menuBtn} ${isOn ? styles.menuBtnActive : ""}`}
+                  title={acc === "readonly" ? `${m.label}（只读）` : m.label}
                   onClick={() => { clearFocus(); setMenu(m.key); }}
                 >
                   <span className={styles.menuTitleRow}>
+                    <MenuCaption menu={m.key} />
                     <span>{m.label}</span>
-                    {acc === "readonly" ? <span className={styles.roMark}>只读</span> : null}
+                    {acc === "readonly" && !sceneReadonly ? <span className={styles.roDot} aria-label="只读" /> : null}
                   </span>
-                  <MenuCaption menu={m.key} label={m.enLabel} />
                   {m.key === "alarm" && alarmBadgeCount !== null && alarmBadgeCount > 0 ? (
                     <span className={styles.countPill} title="当前项目空间直属设备未解除告警">{alarmBadgeCount}</span>
                   ) : null}
@@ -1032,19 +1028,21 @@ export function CockpitBigScreenHud({
                   type="button"
                   data-testid={`cockpit-menu-${m.key}`}
                   className={`${styles.menuBtn} ${styles.menuBtnRight} ${isOn ? styles.menuBtnActive : ""}`}
+                  title={acc === "readonly" ? `${m.label}（只读）` : m.label}
                   onClick={() => { clearFocus(); setMenu(m.key); }}
                 >
                   <span className={styles.menuTitleRow}>
+                    <MenuCaption menu={m.key} />
                     <span>{m.label}</span>
-                    {acc === "readonly" ? <span className={styles.roMark}>只读</span> : null}
+                    {acc === "readonly" && !sceneReadonly ? <span className={styles.roDot} aria-label="只读" /> : null}
                   </span>
-                  <MenuCaption menu={m.key} label={m.enLabel} />
                 </button>
               );
             })}
           </div>}
 
           <div className={styles.metaCluster}>
+            {sceneReadonly ? <span className={styles.roMark} data-testid="cockpit-readonly-badge">只读</span> : null}
             {showSceneDesigner && onEnterSceneDesigner ? (
               <button
                 type="button"

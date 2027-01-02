@@ -100,6 +100,27 @@ describe("persistSceneAggregate", () => {
     );
   });
 
+  it("恢复内置模型时把 builtin-model 引用写回平台", async () => {
+    const requestJson = vi.fn(async () => ({ id: "topology-1" }));
+    const restored = {
+      ...document,
+      platform: {
+        ...document.platform,
+        glb: { objectKey: "builtin-model:/models/tianjiao.glb", fileName: "tianjiao.glb", url: "/models/tianjiao.glb" },
+      },
+    } as SceneDocument;
+    await persistSceneAggregate({
+      document: restored,
+      sceneWidgets: { schemaVersion: "1.0.0", widgets: [] },
+      client: { requestJson, getState: () => ({ authority: "TENANT_ADMIN" }) } as never,
+    });
+    expect(requestJson).toHaveBeenCalledWith(
+      "POST",
+      "/api/energy/topologies/topology-1",
+      expect.objectContaining({ glb: { objectKey: "builtin-model:/models/tianjiao.glb", fileName: "tianjiao.glb" } }),
+    );
+  });
+
   it("项目用户保存跳过企业管理员专用的拓扑元数据接口", async () => {
     const requestJson = vi.fn();
     await persistSceneAggregate({

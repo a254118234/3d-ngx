@@ -47,13 +47,13 @@ describe("智控与暖通图标", () => {
     expect(render({ name: "chat", "aria-label": "对话" }).getAttribute("role")).toBe("img");
   });
 
-  it("单顶栏保留九个双语菜单，AI 对话入口使用可继承前景色的图标", () => {
+  it("单顶栏保留九个中文菜单，AI 对话入口使用可继承前景色的图标", () => {
     const host = document.createElement("div");
     host.innerHTML = renderToStaticMarkup(createElement(CockpitBigScreenHud, { authority: "TENANT_ADMIN" }));
     for (const m of COCKPIT_MENUS) {
       const btn = host.querySelector(`[data-testid="cockpit-menu-${m.key}"]`)!;
       expect(btn.textContent).toContain(m.label);
-      expect(btn.textContent).toContain(m.enLabel);
+      expect(btn.textContent?.trim()).toBe(m.label);
       expect(btn.querySelectorAll("svg[data-energy-icon]")).toHaveLength(1);
     }
     const chat = host.querySelector('[data-testid="cockpit-ai-harness-drawer-toggle"]')!;

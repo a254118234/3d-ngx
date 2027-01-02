@@ -7,6 +7,7 @@ import type { ParsedHmiScene, SceneAssetRef, SceneEntity, SceneVisualType } from
 import { EngineViewport } from "../../engine/react/EngineViewport";
 import { ShowcaseViewport } from "../../engine/showcase/ShowcaseViewport";
 import {
+  buildEntitiesFromShowcaseSpec,
   buildSyntheticHmiFromShowcaseSpec,
   isShowcaseBuiltinScene,
   resolveDeclarativeShowcaseScene,
@@ -373,6 +374,20 @@ export function EditorShell() {
     ],
   );
   const isBuiltinShowcase = isShowcaseBuiltinScene(showcaseSpec);
+  /** 忽略平台模型引用后的原版场景，用于“恢复默认模型”。 */
+  const defaultShowcaseSpec = useMemo(
+    () =>
+      resolveDeclarativeShowcaseScene({
+        topologyId: document?.platform?.topologyId,
+        sceneName: document?.platform?.topologyName || document?.scene.name,
+        siteName: document?.platform?.siteName,
+        packId: document?.platform?.packId ?? document?.settings?.packId,
+      }),
+    [document?.platform?.topologyId, document?.platform?.topologyName, document?.scene.name, document?.platform?.siteName, document?.platform?.packId, document?.settings?.packId],
+  );
+  const defaultModelUrl = isShowcaseBuiltinScene(defaultShowcaseSpec) && defaultShowcaseSpec.modelUrl.startsWith("/models/")
+    ? defaultShowcaseSpec.modelUrl
+    : "";
   const platformObjectKey = document?.platform?.glb?.objectKey?.trim() || "";
   const hasExternalPlatformModel = Boolean(platformObjectKey) && !platformObjectKey.startsWith("builtin-model:");
 
@@ -465,9 +480,10 @@ export function EditorShell() {
         {
           ...document,
           rootAssetId: assetId,
+          // 换模型不改场景名：否则 GLB 内部名称会随保存覆盖平台上的大屏名称。
           scene: {
             ...document.scene,
-            name: sceneName || parsed.name || document.scene.name,
+            name: document.scene.name || sceneName || parsed.name || "",
           },
           visual: {
             type: visualType,
@@ -631,6 +647,47 @@ export function EditorShell() {
       message.error(error instanceof Error ? error.message : "模型切换失败");
     }
   }, [applyParsedScene, persist, document?.platform]);
+
+  const restoreDefaultModel = useCallback(async () => {
+    if (!document || !defaultModelUrl) return;
+    try {
+      setLoadState("正在恢复默认模型…");
+      const rootAssetId = `showcase:${defaultShowcaseSpec.id}`;
+      const entities = buildEntitiesFromShowcaseSpec(defaultShowcaseSpec, rootAssetId);
+      const reconciled = reconcileBindingsOnModelReplace({
+        previousEntities: document.entities,
+        previousBindings: document.bindings,
+        nextEntities: entities,
+      });
+      const fileName = defaultModelUrl.split("/").pop() || "model.glb";
+      const parsed = buildSyntheticHmiFromShowcaseSpec(defaultShowcaseSpec);
+      const next = attachHmiSnapshot(
+        {
+          ...document,
+          rootAssetId,
+          visual: { type: "3d", assetId: rootAssetId, assetName: fileName },
+          entities,
+          bindings: reconciled.bindings,
+          platform: document.platform
+            ? {
+                ...document.platform,
+                glb: { objectKey: `builtin-model:${defaultModelUrl}`, fileName, url: defaultModelUrl },
+              }
+            : document.platform,
+        },
+        parsed,
+      );
+      setDocument(next, "恢复默认模型");
+      setHmi(parsed);
+      setModelUrl(defaultModelUrl);
+      await persist("恢复默认模型");
+      setLoadState("已恢复默认模型");
+      message.success("已恢复为原版模型并保存");
+    } catch (error) {
+      setLoadState("恢复失败");
+      message.error(error instanceof Error ? `恢复默认模型失败：${error.message}` : "恢复默认模型失败");
+    }
+  }, [document, defaultModelUrl, defaultShowcaseSpec, setDocument, persist]);
 
   const importGlb = async (file: File) => {
     try {
@@ -1004,6 +1061,9 @@ export function EditorShell() {
             <Upload accept=".glb,.gltf,.splat,.ply,.sog,.ksplat" showUploadList={false} beforeUpload={(f) => importGlb(f)}>
               <Button>{isTianjiaoScene ? "上传并替换中央模型" : "导入并替换模型"}</Button>
             </Upload>
+            {hasExternalPlatformModel && defaultModelUrl ? (
+              <Button data-testid="restore-default-model" onClick={() => void restoreDefaultModel()}>恢复默认模型</Button>
+            ) : null}
             {!isTianjiaoScene ? <Button onClick={() => void importSample()}>导入示例</Button> : null}
             {role === "tenant" ? (
               <Button data-testid="save-as-template" onClick={saveAsTemplate}>另存为模板</Button>

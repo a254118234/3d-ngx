@@ -174,6 +174,31 @@ interface SceneState {
   reset: () => void;
 }
 
+async function overlayPlatformModel(local: SceneDocument, customerId?: string): Promise<SceneDocument> {
+  try {
+    const inspected = await inspectTopologyScene(local.platform!.topologyId!, customerId);
+    if (inspected.status !== "ok") return local;
+    const remote = inspected.document.platform;
+    const remoteKey = remote?.glb?.objectKey?.trim() || "";
+    const localKey = local.platform?.glb?.objectKey?.trim() || "";
+    const name = remote?.topologyName || local.platform?.topologyName;
+    const modelChanged = Boolean(remoteKey) && remoteKey !== localKey;
+    return {
+      ...local,
+      // 模型变了就丢掉本机模型和对象列表，打开时按平台模型重建；绑定另由平台覆盖。
+      ...(modelChanged ? { rootAssetId: undefined, entities: [], visual: undefined } : {}),
+      scene: { ...local.scene, name: name || local.scene.name },
+      platform: {
+        ...local.platform!,
+        topologyName: name,
+        ...(remoteKey ? { glb: remote!.glb } : {}),
+      },
+    };
+  } catch {
+    return local;
+  }
+}
+
 function clone(doc: SceneDocument): SceneDocument {
   return structuredClone(doc);
 }
@@ -200,6 +225,11 @@ export const useSceneStore = create<SceneState>((set, get) => ({
           if (legacy?.platform?.topologyId) {
             if (!viewerCustomerId || legacy.platform.customerId === viewerCustomerId) local = legacy;
           }
+        }
+        if (local?.platform?.topologyId && getConnectedGuardClient()) {
+          // 本机副本只负责编辑结构；中央模型和名称以平台为准，
+          // 否则换过模型的浏览器会一直显示旧模型，平台改回也看不到。
+          local = await overlayPlatformModel(local, viewerCustomerId);
         }
         let stub = null;
         let cause: "not-found" | "not-owned" | "not-scene" | "unavailable" | undefined;
