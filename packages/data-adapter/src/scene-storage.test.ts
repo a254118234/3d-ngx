@@ -207,4 +207,20 @@ describe("scene storage client", () => {
     expect(resolved.document.widgets[0]?.id).toBe("w1");
     expect(resolved.source).not.toBe("platform");
   });
+
+  it("discards a stale local widget draft once the platform answers", async () => {
+    const storage = memoryStorage();
+    storage.setItem(SCENE_WIDGET_DRAFT_STORAGE_KEY, JSON.stringify({
+      "topo-old": {
+        topologyId: "topo-old",
+        updatedAt: "2020-01-01T00:00:00.000Z",
+        document: { schemaVersion: "1.0.0", widgets: [{ id: "old", type: "metric-card", x: 0, y: 0, w: 1, h: 1 }] },
+      },
+    }));
+    const requestJson = vi.fn(async () => ({ schemaVersion: "1.0.0", widgets: [] }));
+    const resolved = await resolveSceneWidgets({ requestJson } as unknown as GuardClient, "topo-old", undefined, storage);
+    expect(resolved.source).toBe("platform");
+    expect(resolved.document.widgets).toHaveLength(0);
+    expect(readSceneWidgetDraft("topo-old", storage)).toBeNull();
+  });
 });

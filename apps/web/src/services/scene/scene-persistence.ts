@@ -44,6 +44,12 @@ export function isLegacySceneWidgetsDocument(layout: SceneWidgetsDocument | null
   );
 }
 
+const TOPOLOGY_META_WRITERS = new Set(["TENANT_ADMIN", "SYS_ADMIN"]);
+
+export function canUpdateTopologyMeta(client: GuardClient): boolean {
+  return TOPOLOGY_META_WRITERS.has(client.getState().authority ?? "");
+}
+
 /**
  * 场景聚合的唯一保存入口。
  *
@@ -67,8 +73,9 @@ export async function persistSceneAggregate(
   let sceneWidgets = input.sceneWidgets;
 
   if (topologyId) {
-    if (input.client) {
+    if (input.client && canUpdateTopologyMeta(input.client)) {
       // 保存链路使用本次会话的客户端，避免读取全局客户端造成跨账号串请求。
+      // 拓扑元数据接口仅企业/系统管理员可写；项目用户调用必然 403，故跳过（可用整改 A1）。
       const topologyApi = new TopologyApi(input.client);
       await topologyApi.update(topologyId, {
         name: saved.scene.name,
@@ -86,6 +93,10 @@ export async function persistSceneAggregate(
       : sceneWidgets;
     const widgets = await saveSceneWidgets(input.client, topologyId, layoutWithSources, undefined, saved.scene.id);
     sceneWidgets = widgets.document;
+    if (input.client && (bindings.source !== "platform" || widgets.source !== "platform")) {
+      // 已连平台却落到本机：不能静默提示成功，否则用户以为已入库（可用整改）。
+      throw new Error("平台保存失败，改动仅暂存在本机浏览器，请检查网络后重新保存");
+    }
     persistence = {
       available: bindings.source === "platform" || widgets.source === "platform",
       bindingsSource: bindings.source,

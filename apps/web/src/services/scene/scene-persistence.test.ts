@@ -88,7 +88,7 @@ describe("persistSceneAggregate", () => {
     await persistSceneAggregate({
       document: scoped,
       sceneWidgets: { schemaVersion: "1.0.0", widgets: [] },
-      client: { requestJson } as never,
+      client: { requestJson, getState: () => ({ authority: "TENANT_ADMIN" }) } as never,
     });
     expect(requestJson).toHaveBeenCalledWith(
       "POST",
@@ -98,5 +98,28 @@ describe("persistSceneAggregate", () => {
         scopeBindings: [expect.objectContaining({ id: "room-1", dimension: "physical" })],
       }),
     );
+  });
+
+  it("项目用户保存跳过企业管理员专用的拓扑元数据接口", async () => {
+    const requestJson = vi.fn();
+    await persistSceneAggregate({
+      document,
+      sceneWidgets: { schemaVersion: "1.0.0", widgets: [] },
+      client: { requestJson, getState: () => ({ authority: "CUSTOMER_USER" }) } as never,
+    });
+    expect(requestJson).not.toHaveBeenCalled();
+  });
+
+  it("已连平台但落到本机时明确报错", async () => {
+    const adapter = await import("@idt/data-adapter");
+    vi.mocked(adapter.saveSceneWidgets).mockResolvedValueOnce({
+      document: { schemaVersion: "1.0.0", widgets: [] },
+      source: "local-draft",
+    });
+    await expect(persistSceneAggregate({
+      document,
+      sceneWidgets: { schemaVersion: "1.0.0", widgets: [] },
+      client: { requestJson: vi.fn(), getState: () => ({ authority: "CUSTOMER_USER" }) } as never,
+    })).rejects.toThrow("平台保存失败");
   });
 });

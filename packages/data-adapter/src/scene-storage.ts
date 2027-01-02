@@ -391,7 +391,9 @@ export async function resolveSceneWidgets(
     try {
       const document = await new SceneStorageApi(client).getWidgets(topologyId);
       cachedAvailability = { value: true, at: Date.now() };
-      if (draft) return { document: draft.document, source: "local-draft" };
+      // 本机草稿只代表本浏览器未保存的编辑；过期草稿不能再压过平台数据（可用整改）。
+      if (draft && !isStaleWidgetDraft(draft.updatedAt)) return { document: draft.document, source: "local-draft" };
+      if (draft) clearSceneWidgetDraft({ topologyId, sceneId }, storage);
       return { document, source: "platform" };
     } catch (error) {
       if (isSceneStorageUnmounted(error)) cachedAvailability = { value: false, at: Date.now() };
@@ -404,6 +406,14 @@ export async function resolveSceneWidgets(
   if (draft) return { document: draft.document, source: "local-draft" };
   if (local && (local.widgets.length || local.glassOpacity != null)) return { document: local, source: "local-draft" };
   return { document: { ...SCENE_WIDGETS_EMPTY }, source: local ? "local-draft" : "empty" };
+}
+
+/** 平台可达时，本机草稿超过该时长视为遗留数据并丢弃。 */
+export const WIDGET_DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+function isStaleWidgetDraft(updatedAt: string, now = Date.now()): boolean {
+  const at = Date.parse(updatedAt);
+  return !Number.isFinite(at) || now - at > WIDGET_DRAFT_MAX_AGE_MS;
 }
 
 export async function saveSceneWidgets(
