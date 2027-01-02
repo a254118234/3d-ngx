@@ -555,13 +555,25 @@ export function EnergyTrendBody({
         splitNumber: 3,
         /* 大数值轴标签用紧凑写法，否则 1000000 这种会把绘图区挤扁 */
         axisLabel: { fontSize: 10, formatter: (v: number) => compactNumber(v) },
+        splitLine: { lineStyle: { type: "dashed", color: "rgba(120, 170, 220, 0.16)" } },
       },
       series: [
         {
           type: "bar",
           data: values,
           barMaxWidth: 26,
-          itemStyle: { borderRadius: [2, 2, 0, 0] },
+          // 渐变柱：顶部亮青色渐隐到底部深蓝，和整套 HUD 青蓝主色一致。
+          itemStyle: {
+            borderRadius: [3, 3, 0, 0],
+            color: {
+              type: "linear", x: 0, y: 0, x2: 0, y2: 1,
+              colorStops: [
+                { offset: 0, color: "rgba(92, 224, 255, 0.95)" },
+                { offset: 1, color: "rgba(30, 100, 200, 0.25)" },
+              ],
+            },
+          },
+          emphasis: { itemStyle: { color: "#7ee8ff" } },
           markPoint: markPointData.length
             ? {
                 symbolSize: 38,

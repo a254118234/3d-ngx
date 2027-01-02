@@ -13,6 +13,7 @@ import { listCustomerScenes, type CustomerSceneListResult } from "../../services
 import { routes } from "../../constants/routes";
 import { CreateSceneWizard } from "../../features/scene-editor/CreateSceneWizard";
 import { fetchProjectRemoteSwitchConfig, saveProjectRemoteSwitchConfig } from "../../features/cockpit/cockpit-api";
+import { BindingOverviewDialog } from "../../features/binding-overview/BindingOverviewDialog";
 import styles from "./CustomerScenesPage.module.css";
 
 export function CustomerScenesPage() {
@@ -22,6 +23,7 @@ export function CustomerScenesPage() {
   const [customer, setCustomer] = useState<PlatformCustomer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [overviewOpen, setOverviewOpen] = useState(false);
   const [projectConfigOpen, setProjectConfigOpen] = useState(false);
   const [remoteSwitch, setRemoteSwitch] = useState<Awaited<ReturnType<typeof fetchProjectRemoteSwitchConfig>>>(null);
   const [remoteSwitchValue, setRemoteSwitchValue] = useState("");
@@ -181,6 +183,7 @@ export function CustomerScenesPage() {
 
   return (
     <EntryChrome crumbs={<Link to={routes.selectCustomer}>项目列表</Link>}>
+      <BindingOverviewDialog open={overviewOpen} rows={result?.rows ?? []} onClose={() => setOverviewOpen(false)} />
       <div className={styles.shell}>
         <aside className={styles.nav}>
           <div className={styles.navLabel}>导航</div>
@@ -202,6 +205,7 @@ export function CustomerScenesPage() {
               <p>项目大屏管理 · 运行查看、设计编辑和默认首页设置</p>
             </div>
             <div className={styles.headActions}>
+              <button type="button" className={styles.secondary} data-testid="open-binding-overview" disabled={!result?.rows.length} onClick={() => setOverviewOpen(true)}>绑定总览</button>
               <button type="button" className={styles.secondary} onClick={() => void openProjectConfig()}>项目配置</button>
               <button type="button" className={styles.primary} onClick={() => setWizardOpen(true)}>新建 3D 大屏</button>
               <button type="button" className={styles.secondary} onClick={() => navigate(`/studio/hmi/create?customerId=${encodeURIComponent(customerId || "")}`)}>新建 2D 大屏</button>

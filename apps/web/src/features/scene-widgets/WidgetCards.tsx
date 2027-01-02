@@ -38,8 +38,43 @@ import styles from "./WidgetOverlay.module.css";
 import { displayNameOf } from "../../utils/display-name";
 import { DeviceCommandList } from "./DeviceCommandList";
 
+/**
+ * 卡片空态：居中图标 + 一句业务话。技术细节（测点名、设备 ID）只放在悬停提示里，
+ * 避免大屏上满屏“—”和英文字段名。
+ */
+function StateBlock({
+  tone = "idle",
+  title,
+  hint,
+  detail,
+}: {
+  tone?: "idle" | "wait" | "ok";
+  title: string;
+  hint?: string;
+  detail?: string;
+}) {
+  return (
+    <div className={`${styles.stateBlock} ${styles[`state_${tone}`] ?? ""}`} title={detail} data-testid="widget-state">
+      <span className={styles.stateIcon} aria-hidden="true">
+        {tone === "ok" ? (
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>
+        ) : tone === "wait" ? (
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 12h4l3-7 4 14 3-7h4" /></svg>
+        ) : (
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" /></svg>
+        )}
+      </span>
+      <span className={styles.stateTitle}>{title}</span>
+      {hint ? <span className={styles.stateHint}>{hint}</span> : null}
+    </div>
+  );
+}
+
 function Empty({ children }: { children?: string }) {
-  return <div className={styles.empty}>{children || WIDGET_UNBOUND_MESSAGE}</div>;
+  const title = children || WIDGET_UNBOUND_MESSAGE;
+  return title === WIDGET_UNBOUND_MESSAGE
+    ? <StateBlock title={title} hint="在设计模式绑定设备后显示" />
+    : <StateBlock tone="wait" title={title} hint="设备上报后自动显示" />;
 }
 
 function readingReady(reading?: SlotReading | null): reading is SlotReading & { bound: true } {
@@ -153,12 +188,11 @@ export function MetricCardBody({
      */
     if (breakdown.main?.bound) {
       return (
-        <div className={styles.pendingBlock}>
-          <div className={styles.pendingTitle}>暂无数据</div>
-          <div className={styles.pendingDetail}>
-            {describePendingSlot(widget, "main", bindings, latest, devices)}
-          </div>
-        </div>
+        <StateBlock
+          tone="wait"
+          title="等待设备上报"
+          detail={describePendingSlot(widget, "main", bindings, latest, devices)}
+        />
       );
     }
     return <Empty>{WIDGET_UNBOUND_MESSAGE}</Empty>;
@@ -340,7 +374,7 @@ export function GaugeRingCardBody({
      * 「没绑定」和「绑了但量程没上报」处置完全不同 —— 一个去配绑定，一个去查设备。
      */
     const unbound = rings.every((ring) => !ring.value?.bound);
-    return <Empty>{unbound ? undefined : "值或量程未上报"}</Empty>;
+    return <Empty>{unbound ? undefined : "等待设备上报数据"}</Empty>;
   }
   return (
     <div className={styles.gaugeLayout} data-testid="gauge-rings">
@@ -1282,13 +1316,12 @@ export function TrendCardBody({
      * 「暂无历史数据」不区分「网关没上报」和「刚打开还没攒够」，用户无从判断。
      */
     return (
-      <div className={styles.pendingBlock}>
-        <div className={styles.pendingTitle}>暂无历史数据</div>
-        <div className={styles.pendingDetail}>
-          {describePendingSlot(widget, slots[0]?.key ?? "series-0", bindings, latest, devices)}
-          {" · 或刚打开页面，正在累积"}
-        </div>
-      </div>
+      <StateBlock
+        tone="wait"
+        title="历史数据积累中"
+        hint="趋势曲线稍后自动出现"
+        detail={describePendingSlot(widget, slots[0]?.key ?? "series-0", bindings, latest, devices)}
+      />
     );
   }
 
@@ -1513,11 +1546,16 @@ export function FaultDiagnosticCardBody({
   return (
     <div className={styles.faultLayout} data-testid="fault-diagnostic">
       {reading.rows.length === 0 ? (
-        <div className={styles.faultEmpty}>
-          {reading.catalogSize === 0
-            ? reading.emptyText
-            : `${reading.emptyText}（已装载 ${reading.catalogSize} 个报警码）`}
-        </div>
+        reading.catalogSize === 0 ? (
+          <StateBlock title={reading.emptyText.replace(/^●\s*/, "")} />
+        ) : (
+          <StateBlock
+            tone="ok"
+            title="机组运行正常"
+            hint={reading.emptyText.replace(/^●\s*/, "")}
+            detail={`已装载 ${reading.catalogSize} 个报警码`}
+          />
+        )
       ) : (
         reading.rows.map((row) => (
           <div key={`${row.deviceName}-${row.code}`} className={styles.faultRow} data-testid="fault-row">

@@ -231,7 +231,7 @@ function ControlButton({
         ? " · 运行中"
         : running === false
           ? " · 停机"
-          : " · 状态未知";
+          : " · 未上报";
 
   return (
     <Button

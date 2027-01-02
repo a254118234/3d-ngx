@@ -111,6 +111,28 @@
   stroke-width: 1.2;
 }
 
+.tianjiaoEfficiencyGauge .gaugeDialBackground {
+  fill: color-mix(in srgb, #0b2a4a 70%, transparent);
+  stroke: color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 22%, transparent);
+  stroke-width: 1;
+}
+
+.tianjiaoEfficiencyGauge .gaugeTickActive {
+  stroke: var(--ngx-hud-accent, #42d9ff);
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 70%, transparent));
+}
+
+.tianjiaoEfficiencyGauge .gaugeNeedle {
+  stroke: #e6f7ff;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.tianjiaoEfficiencyGauge .gaugeNeedleDot {
+  fill: var(--ngx-hud-accent, #42d9ff);
+}
+
 .tianjiaoEfficiencyGauge .gaugeValueText {
   fill: var(--ngx-hud-text, #f2fbff);
   font-size: 16px;
@@ -255,7 +277,17 @@
 .tianjiaoRunningCell strong {
   overflow: hidden;
   color: var(--ngx-hud-text, #f2fbff);
-  font-size: clamp(13px, 1.2vw, 20px);
+  font-size: clamp(13px, 1.1vw, 19px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tianjiaoRunningSub {
+  overflow: hidden;
+  color: var(--ngx-hud-muted, #a6c5dc);
+  font-size: 10.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -4320,4 +4352,93 @@ button.tianjiaoAiCheckRow:focus-visible {
 .faultMore {
   font-size: 10px;
   color: var(--ngx-hud-muted, #94a3b8);
+}
+
+/* 卡片空态：居中、低对比、一句话，保持大屏整洁 */
+.stateBlock {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  text-align: center;
+  color: var(--widget-muted, rgba(148, 178, 214, 0.78));
+}
+
+.stateIcon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  background: radial-gradient(circle, rgba(56, 130, 246, 0.16), rgba(56, 130, 246, 0) 70%);
+  color: rgba(125, 180, 240, 0.85);
+}
+
+.state_wait .stateIcon {
+  animation: statePulse 2.4s ease-in-out infinite;
+}
+
+.state_ok .stateIcon {
+  width: 44px;
+  height: 44px;
+  border-color: rgba(74, 222, 128, 0.4);
+  background: radial-gradient(circle, rgba(34, 197, 94, 0.22), rgba(34, 197, 94, 0) 70%);
+  color: #4ade80;
+}
+
+.stateTitle {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.state_ok .stateTitle {
+  color: #bbf7d0;
+  font-size: 15px;
+}
+
+.stateHint {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+@keyframes statePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(96, 165, 250, 0.25); }
+  50% { box-shadow: 0 0 0 6px rgba(96, 165, 250, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .state_wait .stateIcon { animation: none; }
+}
+
+/*
+ * 统一面板视觉（2027-01-02 大屏商业化整改）
+ * 标题条加高、字号提到 14px，底边用渐隐光线；面板顶部加一道高光，
+ * 让所有卡片看起来出自同一套规范。负 margin 仍等于 .card 的 padding。
+ */
+:global([data-ngx-hud]) .cardTitle {
+  height: 30px;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, rgba(92, 224, 255, 0.8), rgba(92, 224, 255, 0.18) 55%, rgba(92, 224, 255, 0)) 1;
+  background: linear-gradient(90deg, rgba(30, 120, 210, 0.42) 0%, rgba(30, 120, 210, 0.12) 48%, transparent 82%);
+}
+
+:global([data-ngx-hud]) .cardSubtitle {
+  font-size: 8px;
+  letter-spacing: 0.18em;
+  opacity: 0.5;
+}
+
+:global([data-ngx-hud]) .card {
+  box-shadow:
+    inset 0 1px 0 rgba(140, 210, 255, 0.18),
+    inset 0 0 24px rgba(20, 90, 170, 0.18),
+    0 8px 24px rgba(0, 0, 0, 0.35);
 }

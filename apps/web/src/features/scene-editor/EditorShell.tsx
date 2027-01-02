@@ -852,6 +852,20 @@ export function EditorShell() {
     modelName: document.platform?.glb?.fileName,
   });
   const isTianjiaoScene = resolvedVisual.type === "3d" && showcaseSpec.kind === "tianjiao-chiller";
+  // 从“绑定总览”跳过来时（?panel=bindings|spatial）直接打开对应面板。
+  const requestedPanel = new URLSearchParams(location.search).get("panel");
+  useEffect(() => {
+    if (!ready || !document) return;
+    if (requestedPanel === "bindings") {
+      setBindingSection(pendingBindingsOfLayout(sceneWidgets).items.length ? "pending" : "cards");
+      setWorkbenchPanel("bindings");
+    } else if (requestedPanel === "spatial") {
+      setWorkbenchPanel("spatial");
+    }
+    // 只在进入时打开一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, Boolean(document), requestedPanel]);
+
   const toggleWorkbenchPanel = (panel: "bindings" | "template" | "program" | "datasources" | "alarms" | "spatial") => {
     setSettingsOpen(false);
     setWorkbenchPanel((value) => (value === panel ? "closed" : panel));

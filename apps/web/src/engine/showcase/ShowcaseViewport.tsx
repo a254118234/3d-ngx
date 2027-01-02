@@ -35,6 +35,7 @@ import {
 } from "./geo-atmosphere";
 import type { ShowcaseSceneSpec } from "./declarative-scenes";
 import styles from "./ShowcaseViewport.module.css";
+import { declutterLabels } from "./label-declutter";
 
 const STATUS_BADGE_META: Record<string, { label: string; color: string; bg: string }> = {
   running: { label: "运行", color: "#4ade80", bg: "rgba(34,197,94,0.18)" },
@@ -1249,7 +1250,7 @@ export function ShowcaseViewport({
               });
             }
           }
-          setProjectedLabels(nextLabels);
+          setProjectedLabels(declutterLabels(nextLabels));
           setProjectedFloors(nextFloors);
         }
       }

@@ -7,6 +7,7 @@ import { useFaultCodes } from "../../hooks/useFaultCodes";
 import { formatDataAge } from "./widget-values";
 import { AlarmDetailDialog } from "./AlarmDetailDialog";
 import styles from "./WidgetOverlay.module.css";
+import { summarizeAlarmText } from "./alarm-summary";
 
 /**
  * 告警跑马灯（2026-11-23）。
@@ -307,7 +308,7 @@ function AlarmTickerItem({
    * <p>字典没加载完 / 码不在字典里时退回告警原文 —— 不能因为
    * 「查不到手册」就不显示告警本身。
    */
-  const summary = entries[0]?.desc ?? alarm.message;
+  const summary = entries[0]?.desc ?? summarizeAlarmText(alarm.message);
 
   return (
     <button

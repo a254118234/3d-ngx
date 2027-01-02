@@ -219,44 +219,9 @@ export function SciFiSceneTransition(props: {
   const progress = Math.min(1, elapsedMs / totalMs);
   const pct = Math.round(progress * 100);
   const remainSec = Math.max(0, (totalMs - elapsedMs) / 1000).toFixed(2);
-  const stageIdx = progress < 0.32 ? 0 : progress < 0.74 ? 1 : 2;
   const fadingOut = progress >= 0.91 && props.phase !== "hold";
 
-  /*
-   * 两套 HUD 文案：装配系列讲机械臂 / AGV，城市系列讲雾 / 激光 / 楼宇。
-   *
-   * <p>不分流的话，城市过场的左栏会是一串 ×0 的机械臂、右栏在报
-   * 「六轴逆解焊装轨迹」，与画面完全对不上 —— 这是移植时最容易漏的地方：
-   * 3d-ngx 的 HUD 是后来重设计的一套「座舱」，不是 3d-api 的原版。
-   */
   const isCity = isCityDomain(spec.domain);
-
-  const subsystems = isCity
-    ? []
-    : [
-        { label: "天车激光吊装", count: spec.actors.gantryCrane !== false ? 1 : 0, unlockAt: 0.1 },
-        { label: "六轴焊装机械臂", count: spec.actors.roboticArms, unlockAt: 0.22 },
-        { label: "自动化流光产线", count: spec.actors.conveyorLines, unlockAt: 0.34 },
-        { label: "液压升降叉车", count: spec.actors.forklifts, unlockAt: 0.46 },
-        { label: "激光 SLAM AGV", count: spec.actors.agvCarts, unlockAt: 0.58 },
-        { label: "AR 外骨骼工程师", count: spec.actors.engineers, unlockAt: 0.68 },
-        { label: "导流筒涡轮风机", count: spec.actors.axialFans, unlockAt: 0.78 },
-        { label: "AIoT 陀螺中枢", count: spec.actors.aiNeuralHub ? 1 : 0, unlockAt: 0.88 },
-      ].filter((x) => x.count > 0);
-
-  /** 城市系列的「渲染管线」阶段 —— 与着色器里实际在算的东西一一对应。 */
-  const cityLayers = [
-    { label: "三维星城楼体网格实例化", count: 1, unlockAt: 0.08 },
-    { label: "多层体积云雾密度场灌注", count: 4, unlockAt: 0.2 },
-    { label: "曲率激光前锋 SDF 推进", count: 1, unlockAt: 0.36 },
-    { label: "楼宇窗格级联点亮场", count: 1, unlockAt: 0.58 },
-    { label: "城市干道流光与孪生并网", count: 1, unlockAt: 0.76 },
-  ];
-
-  const railRows = isCity ? cityLayers : subsystems;
-
-  const headingDeg = Math.round(((135 + progress * 225) % 360));
-  const pktRate = Math.round(480 + progress * 1940);
 
   const toggleSound = () => {
     const next = !soundOn;
@@ -301,22 +266,16 @@ export function SciFiSceneTransition(props: {
                 }}
               >
                 <span className={styles.pulseDot} style={{ background: spec.palette.glow }} />
-                <span>{spec.badge}</span>
+                <span>正在进入数字孪生场景</span>
               </div>
               <h2
                 className={styles.targetHeading}
                 style={{ textShadow: `0 0 24px ${spec.palette.primary}88` }}
               >
-                {props.targetName || spec.name}
+                {props.targetName && props.targetName !== "未命名场景" ? props.targetName : "三维数字孪生场景"}
               </h2>
-              <div className={styles.subHeading}>{spec.subtitle}</div>
             </div>
 
-            <div className={styles.compassStrip} style={{ borderColor: `${spec.palette.secondary}55` }}>
-              <span>HDG {String(headingDeg).padStart(3, "0")}°</span>
-              <span style={{ color: spec.palette.glow }}>● 3D LASER Z-SLICE</span>
-              <span>TELEMETRY {pktRate} PKT/s</span>
-            </div>
 
             <div className={styles.topRightActions}>
               <div className={styles.timerReadout} style={{ borderColor: `${spec.palette.primary}66` }}>
@@ -329,76 +288,19 @@ export function SciFiSceneTransition(props: {
                 type="button"
                 className={styles.hudBtn}
                 onClick={toggleSound}
-                title="切换智能装配科幻合成音效"
+                title="开关过场音效"
               >
                 {soundOn ? "🔊 音效" : "🔇 静音"}
               </button>
               {props.skippable !== false && props.onComplete ? (
                 <button type="button" className={styles.skipBtn} onClick={() => onCompleteRef.current?.()}>
-                  跳过过场 ⏭
+                  跳过
                 </button>
               ) : null}
             </div>
           </div>
 
-          {/* Left Subsystem Lock Matrix Rail */}
-          <aside className={styles.leftRail} style={{ borderColor: `${spec.palette.primary}40` }}>
-            <div className={styles.railTitle} style={{ color: spec.palette.glow }}>
-              {isCity ? "🌆 城市破雾渲染管线" : "⚡ 智能体协同装配矩阵"}
-            </div>
-            {railRows.map((sub) => {
-              const ratio = Math.max(0, Math.min(1, (progress - sub.unlockAt + 0.22) / 0.28));
-              const locked = ratio >= 0.99;
-              return (
-                <div key={sub.label} className={styles.railRow}>
-                  <div className={styles.railRowTop}>
-                    <span>
-                      {sub.label} <b>×{sub.count}</b>
-                    </span>
-                    <span style={{ color: locked ? "#4ade80" : spec.palette.glow }}>
-                      {locked ? "LOCKED" : `${Math.round(ratio * 100)}%`}
-                    </span>
-                  </div>
-                  <div className={styles.miniBar}>
-                    <div
-                      className={styles.miniBarFill}
-                      style={{
-                        width: `${Math.round(ratio * 100)}%`,
-                        background: locked ? "#22c55e" : spec.palette.primary,
-                      }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </aside>
 
-          {/* Right Live Protocol Telemetry Stream */}
-          <aside className={styles.rightRail} style={{ borderColor: `${spec.palette.secondary}40` }}>
-            <div className={styles.railTitle} style={{ color: spec.palette.secondary }}>
-              🛰 AIoT 总线实时报文流
-            </div>
-            <div className={styles.streamLine}>
-              <span style={{ color: "#4ade80" }}>[{isCity ? "CITY" : "GLB"}]</span>{" "}
-              {isCity ? "程序化楼体网格实例化" : "3D 拓扑网格与材质预热"} {Math.min(100, pct + 8)}%
-            </div>
-            <div className={styles.streamLine}>
-              <span style={{ color: spec.palette.glow }}>[{isCity ? "FOG" : "ARM"}]</span>{" "}
-              {isCity ? "四层体积雾 fbm 密度场求值" : "六轴逆解焊装轨迹 Δ=0.02mm"}
-            </div>
-            <div className={styles.streamLine}>
-              <span style={{ color: "#38bdf8" }}>[{isCity ? "RIFT" : "SLAM"}]</span>{" "}
-              {isCity ? "曲率激光前锋 SDF 推进" : "磁轨 AGV 与叉车避障锁定"}
-            </div>
-            <div className={styles.streamLine}>
-              <span style={{ color: "#fbbf24" }}>[{isCity ? "WIN" : "CFD"}]</span>{" "}
-              {isCity ? "楼宇窗格级联点亮概率场" : "导流风机双螺旋流场收敛"}
-            </div>
-            <div className={styles.streamLine}>
-              <span style={{ color: "#c084fc" }}>[{isCity ? "TWIN" : "AIoT"}]</span>{" "}
-              {isCity ? "城市数字孪生全景并网" : "神经核心脉冲汇聚"} {pktRate}/s
-            </div>
-          </aside>
 
           {/* Bottom Reactor Progress Console */}
           <div
@@ -408,24 +310,6 @@ export function SciFiSceneTransition(props: {
               boxShadow: `0 18px 54px rgba(0,0,0,0.72), 0 0 28px ${spec.palette.primary}28`,
             }}
           >
-            <div className={styles.actorChipsRow}>
-              <div className={styles.iotTagsGroup}>
-                {spec.iotTags.map((tag) => (
-                  <span
-                    key={tag}
-                    className={styles.iotChip}
-                    style={{ borderColor: `${spec.palette.secondary}66`, color: "#e0f2fe" }}
-                  >
-                    <i style={{ background: spec.palette.glow }} />
-                    {tag}
-                  </span>
-                ))}
-              </div>
-              <span className={styles.actorStat} style={{ color: spec.palette.glow }}>
-                STAGE 0{stageIdx + 1} / 03 ·{" "}
-                {isCity ? "CINEMATIC CANVAS2D + WEBGL2" : "CINEMATIC 3D WEBGL2"}
-              </span>
-            </div>
 
             <div className={styles.progressTrack}>
               <div
@@ -440,23 +324,7 @@ export function SciFiSceneTransition(props: {
               </div>
             </div>
 
-            <div className={styles.stagesRow}>
-              {spec.stages.map((st, idx) => (
-                <div
-                  key={st}
-                  className={`${styles.stageItem} ${
-                    idx === stageIdx ? styles.stageActive : idx < stageIdx ? styles.stageDone : ""
-                  }`}
-                  style={
-                    idx === stageIdx
-                      ? { borderColor: spec.palette.glow, boxShadow: `inset 0 0 16px ${spec.palette.primary}33` }
-                      : undefined
-                  }
-                >
-                  {idx < stageIdx ? `✓ ${st}` : st}
-                </div>
-              ))}
-            </div>
+            <div className={styles.loadingCaption}>正在加载三维场景与实时数据…</div>
           </div>
         </div>,
         document.body,

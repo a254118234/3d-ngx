@@ -254,11 +254,14 @@ function RunningPanel({ widget, bindings, latest, devices, scopeDeviceIds, asset
   const mode = resolveTianjiaoControlLabel((scopeSummary?.controlMode as any)?.effectiveMode ?? cockpitData?.controlMode?.effectiveMode);
   const runningText = counts?.total ? `${Number(counts.running ?? 0)} / ${counts.total}台` : reading("reported");
   const runningLabel = counts?.total ? "在运设备" : "近期上报";
-  const cells = [
-    ["♨", "供 / 回水温", `${waterText || "—"}${dt ? ` · ΔT ${dt} °C` : ""}`],
-    ["♧", "室外环境", `${reading("ambient") || "—"}${reading("humidity") && reading("humidity") !== "—" ? ` · 湿度 ${reading("humidity")}` : ""}`],
-    ["▣", runningLabel, `${runningText} · ${alertText}`],
-    ["◌", "智控状态", `${mode} · ${reading("online") || (summary.boundCount ? `${online}%` : "待核验")}`],
+  const humidity = reading("humidity");
+  const onlineText = reading("online") || (summary.boundCount ? `${online}%` : "待核验");
+  // 主值和附加信息分两行，避免一行塞不下被截断成“…”。
+  const cells: Array<[string, string, string, string]> = [
+    ["♨", "供 / 回水温", waterText || "—", dt ? `温差 ΔT ${dt} °C` : ""],
+    ["♧", "室外环境", reading("ambient") || "—", humidity && humidity !== "—" ? `湿度 ${humidity}` : ""],
+    ["▣", runningLabel, runningText, alertText],
+    ["◌", "智控状态", mode, `在线率 ${onlineText}`],
   ];
   return (
     <div className={styles.tianjiaoRunning} data-testid="tianjiao-running-panel">
@@ -267,14 +270,14 @@ function RunningPanel({ widget, bindings, latest, devices, scopeDeviceIds, asset
         <MiniMeter label="负荷率" reading={readSlot("load") || summaryReading(summaryMetric("loadPct"), "%")} />
       </div>
       <div className={styles.tianjiaoRunningGrid}>
-        {cells.map(([icon, label, value]) => (
-          <div className={styles.tianjiaoRunningCell} key={label}>
+        {cells.map(([icon, label, value, sub]) => (
+          <div className={styles.tianjiaoRunningCell} key={label} title={sub ? `${value} · ${sub}` : value}>
             <span><i aria-hidden>{icon}</i>{label}</span>
             <strong>{value}</strong>
+            {sub ? <small className={styles.tianjiaoRunningSub}>{sub}</small> : null}
           </div>
         ))}
       </div>
-      <div className={styles.tianjiaoRunningFoot}>在线率 <b>{reading("online") || (summary.boundCount ? `${online}%` : "待核验")}</b></div>
     </div>
   );
 }
