@@ -972,6 +972,25 @@ export function EditorShell() {
         }
         assets={
           <>
+            <div
+              data-testid="current-scene-model"
+              style={{
+                width: "100%",
+                padding: "8px 10px",
+                border: "1px solid var(--ngx-color-border)",
+                borderRadius: 6,
+                color: "var(--ngx-color-muted)",
+                fontSize: 12,
+              }}
+            >
+              当前中央模型：<strong style={{ color: "var(--ngx-color-text)" }}>
+                {document.visual?.assetName
+                  || document.platform?.glb?.fileName
+                  || document.platform?.glb?.objectKey?.split("/").pop()
+                  || modelUrl?.split("/").pop()
+                  || (document.rootAssetId ? "本地模型" : "未选择")}
+              </strong>
+            </div>
             <Button onClick={() => setModelLibraryOpen(true)}>从模型库选择中央画面</Button>
             <Upload accept=".glb,.gltf,.splat,.ply,.sog,.ksplat" showUploadList={false} beforeUpload={(f) => importGlb(f)}>
               <Button>{isTianjiaoScene ? "上传并替换中央模型" : "导入并替换模型"}</Button>
@@ -1362,6 +1381,7 @@ export function EditorShell() {
           <SpatialMappingPanel
             document={document}
             devices={devices}
+            selectedEntityId={selectedEntityId}
             onChange={(next, history) => setDocument(next, history)}
             onSelectEntity={(entityId, nodeName) => {
               select(entityId, nodeName ?? entityId);

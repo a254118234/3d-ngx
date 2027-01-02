@@ -11,29 +11,67 @@ function mappingId(entityId: string): string {
 export function SpatialMappingPanel({
   document,
   devices,
+  selectedEntityId: preferredEntityId,
   onChange,
   onSelectEntity,
   onClose,
 }: {
   document: SceneDocument;
   devices: Device[];
+  selectedEntityId?: string | null;
   onChange: (next: SceneDocument, history: string) => void;
   onSelectEntity?: (entityId: string, nodeName?: string) => void;
   onClose: () => void;
 }) {
+  const mappingForEntity = (entity: SceneDocument["entities"][number]) =>
+    document.spatialMappings?.find(
+      (item) => item.sceneEntityId === entity.id || item.sceneEntityId === entity.nodeName || item.nodeName === entity.nodeName,
+    );
+  const bindingForEntity = (entity: SceneDocument["entities"][number]) =>
+    document.bindings.find(
+      (item) => item.sceneEntityId === entity.id || item.sceneEntityId === entity.nodeName,
+    );
+  const firstConfiguredEntity = document.entities.find((entity) => mappingForEntity(entity) || bindingForEntity(entity));
+  const initialEntityId =
+    (preferredEntityId && document.entities.some((entity) => entity.id === preferredEntityId) ? preferredEntityId : undefined)
+    || firstConfiguredEntity?.id
+    || document.entities[0]?.id
+    || null;
   const [locations, setLocations] = useState<TopologyScopeOption[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadNote, setLoadNote] = useState<string>();
   const [locationDevices, setLocationDevices] = useState<Device[]>([]);
   const [locationDeviceState, setLocationDeviceState] = useState<"idle" | "loading" | "ready" | "error">("idle");
-  const [selectedId, setSelectedId] = useState<string | null>(document.entities[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialEntityId);
   const selected = document.entities.find((entity) => entity.id === selectedId);
-  const selectedMapping = document.spatialMappings?.find((item) => item.sceneEntityId === selectedId);
-  const selectedBinding = document.bindings.find((item) => item.sceneEntityId === selectedId);
+  const selectedMapping = selected ? mappingForEntity(selected) : undefined;
+  const selectedBinding = selected ? bindingForEntity(selected) : undefined;
   const sceneDimension = resolveSceneScope(document).dimension;
   const [mappingDimension, setMappingDimension] = useState<SceneScopeDimension>(selectedMapping?.scopeDimension ?? sceneDimension);
   const previousSelectedId = useRef(selectedId);
   const selectedScopeId = selectedMapping?.scopeId || selectedMapping?.locationId;
+
+  const scopeQueryViewType = useMemo(() => {
+    if (mappingDimension === "logical") {
+      const kind = selectedMapping?.scopeKind?.trim().toLowerCase() || "";
+      if (kind.includes("item") || kind.includes("分项")) return "item";
+      if (kind.includes("usage") || kind.includes("energy") || kind.includes("能耗")) return "usage";
+      return "area";
+    }
+    const viewType = document.platform?.viewType?.trim().toLowerCase();
+    return viewType && !["logical", "physical", "item", "area", "usage"].includes(viewType) ? viewType : "space";
+  }, [document.platform?.viewType, mappingDimension, selectedMapping?.scopeKind]);
+  const persistedScopeOption = useMemo<TopologyScopeOption | undefined>(() => {
+    if (!selectedMapping || !selectedScopeId) return undefined;
+    return {
+      id: selectedScopeId,
+      name: selectedMapping.scopeName || selectedMapping.locationName || selectedScopeId,
+      path: selectedMapping.scopePath || selectedMapping.locationPath,
+      type: selectedMapping.scopeKind,
+      kind: selectedMapping.scopeKind,
+      level: selectedMapping.level,
+    };
+  }, [selectedMapping, selectedScopeId]);
 
   useEffect(() => {
     if (previousSelectedId.current === selectedId) return;
@@ -46,9 +84,17 @@ export function SpatialMappingPanel({
   // 模型导入/替换后实体列表可能变化，避免面板继续引用已不存在的节点，
   // 或在面板打开时一直停留在空选中态。
   useEffect(() => {
+    if (preferredEntityId && document.entities.some((entity) => entity.id === preferredEntityId)) {
+      setSelectedId(preferredEntityId);
+      return;
+    }
     if (selectedId && document.entities.some((entity) => entity.id === selectedId)) return;
-    setSelectedId(document.entities[0]?.id ?? null);
-  }, [document.entities, selectedId]);
+    setSelectedId(
+      document.entities.find((entity) => mappingForEntity(entity) || bindingForEntity(entity))?.id
+      || document.entities[0]?.id
+      || null,
+    );
+  }, [document.entities, document.bindings, document.spatialMappings, preferredEntityId, selectedId]);
 
   useEffect(() => {
     const locationId = selectedScopeId;
@@ -109,16 +155,20 @@ export function SpatialMappingPanel({
       return;
     }
     void api
-      .scopeOptions(siteId, mappingDimension === "logical" ? "area" : "physical")
+      .scopeOptions(siteId, scopeQueryViewType)
       .then((result) => {
         if (cancelled) return;
-        setLocations(result.data.options);
+        const options = persistedScopeOption && !result.data.options.some((item) => item.id === persistedScopeOption.id)
+          ? [persistedScopeOption, ...result.data.options]
+          : result.data.options;
+        setLocations(options);
         if (result.missing) setLoadNote("后台位置接口暂不可用，可先使用场景已有范围或手动映射");
+        else if (!result.data.options.length && persistedScopeOption) setLoadNote("当前值来自已保存映射，后台暂未返回其他替换候选");
         else if (!result.data.options.length) setLoadNote("后台没有返回可选位置，请检查项目空间范围配置");
       })
       .catch(() => {
         if (!cancelled) {
-          setLocations([]);
+          setLocations(persistedScopeOption ? [persistedScopeOption] : []);
           setLoadNote("后台位置读取失败，未修改现有映射");
         }
       })
@@ -128,7 +178,7 @@ export function SpatialMappingPanel({
     return () => {
       cancelled = true;
     };
-  }, [document.platform?.siteId, mappingDimension]);
+  }, [document.platform?.siteId, mappingDimension, persistedScopeOption, scopeQueryViewType]);
 
   const locationOptions = useMemo(
     () => locations.map((item) => ({ value: item.id, label: item.path ? `${item.name}（${item.path}）` : item.name })),
@@ -139,16 +189,24 @@ export function SpatialMappingPanel({
       const candidates = selectedScopeId
         ? locationDevices
         : devices;
-      return candidates.map((item) => ({ value: item.id, label: `${item.label || item.name} · ${item.id}` }));
+      const options = candidates.map((item) => ({ value: item.id, label: `${item.label || item.name} · ${item.id}` }));
+      const currentDeviceId = selectedBinding?.deviceId || selectedBinding?.target?.entityId;
+      if (currentDeviceId && !options.some((item) => item.value === currentDeviceId)) {
+        options.unshift({ value: currentDeviceId, label: `${selectedBinding?.deviceName || currentDeviceId} · ${currentDeviceId}` });
+      }
+      return options;
     },
-    [devices, locationDevices, selectedScopeId],
+    [devices, locationDevices, selectedBinding, selectedScopeId],
   );
+  const sceneRootLabel = document.platform?.rootNames?.[0] || document.platform?.topologyName || "未设置";
 
   const changeDimension = (next: SceneScopeDimension) => {
     if (!selected) return;
     setMappingDimension(next);
-    const restMappings = (document.spatialMappings ?? []).filter((item) => item.sceneEntityId !== selected.id);
-    const restBindings = document.bindings.filter((item) => item.sceneEntityId !== selected.id);
+    const restMappings = (document.spatialMappings ?? []).filter(
+      (item) => item.sceneEntityId !== selected.id && item.sceneEntityId !== selected.nodeName && item.nodeName !== selected.nodeName,
+    );
+    const restBindings = document.bindings.filter((item) => item.sceneEntityId !== selected.id && item.sceneEntityId !== selected.nodeName);
     onChange(
       {
         ...document,
@@ -163,7 +221,9 @@ export function SpatialMappingPanel({
     if (!selected) return;
     const location = locations.find((item) => item.id === locationId);
     const locationChanged = selectedScopeId !== location?.id;
-    const rest = (document.spatialMappings ?? []).filter((item) => item.sceneEntityId !== selected.id);
+    const rest = (document.spatialMappings ?? []).filter(
+      (item) => item.sceneEntityId !== selected.id && item.sceneEntityId !== selected.nodeName && item.nodeName !== selected.nodeName,
+    );
     const nextMappings: SceneSpatialMapping[] = location
       ? [
           ...rest,
@@ -202,14 +262,14 @@ export function SpatialMappingPanel({
 
   const changeDevice = (deviceId: string | undefined) => {
     if (!selected) return;
-    const rest = document.bindings.filter((item) => item.sceneEntityId !== selected.id);
+    const rest = document.bindings.filter((item) => item.sceneEntityId !== selected.id && item.sceneEntityId !== selected.nodeName);
     if (!deviceId) {
       onChange({ ...document, bindings: rest }, "解除设备映射");
       return;
     }
     const device = (selectedScopeId ? locationDevices : devices).find((item) => item.id === deviceId);
     if (!device) return;
-    const existing = document.bindings.find((item) => item.sceneEntityId === selected.id);
+    const existing = selectedBinding;
     onChange(
       {
         ...document,
@@ -237,7 +297,7 @@ export function SpatialMappingPanel({
       <header className={styles.header}>
         <div>
           <strong>空间 / 位置 / 设备</strong>
-          <span>{document.platform?.siteName || "未关联项目空间"}</span>
+          <span>{document.platform?.siteName || "未关联项目空间"} · 场景根范围：{sceneRootLabel}</span>
         </div>
         <Button type="text" onClick={onClose}>关闭</Button>
       </header>
@@ -247,8 +307,8 @@ export function SpatialMappingPanel({
           <div className={styles.sectionTitle}>模型节点</div>
           {!document.entities.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="模型暂无可映射节点" /> : null}
           {document.entities.map((entity) => {
-            const mapping = document.spatialMappings?.find((item) => item.sceneEntityId === entity.id);
-            const binding = document.bindings.find((item) => item.sceneEntityId === entity.id);
+            const mapping = mappingForEntity(entity);
+            const binding = bindingForEntity(entity);
             return (
               <button
                 type="button"
@@ -297,7 +357,7 @@ export function SpatialMappingPanel({
                   optionFilterProp="label"
                   value={selectedScopeId}
                   options={locationOptions}
-                  placeholder="选择项目空间中的位置"
+                  placeholder="未设置，点击选择项目空间中的位置"
                   onChange={changeLocation}
                 />
               </label>
@@ -308,9 +368,9 @@ export function SpatialMappingPanel({
                   allowClear
                   showSearch
                   optionFilterProp="label"
-                  value={selectedBinding?.deviceId}
+                  value={selectedBinding?.deviceId || selectedBinding?.target?.entityId}
                   options={deviceOptions}
-                  placeholder={`选择该${mappingDimension === "logical" ? "逻辑区域" : "物理区域"}对应的设备`}
+                  placeholder={`未设置，点击选择该${mappingDimension === "logical" ? "逻辑区域" : "物理区域"}对应的设备`}
                   onChange={changeDevice}
                 />
               </label>
@@ -322,6 +382,7 @@ export function SpatialMappingPanel({
               ) : null}
               <div className={styles.hint}>
                 {mappingDimension === "logical" ? "逻辑区域映射保存分组 ID" : "物理区域映射保存位置 ID"}，设备绑定继续保存设备 ID。模型坐标仍由 GLB 节点和实体 transform 管理。
+                {!selectedMapping ? ` 当前场景只有根范围（${sceneRootLabel}），尚未给该模型节点设置${mappingDimension === "logical" ? "逻辑区域" : "物理区域"}。` : ""}
               </div>
             </>
           )}
