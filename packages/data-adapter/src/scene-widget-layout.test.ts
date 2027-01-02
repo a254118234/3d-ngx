@@ -89,6 +89,14 @@ describe("scene widget layout", () => {
     expect(hitOverview.x + hitOverview.w).toBeLessThanOrEqual(100 - ov.right - ov.width + 0.01);
   });
 
+  it("allows a widget to grow to the canvas edge instead of stopping at a fixed ceiling", () => {
+    const expanded = clampWidgetRect({ x: 0, y: 2, w: 96, h: 92 });
+    expect(expanded.w).toBeGreaterThan(80);
+    expect(expanded.h).toBeGreaterThan(70);
+    expect(expanded.x + expanded.w).toBeLessThanOrEqual(100 - WIDGET_SAFE_AREA.right + 0.01);
+    expect(expanded.y + expanded.h).toBeLessThanOrEqual(100 - WIDGET_SAFE_AREA.bottom + 0.01);
+  });
+
   it("allows only one selection card and places new widgets inside the safe area", () => {
     let layout = parseSceneWidgetLayout({ widgets: [] });
     const first = placeNewWidget(layout, "selection-card");

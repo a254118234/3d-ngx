@@ -23,6 +23,8 @@
 .menuGroupLabel { color: var(--ngx-color-muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
 .modeBadge { padding: 4px 8px; border: 1px solid rgba(56,189,248,.28); border-radius: 999px; background: rgba(14,165,233,.1); color: #7dd3fc; font-size: 11px; white-space: nowrap; }
 .divider { width: 1px; height: 22px; margin: 0 3px; background: var(--ngx-color-border); }
+.avatar { width: 32px; height: 32px; flex: none; margin-left: 4px; padding: 0; border: 1px solid rgba(56, 189, 248, .58); border-radius: 50%; background: linear-gradient(145deg, #1d9bf0, #0757bb); color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 0 0 2px rgba(14, 165, 233, .12); }
+.avatar:hover { border-color: #bae6fd; box-shadow: 0 0 0 3px rgba(56, 189, 248, .22); }
 
 .bar :global(.ant-btn) { flex: none; min-width: max-content; white-space: nowrap; }
 .bar :global(.ant-input) { background: var(--ngx-color-bg); color: var(--ngx-color-text); }

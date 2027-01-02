@@ -118,7 +118,7 @@ interface WidgetOverlayProps {
    */
   onExitDeviceFocus?: () => void;
   activeWidgetId?: string | null;
-  onSelectWidget?: (widgetId: string) => void;
+  onSelectWidget?: (widgetId: string | null) => void;
   /** 设计器可把卡片库中的条目拖到画布，外部负责创建布局。 */
   showPalette?: boolean;
   /** 设计器使用独立右侧检查器时关闭内嵌检查器。 */
@@ -233,6 +233,15 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
     startY: number;
     orig: SceneWidget;
   } | null>(null);
+  /*
+   * Keep the drag stream on window as a fallback for browsers where the
+   * pointer-captured resize handle does not bubble move/up events through the
+   * overlay. The layer handlers remain in place for normal React dispatch.
+   */
+  const dragListenersRef = useRef<{
+    move: (event: PointerEvent) => void;
+    up: () => void;
+  } | null>(null);
 
   useEffect(() => {
     if (!props.focusWidgetId) return;
@@ -288,6 +297,7 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
   const removeWidget = (id: string) => {
     props.onChangeLayout?.(nextLayout(layout, layout.widgets.filter((item) => item.id !== id)));
     if (selectedId === id) setSelectedId(null);
+    if (props.activeWidgetId === id) props.onSelectWidget?.(null);
   };
 
   const duplicateWidget = (widget: SceneWidget) => {
@@ -317,6 +327,16 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
     };
     setSelectedId(widget.id);
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    const move = (nativeEvent: PointerEvent) => {
+      updateDragPreview(nativeEvent.clientX, nativeEvent.clientY);
+    };
+    const up = () => {
+      endDrag();
+    };
+    dragListenersRef.current = { move, up };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up, { once: true });
+    window.addEventListener("pointercancel", up, { once: true });
   };
 
   function isWidgetControlTarget(target: EventTarget | null): boolean {
@@ -325,13 +345,13 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
     );
   }
 
-  const onLayerPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const updateDragPreview = (clientX: number, clientY: number) => {
     const drag = dragRef.current;
     const layer = layerRef.current;
     if (!drag || !layer) return;
     const rect = layer.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width) * 100;
-    const y = ((event.clientY - rect.top) / rect.height) * 100;
+    const x = ((clientX - rect.left) / rect.width) * 100;
+    const y = ((clientY - rect.top) / rect.height) * 100;
     const dx = x - drag.startX;
     const dy = y - drag.startY;
     const next = drag.kind === "resize"
@@ -346,8 +366,19 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
     setDragLayout(preview);
   };
 
+  const onLayerPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    updateDragPreview(event.clientX, event.clientY);
+  };
+
   const endDrag = () => {
     const pending = dragRef.current ? dragLayoutRef.current : null;
+    const listeners = dragListenersRef.current;
+    if (listeners) {
+      window.removeEventListener("pointermove", listeners.move);
+      window.removeEventListener("pointerup", listeners.up);
+      window.removeEventListener("pointercancel", listeners.up);
+      dragListenersRef.current = null;
+    }
     dragRef.current = null;
     dragLayoutRef.current = null;
     setDragLayout(null);

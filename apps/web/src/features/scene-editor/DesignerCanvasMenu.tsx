@@ -3,6 +3,7 @@ import styles from "./DesignerCanvasMenu.module.css";
 
 export interface DesignerCanvasMenuProps {
   sceneName: string;
+  username?: string;
 }
 
 /**
@@ -11,7 +12,7 @@ export interface DesignerCanvasMenuProps {
  * 菜单属于大屏壳层，不属于某张业务卡片。设计页打开时就把它放到画布
  * 顶部并占据自己的区域，用户可以直接按最终效果摆放外围卡片。
  */
-export function DesignerCanvasMenu({ sceneName }: DesignerCanvasMenuProps) {
+export function DesignerCanvasMenu({ sceneName, username }: DesignerCanvasMenuProps) {
   const left = COCKPIT_MENUS.filter((item) => item.side === "left");
   const right = COCKPIT_MENUS.filter((item) => item.side === "right");
 
@@ -45,7 +46,14 @@ export function DesignerCanvasMenu({ sceneName }: DesignerCanvasMenuProps) {
               </span>
             ))}
           </nav>
-          <div className={styles.metaCluster}>AI对话　12:19:11　企业管理员⌄</div>
+          <div className={styles.metaCluster}>
+            <span>AI对话</span>
+            <span>12:19:11</span>
+            <span className={styles.accountAvatar} title={username || "当前登录人"} aria-label={username || "当前登录人"}>
+              {(username || "管").trim().slice(0, 1).toUpperCase()}
+            </span>
+            <span aria-hidden="true">⌄</span>
+          </div>
         </div>
       </div>
     </div>

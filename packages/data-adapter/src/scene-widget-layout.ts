@@ -994,8 +994,16 @@ export const OVERVIEW_SITUATION_REPLACE_CONFIRM =
 export function clampWidgetRect(input: { x: number; y: number; w: number; h: number }): { x: number; y: number; w: number; h: number } {
   const minW = 8;
   const minH = 6;
-  const w = Math.min(80, Math.max(minW, input.w));
-  const h = Math.min(70, Math.max(minH, input.h));
+  /*
+   * Resize handles should be free within the canvas. The old fixed 80% / 70%
+   * ceilings made a card stop growing long before it reached the canvas edge,
+   * which looked like a broken resize gesture. Keep only the canvas safe-area
+   * bounds as the upper limit.
+   */
+  const maxW = 100 - WIDGET_SAFE_AREA.left - WIDGET_SAFE_AREA.right;
+  const maxH = 100 - WIDGET_SAFE_AREA.top - WIDGET_SAFE_AREA.bottom;
+  const w = Math.min(maxW, Math.max(minW, input.w));
+  const h = Math.min(maxH, Math.max(minH, input.h));
   const maxX = 100 - WIDGET_SAFE_AREA.right - w;
   const maxY = 100 - WIDGET_SAFE_AREA.bottom - h;
   let x = Math.min(Math.max(WIDGET_SAFE_AREA.left, input.x), Math.max(WIDGET_SAFE_AREA.left, maxX));

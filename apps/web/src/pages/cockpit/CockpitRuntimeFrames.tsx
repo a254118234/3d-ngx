@@ -50,7 +50,7 @@ export function CockpitHmiRuntimePage() {
   const { hmiId } = useParams();
   const [searchParams] = useSearchParams();
   const nav = useNavigate();
-  const { role, authority, customerId, logout } = useAuthSession();
+  const { role, authority, customerId, logout, username } = useAuthSession();
   const profile = useResolvedCockpitProfile();
   const screenMeta = useHmiBindingStore((s) => s.screenMeta);
   const binding = useHmiBindingStore((s) => s.binding);
@@ -105,6 +105,7 @@ export function CockpitHmiRuntimePage() {
         customerId={effCid}
         role={role}
         authority={authority}
+        username={username}
         roleProfile={profile}
         is2dHmi
         hmiId={hmiId}
@@ -136,7 +137,7 @@ export function CockpitRoutePage() {
   const { menuKey } = useParams();
   const [searchParams] = useSearchParams();
   const nav = useNavigate();
-  const { role, authority, customerId, logout } = useAuthSession();
+  const { role, authority, customerId, logout, username } = useAuthSession();
   const profile = useResolvedCockpitProfile();
   const [sceneMeta, setSceneMeta] = useState<CockpitSceneMeta | null>(null);
   const cmdRef = useRef<((cmd: string, extra?: Record<string, unknown>) => void) | null>(null);
@@ -167,6 +168,7 @@ export function CockpitRoutePage() {
         customerId={effCid}
         role={role}
         authority={authority}
+        username={username}
         roleProfile={profile}
         activeMenu={resolvedMenu}
         onActiveMenuChange={handleMenuChange}

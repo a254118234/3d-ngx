@@ -630,6 +630,7 @@ export function Original3dVisualHost({
           customerId={liveCustomerId ?? usableCustomerId(customerIdParam || customerId)}
           role={role}
           authority={authority}
+          username={username}
           roleProfile={roleProfile}
           activeMenu={effectiveMenu}
           onActiveMenuChange={handleHudMenuChange}

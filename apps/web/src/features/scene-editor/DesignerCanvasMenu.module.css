@@ -126,17 +126,27 @@
 
 .centerCrest {
   min-width: 260px;
-  padding: 7px 18px 6px;
-  border: 1px solid rgba(54, 170, 255, .7);
-  border-top: 0;
-  border-radius: 0 0 9px 9px;
-  background: linear-gradient(180deg, #0b387d, #071f50);
-  display: grid;
+  max-width: 440px;
+  height: 58px;
+  padding: 4px 30px 5px;
+  border: 0;
+  border-left: 1px solid rgba(125, 211, 252, .5);
+  border-right: 1px solid rgba(125, 211, 252, .5);
+  border-bottom: 2px solid #67cbff;
+  background: linear-gradient(180deg, rgba(34, 114, 238, .46), rgba(10, 42, 110, .34));
+  box-shadow: 0 6px 20px rgba(14, 116, 244, .28);
+  clip-path: polygon(0 0, 100% 0, 92.5% 100%, 7.5% 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   text-align: center;
 }
 
-.centerCrest strong { color: #f5fbff; font-size: 15px; letter-spacing: .06em; }
-.centerCrest small { color: #75c8fb; font-size: 8px; letter-spacing: .16em; }
+.centerCrest strong { max-width: 100%; overflow: hidden; color: #f6fbff; font-size: 18px; font-weight: 800; letter-spacing: .05em; text-overflow: ellipsis; text-shadow: 0 0 16px rgba(56, 189, 248, .46); white-space: nowrap; }
+.centerCrest small { margin-top: 2px; color: #82c8fc; font-size: 9px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; }
+
+.accountAvatar { display: inline-grid; width: 24px; height: 24px; place-items: center; border: 1px solid rgba(186, 230, 253, .78); border-radius: 50%; background: linear-gradient(145deg, #1d9bf0, #0757bb); color: #fff; font-size: 12px; font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px rgba(14, 165, 233, .16); }
 
 @media (max-width: 1200px) {
   .leftCorner, .metaCluster { display: none; }

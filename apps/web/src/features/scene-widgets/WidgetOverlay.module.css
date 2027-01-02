@@ -1106,18 +1106,19 @@ button.tianjiaoAiCheckRow:focus-visible {
 
 .handle {
   position: absolute;
-  right: 2px;
-  bottom: 2px;
+  right: 1px;
+  bottom: 1px;
   z-index: 4;
-  width: 14px;
-  height: 14px;
-  border-right: 2px solid var(--ngx-color-primary, #38bdf8);
-  border-bottom: 2px solid var(--ngx-color-primary, #38bdf8);
+  width: 18px;
+  height: 18px;
+  border-right: 3px solid var(--ngx-color-primary, #38bdf8);
+  border-bottom: 3px solid var(--ngx-color-primary, #38bdf8);
   border-radius: 0 0 3px 0;
-  background: color-mix(in srgb, var(--ngx-color-primary, #38bdf8) 12%, transparent);
+  background: color-mix(in srgb, var(--ngx-color-primary, #38bdf8) 18%, transparent);
   cursor: nwse-resize;
   pointer-events: auto;
   touch-action: none;
+  opacity: .85;
 }
 
 .cardSelected .handle,

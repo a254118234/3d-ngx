@@ -83,7 +83,7 @@ import styles from "./RuntimeShell.module.css";
 export function RuntimeShell() {
   const nav = useNavigate();
   const location = useLocation();
-  const { role, authority, logout, customerId: sessionCustomerId } = useAuthSession();
+  const { role, authority, logout, customerId: sessionCustomerId, username } = useAuthSession();
   const roleProfile = getAdoptedRoleProfile();
   const surface = sceneSurfaceChrome("runtime", role);
   const document = useSceneStore((s) => s.document);
@@ -822,6 +822,7 @@ export function RuntimeShell() {
           customerId={customerId}
           role={role}
           authority={authority}
+          username={username}
           roleProfile={roleProfile}
           sceneMeta={cockpitSceneMeta}
           onSceneCommand={handleCockpitSceneCommand}

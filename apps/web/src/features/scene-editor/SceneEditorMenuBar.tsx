@@ -16,25 +16,18 @@ export interface SceneEditorMenuBarProps {
   sceneName: string;
   scope: SceneScopeLabels;
   visualMode: string;
-  modelLibraryOpen: boolean;
-  aiOpen: boolean;
   settingsOpen: boolean;
   dirty: boolean;
   draftLabel: string;
+  username?: string;
   onBack: () => void;
   onRename: (name: string) => void;
-  onToggleModelLibrary: () => void;
-  onToggleAi: () => void;
   onPublishAsTemplate: () => void;
-  onUpdateThumbnail: () => void;
-  onExportProject: () => void;
   onToggleSettings: () => void;
   onSaveOrBuild: () => void;
   onPreview: () => void;
-  showVisualActions?: boolean;
   projectDesignMode?: boolean;
   onBrowse?: () => void;
-  onOpenBindings?: () => void;
   leading?: ReactNode;
 }
 
@@ -46,25 +39,18 @@ export function SceneEditorMenuBar({
   sceneName,
   scope,
   visualMode,
-  modelLibraryOpen,
-  aiOpen,
   settingsOpen,
   dirty,
   draftLabel,
+  username,
   onBack,
   onRename,
-  onToggleModelLibrary,
-  onToggleAi,
   onPublishAsTemplate,
-  onUpdateThumbnail,
-  onExportProject,
   onToggleSettings,
   onSaveOrBuild,
   onPreview,
-  showVisualActions = true,
   projectDesignMode = false,
   onBrowse,
-  onOpenBindings,
   leading,
 }: SceneEditorMenuBarProps) {
   return (
@@ -104,8 +90,6 @@ export function SceneEditorMenuBar({
         {leading}
         {projectDesignMode ? (
           <>
-            <Button data-testid="project-open-bindings" onClick={onOpenBindings}>数据绑定</Button>
-            <span className={styles.divider} aria-hidden="true" />
             <Button
               data-testid="project-save-scene"
               type={dirty ? "primary" : "default"}
@@ -114,26 +98,12 @@ export function SceneEditorMenuBar({
             >
               {dirty ? "保存" : "已保存"}
             </Button>
-            <Button data-testid="project-browse-scene" type="primary" onClick={onBrowse}>浏览模式</Button>
-          </>
-        ) : null}
-        {!projectDesignMode && showVisualActions ? (
-          <>
-            <Button data-testid="open-model-library" type={modelLibraryOpen ? "primary" : "default"} onClick={onToggleModelLibrary}>
-              中央画面
-            </Button>
-            <Button data-testid="open-ai-build" type={aiOpen ? "primary" : "default"} onClick={onToggleAi}>
-              AI 帮我搭建
-            </Button>
+            <Button data-testid="project-browse-scene" type="primary" onClick={onBrowse}>预览模式</Button>
           </>
         ) : null}
         {!projectDesignMode ? (
           <>
-            <span className={styles.divider} aria-hidden="true" />
-            <span className={styles.menuGroupLabel}>交付</span>
             <Button data-testid="publish-as-template" onClick={onPublishAsTemplate}>发布大屏</Button>
-            <Button data-testid="update-thumbnail" onClick={onUpdateThumbnail}>更新缩略图</Button>
-            <Button data-testid="export-project" onClick={onExportProject}>导出项目</Button>
             <Button data-testid="open-scene-settings" type={settingsOpen ? "primary" : "default"} onClick={onToggleSettings}>
               场景设置
             </Button>
@@ -148,6 +118,15 @@ export function SceneEditorMenuBar({
             <Button data-testid="enter-preview" type="primary" onClick={onPreview}>预览大屏</Button>
           </>
         ) : null}
+        <button
+          type="button"
+          className={styles.avatar}
+          data-testid="current-user-avatar"
+          aria-label={username ? `当前登录人 ${username}` : "当前登录人"}
+          title={username || "当前登录人"}
+        >
+          {(username || "管").trim().slice(0, 1).toUpperCase()}
+        </button>
       </div>
     </header>
   );

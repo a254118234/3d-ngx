@@ -48,7 +48,6 @@ import { useDeviceStore } from "../../stores/device.store";
 import { useEditorStore } from "../../stores/editor.store";
 import { useSceneStore } from "../../stores/scene.store";
 import { useSelectionStore } from "../../stores/selection.store";
-import { downloadText } from "../../utils/download";
 import { publishSceneAsTemplate } from "../../services/scene/publish-scene-as-template";
 import { uniqueEntitiesFromParsed } from "../../utils/hmi-entities";
 import { FindObjectPopover } from "./FindObjectPopover";
@@ -56,7 +55,6 @@ import { SceneSettingsDrawer } from "./SceneSettingsDrawer";
 import { AiBuildPanel } from "./AiBuildPanel";
 import { buildAiSceneContext } from "./ai-context";
 import { describeSaveTarget } from "./create-scene-messages";
-import { captureCanvasThumbnail, findSceneCanvas } from "../../utils/scene-thumbnail";
 import { useUnsavedChangesGuard } from "../../hooks/useUnsavedChangesGuard";
 import { BindingConfigDrawer, type BindingConfigSection } from "./BindingConfigDrawer";
 import { ProgramPanel } from "./ProgramPanel";
@@ -94,7 +92,7 @@ import styles from "./EditorShell.module.css";
 export function EditorShell() {
   const nav = useNavigate();
   const location = useLocation();
-  const { role, authority, logout, customerId: sessionCustomerId } = useAuthSession();
+  const { role, authority, logout, customerId: sessionCustomerId, username } = useAuthSession();
   const projectDesignMode = canDesignProjectScene(role) && new URLSearchParams(location.search).get("mode") === "design";
   const chrome = workbenchChrome(role);
   const document = useSceneStore((s) => s.document);
@@ -255,38 +253,6 @@ export function EditorShell() {
       })
       .catch((error: unknown) => message.error(error instanceof Error ? error.message : "保存失败"));
   }, [dirty, persist]);
-
-  /**
-   * 更新缩略图（2026-11-23）。
-   *
-   * <p>抓当前画布 → 压到 480px 宽 JPEG → 写进 `document.scene.thumbnail`。
-   * 必须接着保存，否则刷新就丢 —— 所以这里顺手 `persist` 一次。
-   */
-  const updateThumbnail = useCallback(() => {
-    if (!document) {
-      message.warning("场景还没加载完");
-      return;
-    }
-    const result = captureCanvasThumbnail(findSceneCanvas());
-    if (!result.ok || !result.dataUrl) {
-      message.warning(result.reason ?? "抓取缩略图失败");
-      return;
-    }
-    const next = {
-      ...document,
-      scene: { ...document.scene, thumbnail: result.dataUrl },
-    };
-    setDocument(next, "更新缩略图");
-    void persist("更新缩略图")
-      .then(() => message.success(`缩略图已更新（约 ${Math.round((result.bytes ?? 0) / 1024)} KB）`))
-      .catch((error: unknown) => message.error(error instanceof Error ? error.message : "保存缩略图失败"));
-  }, [document, setDocument, persist]);
-
-  /** 导出项目 = 导出整份场景文档 JSON（2026-11-23 顶栏入口）。 */
-  const exportProject = useCallback(() => {
-    if (!document) return;
-    downloadText(`${document.scene.name}.json`, JSON.stringify(document, null, 2));
-  }, [document]);
 
   /**
    * 发布为模板（2026-11-23 修正）。
@@ -866,32 +832,29 @@ export function EditorShell() {
           customerId={document.platform?.customerId || sessionCustomerId}
           role={role}
           authority={authority}
+          username={username}
           sceneMeta={previewSceneMeta}
           onSceneCommand={handlePreviewSceneCommand}
           onNavigate={(path) => nav(path)}
+          showSceneDesigner={projectDesignMode || role === "tenant"}
+          onEnterSceneDesigner={() => setPreview(false)}
           onLogout={() => void logout().then(() => nav(routes.root))}
         />
       ) : (
       <>
       {/*
-       * 顶栏（2026-11-23 客户指定 11 个入口）。
-       *
-       * <p>客户原话：「设计标题栏只有以下内容：返回，标题，组织,场站,分组
-       * (这三处名称字小点)，按钮AI搭建、发布为模板、更新缩略图、导出项目、
-       * 保存、场景设置、搭建编辑/保存（切换）、运行查看」。
-       *
-       * <p>原来这里是 **18 个** 按钮，1920 屏勉强排开、窄屏换行成三层。
-       * 通用编辑器把低频配置收进「场景设置」。天骄 3D 场景使用精简设置，只保留模型、空间和数据绑定。
+       * 顶栏只保留编辑流程中的高频动作：发布、场景设置、保存草稿和预览。
+       * 模型、空间映射、设备绑定等低频配置统一收进「场景设置」，避免设计画布上
+       * 出现多套重复入口。项目设计模式继续受权限边界约束，只保留保存和预览模式切换。
        */}
       <SceneEditorMenuBar
         sceneName={document.scene.name}
         scope={scopeLabels}
         visualMode={visualMode}
-        modelLibraryOpen={modelLibraryOpen}
-        aiOpen={aiOpen}
         settingsOpen={settingsOpen}
         dirty={dirty}
         draftLabel={draftLabel}
+        username={username}
         onBack={() => {
           if (projectDesignMode) {
             const params = new URLSearchParams(location.search);
@@ -903,11 +866,7 @@ export function EditorShell() {
           nav(customerScopePath(document.platform?.customerId));
         }}
         onRename={(name) => setDocument({ ...document, scene: { ...document.scene, name } }, "重命名")}
-        onToggleModelLibrary={() => setModelLibraryOpen((value) => !value)}
-        onToggleAi={() => setAiOpen((value) => !value)}
         onPublishAsTemplate={publishAsTemplate}
-        onUpdateThumbnail={updateThumbnail}
-        onExportProject={exportProject}
         onToggleSettings={() => setSettingsOpen((value) => !value)}
         onSaveOrBuild={saveOrBuild}
         onPreview={() => {
@@ -921,12 +880,6 @@ export function EditorShell() {
           const query = params.toString();
           nav(`${location.pathname}${query ? `?${query}` : ""}`);
         }}
-        onOpenBindings={() => {
-          setSettingsOpen(false);
-          setBindingSection(pendingReport.items.length > 0 ? "pending" : "cards");
-          setWorkbenchPanel("bindings");
-        }}
-        showVisualActions={!isTianjiaoScene}
       />
       <SceneSettingsDrawer
         open={settingsOpen}
@@ -1019,8 +972,9 @@ export function EditorShell() {
         }
         assets={
           <>
-            <Upload accept=".glb,.gltf" showUploadList={false} beforeUpload={(f) => importGlb(f)}>
-              <Button>{isTianjiaoScene ? "上传模型到 COS" : "导入模型"}</Button>
+            <Button onClick={() => setModelLibraryOpen(true)}>从模型库选择中央画面</Button>
+            <Upload accept=".glb,.gltf,.splat,.ply,.sog,.ksplat" showUploadList={false} beforeUpload={(f) => importGlb(f)}>
+              <Button>{isTianjiaoScene ? "上传并替换中央模型" : "导入并替换模型"}</Button>
             </Upload>
             {!isTianjiaoScene ? <Button onClick={() => void importSample()}>导入示例</Button> : null}
           </>
@@ -1176,7 +1130,7 @@ export function EditorShell() {
           }}
           onDrop={handleWidgetDrop}
         >
-          {resolvedVisual.type !== "2d" ? <DesignerCanvasMenu sceneName={document.scene.name} /> : null}
+          {resolvedVisual.type !== "2d" ? <DesignerCanvasMenu sceneName={document.scene.name} username={username} /> : null}
           {!previewing && !isTianjiaoScene && !sceneWidgets?.widgets.length ? (
             <DesignerGettingStarted
               visualReady={resolvedVisual.type !== "empty"}

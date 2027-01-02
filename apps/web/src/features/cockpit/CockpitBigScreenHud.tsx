@@ -194,6 +194,7 @@ function formatMinutesHHMM(mins: number): string {
 export interface CockpitBigScreenHudProps {
   sceneTitle?: string;
   customerId?: string | null;
+  username?: string;
   role?: string;
   authority?: string;
   roleProfile?: AdoptedEnergyRoleProfile | null;
@@ -214,6 +215,7 @@ export interface CockpitBigScreenHudProps {
 export function CockpitBigScreenHud({
   sceneTitle,
   customerId,
+  username,
   role,
   authority,
   roleProfile,
@@ -1088,13 +1090,15 @@ export function CockpitBigScreenHud({
                 className={styles.userChipBtn}
                 data-testid="cockpit-user-menu-btn"
                 aria-expanded={userMenuOpen}
+                aria-label={`${username || formatCockpitRoleLabel(effectiveRole)}，打开账户菜单`}
+                title={username || formatCockpitRoleLabel(effectiveRole)}
                 onClick={() => {
                   setWeatherMenuOpen(false);
                   setUserMenuOpen((v) => !v);
                 }}
               >
-                <span className={styles.roleBadge} data-testid="cockpit-role-badge">
-                  {formatCockpitRoleLabel(effectiveRole)}
+                <span className={styles.userAvatar} data-testid="cockpit-user-avatar" aria-hidden="true">
+                  {(username || formatCockpitRoleLabel(effectiveRole) || "管").trim().slice(0, 1).toUpperCase()}
                 </span>
                 <EnergyIcon name="down" size={12} />
               </button>

@@ -1,6 +1,6 @@
 import { Alert, Button, Empty, Select, Spin, Tag } from "antd";
-import { useEffect, useMemo, useState } from "react";
-import type { Device, SceneDocument, SceneSpatialMapping } from "@idt/shared-types";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Device, SceneDocument, SceneScopeDimension, SceneSpatialMapping } from "@idt/shared-types";
 import { getConnectedGuardClient, getTopologyApi, listRealtimeDevices, resolveSceneScope, type TopologyScopeOption } from "@idt/data-adapter";
 import styles from "./SpatialMappingPanel.module.css";
 
@@ -30,8 +30,18 @@ export function SpatialMappingPanel({
   const selected = document.entities.find((entity) => entity.id === selectedId);
   const selectedMapping = document.spatialMappings?.find((item) => item.sceneEntityId === selectedId);
   const selectedBinding = document.bindings.find((item) => item.sceneEntityId === selectedId);
-  const scopeDimension = resolveSceneScope(document).dimension;
+  const sceneDimension = resolveSceneScope(document).dimension;
+  const [mappingDimension, setMappingDimension] = useState<SceneScopeDimension>(selectedMapping?.scopeDimension ?? sceneDimension);
+  const previousSelectedId = useRef(selectedId);
   const selectedScopeId = selectedMapping?.scopeId || selectedMapping?.locationId;
+
+  useEffect(() => {
+    if (previousSelectedId.current === selectedId) return;
+    previousSelectedId.current = selectedId;
+    setMappingDimension(selectedMapping?.scopeDimension ?? sceneDimension);
+    // 仅在切换模型节点时从文档恢复作用域。切换当前节点的作用域会先清空旧映射，
+    // 若监听 selectedMapping 变化会把刚选的逻辑区域立即重置回场景默认物理区域。
+  }, [sceneDimension, selectedId, selectedMapping?.scopeDimension]);
 
   // 模型导入/替换后实体列表可能变化，避免面板继续引用已不存在的节点，
   // 或在面板打开时一直停留在空选中态。
@@ -61,7 +71,7 @@ export function SpatialMappingPanel({
       siteId,
       topologyId: document.platform?.topologyId,
       roots: [locationId],
-      scopeDimension,
+      scopeDimension: mappingDimension,
       customerId: document.platform?.customerId,
     })
       .then((result) => {
@@ -77,7 +87,7 @@ export function SpatialMappingPanel({
     return () => {
       cancelled = true;
     };
-  }, [document.platform?.customerId, document.platform?.siteId, document.platform?.topologyId, selectedScopeId]);
+  }, [document.platform?.customerId, document.platform?.siteId, document.platform?.topologyId, mappingDimension, selectedScopeId]);
 
   useEffect(() => {
     const siteId = document.platform?.siteId;
@@ -99,7 +109,7 @@ export function SpatialMappingPanel({
       return;
     }
     void api
-      .scopeOptions(siteId, document.platform?.viewType || "space")
+      .scopeOptions(siteId, mappingDimension === "logical" ? "area" : "physical")
       .then((result) => {
         if (cancelled) return;
         setLocations(result.data.options);
@@ -118,7 +128,7 @@ export function SpatialMappingPanel({
     return () => {
       cancelled = true;
     };
-  }, [document.platform?.siteId, document.platform?.viewType]);
+  }, [document.platform?.siteId, mappingDimension]);
 
   const locationOptions = useMemo(
     () => locations.map((item) => ({ value: item.id, label: item.path ? `${item.name}（${item.path}）` : item.name })),
@@ -134,6 +144,21 @@ export function SpatialMappingPanel({
     [devices, locationDevices, selectedScopeId],
   );
 
+  const changeDimension = (next: SceneScopeDimension) => {
+    if (!selected) return;
+    setMappingDimension(next);
+    const restMappings = (document.spatialMappings ?? []).filter((item) => item.sceneEntityId !== selected.id);
+    const restBindings = document.bindings.filter((item) => item.sceneEntityId !== selected.id);
+    onChange(
+      {
+        ...document,
+        spatialMappings: restMappings.length ? restMappings : undefined,
+        bindings: restBindings,
+      },
+      next === "logical" ? "切换到逻辑区域" : "切换到物理区域",
+    );
+  };
+
   const changeLocation = (locationId: string | undefined) => {
     if (!selected) return;
     const location = locations.find((item) => item.id === locationId);
@@ -146,10 +171,10 @@ export function SpatialMappingPanel({
             id: mappingId(selected.id),
             sceneEntityId: selected.id,
             nodeName: selected.nodeName,
-            ...(scopeDimension === "physical"
+            ...(mappingDimension === "physical"
               ? { locationId: location.id, locationName: location.name, locationPath: location.path }
               : {}),
-            scopeDimension,
+            scopeDimension: mappingDimension,
             scopeId: location.id,
             scopeName: location.name,
             scopePath: location.path,
@@ -253,7 +278,18 @@ export function SpatialMappingPanel({
               <div className={styles.detailTitle}>{selected.name}</div>
               <div className={styles.nodeName}>{selected.nodeName || selected.id}</div>
               <label className={styles.field}>
-                <span>{scopeDimension === "logical" ? "逻辑区域" : "物理位置"}</span>
+                <span>作用域类型</span>
+                <Select
+                  value={mappingDimension}
+                  options={[
+                    { value: "physical", label: "物理区域" },
+                    { value: "logical", label: "逻辑区域" },
+                  ]}
+                  onChange={changeDimension}
+                />
+              </label>
+              <label className={styles.field}>
+                <span>{mappingDimension === "logical" ? "逻辑区域" : "物理区域"}</span>
                 {loading ? <Spin size="small" /> : null}
                 <Select
                   allowClear
@@ -274,7 +310,7 @@ export function SpatialMappingPanel({
                   optionFilterProp="label"
                   value={selectedBinding?.deviceId}
                   options={deviceOptions}
-                  placeholder={`选择该${scopeDimension === "logical" ? "逻辑区域" : "位置"}对应的设备`}
+                  placeholder={`选择该${mappingDimension === "logical" ? "逻辑区域" : "物理区域"}对应的设备`}
                   onChange={changeDevice}
                 />
               </label>
@@ -285,7 +321,7 @@ export function SpatialMappingPanel({
                 <Alert type="warning" showIcon message="位置设备读取失败，已隐藏项目内其他位置的设备，避免跨位置误绑。" />
               ) : null}
               <div className={styles.hint}>
-                {scopeDimension === "logical" ? "逻辑区域映射保存分组 ID" : "物理位置映射保存位置 ID"}，设备绑定继续保存设备 ID。模型坐标仍由 GLB 节点和实体 transform 管理。
+                {mappingDimension === "logical" ? "逻辑区域映射保存分组 ID" : "物理区域映射保存位置 ID"}，设备绑定继续保存设备 ID。模型坐标仍由 GLB 节点和实体 transform 管理。
               </div>
             </>
           )}
