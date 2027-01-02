@@ -34,9 +34,11 @@
   display: grid;
   min-height: 0;
   flex: 1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* 只剩综合能效一个表盘，单列居中，不留半边空白 */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  align-items: start;
+  align-items: center;
+  justify-items: center;
   padding-top: 10px;
 }
 
@@ -47,8 +49,11 @@
   align-items: center;
   gap: 4px;
   padding: 10px 8px 8px;
-  background: color-mix(in srgb, #1b4770 55%, transparent);
+  /* 单个表盘不再套一块实色方底，直接浮在卡片上 */
+  background: radial-gradient(closest-side, rgba(56, 189, 248, 0.12), transparent 72%);
+  width: 100%;
   min-height: 220px;
+  justify-content: center;
 }
 
 .tianjiaoEfficiencyDial {
@@ -78,7 +83,7 @@
 }
 
 .tianjiaoEfficiencyGauge {
-  width: min(100%, 150px);
+  width: min(100%, 190px);
   aspect-ratio: 1.22;
   display: grid;
   place-items: center;
@@ -202,7 +207,7 @@
 
 .tianjiaoRunningMeter svg {
   width: min(100%, 180px);
-  height: 58px;
+  height: 48px;
 }
 
 .tianjiaoRunningMeterTrack,
@@ -215,11 +220,14 @@
 .tianjiaoRunningMeterTrack { stroke: color-mix(in srgb, var(--ngx-hud-muted, #a6c5dc) 24%, transparent); }
 .tianjiaoRunningMeterValue { stroke: var(--ngx-hud-accent, #42d9ff); }
 
+/* 数值放在弧线下方，不再压到弧线上 */
 .tianjiaoRunningMeter strong {
-  margin-top: -17px;
+  margin-top: -8px;
   color: var(--ngx-hud-text, #f2fbff);
-  font-size: clamp(16px, 1.4vw, 23px);
+  font-size: clamp(14px, 1.1vw, 19px);
   line-height: 1;
+  white-space: nowrap;
+  font-family: "DIN Alternate", "Bahnschrift", ui-monospace, monospace;
 }
 
 .tianjiaoRunningMeter strong small {

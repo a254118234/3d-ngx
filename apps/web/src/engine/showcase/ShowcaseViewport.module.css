@@ -79,15 +79,30 @@
 }
 
 .lblTagAlarm {
-  border-color: #fdba74;
-  background: rgba(194, 65, 12, 0.9);
+  border-color: #fde047;
+  background: rgba(161, 98, 7, 0.92);
   color: #ffffff;
-  box-shadow: 0 0 12px rgba(249, 115, 22, 0.45), 0 4px 12px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.45), 0 4px 12px rgba(0, 0, 0, 0.45);
   z-index: 10;
+  animation: lblStatusBlink 1.6s ease-in-out infinite;
+}
+
+.lblTagFault {
+  animation: lblStatusBlink 1s ease-in-out infinite;
+}
+
+/* 告警、故障标签闪烁提醒；系统设置了减少动画时不闪 */
+@keyframes lblStatusBlink {
+  50% { box-shadow: 0 0 2px rgba(0, 0, 0, 0), 0 4px 12px rgba(0, 0, 0, 0.45); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lblTagAlarm,
+  .lblTagFault { animation: none; }
 }
 
 .lblTagAlarm .eqMeta {
-  color: #ffedd5;
+  color: #fef9c3;
   font-weight: 700;
   border-left-color: rgba(254, 215, 170, 0.45);
 }

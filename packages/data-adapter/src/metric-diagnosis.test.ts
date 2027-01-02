@@ -198,6 +198,13 @@ describe("judgeMetric — 工况联动的完整判读", () => {
     expect(judgeMetric(diag, 3, null).verdict).toBe("high");
   });
 
+  it("★ 工况未知且只有分工况范围时，不拿制冷范围报偏高", () => {
+    const r = judgeMetric(WATER_OUT, 29.5, null);
+    expect(r.verdict).toBe("unknown");
+    expect(r.reason).toContain("工况未知");
+    expect(judgeMetric(WATER_OUT, 12, null).verdict).toBe("ok");
+  });
+
   it("不编造数字：所有边界都来自传入的 diagnosis", () => {
     const custom: MetricDiagnosis = { normalRange: [{ min: 100, max: 200, unit: "kPa" }] };
     expect(judgeMetric(custom, 150, "cooling").verdict).toBe("ok");

@@ -18,7 +18,7 @@ describe("scene kits", () => {
     expect(cockpit.widgets).toHaveLength(6);
     expect(cockpit.widgets.some((widget) => widget.id === "alarms")).toBe(false);
     expect(cockpit.widgets.find((widget) => widget.id === "ai")?.type).toBe("summary-card");
-    expect(cockpit.version).toBe(9);
+    expect(cockpit.version).toBe(10);
     expect(cockpit.widgets.find((widget) => widget.id === "efficiency")?.variant).toBe("tianjiao-efficiency");
     expect(cockpit.widgets.find((widget) => widget.id === "efficiency")?.slots).toHaveLength(5);
     expect(cockpit.widgets.find((widget) => widget.id === "title")?.title).toBe("");
@@ -36,7 +36,7 @@ describe("scene kits", () => {
     expect(usage?.energyMetric).toBe("usage");
     expect(usage?.scope).toEqual({ kind: "site", siteId: "site-tj", siteName: "天骄科技园" });
     expect(running?.scope).toEqual({ kind: "site", siteId: "site-tj", siteName: "天骄科技园" });
-    expect(running?.slots?.map((slot) => slot.key)).toEqual(["power", "load", "water", "water-return", "ambient", "humidity", "reported", "online"]);
+    expect(running?.slots?.map((slot) => slot.key)).toEqual(["power", "load", "water", "water-return", "ambient", "humidity", "circuit-1", "circuit-2"]);
   });
 
   it("套件卡片跟随物理或逻辑范围取数", () => {

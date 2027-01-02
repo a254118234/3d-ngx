@@ -1,4 +1,3 @@
-import { useId } from "react";
 import type { Device, DeviceBinding, TelemetryRecord } from "@idt/shared-types";
 import type { SceneWidget as LayoutWidget } from "@idt/data-adapter";
 import type { SiteEnergyStats } from "../../hooks/useSiteEnergyStats";
@@ -7,7 +6,6 @@ import type { AssetAttributeLookup } from "./widget-values";
 import {
   readScopedAggregate,
   readSlotValue,
-  summarizeScopedDevices,
   widgetScopeDeviceIds,
 } from "./widget-values";
 import { AlarmTickerCardBody } from "./AlarmTickerCard";
@@ -113,16 +111,13 @@ function EfficiencyPanel({ widget, bindings, latest, devices, scopeDeviceIds, as
     return numeric == null ? slotValue : { text: String(numeric), numeric, unit: slot.unit, missing: false };
   };
   const first = read("value-0");
-  const second = read("value-1");
   const saved = read("value-2");
   const settlement = resolveTianjiaoSettlement(cockpitData?.scopeSummary as any, scopeId);
   const savedText = saved?.numeric == null ? "—" : formatTianjiaoUsage(saved.numeric);
-  const maxSecond = read("max-1")?.numeric ?? 100;
   return (
     <div className={styles.tianjiaoEfficiency} data-testid="tianjiao-efficiency-panel">
       <div className={styles.tianjiaoEfficiencyRings}>
         <EfficiencyScopGauge value={first?.numeric} valueText={first?.missing ? undefined : first?.text} label="综合能效" />
-        <EfficiencyRing value={second?.numeric} max={maxSecond} valueText={second?.missing ? undefined : formatEfficiencyPercent(second?.numeric, second?.text)} unit={second?.missing ? undefined : "%"} label={settlement.signed ? "节能率" : "参考节能率"} />
       </div>
       <div className={styles.tianjiaoEfficiencyFoot}>
         <span>● {settlement.label} {savedText}</span>
@@ -132,9 +127,6 @@ function EfficiencyPanel({ widget, bindings, latest, devices, scopeDeviceIds, as
   );
 }
 
-function formatEfficiencyPercent(value: number | undefined, fallback?: string): string {
-  return value != null && Number.isFinite(value) ? value.toFixed(1) : fallback || "—";
-}
 
 /**
  * 天骄原版的综合能效是 1.2～6.8 的半圆刻度盘。
@@ -165,54 +157,8 @@ function EfficiencyScopGauge({ value, valueText, label }: { value?: number; valu
   );
 }
 
-function EfficiencyRing({ value, max, valueText, unit, label }: { value?: number; max: number; valueText?: string; unit?: string; label: string }) {
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const ratio = value == null || !Number.isFinite(value) ? 0 : Math.max(0, Math.min(1, value / Math.max(max, 1)));
-  const radius = 43;
-  const circumference = 2 * Math.PI * radius;
-  const ticks = Array.from({ length: 24 }, (_, index) => {
-    const angle = (index / 24) * Math.PI * 2 - Math.PI / 2;
-    const inner = radius - 7;
-    const outer = radius - 4;
-    return {
-      key: index,
-      x1: 52 + inner * Math.cos(angle),
-      y1: 52 + inner * Math.sin(angle),
-      x2: 52 + outer * Math.cos(angle),
-      y2: 52 + outer * Math.sin(angle),
-    };
-  });
-  const endAngle = -Math.PI / 2 + ratio * Math.PI * 2;
-  const dotX = 52 + radius * Math.cos(endAngle);
-  const dotY = 52 + radius * Math.sin(endAngle);
-  return (
-    <div className={styles.tianjiaoEfficiencyRing}>
-      <div className={styles.tianjiaoEfficiencyDial}>
-        <svg viewBox="0 0 104 104" aria-hidden>
-          <defs>
-            <linearGradient id={`tianjiao-ring-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#34e0c1" />
-              <stop offset="55%" stopColor="var(--ngx-hud-accent, #42d9ff)" />
-              <stop offset="100%" stopColor="#a8f0ff" />
-            </linearGradient>
-          </defs>
-          <circle cx="52" cy="52" r={radius} className={styles.gaugeTrack} />
-          <g className={styles.gaugeTicks}>
-            {ticks.map((tick) => <line key={tick.key} x1={tick.x1} y1={tick.y1} x2={tick.x2} y2={tick.y2} className={styles.gaugeTick} />)}
-          </g>
-          <circle cx="52" cy="52" r={radius} className={styles.gaugeProgress} stroke={`url(#tianjiao-ring-${uid})`} strokeDasharray={`${ratio * circumference} ${circumference}`} />
-          {ratio > 0.005 ? <circle cx={dotX} cy={dotY} r="5" className={styles.gaugeDot} /> : null}
-        </svg>
-        <div className={styles.gaugeCenter}><b>{valueText || "—"}</b><small>{unit || ""}</small></div>
-      </div>
-      <span className={styles.gaugeLabel}>{label}</span>
-    </div>
-  );
-}
-
 function RunningPanel({ widget, bindings, latest, devices, scopeDeviceIds, assetAttrs, assetError, cockpitData }: Props) {
   const ids = widgetScopeDeviceIds(widget, scopeDeviceIds) ?? [];
-  const summary = summarizeScopedDevices(ids, latest, bindings, devices);
   const scopeSummary = cockpitData?.scopeSummary as Record<string, any> | null | undefined;
   const summaryMetric = (key: string): number | undefined => {
     const candidates = [scopeSummary?.instant?.[key], scopeSummary?.metrics?.[key], scopeSummary?.[key]];
@@ -221,7 +167,6 @@ function RunningPanel({ widget, bindings, latest, devices, scopeDeviceIds, asset
     return Number.isFinite(Number(value)) ? Number(value) : undefined;
   };
   const counts = scopeSummary?.counts?.complete === true ? scopeSummary.counts : undefined;
-  const alarms = scopeSummary?.alarms?.available === true ? scopeSummary.alarms : undefined;
   const readSlot = (key: string) => {
     const slot = widget.slots?.find((item) => item.key === key);
     if (!slot) return undefined;
@@ -244,30 +189,41 @@ function RunningPanel({ widget, bindings, latest, devices, scopeDeviceIds, asset
   const water = readSlot("water");
   const waterReturn = readSlot("water-return");
   const waterText = water && waterReturn
-    ? `${stripSlotUnit(water)} / ${stripSlotUnit(waterReturn)}${water.unit || waterReturn.unit ? ` ${water.unit || waterReturn.unit}` : ""}`
+    ? `${oneDecimal(water)} / ${oneDecimal(waterReturn)}${water.unit || waterReturn.unit ? ` ${water.unit || waterReturn.unit}` : ""}`
     : reading("water");
-  const online = summary.boundCount ? Math.round(((summary.runningCount + summary.faultCount) / summary.boundCount) * 100) : 0;
   const waterNumbers = [water?.numeric, waterReturn?.numeric].filter((value): value is number => value != null && Number.isFinite(value));
   const [supplyTemperature, returnTemperature] = waterNumbers;
   const dt = supplyTemperature != null && returnTemperature != null ? Math.abs(supplyTemperature - returnTemperature).toFixed(1) : null;
-  const alertText = alarms ? `未解除 ${Number(alarms.activeTotal ?? 0)} 条${Number(alarms.critical ?? 0) + Number(alarms.major ?? 0) ? ` · 重点 ${Number(alarms.critical ?? 0) + Number(alarms.major ?? 0)} 条` : ""}` : "告警待核对";
-  const mode = resolveTianjiaoControlLabel((scopeSummary?.controlMode as any)?.effectiveMode ?? cockpitData?.controlMode?.effectiveMode);
-  const runningText = counts?.total ? `${Number(counts.running ?? 0)} / ${counts.total}台` : reading("reported");
-  const runningLabel = counts?.total ? "在运设备" : "近期上报";
   const humidity = reading("humidity");
-  const onlineText = reading("online") || (summary.boundCount ? `${online}%` : "待核验");
+  const circuit = (key: string): [string, string] => {
+    const slot = widget.slots?.find((item) => item.key === key);
+    const label = slot?.label || key;
+    if (!slot) return [label, "—"];
+    const value = readCircuitPower(slot, ids, bindings, latest, devices, assetAttrs, assetError);
+    const cacheKey = `${widget.id}:${key}`;
+    if (value) {
+      const text = formatSlotReading(value, slot.unit);
+      CIRCUIT_LAST.set(cacheKey, { text, at: Date.now() });
+      return [label, text];
+    }
+    // 电表每隔几分钟才上报一次，实时数据短暂缺一拍时沿用上一次读数，超过 10 分钟才显示「—」
+    const last = CIRCUIT_LAST.get(cacheKey);
+    return [label, last && Date.now() - last.at < 600_000 ? last.text : "—"];
+  };
+  const [circuit1Label, circuit1Text] = circuit("circuit-1");
+  const [circuit2Label, circuit2Text] = circuit("circuit-2");
   // 主值和附加信息分两行，避免一行塞不下被截断成“…”。
   const cells: Array<[string, string, string, string]> = [
-    ["♨", "供 / 回水温", waterText || "—", dt ? `温差 ΔT ${dt} °C` : ""],
-    ["♧", "室外环境", reading("ambient") || "—", humidity && humidity !== "—" ? `湿度 ${humidity}` : ""],
-    ["▣", runningLabel, runningText, alertText],
-    ["◌", "智控状态", mode, `在线率 ${onlineText}`],
+    ["♨", "供回水温度", waterText || "—", dt ? `温差 ΔT ${dt} °C` : ""],
+    ["♧", "室外温度", reading("ambient") || "—", humidity && humidity !== "—" ? `湿度 ${humidity}` : ""],
+    ["▣", circuit1Label, circuit1Text, "用电总功率"],
+    ["▣", circuit2Label, circuit2Text, "用电总功率"],
   ];
   return (
     <div className={styles.tianjiaoRunning} data-testid="tianjiao-running-panel">
       <div className={styles.tianjiaoRunningMeters}>
-        <MiniMeter label="总功率" reading={readSlot("power") || summaryReading(summaryMetric("inletActivePowerKw"), "kW")} />
-        <MiniMeter label="负荷率" reading={readSlot("load") || summaryReading(summaryMetric("loadPct"), "%")} />
+        <MiniMeter label="实时用电总功率" reading={readSlot("power") || summaryReading(summaryMetric("inletActivePowerKw"), "kW")} />
+        <MiniMeter label="实时用电负荷率" reading={readSlot("load") || summaryReading(summaryMetric("loadPct"), "%")} />
       </div>
       <div className={styles.tianjiaoRunningGrid}>
         {cells.map(([icon, label, value, sub]) => (
@@ -309,8 +265,15 @@ function UsagePanel({ rollup }: { rollup?: EnergyRollup }) {
   );
 }
 
+/** 「292.67 kW」拆成大号数字 + 小号单位。 */
+function splitUnit(text: string) {
+  const m = /^(-?[\d.,]+)\s*(.*)$/.exec(text.trim());
+  if (!m) return text;
+  return <>{m[1]}{m[2] ? <small>{m[2]}</small> : null}</>;
+}
+
 function MiniMeter({ label, reading }: { label: string; reading?: { text: string; numeric?: number; unit?: string } }) {
-  const ratio = reading?.numeric == null ? 0 : Math.max(0, Math.min(1, reading.numeric / (label === "负荷率" ? 100 : Math.max(reading.numeric, 1))));
+  const ratio = reading?.numeric == null ? 0 : Math.max(0, Math.min(1, reading.numeric / (label.endsWith("负荷率") ? 100 : Math.max(reading.numeric, 1))));
   const radius = 31;
   const arc = Math.PI * radius;
   return (
@@ -319,14 +282,50 @@ function MiniMeter({ label, reading }: { label: string; reading?: { text: string
         <path d="M 5 36 A 31 31 0 0 1 67 36" className={styles.tianjiaoRunningMeterTrack} />
         <path d="M 5 36 A 31 31 0 0 1 67 36" className={styles.tianjiaoRunningMeterValue} strokeDasharray={`${arc * ratio} ${arc}`} />
       </svg>
-      <strong>{reading ? formatSlotReading(reading) : "—"}</strong>
+      <strong>{reading ? splitUnit(formatSlotReading(reading)) : "—"}</strong>
       <span>{label}</span>
     </div>
   );
 }
 
+/**
+ * 主控回路功率：槽位绑了具体电表就读那台；没绑时按「N# 进线/电表」命名找表，
+ * N 取自槽位 key 末尾的数字。找不到就显示「—」，不拿别的表凑数。
+ */
+const CIRCUIT_LAST = new Map<string, { text: string; at: number }>();
+
+function readCircuitPower(
+  slot: NonNullable<LayoutWidget["slots"]>[number],
+  scopeIds: string[],
+  bindings: DeviceBinding[],
+  latest: Props["latest"],
+  devices: Props["devices"],
+  assetAttrs: Props["assetAttrs"],
+  assetError: Props["assetError"],
+) {
+  if (slot.deviceId || slot.sceneEntityId) {
+    const value = readSlotValue(slot, bindings, latest, devices, assetAttrs, assetError);
+    return value && !value.missing ? value : undefined;
+  }
+  const n = /(\d+)$/.exec(slot.key)?.[1];
+  if (!n || !slot.telemetryKey) return undefined;
+  const inScope = new Set(scopeIds);
+  const meter = (devices ?? []).find((device) => {
+    const name = `${device.label ?? ""} ${device.name ?? ""}`;
+    return (!inScope.size || inScope.has(device.id)) && new RegExp(`(^|\\s)${n}#`).test(name) && /进线|电表|电能表|meter/i.test(`${name} ${device.type ?? ""}`);
+  });
+  if (!meter) return undefined;
+  const value = readScopedAggregate({ ...slot, aggregate: "sum" }, [meter.id], latest);
+  return value && !value.missing ? value : undefined;
+}
+
 function summaryReading(value: number | undefined, unit: string) {
   return value == null ? undefined : { text: `${value.toFixed(unit === "%" ? 0 : 1)} ${unit}`, numeric: value, unit };
+}
+
+/** 供回水两个温度并排显示，各保留一位小数，避免卡片宽度不够被截成「…」。 */
+function oneDecimal(reading: { text: string; unit?: string; numeric?: number }): string {
+  return reading.numeric != null && Number.isFinite(reading.numeric) ? reading.numeric.toFixed(1) : stripSlotUnit(reading);
 }
 
 function stripSlotUnit(reading: { text: string; unit?: string }): string {

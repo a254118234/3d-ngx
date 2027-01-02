@@ -12,9 +12,9 @@ import type { AuthHeadersConfig } from "../../core/vfsClient";
 import { useStudioBusStore } from "../../stores/useStudioBusStore";
 import styles from "./TianjiaoDeviceInspector.module.css";
 
-type LatestInput = Record<string, TelemetryRecord> | Map<string, TelemetryRecord>;
-type FaultRow = { code: string; title: string; desc: string; analysis: string; solution: string; source: string };
-type ManualRow = { title: string; model: string; modelId: string; manualId?: string; fileName?: string; isPdf?: boolean; download?: string };
+export type LatestInput = Record<string, TelemetryRecord> | Map<string, TelemetryRecord>;
+export type FaultRow = { code: string; title: string; desc: string; analysis: string; solution: string; source: string };
+export type ManualRow = { title: string; model: string; modelId: string; manualId?: string; fileName?: string; isPdf?: boolean; download?: string };
 export type PlcLedgerRow = [label: string, address: string, variable: string];
 export type InspectorRunStatus = {
   tone: "running" | "fault" | "interlock" | "offline" | "idle";
@@ -24,7 +24,7 @@ export type InspectorRunStatus = {
 };
 export type DeviceActivityRow = { id: string; kind: "alarm" | "control"; title: string; detail: string; state: string; ts: number | null };
 
-const METRIC_LABELS: Record<string, [string, string]> = {
+export const METRIC_LABELS: Record<string, [string, string]> = {
   power_total: ["总功率", "kW"], active_power_kw: ["有功功率", "kW"], power: ["功率", "kW"],
   water_out_temp: ["出水温度", "℃"], water_in_temp: ["回水温度", "℃"], temperature: ["温度", "℃"],
   outdoor_temp: ["室外温度", "℃"], load_rate: ["负荷率", "%"], cop_realtime: ["实时 COP", ""],
@@ -32,7 +32,7 @@ const METRIC_LABELS: Record<string, [string, string]> = {
   current_a: ["运行电流", "A"], sys_run_state: ["运行状态", ""], alarm_code: ["故障码", ""],
 };
 
-function readValuesAndTs(latest: LatestInput, deviceId: string): {
+export function readValuesAndTs(latest: LatestInput, deviceId: string): {
   values: Record<string, string | number | boolean>;
   lastTs: number | null;
 } {
@@ -106,7 +106,7 @@ export function resolveInspectorRunStatus(
   return { tone: "idle", label: Object.keys(values).length ? "在线监测" : "待接网关", controlLabel };
 }
 
-function metricDefs(device: Device, values: Record<string, unknown>): Array<{ key: string; label: string; unit: string }> {
+export function metricDefs(device: Device, values: Record<string, unknown>): Array<{ key: string; label: string; unit: string }> {
   const sig = `${device.name} ${device.label ?? ""} ${device.type}`.toLowerCase();
   const preferred = /热泵|冷机|chiller|heat.?pump/.test(sig)
     ? ["power_total", "water_out_temp", "water_in_temp", "load_rate", "cop_realtime"]
@@ -122,12 +122,12 @@ function metricDefs(device: Device, values: Record<string, unknown>): Array<{ ke
   });
 }
 
-function numberValue(value: unknown): number | null {
+export function numberValue(value: unknown): number | null {
   const parsed = Number(value);
   return value === "" || value === null || value === undefined || !Number.isFinite(parsed) ? null : parsed;
 }
 
-function formatValue(value: unknown, unit = "") {
+export function formatValue(value: unknown, unit = "") {
   const n = numberValue(value);
   return n === null ? String(value ?? "—") : `${n.toFixed(Math.abs(n) >= 100 ? 0 : 1)}${unit ? ` ${unit}` : ""}`;
 }
@@ -227,16 +227,40 @@ function renderSparkline(points: DeviceHistoryPoint[]) {
   return <svg className={styles.chart} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="近24小时趋势"><path d={path} fill="none" stroke="#35d2ff" strokeWidth="2.5" /></svg>;
 }
 
-function normalizeManualRows(payload: unknown, device: Device): ManualRow[] {
+/**
+ * 设备与厂商型号库的匹配依据（2027-01-03 去掉写死的「热泵|开利|水泵」）。
+ *
+ * <p>旧写法只要设备名里有「热泵」就把所有带手册的型号都配上去，
+ * 水泵会看到热泵手册，换一个项目又全都配不上。现在只看数据：
+ * 设备名、型号属性、铭牌里出现了型号名、型号编码或厂商名，才算匹配。
+ */
+export function deviceModelNeedle(device: Device): string {
+  const attrs = (((device as unknown as { attributes?: Record<string, unknown> }).attributes) ?? {}) as Record<string, unknown>;
+  const techSpec = (attrs.techSpec && typeof attrs.techSpec === "object" ? attrs.techSpec : {}) as Record<string, unknown>;
+  return [
+    device.name, device.label, device.type,
+    attrs.model, attrs.modelName, attrs.modelSpec, attrs.vendor, attrs.vendorName, attrs.manufacturer,
+    techSpec.model, techSpec.modelSpec, techSpec.vendor,
+  ].filter((item) => typeof item === "string" && item.trim()).join(" ").toLowerCase();
+}
+
+export function vendorModelMatches(model: Record<string, unknown>, needle: string): boolean {
+  const vendor = model.vendor && typeof model.vendor === "object" ? (model.vendor as Record<string, unknown>).name : model.vendor;
+  return [model.name, model.code, model.vendorName, vendor, model.brand]
+    .map((item) => (typeof item === "string" ? item.trim().toLowerCase() : ""))
+    .some((item) => item.length >= 2 && needle.includes(item));
+}
+
+export function normalizeManualRows(payload: unknown, device: Device): ManualRow[] {
   const object = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
   const models = Array.isArray(object.models) ? object.models : [];
-  const needle = `${device.name} ${device.label ?? ""}`.toLowerCase();
+  const needle = deviceModelNeedle(device);
   return models.flatMap((raw) => {
     if (!raw || typeof raw !== "object") return [];
     const model = raw as Record<string, unknown>;
     const modelName = String(model.name ?? model.code ?? "原厂型号");
     const manuals = Array.isArray(model.manuals) ? model.manuals : [];
-    if (!manuals.length || !(needle.includes(modelName.toLowerCase()) || /热泵|开利|水泵|电表|热量表/.test(needle))) return [];
+    if (!manuals.length || !vendorModelMatches(model, needle)) return [];
     return manuals.slice(0, 4).map((manual) => {
       const item = manual && typeof manual === "object" ? manual as Record<string, unknown> : {};
       const fileName = String(item.fileName ?? item.name ?? "manual.pdf");
@@ -254,15 +278,15 @@ function normalizeManualRows(payload: unknown, device: Device): ManualRow[] {
   }).slice(0, 4);
 }
 
-function extractVendorFaultRows(payload: unknown, device: Device): FaultRow[] {
+export function extractVendorFaultRows(payload: unknown, device: Device): FaultRow[] {
   const object = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
   const models = Array.isArray(object.models) ? object.models : [];
-  const needle = `${device.name} ${device.label ?? ""}`.toLowerCase();
+  const needle = deviceModelNeedle(device);
   const entries = models.flatMap((raw) => {
     if (!raw || typeof raw !== "object") return [];
     const model = raw as Record<string, unknown>;
     const modelName = String(model.name ?? model.code ?? "");
-    if (!( (modelName && needle.includes(modelName.toLowerCase())) || /热泵|开利|水泵/.test(needle) )) return [];
+    if (!vendorModelMatches(model, needle)) return [];
     const list = Array.isArray(model.faultCodes) ? model.faultCodes : [];
     return list.map((fc) => (fc && typeof fc === "object" ? { ...(fc as Record<string, unknown>), modelName } : fc));
   });

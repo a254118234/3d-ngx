@@ -91,7 +91,7 @@ export const SCENE_KIT_REGISTRY: ReadonlyArray<SceneKit> = [
     description: "天骄科技园式冷热源总览，包含固定菜单与中央画面周边的五个核心套件。",
     // v9 收口天骄外围卡片宽度与数据槽位。旧平台布局即使误写成旧版本，
     // 也必须再次进入迁移，避免旧几何继续覆盖当前套件声明。
-    version: 9,
+    version: 10,
     supportedVisualTypes: MODEL_VISUAL_TYPES,
     widgets: [
       // 标题跟随场景名称。若在套件里写死项目名，左侧“项目名称”修改不会同步到画布。
@@ -111,14 +111,16 @@ export const SCENE_KIT_REGISTRY: ReadonlyArray<SceneKit> = [
         variant: "tianjiao-running",
         scopeKind: "site",
         slots: [
-          { key: "power", label: "总功率", telemetryKey: "power_total", unit: "kW", aggregate: "sum" },
-          { key: "load", label: "负荷率", telemetryKey: "load_rate", unit: "%", aggregate: "avg" },
-          { key: "water", label: "供 / 回水温", telemetryKey: "water_out_temp", unit: "°C", aggregate: "avg" },
+          { key: "power", label: "实时用电总功率", telemetryKey: "power_total", unit: "kW", aggregate: "sum" },
+          { key: "load", label: "实时用电负荷率", telemetryKey: "load_rate", unit: "%", aggregate: "avg" },
+          { key: "water", label: "供回水温度", telemetryKey: "water_out_temp", unit: "°C", aggregate: "avg" },
           { key: "water-return", label: "回水温", telemetryKey: "water_in_temp", unit: "°C", aggregate: "avg" },
-          { key: "ambient", label: "室外环境", telemetryKey: "ambient_temp", unit: "°C", aggregate: "avg" },
+          { key: "ambient", label: "室外温度", telemetryKey: "ambient_temp", unit: "°C", aggregate: "avg" },
           { key: "humidity", label: "室外湿度", telemetryKey: "ambient_rh", unit: "%", aggregate: "avg" },
-          { key: "reported", label: "近期上报", unit: "台" },
-          { key: "online", label: "在线率", unit: "%" },
+          // 主控回路用电：标签里写回路名和带的台数，右侧「数据」里可改。
+          // 没绑定具体电表时，按「N# 进线/电表」命名找本项目里对应的进线表。
+          { key: "circuit-1", label: "1号主控回路 5台", telemetryKey: "active_power_kw", unit: "kW" },
+          { key: "circuit-2", label: "2号主控回路 4台", telemetryKey: "active_power_kw", unit: "kW" },
         ],
       }),
       preset("energy", "trend-chart", "left", { x: 0.3, y: 77.7, w: 20, h: 21.2 }, "近7日能耗", "7-DAY ENERGY", "lib-site-energy-trend", {

@@ -14,7 +14,7 @@ import {
 import { ShowcaseViewport } from "../../engine/showcase/ShowcaseViewport";
 import { resolveDeclarativeShowcaseScene } from "../../engine/showcase/declarative-scenes";
 import { WidgetOverlay } from "../scene-widgets/WidgetOverlay";
-import { screenHasAnyTelemetry } from "../scene-widgets/widget-values";
+import { screenHasAnyTelemetry, selectionBindings } from "../scene-widgets/widget-values";
 import { EngineManager } from "../../engine/core/EngineManager";
 import { getAsset, readAssetBuffer, resolveAssetUrl } from "../../services/asset/assetService";
 import {
@@ -65,7 +65,7 @@ import {
   type SciFiTransitionPhase,
 } from "./SciFiSceneTransition";
 import { UnitManualDrawer } from "./UnitManualDrawer";
-import { TianjiaoDeviceInspector } from "./TianjiaoDeviceInspector";
+import { DeviceDetailView } from "./DeviceDetailView";
 import { useWeatherPlace } from "./useWeatherPlace";
 import { ViewportFrame } from "./ViewportFrame";
 import {
@@ -173,10 +173,6 @@ export function RuntimeShell() {
       } : current);
     }
   }, []);
-  const selectedTianjiaoDevice = useMemo(() => {
-    if (!isTianjiaoScene(topologyId, sceneName) || !selectedEntityId) return null;
-    return devices.find((device) => device.id === selectedEntityId) ?? null;
-  }, [devices, sceneName, selectedEntityId, topologyId]);
 
   /* AI 巡检结果点击后复用同一设备选择链路，打开天骄设备检查器。 */
   useEffect(() => {
@@ -184,7 +180,7 @@ export function RuntimeShell() {
       const detail = (event as CustomEvent<{ id?: string; scene?: string }>).detail;
       if (!detail?.id || (detail.scene && detail.scene !== topologyId)) return;
       const device = devices.find((item) => item.id === detail.id);
-      if (!device || !isTianjiaoScene(topologyId, sceneName)) return;
+      if (!device) return;
       select(device.id, device.name || device.label || device.id);
     };
     window.addEventListener("ngx-inspect-patrol-device", inspect);
@@ -531,6 +527,18 @@ export function RuntimeShell() {
     });
   }, [document?.bindings, document?.platform?.bindingPolicy, document?.platform?.siteId, hmi, devices]);
 
+  /*
+   * 设备详情视图对所有项目开放（2027-01-03）。
+   * 选中的对象本身就是设备，或者通过绑定能找到设备，就打开详情。
+   */
+  const selectedDetailDevice = useMemo(() => {
+    if (!selectedEntityId && !selectedNode) return null;
+    const direct = selectedEntityId ? devices.find((device) => device.id === selectedEntityId) : undefined;
+    if (direct) return direct;
+    const bound = selectionBindings([selectedNode, selectedEntityId], effectiveBindings, devices)[0];
+    return bound ? devices.find((device) => device.id === bound.deviceId) ?? null : null;
+  }, [devices, effectiveBindings, selectedEntityId, selectedNode]);
+
   const selectionOwners = useMemo(
     () =>
       ownersForSceneSelection({
@@ -867,7 +875,7 @@ export function RuntimeShell() {
               onHudVeilChange={setHudVeiled}
               portalTarget={defaultJumpTarget}
               onEnterPortal={(tid, lbl, focusNode) => enterTopology(tid, lbl, focusNode)}
-              hideEquipmentDetail={Boolean(selectedTianjiaoDevice)}
+              hideEquipmentDetail={Boolean(selectedDetailDevice)}
               onSelectNode={(nodeName, entityId) => {
                 if (!nodeName) {
                   select(null, null);
@@ -876,11 +884,12 @@ export function RuntimeShell() {
                 select(entityId ?? nodeName, nodeName);
               }}
             />
-            {selectedTianjiaoDevice ? (
-              <TianjiaoDeviceInspector
-                device={selectedTianjiaoDevice}
+            {selectedDetailDevice && !pureScene ? (
+              <DeviceDetailView
+                device={selectedDetailDevice}
                 latest={latest}
                 siteId={document?.platform?.siteId}
+                sceneId={topologyId}
                 linkedScreens={linkedScreens}
                 onOpenLinkedScreen={openLinkedScreen}
                 onClose={() => select(null, null)}
@@ -915,8 +924,9 @@ export function RuntimeShell() {
                   position: "absolute",
                   inset: 0,
                   pointerEvents: "none",
-                  opacity: hudVeiled ? 0 : 1,
-                  transition: "opacity 0.55s ease",
+                  /* 设备详情弹在正中，外围总览卡片稍微暗下去但保留 */
+                  opacity: hudVeiled ? 0 : selectedDetailDevice ? 0.55 : 1,
+                  transition: "opacity 0.35s ease",
                   zIndex: 8,
                 }}
               >

@@ -36,17 +36,9 @@ import {
 import type { ShowcaseSceneSpec } from "./declarative-scenes";
 import styles from "./ShowcaseViewport.module.css";
 import { declutterLabels } from "./label-declutter";
+import { DEVICE_STATUS_ORDER, DEVICE_STATUS_STYLE } from "./device-status-palette";
 
-const STATUS_BADGE_META: Record<string, { label: string; color: string; bg: string }> = {
-  running: { label: "运行", color: "#4ade80", bg: "rgba(34,197,94,0.18)" },
-  standby: { label: "备用", color: "#6ee7b7", bg: "rgba(16,185,129,0.16)" },
-  idle: { label: "停止", color: "#94a3b8", bg: "rgba(100,116,139,0.20)" },
-  offline: { label: "通讯离线", color: "#94a3b8", bg: "rgba(100,116,139,0.24)" },
-  maint: { label: "检修", color: "#fbbf24", bg: "rgba(245,158,11,0.20)" },
-  alarm: { label: "报警", color: "#fb923c", bg: "rgba(249,115,22,0.22)" },
-  fault: { label: "故障", color: "#f87171", bg: "rgba(239,68,68,0.26)" },
-  unknown: { label: "待同步", color: "#64748b", bg: "rgba(71,85,105,0.18)" },
-};
+const STATUS_BADGE_META: Record<string, { label: string; color: string; bg: string }> = DEVICE_STATUS_STYLE;
 
 export interface ShowcaseFreshnessPolicy {
   realtimeSec: number;
@@ -193,7 +185,8 @@ function evaluateVisualStatus(
       isMaint: k === "maint",
       isRun: k === "running",
       statusKey: k,
-      faultCode: k === "fault" ? "RT823" : k === "alarm" ? "WP804" : "",
+      // 手动切换的工况没有真实故障码，不能编一个出来误导值班员
+      faultCode: "",
     };
   }
   if (!tele) {
@@ -250,7 +243,7 @@ function evaluateVisualStatus(
       isMaint: rt === "maint",
       isRun: rt === "running",
       statusKey: isHardFault ? "fault" : rt,
-      faultCode: rawCode || (isHardFault ? "FAULT" : isMinorAlarm ? "ALARM" : ""),
+      faultCode: rawCode,
     };
   }
   const isMaint = sysSt === 6 || sysSt === 9 || Boolean(tele.maintenance_mode);
@@ -264,7 +257,7 @@ function evaluateVisualStatus(
       isMaint,
       isRun: false,
       statusKey: k,
-      faultCode: rawCode || (isHardFault ? "FAULT" : isMinorAlarm ? "ALARM" : ""),
+      faultCode: rawCode,
     };
   }
   const hasExplicit = tele.running !== undefined || tele.switch_state !== undefined || Number.isFinite(sysSt);
@@ -1077,7 +1070,7 @@ export function ShowcaseViewport({
               h,
             );
             if (!fpt) continue;
-            const fText = `⚠ ${eb.shortName || eb.nodeName} ${st.isAlarm ? "报警" : "故障"}${st.faultCode ? ` · ${st.faultCode}` : ""}`;
+            const fText = `⚠ ${eb.shortName || eb.nodeName} ${st.isAlarm ? "告警" : "故障"}${st.faultCode ? ` · ${st.faultCode}` : ""}`;
             ctx.save();
             ctx.font = "700 12px -apple-system, sans-serif";
             const fbw = Math.max(108, ctx.measureText(fText).width + 22);
@@ -1227,7 +1220,7 @@ export function ShowcaseViewport({
               const outTemp = st.tele?.outlet_water_temp_c ?? st.tele?.water_out_temp;
               const loadPct = st.tele?.load_rate;
               const faultChip = st.isFault
-                ? `${st.isAlarm ? "报警" : "故障"}${st.faultCode ? ` · ${st.faultCode}` : ""}`
+                ? `${st.isAlarm ? "告警" : "故障"}${st.faultCode ? ` · ${st.faultCode}` : ""}`
                 : undefined;
               const metaText =
                 faultChip ??
@@ -1743,6 +1736,7 @@ export function ShowcaseViewport({
       fault: 0,
       alarm: 0,
       maint: 0,
+      offline: 0,
     };
     if (isCampusScene) return counts;
     const eqList = activeBuildings.filter((b) => !b.isCampusBldg);
@@ -2641,13 +2635,11 @@ export function ShowcaseViewport({
           {(
             [
               ["all", `全部 ${statusCounts.all}`, "#38bdf8"],
-              ["running", `运行 ${statusCounts.running}`, "#22c55e"],
-              ["standby", `备用 ${statusCounts.standby}`, "#6ee7b7"],
-              ["idle", `停止 ${statusCounts.idle}`, "#94a3b8"],
-              ["fault", `故障 ${statusCounts.fault}`, "#ef4444"],
-              ["alarm", `报警 ${statusCounts.alarm}`, "#f97316"],
-              ["maint", `检修 ${statusCounts.maint}`, "#fbbf24"],
-            ] as const
+              // 没有设备的工况不占位置，让真正需要处理的告警、故障更显眼
+              ...DEVICE_STATUS_ORDER.filter((k) => ((statusCounts as Record<string, number>)[k] ?? 0) > 0).map(
+                (k) => [k, `${DEVICE_STATUS_STYLE[k].label} ${(statusCounts as Record<string, number>)[k]}`, DEVICE_STATUS_STYLE[k].color],
+              ),
+            ] as Array<[string, string, string]>
           ).map(([k, lbl, dot]) => (
             <button
               key={k}

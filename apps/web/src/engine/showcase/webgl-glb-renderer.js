@@ -1,5 +1,6 @@
 /* eslint-disable */
 // @ts-nocheck
+import { deviceStatusBodyTint, deviceStatusLed } from "./device-status-palette";
     function mat4Perspective(fovRad, aspect, near, far) {
       const f = 1.0 / Math.tan(fovRad / 2);
       const nf = 1 / (near - far);
@@ -670,18 +671,25 @@
               float NoL = max(dot(n, keyDir), 0.0);
               float NoFill = max(dot(n, fillDir), 0.0);
               vec3 linHemi = mix(pow(max(uHemiGround, vec3(0.0)), vec3(2.2)), pow(max(uHemiSky, vec3(0.0)), vec3(2.2)), n.y * 0.5 + 0.5);
-              vec3 diffIrr = linHemi * 0.56 + uSunColor * (NoL * 1.24 + NoFill * 0.16);
+              // 机房模式也接收主光阴影：设备落地有影子，不再像贴在地上
+              float keyShad = uShadowOn > 0.5 ? mix(0.22, 1.0, sampleShadowPCF(vShadowCoord, NoL)) : 1.0;
+              vec3 diffIrr = linHemi * 0.56 + uSunColor * (NoL * 1.24 * keyShad + NoFill * 0.16);
 
               vec3 Hk = normalize(keyDir + V);
               vec3 Hf = normalize(fillDir + V);
               float specPow = mix(160.0, 11.0, rPbr * rPbr);
               float specNorm = (specPow + 6.0) / 25.1327;
-              float specKey = pow(max(dot(n, Hk), 0.0), specPow) * specNorm * NoL * 0.42;
+              float specKey = pow(max(dot(n, Hk), 0.0), specPow) * specNorm * NoL * 0.42 * keyShad;
               float specFill = pow(max(dot(n, Hf), 0.0), max(8.0, specPow * 0.45)) * 0.08 * NoFill;
               vec3 R = reflect(-V, n);
               vec3 envRefl = sampleStudioRoomEnv(R) * mix(1.0, 0.30, rPbr);
 
-              lit = (kd * linAlb * diffIrr + F * (uSunColor * (specKey + specFill) + envRefl)) * ao;
+              // 机房没有地面接收阴影，用贴地变暗模拟接触阴影，让设备“站”在地上
+              float plantAo = mix(0.58, 1.0, smoothstep(-0.55, 0.35, vWorldPos.y));
+              lit = (kd * linAlb * diffIrr + F * (uSunColor * (specKey + specFill) + envRefl)) * plantAo;
+              // 冷色轮廓光：只加在竖直面，把设备轮廓从深色背景里勾出来，地面不受影响
+              float rimMask = 1.0 - smoothstep(0.55, 0.85, n.y);
+              lit += vec3(0.10, 0.22, 0.38) * pow(1.0 - NoV, 3.0) * rimMask * 0.55;
               emis = pow(max(uEmissive + extraEmis, vec3(0.0)), vec3(1.6));
             }
 
@@ -5171,7 +5179,7 @@
         // 0) Real-Time 2048x2048 Directional Sun/Moon Shadow Map Pass (`PCF Soft Shadows`)
         let shadowEnabled = 0.0;
         let lightVp = this._mat4Identity();
-        if (isPhysAtm && hasSurroundings && !entry.isSplat && this.shadowFbo && this.shadowProg && this.hostState.renderTier !== "low") {
+        if ((isPhysAtm ? hasSurroundings : true) && !entry.isSplat && this.shadowFbo && this.shadowProg && this.hostState.renderTier !== "low") {
           const useMoon = sunIntensity <= 0.04 && moonIntensity > 0.04;
           const rawL = useMoon ? moonDir : sunDir;
           const ly = Math.max(0.22, rawL[1]);
@@ -5550,8 +5558,17 @@
 
           gl.uniformMatrix4fv(this.uMvp, false, mat4Mul(vp, modelMat));
           gl.uniformMatrix4fv(this.uModel, false, modelMat);
-          gl.uniform1f(this.uRoughness, d.roughness ?? 0.65);
-          if (this.uMetallic) gl.uniform1f(this.uMetallic, d.metallic ?? 0.0);
+          // 模型没给材质时的默认值：管道按金属管、设备机身按喷漆钢板，其他保持原样
+          // 模型只带了默认材质（粗糙、非金属，看起来像灰塑料）时才替换：
+          // 管道按金属管，设备机身按喷漆钢板。模型里写了真实材质的保持原样。
+          let drawRough = d.roughness ?? 0.65;
+          let drawMetal = d.metallic ?? 0.0;
+          if (!d.glTex && drawMetal < 0.05 && drawRough >= 0.6) {
+            if (isPipe) { drawRough = 0.36; drawMetal = 0.32; }
+            else if (d.equipKey && !d.isProcedural && !d.isStatusLedMat) { drawRough = 0.46; drawMetal = 0.12; }
+          }
+          gl.uniform1f(this.uRoughness, drawRough);
+          if (this.uMetallic) gl.uniform1f(this.uMetallic, drawMetal);
           gl.uniform1f(this.uPipeLook, isPipe ? pipeLookVal : 0.0);
           gl.uniform1f(this.uMatKind, d.matKind || 0.0);
           gl.uniform1f(this.uWinRate, d.winRate || 0.0);
@@ -5595,23 +5612,15 @@
             gl.uniform3f(this.uEmissive, streetLights * 0.48, streetLights * 0.32, streetLights * 0.15);
           } else if (d.isStatusLedMat && uSt) {
             // 150 `status-sync.js` (`STATUS_STYLE`): restrained industrial status LEDs (#3CCF6A / #6ACAA3 / #39434C / #E05D61 / #F28C28 / #DCB084)
-            const ledMap = {
-              running: [[0.235, 0.812, 0.416, 1.0], [0.16, 0.62, 0.30]],
-              standby: [[0.416, 0.792, 0.639, 1.0], [0.12, 0.36, 0.28]],
-              idle:    [[0.224, 0.263, 0.298, 1.0], [0.0, 0.0, 0.0]],
-              fault:   [[0.878, 0.365, 0.380, 1.0], [0.85 * faultPulse, 0.12 * faultPulse, 0.12 * faultPulse]],
-              alarm:   [[0.949, 0.549, 0.157, 1.0], [0.78 * faultPulse, 0.36 * faultPulse, 0.06]],
-              maint:   [[0.863, 0.690, 0.518, 1.0], [0.34, 0.24, 0.12]],
-              unknown: [[0.32, 0.36, 0.40, 1.0], [0.0, 0.0, 0.0]],
-            };
-            const [lc, le] = ledMap[uSt.statusKey] || ledMap.idle;
-            gl.uniform4fv(this.uBaseColor, lc);
-            gl.uniform3fv(this.uEmissive, le);
+            // 颜色来自 device-status-palette，和标签、图例一致
+            const led = deviceStatusLed(uSt.statusKey, faultPulse);
+            gl.uniform4fv(this.uBaseColor, led.base);
+            gl.uniform3fv(this.uEmissive, led.emissive);
           } else if (d.fanSlotKey && uSt) {
             if (uSt.isFault) {
-              const isMinor = uSt.statusKey === "alarm";
-              gl.uniform4f(this.uBaseColor, isMinor ? 0.96 : 0.93, isMinor ? 0.54 : 0.26, isMinor ? 0.16 : 0.28, 1.0);
-              gl.uniform3f(this.uEmissive, (isMinor ? 0.44 : 0.52) * faultPulse, (isMinor ? 0.20 : 0.06) * faultPulse, 0.05 * faultPulse);
+              const led = deviceStatusLed(uSt.statusKey === "alarm" ? "alarm" : "fault", faultPulse);
+              gl.uniform4fv(this.uBaseColor, led.base);
+              gl.uniform3f(this.uEmissive, led.emissive[0] * 0.6, led.emissive[1] * 0.6, led.emissive[2] * 0.6);
             } else if (uSt.isRun) {
               gl.uniform4f(this.uBaseColor, 0.62, 0.89, 0.96, 1.0);
               gl.uniform3f(this.uEmissive, 0.03, 0.18, 0.19);
@@ -5621,8 +5630,9 @@
             }
           } else if (d.isFanRim && uSt) {
             if (uSt.isFault) {
-              gl.uniform4f(this.uBaseColor, 0.88, 0.26, 0.28, 1.0);
-              gl.uniform3f(this.uEmissive, 0.52 * faultPulse, 0.07 * faultPulse, 0.07 * faultPulse);
+              const led = deviceStatusLed(uSt.statusKey === "alarm" ? "alarm" : "fault", faultPulse);
+              gl.uniform4fv(this.uBaseColor, led.base);
+              gl.uniform3f(this.uEmissive, led.emissive[0] * 0.6, led.emissive[1] * 0.6, led.emissive[2] * 0.6);
             } else if (uSt.isRun) {
               gl.uniform4f(this.uBaseColor, d.baseColor[0] * 0.90 + 0.04, d.baseColor[1] * 0.96 + 0.08, Math.min(1.0, d.baseColor[2] * 1.02 + 0.10), d.baseColor[3]);
               gl.uniform3f(this.uEmissive, 0.02, 0.12, 0.11);
@@ -5632,20 +5642,16 @@
             }
           } else if (d.chillerUnitIdx >= 0 && uSt && !isPipe) {
             if (uSt.isFault) {
-              const isDisp = d.matName === "display";
-              gl.uniform4f(
-                this.uBaseColor,
-                isDisp ? 0.94 : Math.min(1.0, d.baseColor[0] * 0.66 + 0.28),
-                isDisp ? 0.20 : d.baseColor[1] * 0.36 + 0.04,
-                isDisp ? 0.22 : d.baseColor[2] * 0.38 + 0.05,
-                d.baseColor[3],
-              );
-              gl.uniform3f(
-                this.uEmissive,
-                (isDisp ? 0.72 : 0.22) * faultPulse,
-                (isDisp ? 0.08 : 0.026) * faultPulse,
-                (isDisp ? 0.08 : 0.030) * faultPulse,
-              );
+              const fk = uSt.statusKey === "alarm" ? "alarm" : "fault";
+              if (d.matName === "display") {
+                const led = deviceStatusLed(fk, faultPulse);
+                gl.uniform4fv(this.uBaseColor, led.base);
+                gl.uniform3fv(this.uEmissive, led.emissive);
+              } else {
+                const tint = deviceStatusBodyTint(fk, d.baseColor, faultPulse);
+                gl.uniform4fv(this.uBaseColor, tint.base);
+                gl.uniform3fv(this.uEmissive, tint.emissive);
+              }
             } else if (!uSt.isRun) {
               const isDisp = d.matName === "display";
               gl.uniform4f(
@@ -5663,6 +5669,11 @@
               gl.uniform4fv(this.uBaseColor, d.baseColor);
               gl.uniform3fv(this.uEmissive, d.emissive);
             }
+          } else if (uSt && d.equipKey && !isPipe && !d.isProcedural && d.baseColor && deviceStatusBodyTint(uSt.statusKey, d.baseColor, faultPulse)) {
+            // 任意项目里绑定了设备的模型（水泵、冷却塔、锅炉等）都按工况着色，不再只认热泵机组
+            const tint = deviceStatusBodyTint(uSt.statusKey, d.baseColor, faultPulse);
+            gl.uniform4fv(this.uBaseColor, tint.base);
+            gl.uniform3f(this.uEmissive, d.emissive[0] + tint.emissive[0], d.emissive[1] + tint.emissive[1], d.emissive[2] + tint.emissive[2]);
           } else if (hasSurroundings && !this.activeLineArt && hoveredNodeName && d.nodeName === hoveredNodeName) {
             const hPulse = 0.82 + 0.18 * (0.5 + 0.5 * Math.sin(nowSec * 4.2));
             gl.uniform4f(this.uBaseColor, Math.min(1.12, d.baseColor[0] * 1.08), Math.min(1.14, d.baseColor[1] * 1.10), Math.min(1.16, d.baseColor[2] * 1.12), d.baseColor[3]);
@@ -6076,7 +6087,7 @@
                 ? this.hostState.resolveDeviceVisualState(effSel.deviceId, this.hostState.telemetry[effSel.deviceId])
                 : (effSel?.hmiRole === "heat_pump_units" ? resolveChillerUnitState(effSel.hmiIndex || 0) : null);
               const sc = sSt?.isFault
-                ? [0.86, 0.36, 0.38]
+                ? deviceStatusLed(sSt.statusKey === "alarm" ? "alarm" : "fault", 1).base.slice(0, 3)
                 : (isLightCv ? [0.12, 0.48, 0.67] : [0.24, 0.72, 0.85]);
               const pulse = 0.68 + 0.22 * Math.sin(nowSec * 2.6);
               const sMvp = mkBoxMvp(sObj.min, sObj.max, 1.055);

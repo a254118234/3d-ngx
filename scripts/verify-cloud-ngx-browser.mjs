@@ -380,6 +380,20 @@ try {
       await sleep(Number(process.env.SHOT_WAIT_MS || 40_000));
       const shot = await send("Page.captureScreenshot", { format: "png" }, sessionId, 180_000);
       if (shot?.data) writeFileSync(`${SHOT_DIR}/runtime-${sceneId.slice(0, 8)}.png`, Buffer.from(shot.data, "base64"));
+      // SHOT_DETAIL_DEVICE=<设备ID>：再打开这台设备的详情视图截一张（不属于本场景的设备会自动跳过）。
+      const detailId = process.env.SHOT_DETAIL_DEVICE || "";
+      if (detailId) {
+        await evaluate(`window.dispatchEvent(new CustomEvent("ngx-inspect-patrol-device", { detail: { id: ${JSON.stringify(detailId)}, scene: ${JSON.stringify(sceneId)} } }))`);
+        await sleep(Number(process.env.SHOT_DETAIL_WAIT_MS || 12_000));
+        const opened = await evaluate(`Boolean(document.querySelector('[data-testid="device-detail-view"]'))`);
+        console.log(`  · 设备详情视图 ${opened ? "已打开" : "未打开（设备不在本场景）"}`);
+        if (opened) {
+          const dshot = await send("Page.captureScreenshot", { format: "png" }, sessionId, 180_000);
+          if (dshot?.data) writeFileSync(`${SHOT_DIR}/detail-${sceneId.slice(0, 8)}.png`, Buffer.from(dshot.data, "base64"));
+          await evaluate(`document.querySelector('[data-testid="device-detail-back"]')?.click()`);
+          await sleep(1500);
+        }
+      }
     }
   }
 
