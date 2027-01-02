@@ -55,12 +55,11 @@ export function SpatialMappingPanel({
     if (mappingDimension === "logical") {
       const kind = selectedMapping?.scopeKind?.trim().toLowerCase() || "";
       if (kind.includes("item") || kind.includes("分项")) return "item";
-      if (kind.includes("usage") || kind.includes("energy") || kind.includes("能耗")) return "usage";
+      if (kind.includes("usage") || kind.includes("energy") || kind.includes("能耗") || kind.includes("性质")) return "usage";
       return "area";
     }
-    const viewType = document.platform?.viewType?.trim().toLowerCase();
-    return viewType && !["logical", "physical", "item", "area", "usage"].includes(viewType) ? viewType : "space";
-  }, [document.platform?.viewType, mappingDimension, selectedMapping?.scopeKind]);
+    return "space";
+  }, [mappingDimension, selectedMapping?.scopeKind]);
   const persistedScopeOption = useMemo<TopologyScopeOption | undefined>(() => {
     if (!selectedMapping || !selectedScopeId) return undefined;
     return {
