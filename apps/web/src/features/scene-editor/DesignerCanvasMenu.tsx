@@ -16,21 +16,38 @@ export function DesignerCanvasMenu({ sceneName }: DesignerCanvasMenuProps) {
   const right = COCKPIT_MENUS.filter((item) => item.side === "right");
 
   return (
-    <div className={styles.root} data-testid="designer-canvas-fixed-menu" aria-label="固定场景菜单预览">
-      <div className={styles.corner}>返回　·　实时在线</div>
-      <nav className={styles.menu} aria-label="固定场景菜单">
-        {[...left, ...right].map((item) => (
-          <span className={styles.item} key={item.key}>
-            <strong>{item.label}</strong>
-            <small>{item.enLabel}</small>
-          </span>
-        ))}
-      </nav>
-      <div className={styles.crest}>
-        <strong>{sceneName || "智慧冷热源数字孪生总控平台"}</strong>
-        <small>SMART ENERGY DIGITAL TWIN PLATFORM</small>
+    <div className={styles.root} data-testid="designer-canvas-fixed-menu" aria-label="浏览模式导航预览">
+      <div className={styles.masthead}>
+        <div className={styles.leftWing}>
+          <div className={styles.leftCorner}>
+            <span className={styles.cornerPill}>返回</span>
+            <span className={styles.cornerPill}><span className={styles.liveDot} />实时在线</span>
+          </div>
+          <nav className={styles.menuGroup} aria-label="左侧功能导航">
+            {left.map((item, index) => (
+              <span className={`${styles.menuBtn} ${index === 0 ? styles.menuBtnActive : ""}`} key={item.key}>
+                <strong>{item.label}</strong>
+                <small>{item.enLabel}</small>
+              </span>
+            ))}
+          </nav>
+        </div>
+        <div className={styles.centerCrest}>
+          <strong>{sceneName || "智慧冷热源数字孪生总控平台"}</strong>
+          <small>SMART ENERGY DIGITAL TWIN PLATFORM</small>
+        </div>
+        <div className={styles.rightWing}>
+          <nav className={styles.menuGroup} aria-label="右侧功能导航">
+            {right.map((item) => (
+                <span className={`${styles.menuBtn} ${styles.menuBtnRight}`} key={item.key}>
+                <strong>{item.label}</strong>
+                <small>{item.enLabel}</small>
+              </span>
+            ))}
+          </nav>
+          <div className={styles.metaCluster}>AI对话　12:19:11　企业管理员⌄</div>
+        </div>
       </div>
-      <div className={styles.meta}>AI对话　12:19:11　企业管理员⌄</div>
     </div>
   );
 }

@@ -319,6 +319,12 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   };
 
+  function isWidgetControlTarget(target: EventTarget | null): boolean {
+    return target instanceof HTMLElement && Boolean(
+      target.closest("button, input, select, textarea, a, [contenteditable='true'], [data-no-widget-drag]")
+    );
+  }
+
   const onLayerPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     const layer = layerRef.current;
@@ -675,6 +681,9 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
                 event.stopPropagation();
                 return;
               }
+              // 卡片内部的删除、复制、下拉框和输入框优先保留自身交互，
+              // 不能被外层卡片的拖拽捕获抢走 pointer。
+              if (isWidgetControlTarget(event.target)) return;
               if ((event.target as HTMLElement).closest("[data-resize]")) return;
               beginDrag(event, widget, "move");
             }}
@@ -743,7 +752,16 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
                   </button>
                 ) : null}
                 {arranging ? (
-                  <button type="button" className={styles.remove} onClick={() => removeWidget(widget.id)}>
+                  <button
+                    type="button"
+                    className={styles.remove}
+                    data-no-widget-drag
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      removeWidget(widget.id);
+                    }}
+                  >
                     删除
                   </button>
                 ) : null}
@@ -855,7 +873,14 @@ export function WidgetOverlay(props: WidgetOverlayProps) {
               <span
                 data-resize="1"
                 className={styles.handle}
-                onPointerDown={(event) => beginDrag(event, widget, "resize")}
+                role="button"
+                aria-label={`调整${heading}大小`}
+                title="拖动调整大小"
+                data-no-widget-drag
+                onPointerDown={(event) => {
+                  event.stopPropagation();
+                  beginDrag(event, widget, "resize");
+                }}
               />
             ) : null}
           </article>

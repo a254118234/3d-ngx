@@ -116,7 +116,6 @@ export function EditorShell() {
   const selectedEntityId = useSelectionStore((s) => s.entityId);
   const select = useSelectionStore((s) => s.select);
   const [pinnedDrawer, setPinnedDrawer] = useState(false);
-  const [snapEnabled, setSnapEnabled] = useState(false);
   const [workbenchPanel, setWorkbenchPanel] = useState<"closed" | "bindings" | "template" | "program" | "datasources" | "alarms" | "spatial">("closed");
   /* 场景设置抽屉 / AI 搭建面板（2026-11-23） */
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -1148,11 +1147,7 @@ export function EditorShell() {
         {!previewing ? (
           <DesignerLibraryRail
             visualType={resolvedVisual.type === "empty" ? undefined : resolvedVisual.type}
-            sceneName={document.scene.name}
-            onRenameScene={(name) => setDocument({ ...document, scene: { ...document.scene, name } }, "重命名")}
             onAddKitWidget={addKitWidget}
-            snapEnabled={snapEnabled}
-            onToggleSnap={() => setSnapEnabled((value) => !value)}
           />
         ) : null}
         {/*
@@ -1237,10 +1232,10 @@ export function EditorShell() {
                 surface={surface.widgetSurface}
                 arranging={!previewing}
                 readOnly={previewing}
-                hideTitleCard={previewing}
+                hideTitleCard={previewing || isTianjiaoScene}
                 showPalette={false}
                 showInspector={false}
-                snapEnabled={snapEnabled}
+                snapEnabled={false}
                 showLayoutGuides={!isTianjiaoScene}
                 showDraftMark={surface.showDraftMark}
                 role={role}
@@ -1291,10 +1286,10 @@ export function EditorShell() {
                   surface={surface.widgetSurface}
                 arranging={!previewing}
                 readOnly={previewing}
-                hideTitleCard={previewing}
+                hideTitleCard={previewing || isTianjiaoScene}
                 showPalette={false}
                 showInspector={false}
-                snapEnabled={snapEnabled}
+                snapEnabled={false}
                 showLayoutGuides={!isTianjiaoScene}
                   showDraftMark={surface.showDraftMark}
                   role={role}
@@ -1342,10 +1337,10 @@ export function EditorShell() {
                     surface={surface.widgetSurface}
                     arranging={!previewing}
                     readOnly={previewing}
-                    hideTitleCard={previewing}
+                    hideTitleCard={previewing || isTianjiaoScene}
                     showPalette={false}
                     showInspector={false}
-                    snapEnabled={snapEnabled}
+                    snapEnabled={false}
                     showLayoutGuides={!isTianjiaoScene}
                     showDraftMark={surface.showDraftMark}
                     role={role}

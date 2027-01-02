@@ -105,7 +105,7 @@ export function SceneKitLibrary({ onlyKitId = "tianjiao-cockpit", visualType, on
       <div className={styles.heading}>
         <div>
           <div className={styles.title}>天骄场景套件</div>
-          <div className={styles.sub}>中央 3D、统计卡片和固定菜单</div>
+        <div className={styles.sub}>中央 3D 与统计卡片</div>
         </div>
         <Tag color="cyan">专用</Tag>
       </div>
