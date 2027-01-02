@@ -25,7 +25,7 @@ export function EntryChrome(props: {
     <div className={styles.stage}>
       <div className={styles.top}>
         <Link className={styles.brand} to={brandTo} data-testid="app-logo">
-          智慧能源管理平台 · 组态大屏
+          能源管理平台 · 组态工作台
         </Link>
         <div className={styles.crumb}>{props.crumbs}</div>
         <div className={styles.spacer} />

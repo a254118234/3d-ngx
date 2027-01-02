@@ -19,6 +19,8 @@ import { listLocalScenesForCustomer } from "./sceneService";
 export interface CustomerSceneRow {
   topologyId: string;
   name: string;
+  screenKind: "3d" | "2d";
+  viewType?: string;
   siteName?: string;
   rootNames?: string[];
   packVersion?: string;
@@ -69,6 +71,8 @@ export function mergeCustomerSceneRows(
     byId.set(card.id, makeRow({
       topologyId: card.id,
       name: card.name,
+      screenKind: "3d",
+      viewType: card.viewType,
       siteName: card.siteName,
       rootNames: card.rootNames,
       packVersion: card.packVersion,
@@ -105,6 +109,8 @@ export function mergeCustomerSceneRows(
     byId.set(id, makeRow({
       topologyId: id,
       name: prev?.name || doc.platform?.topologyName || doc.scene.name,
+      screenKind: prev?.screenKind || "3d",
+      viewType: prev?.viewType || doc.platform?.viewType,
       siteName: prev?.siteName || doc.platform?.siteName,
       rootNames: prev?.rootNames || doc.platform?.rootNames,
       packVersion: prev?.packVersion || doc.platform?.packVersion,
@@ -223,5 +229,22 @@ export async function listCustomerScenes(customerId: string): Promise<CustomerSc
     }
   }
   const rows = mergeCustomerSceneRows(items, local, customerId, storageAvailable);
-  return sourceError ? { rows, sourceError, stats } : { rows, stats };
+  const twoDRows = twoDForCustomer.map((card) => makeRow({
+    topologyId: card.id,
+    name: card.name,
+    screenKind: "2d" as const,
+    viewType: card.viewType,
+    siteName: card.siteName,
+    rootNames: card.rootNames,
+    packVersion: card.packVersion,
+    hasLocalDraft: false,
+    fromPlatform: true,
+    publishState: card.publishState,
+    modelObjectKey: card.glb?.objectKey,
+    modelFileName: card.glb?.fileName,
+    rootIssue: sceneRootIssueOf({ roots: card.roots }),
+    storageAvailable,
+  }));
+  const allRows = [...rows, ...twoDRows];
+  return sourceError ? { rows: allRows, sourceError, stats } : { rows: allRows, stats };
 }

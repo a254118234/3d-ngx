@@ -337,86 +337,35 @@ export function Original3dVisualHost({
       const win = iframeRef.current?.contentWindow;
 
       let handledInEngine = false;
-      if (pathname === routes.selectCustomer) {
-        const qCid = usableCustomerId(qs.get("customerId") || undefined);
-        if (qCid) {
-          writeLastCustomerId(qCid);
-          setLiveCustomerId(qCid);
-        }
-        setLiveMode("console");
+      // 企业管理员的项目、模板、设置页面全部由 React 工作台负责。
+      // 旧 twin-visual-v3.html 只保留运行态渲染，避免管理路由再次切回旧控制台。
+      const studioMatch = /^\/studio\/editor\/([^/]+)$/.exec(pathname);
+      const runtimeMatch = /^\/digital-twin\/runtime\/([^/]+)$/.exec(pathname);
+      if (studioMatch || runtimeMatch) {
+        // 设计态统一交给 React 设计器。运行态仍继续留在同一个引擎边界里，避免影响大屏播放。
+        if (studioMatch && mode === "console") return false;
+        const nextMode = studioMatch ? "studio" : "runtime";
+        const rawMatchedId = (studioMatch || runtimeMatch)?.[1];
+        const sid = rawMatchedId ? decodeURIComponent(rawMatchedId) : "";
+        setLiveMode(nextMode);
         setInternalCockpitMenu("home");
-        win?.postMessage(
-          {
-            type: "3d-visual-open-console",
-            view: qCid ? "customer-dashboards" : "customers",
-            customerId: qCid || null,
-            fromRouterSync: true,
-          },
-          window.location.origin,
-        );
-        handledInEngine = true;
-      } else if (pathname === routes.templates || pathname === routes.settings) {
-        setLiveMode("console");
-        setInternalCockpitMenu("home");
-        win?.postMessage(
-          {
-            type: "3d-visual-open-console",
-            view: pathname === routes.templates ? "templates" : "settings",
-            customerId: null,
-            fromRouterSync: true,
-          },
-          window.location.origin,
-        );
-        handledInEngine = true;
-      } else {
-        const custScenesMatch = /^\/customers\/([^/]+)\/scenes$/.exec(pathname);
-        const studioMatch = /^\/studio\/editor\/([^/]+)$/.exec(pathname);
-        const runtimeMatch = /^\/digital-twin\/runtime\/([^/]+)$/.exec(pathname);
-        if (custScenesMatch?.[1]) {
-          const cid = usableCustomerId(decodeURIComponent(custScenesMatch[1]));
-          if (cid) {
-            writeLastCustomerId(cid);
-            setLiveCustomerId(cid);
+        win?.postMessage({ type: "3d-visual-set-mode", mode: nextMode }, window.location.origin);
+        if (sid) {
+          if (lastLoadedSceneRef.current && lastLoadedSceneRef.current !== sid) {
+            twinStatsBus.disposeScene(lastLoadedSceneRef.current);
           }
-          setLiveMode("console");
-          setInternalCockpitMenu("home");
+          lastLoadedSceneRef.current = sid;
           win?.postMessage(
             {
-              type: "3d-visual-open-console",
-              view: "customer-dashboards",
-              customerId: cid || null,
-              fromRouterSync: true,
+              type: "3d-visual-load-scene",
+              sceneId: sid,
+              trail: qs.get("trail") || "",
+              viewProfile: qs.get("viewProfile") || "",
             },
             window.location.origin,
           );
-          handledInEngine = true;
-        } else if (studioMatch || runtimeMatch) {
-          // 设计态统一交给 React 设计器。旧 iframe 编辑器已经退休，
-          // 运行态仍继续留在同一个引擎边界里，避免影响大屏播放。
-          if (studioMatch && mode === "console") return false;
-          const nextMode = studioMatch ? "studio" : "runtime";
-          const rawMatchedId = (studioMatch || runtimeMatch)?.[1];
-          const sid = rawMatchedId ? decodeURIComponent(rawMatchedId) : "";
-          setLiveMode(nextMode);
-          setInternalCockpitMenu("home");
-          win?.postMessage({ type: "3d-visual-set-mode", mode: nextMode }, window.location.origin);
-          if (sid) {
-            if (lastLoadedSceneRef.current && lastLoadedSceneRef.current !== sid) {
-              twinStatsBus.disposeScene(lastLoadedSceneRef.current);
-            }
-            lastLoadedSceneRef.current = sid;
-            win?.postMessage(
-              {
-                type: "3d-visual-load-scene",
-                sceneId: sid,
-                trail: qs.get("trail") || "",
-                viewProfile: qs.get("viewProfile") || "",
-              },
-              window.location.origin,
-            );
-          }
-          handledInEngine = true;
         }
+        handledInEngine = true;
       }
 
       if (handledInEngine && opts?.historyMode && opts.historyMode !== "none") {

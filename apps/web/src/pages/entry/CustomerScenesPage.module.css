@@ -10,19 +10,40 @@
 .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
 .head h1 { margin: 0 0 8px; color: #f3faff; font-size: 26px; }
 .head p { margin: 0; color: #7895b0; font-size: 13px; }
+.titleLine { display: flex; align-items: center; gap: 12px; }
+.backButton { border: 1px solid rgba(125, 173, 217, .46); border-radius: 8px; padding: 8px 11px; color: #b9d4ec; font-size: 12px; text-decoration: none; background: #101f34; }
+.backButton:hover { color: #eff9ff; border-color: rgba(91, 216, 255, .65); }
+.headActions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .primary, .run, .design { border: 0; border-radius: 8px; padding: 11px 18px; color: #f4fbff; cursor: pointer; font-size: 13px; }
 .primary, .run { background: linear-gradient(135deg, #08a6e8, #1760d2); box-shadow: 0 8px 18px rgba(0, 142, 227, .2); }
 .design { border: 1px solid rgba(125, 173, 217, .46); background: #14243a; color: #c7d9ea; }
+.secondary { border: 1px solid rgba(125, 173, 217, .46); border-radius: 8px; padding: 10px 14px; color: #c7d9ea; cursor: pointer; font-size: 13px; background: #101f34; }
+.secondary:hover, .design:hover { border-color: rgba(91, 216, 255, .65); color: #eff9ff; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .card { min-width: 0; padding: 18px; border: 1px solid rgba(59, 154, 214, .52); border-radius: 12px; background: linear-gradient(180deg, rgba(10, 33, 59, .96), rgba(7, 22, 42, .98)); box-shadow: 0 10px 30px rgba(0, 0, 0, .18), inset 0 0 0 1px rgba(114, 201, 255, .06); }
 .cardTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .type { padding: 4px 8px; border: 1px solid rgba(58, 206, 255, .5); border-radius: 5px; color: #5bd8ff; font-size: 11px; }
+.type2d { padding: 4px 8px; border: 1px solid rgba(52, 211, 153, .5); border-radius: 5px; color: #6ee7b7; font-size: 11px; }
 .state { color: #68d68a; font-size: 11px; }
+.defaultBadge { padding: 3px 7px; border: 1px solid rgba(245, 158, 11, .55); border-radius: 5px; color: #fbbf24; font-size: 10px; }
 .card h2 { overflow: hidden; margin: 18px 0 9px; color: #eff9ff; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
 .meta { overflow: hidden; margin: 0; color: #8da8c0; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.cardStats { margin: 8px 0 0; color: #6f8ba5; font-size: 11px; }
 .assetLine { display: flex; flex-direction: column; gap: 5px; margin-top: 20px; padding: 10px; border-radius: 8px; background: rgba(4, 16, 32, .55); color: #7896b0; font-size: 11px; }
 .cosOk { color: #54d69c; }
 .assetMuted { color: #f0bb67; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.cardFooter { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.linkButton, .moreButton { border: 0; padding: 2px 0; color: #78c8ef; cursor: pointer; font-size: 12px; background: transparent; }
+.moreButton { color: #f39a9a; }
+.linkButton:disabled, .moreButton:disabled { opacity: .5; cursor: wait; }
+.configBody { display: grid; gap: 9px; }
+.configBody label { color: #334155; font-size: 13px; }
+.configBody p { margin: 0; color: #64748b; font-size: 12px; }
+.modalInput { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 7px; color: #0f172a; font: inherit; }
+.formCard { max-width: 620px; display: grid; gap: 12px; padding: 22px; border: 1px solid rgba(59, 154, 214, .52); border-radius: 12px; background: linear-gradient(180deg, rgba(10, 33, 59, .96), rgba(7, 22, 42, .98)); }
+.formCard label { color: #d7eaff; font-size: 13px; }
+.formHint { margin: 0; color: #8da8c0; font-size: 12px; }
+.formActions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
 .loading { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 220px; color: #8ba8c2; }
-@media (max-width: 760px) { .nav { width: 180px; } .main { padding: 20px 16px; } .head { flex-direction: column; } }
+@media (max-width: 760px) { .nav { width: 180px; } .main { padding: 20px 16px; } .head { flex-direction: column; } .headActions { justify-content: flex-start; } .titleLine { align-items: flex-start; flex-direction: column; gap: 8px; } }

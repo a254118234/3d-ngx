@@ -94,11 +94,15 @@ export class SceneStorageApi {
     return parseDefaultScene(payload, customerId);
   }
 
-  async putDefaultScene(customerId: string, topologyId: string): Promise<{ customerId: string; topologyId: string | null }> {
+  async putDefaultScene(
+    customerId: string,
+    topologyId: string,
+    screenKind?: "2d" | "3d",
+  ): Promise<{ customerId: string; topologyId: string | null }> {
     const payload = await this.client.requestJson<unknown>(
       "PUT",
       `/api/energy/customers/${encodeURIComponent(customerId)}/default-scene`,
-      { topologyId },
+      { topologyId, ...(screenKind ? { screenKind } : {}) },
     );
     return parseDefaultScene(payload, customerId, topologyId);
   }

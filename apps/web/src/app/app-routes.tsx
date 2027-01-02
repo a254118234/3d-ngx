@@ -17,6 +17,9 @@ const SelectCustomerPage = lazy(() =>
 const CustomerScenesPage = lazy(() =>
   import("../pages/entry/CustomerScenesPage").then((m) => ({ default: m.CustomerScenesPage })),
 );
+const CreateHmiPage = lazy(() =>
+  import("../pages/entry/CreateHmiPage").then((m) => ({ default: m.CreateHmiPage })),
+);
 const TemplatesPage = lazy(() =>
   import("../pages/templates/TemplatesPage").then((m) => ({ default: m.TemplatesPage })),
 );
@@ -216,6 +219,16 @@ export const appRouteObjects: RouteObject[] = [
         element: (
           <RequireTenant>
             <HomeRedirect />
+          </RequireTenant>
+        ),
+      },
+      {
+        path: "studio/hmi/create",
+        element: (
+          <RequireTenant>
+            <RouteSuspense>
+              <CreateHmiPage />
+            </RouteSuspense>
           </RequireTenant>
         ),
       },
