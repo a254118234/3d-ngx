@@ -17,7 +17,14 @@ import { AiActivity } from "../cockpit/AiActivity";
 import type { PatrolReplayState } from "../cockpit/patrol-replay-types";
 import siteAiCss from "../cockpit/SiteAiCard.css?inline";
 import styles from "./WidgetOverlay.module.css";
-import { compareTianjiaoUsage, formatTianjiaoUsage, resolveTianjiaoControlLabel, resolveTianjiaoSettlement } from "./tianjiao-card-model";
+import {
+  compareTianjiaoUsage,
+  formatTianjiaoUsage,
+  prioritizeTianjiaoPatrolItems,
+  resolveTianjiaoControlLabel,
+  resolveTianjiaoPatrolModeState,
+  resolveTianjiaoSettlement,
+} from "./tianjiao-card-model";
 import type { TianjiaoCockpitData } from "./useTianjiaoCockpitData";
 
 type Props = {
@@ -54,7 +61,15 @@ export function TianjiaoCockpitCard(props: Props) {
   if (variant === "tianjiao-usage") {
     return <UsagePanel rollup={props.energyRollup} />;
   }
-  if (variant === "tianjiao-energy-trend" && props.energyStats) {
+  if (variant === "tianjiao-energy-trend") {
+    if (!props.energyStats) {
+      return (
+        <div className={styles.pendingBlock}>
+          <div className={styles.pendingTitle}>正在统计</div>
+          <div className={styles.pendingDetail}>读取项目空间能耗汇总…</div>
+        </div>
+      );
+    }
     return <EnergyTrendBody widget={props.widget} stats={props.energyStats} gran={props.energyGran ?? "day"} onGranChange={props.onEnergyGranChange ?? (() => undefined)} />;
   }
   if (variant === "tianjiao-ai") return <AiControlPanel
@@ -351,7 +366,9 @@ function AiControlPanel({
     return value?.numeric == null || value.missing ? fallback : value.numeric;
   };
   const patrolItems = cockpitData?.patrolItems ?? [];
+  const orderedPatrolItems = prioritizeTianjiaoPatrolItems(patrolItems);
   const hasPatrolData = Boolean(cockpitData && !cockpitData.loading);
+  const patrolMode = resolveTianjiaoPatrolModeState(cockpitData?.patrolConfig, cockpitData?.controlMode);
   const aiMode = cockpitData?.controlMode?.eStopActive === true
     ? "急停锁定"
     : resolveTianjiaoControlLabel(cockpitData?.controlMode?.effectiveMode);
@@ -359,7 +376,6 @@ function AiControlPanel({
     ? { actionId: manualPatrolAction, phase: cockpitData.patrolProgress.phase, current: cockpitData.patrolProgress.current, total: cockpitData.patrolProgress.total, done: false }
     : undefined;
   const visibleProgress = actionProgress ?? remoteProgress;
-  const firstPatrolItem = patrolItems[0];
   const statuses = [
     ["未解除", hasPatrolData ? patrolItems.filter((item) => item.kind === "alert").length : status("unresolved", 0)],
     ["有建议", hasPatrolData ? patrolItems.filter((item) => item.kind === "advice").length : status("suggestions", 0)],
@@ -368,24 +384,42 @@ function AiControlPanel({
   ] as const;
   return (
     <div className={styles.tianjiaoAi} data-testid="tianjiao-ai-panel">
-      <div className={styles.tianjiaoAiToolbar}>
-        <span>开启自动</span>
-        <span className={styles.tianjiaoAiActive}>关闭自动</span>
+      <div className={styles.tianjiaoAiToolbar} role="group" aria-label="AI 巡检运行模式">
+        <span
+          className={patrolMode.known && patrolMode.autoEnabled ? styles.tianjiaoAiActive : undefined}
+          data-active={patrolMode.known && patrolMode.autoEnabled ? "true" : "false"}
+          title="运行模式由后台项目 AI 智控设置统一管控"
+        >
+          开启自动
+        </span>
+        <span
+          className={!patrolMode.known || !patrolMode.autoEnabled ? styles.tianjiaoAiActive : undefined}
+          data-active={!patrolMode.known || !patrolMode.autoEnabled ? "true" : "false"}
+          title="运行模式由后台项目 AI 智控设置统一管控"
+        >
+          关闭自动
+        </span>
         <button
           type="button"
           className={styles.tianjiaoAiManual}
           data-testid="tianjiao-manual-patrol"
-          disabled={!onAction || manualPatrolPending}
+          disabled={!onAction || manualPatrolPending || !patrolMode.canManualPatrol}
           aria-busy={manualPatrolPending}
           onClick={(event) => {
             event.stopPropagation();
             onAction?.(manualPatrolAction);
           }}
-          title={onAction ? "立即对当前项目空间发起一次 AI 巡检" : "运行态可用"}
+          title={!patrolMode.canManualPatrol ? "当前处于急停锁定或无手动巡检权限" : onAction ? "立即对当前项目空间发起一次 AI 巡检" : "运行态可用"}
         >
           {manualPatrolPending ? "巡检中…" : "手动巡检"}
         </button>
       </div>
+      {patrolMode.autoEnabled && patrolMode.scheduleLabel ? (
+        <div className={styles.tianjiaoAiSchedule} data-testid="tianjiao-patrol-schedule">
+          <span>{patrolMode.isTimedTask ? "定时任务" : "巡检间隔"}</span>
+          <strong>{patrolMode.scheduleLabel}</strong>
+        </div>
+      ) : null}
       {visibleProgress?.actionId === manualPatrolAction ? (
         <div className={styles.tianjiaoAiActionStatus} role="status" data-testid="tianjiao-patrol-progress">
           <div><strong>{visibleProgress.done ? "巡检完成" : "巡检进行中"}</strong><span>{visibleProgress.phase}</span><b>{visibleProgress.current}/{visibleProgress.total}</b></div>
@@ -434,18 +468,23 @@ function AiControlPanel({
       </div> : null}
       {!patrolPlayback ? <>
         <div className={styles.tianjiaoAiCheckSummary}>本次核对 {patrolItems.length || "—"} 台开利机组</div>
-        {firstPatrolItem ? (
-          <button
-            type="button"
-            className={styles.tianjiaoAiCheckRow}
-            onClick={(event) => {
-              event.stopPropagation();
-              window.dispatchEvent(new CustomEvent("ngx-inspect-patrol-device", { detail: { id: firstPatrolItem.id } }));
-            }}
-            title="打开设备详情"
-          >
-            {firstPatrolItem.name} · {firstPatrolItem.reason} <span>↗</span>
-          </button>
+        {orderedPatrolItems.length > 0 ? (
+          <div className={styles.tianjiaoAiCheckList} role="list" aria-label="巡检机组列表">
+            {orderedPatrolItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={styles.tianjiaoAiCheckRow}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  window.dispatchEvent(new CustomEvent("ngx-inspect-patrol-device", { detail: { id: item.id } }));
+                }}
+                title="打开设备详情"
+              >
+                {item.name} · {item.reason} <span>↗</span>
+              </button>
+            ))}
+          </div>
         ) : <div className={styles.tianjiaoAiCheckRow}>{cockpitData?.patrolNote || "巡检记录待核实"}</div>}
       </> : null}
       <div className={styles.tianjiaoAiFoot}>{actionMessage || cockpitData?.patrolNote || "本次核对设备范围由项目空间绑定决定"}</div>

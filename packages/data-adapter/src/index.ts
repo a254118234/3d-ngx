@@ -253,6 +253,24 @@ export type {
   SceneAssignmentWrite,
   SceneAssignmentResponse,
 } from "./scene-assignment";
+export {
+  HmiAssignmentApi,
+  parseHmiScreenSummary,
+  parseHmiAssignmentContext,
+} from "./hmi-assignment";
+export type {
+  HmiScreenSummary,
+  HmiAssignmentContext,
+} from "./hmi-assignment";
+export {
+  ownersForSceneSelection,
+  resolveOwnerLinkedScreens,
+} from "./owner-screen-links";
+export type {
+  LinkedScreenTarget,
+  SceneSelectionOwnerInput,
+  OwnerScreenResolveOptions,
+} from "./owner-screen-links";
 export { LOCAL_DRAFT_NOTICE, isSceneStorageUnmounted, isSceneStorageUnavailable, isDefaultSceneEmptyPointer, guardErrorCode } from "./scene-storage-errors";
 export { jumpsFromObjectLinks, objectLinksFromJumps, parseSceneJumpRows } from "./scene-jump-adapter";
 export type { SceneJumpApiRow, SceneJumpApiTarget, SceneJumpPutBody } from "./scene-jump-adapter";

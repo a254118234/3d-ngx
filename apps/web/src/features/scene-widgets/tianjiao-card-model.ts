@@ -81,3 +81,49 @@ export function resolveTianjiaoControlLabel(mode: unknown, readOnly = false): st
   if (normalized === "MONITOR_ONLY") return "只监测";
   return "待确认";
 }
+
+export interface TianjiaoPatrolModeState {
+  known: boolean;
+  autoEnabled: boolean;
+  isTimedTask: boolean;
+  scheduleLabel: string;
+  canManualPatrol: boolean;
+}
+
+function formatPatrolSchedule(cfg: Record<string, unknown> | null | undefined): string {
+  if (typeof cfg?.scheduleLabel === "string" && cfg.scheduleLabel.trim()) return cfg.scheduleLabel.trim();
+  if (cfg?.scheduleType === "DAILY_TIMES" && Array.isArray(cfg.dailyTimes) && cfg.dailyTimes.length > 0) {
+    const times = cfg.dailyTimes.map(String).filter(Boolean);
+    return times.length <= 3 ? `定时 ${times.join(" / ")}` : `定时 ${times[0]} 等 ${times.length} 次/日`;
+  }
+  const min = Number(cfg?.intervalMinutes);
+  if (Number.isFinite(min) && min >= 5) {
+    return min >= 60 && min % 60 === 0 ? `每 ${min / 60} 小时` : `每 ${min} 分钟`;
+  }
+  return "每 2 小时";
+}
+
+export function resolveTianjiaoPatrolModeState(
+  patrolConfig?: Record<string, unknown> | null,
+  controlMode?: Record<string, unknown> | null,
+): TianjiaoPatrolModeState {
+  const hasBackendCfg = patrolConfig?.ok === true && typeof patrolConfig.autoEnabled === "boolean";
+  const autoEnabled = hasBackendCfg ? patrolConfig.autoEnabled === true : controlMode?.configuredMode === "AUTO";
+  const known = hasBackendCfg || autoEnabled || controlMode?.configuredMode === "MONITOR_ONLY";
+  const activeCfg = hasBackendCfg ? patrolConfig : controlMode;
+  const isTimedTask = activeCfg?.scheduleType === "DAILY_TIMES";
+  const scheduleLabel = autoEnabled ? formatPatrolSchedule(activeCfg) : "";
+  const backendCanManual =
+    hasBackendCfg && typeof patrolConfig?.canManualPatrol === "boolean" ? patrolConfig.canManualPatrol === true : true;
+  const canManualPatrol = backendCanManual && controlMode?.eStopActive !== true;
+  return { known, autoEnabled, isTimedTask, scheduleLabel, canManualPatrol };
+}
+
+const PATROL_KIND_ORDER: Record<string, number> = { alert: 0, advice: 1, unknown: 2, clear: 3 };
+
+export function prioritizeTianjiaoPatrolItems<T extends { kind: string; name: string }>(items: readonly T[]): T[] {
+  return [...items].sort((left, right) => {
+    const rankDiff = (PATROL_KIND_ORDER[left.kind] ?? 9) - (PATROL_KIND_ORDER[right.kind] ?? 9);
+    return rankDiff !== 0 ? rankDiff : left.name.localeCompare(right.name, "zh-CN", { numeric: true });
+  });
+}

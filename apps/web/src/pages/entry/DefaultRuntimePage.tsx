@@ -245,7 +245,10 @@ export function DefaultRuntimePage() {
   }, [effectiveCustomerId, explicitHmiId, explicitSceneId, role]);
 
   if (explicitHmiId) {
-    return <Navigate to={routes.twinHmiRuntime(explicitHmiId)} replace />;
+    const forward = new URLSearchParams(searchParams);
+    forward.delete("hmiId");
+    const qs = forward.toString();
+    return <Navigate to={`${routes.twinHmiRuntime(explicitHmiId)}${qs ? `?${qs}` : ""}`} replace />;
   }
 
   if (explicitSceneId) {

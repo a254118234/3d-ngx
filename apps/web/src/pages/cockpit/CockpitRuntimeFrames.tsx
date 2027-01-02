@@ -19,6 +19,7 @@ import { isValidCockpitMenuKey, type CockpitMenuKey } from "../../features/cockp
 import { resolveCachedHmiScreenTitle } from "../../features/hmi-editor/components/HmiBootTransitionOverlay";
 import { useHmiBindingStore } from "../../features/hmi-editor/stores/binding.store";
 import { Original3dVisualHost } from "../../features/scene-runtime/Original3dVisualHost";
+import { parseScreenTrail, serializeScreenTrail } from "../../utils/screenTrail";
 
 const HmiEditorPage = lazy(() =>
   import("../../features/hmi-editor/HmiEditorPage").then((m) => ({ default: m.HmiEditorPage })),
@@ -61,22 +62,14 @@ export function CockpitHmiRuntimePage() {
     usableCustomerId(readLastCustomerId());
 
   const parent3dPath = useMemo(() => {
-    const rawTrail = searchParams.get("trail")?.trim() || "";
-    if (!rawTrail) return null;
-    try {
-      const parsed = JSON.parse(decodeURIComponent(rawTrail)) as Array<{ id?: string; kind?: string; title?: string }>;
-      if (!Array.isArray(parsed) || parsed.length === 0) return null;
-      const last = parsed[parsed.length - 1];
-      if (!last?.id) return null;
-      const rest = parsed.slice(0, -1);
-      const restParam = rest.length > 0 ? encodeURIComponent(JSON.stringify(rest)) : "";
-      if (last.kind === "2d") {
-        return `${routes.twinHmiRuntime(last.id)}${restParam ? `?trail=${restParam}` : ""}`;
-      }
-      return `${routes.twinRuntime(last.id)}${restParam ? `?trail=${restParam}` : ""}`;
-    } catch {
-      return null;
+    const steps = parseScreenTrail(searchParams.get("trail"));
+    const last = steps[steps.length - 1];
+    if (!last) return null;
+    const restParam = serializeScreenTrail(steps.slice(0, -1));
+    if (last.kind === "2d") {
+      return `${routes.twinHmiRuntime(last.id)}${restParam ? `?trail=${restParam}` : ""}`;
     }
+    return `${routes.twinRuntime(last.id)}${restParam ? `?trail=${restParam}` : ""}`;
   }, [searchParams]);
 
   const dynamic2dTitle = useMemo(() => {

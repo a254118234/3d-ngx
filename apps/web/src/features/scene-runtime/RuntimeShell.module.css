@@ -275,3 +275,90 @@
 :global([data-ngx-hud]) .freshness {
   color: var(--ngx-hud-muted, #7f9bb0);
 }
+
+.linkedJumpDock {
+  position: absolute;
+  left: 22px;
+  top: 74px;
+  z-index: 21;
+  width: min(320px, calc(100% - 44px));
+  padding: 10px 12px;
+  display: grid;
+  gap: 7px;
+  border-radius: 10px;
+  border: 1px solid rgba(79, 194, 255, 0.5);
+  background: linear-gradient(180deg, rgba(7, 24, 44, 0.95), rgba(5, 15, 30, 0.96));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px);
+  color: #e6f5ff;
+}
+
+.linkedJumpHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.linkedJumpHeader strong {
+  font-size: 12px;
+  color: #70d9ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkedJumpHeader button {
+  border: 0;
+  background: transparent;
+  color: #9ac4d9;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.linkedJumpBtn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(79, 194, 255, 0.36);
+  background: rgba(18, 86, 126, 0.34);
+  color: #e6f7ff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.linkedJumpBtn:hover {
+  border-color: #5eead4;
+  background: rgba(20, 118, 158, 0.52);
+}
+
+.linkedJumpBtn span {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.linkedJumpBtn em {
+  font-style: normal;
+  font-size: 10px;
+  color: #7dd3fc;
+}
+
+.linkedJumpBtn b {
+  font-size: 12px;
+  color: #f0f9ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkedJumpBtn strong {
+  flex: none;
+  font-size: 11px;
+  color: #5eead4;
+}

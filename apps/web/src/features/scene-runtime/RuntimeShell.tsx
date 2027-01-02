@@ -3,8 +3,11 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { parseHmiGlb } from "@idt/engine-adapter";
 import {
   getConnectedGuardClient,
+  ownersForSceneSelection,
+  resolveOwnerLinkedScreens,
   resolveSceneJumps,
   resolveSceneVisual,
+  type LinkedScreenTarget,
   type SceneJumpLink,
   type SceneJumpTarget,
 } from "@idt/data-adapter";
@@ -29,6 +32,7 @@ import { useSceneFeedDeviceIds } from "../../hooks/useSceneFeedDeviceIds";
 import { useStylePackRenderRules } from "../../hooks/useStylePackRenderRules";
 import { useTelemetryStore } from "../../stores/telemetry.store";
 import { resolveSceneEntity } from "../../utils/scene-entity";
+import { appendScreenTrail, parseScreenTrail, serializeScreenTrail } from "../../utils/screenTrail";
 import { visibleSceneLabel } from "../../services/scene/scene-label";
 import { routes } from "../../constants/routes";
 import { customerScopePath } from "../../auth/access";
@@ -99,6 +103,7 @@ export function RuntimeShell() {
   const [choices, setChoices] = useState<SceneJumpTarget[] | null>(null);
   const [focusWidgetId, setFocusWidgetId] = useState<string | null>(null);
   const [jumpLinks, setJumpLinks] = useState<SceneJumpLink[]>([]);
+  const [linkedScreens, setLinkedScreens] = useState<LinkedScreenTarget[]>([]);
   const [manualOpen, setManualOpen] = useState(false);
   const [pendingWidgetActionId, setPendingWidgetActionId] = useState<string>();
   const [widgetActionMessage, setWidgetActionMessage] = useState<string>();
@@ -526,6 +531,46 @@ export function RuntimeShell() {
     });
   }, [document?.bindings, document?.platform?.bindingPolicy, document?.platform?.siteId, hmi, devices]);
 
+  const selectionOwners = useMemo(
+    () =>
+      ownersForSceneSelection({
+        document,
+        bindings: effectiveBindings,
+        devices,
+        selectedEntityId,
+        selectedNode,
+        siteId: document?.platform?.siteId,
+      }),
+    [document, effectiveBindings, devices, selectedEntityId, selectedNode],
+  );
+  const selectionOwnerKey = useMemo(
+    () => selectionOwners.map((item) => `${item.type}:${item.id}`).join(","),
+    [selectionOwners],
+  );
+
+  useEffect(() => {
+    if (!selectionOwners.length) {
+      setLinkedScreens([]);
+      return;
+    }
+    const client = getConnectedGuardClient();
+    if (!client) {
+      setLinkedScreens([]);
+      return;
+    }
+    let cancelled = false;
+    void resolveOwnerLinkedScreens(client, selectionOwners, {
+      siteId: document?.platform?.siteId,
+      currentSceneId: topologyId,
+      role,
+    }).then((targets) => {
+      if (!cancelled) setLinkedScreens(targets);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [document?.platform?.siteId, role, selectionOwnerKey, selectionOwners, topologyId]);
+
   const effectiveWidgets = useMemo(
     () => (sceneWidgets?.widgets?.length ? sceneWidgets : null),
     [sceneWidgets],
@@ -561,6 +606,10 @@ export function RuntimeShell() {
     scenePlace: document?.platform?.weatherSite ?? null,
   });
 
+  const urlTrail = useMemo(
+    () => parseScreenTrail(new URLSearchParams(location.search).get("trail")),
+    [location.search],
+  );
   const navState = customerId ? readSceneNav(customerId) : null;
   const crumbs = navState?.path?.length ? navState.path : topologyId ? [{ topologyId, name: sceneName }] : [];
 
@@ -612,8 +661,9 @@ export function RuntimeShell() {
     }, 420);
   };
 
-  const enterTopology = (nextId: string, nextName: string, focusNode?: string | null) => {
+  const enterTopology = (nextId: string, nextName: string, focusNode?: string | null, trailParam?: string) => {
     setChoices(null);
+    const targetPath = `${routes.twinRuntime(nextId)}${trailParam ? `?trail=${trailParam}` : ""}`;
     triggerSciFiTransition(nextId, nextName, "drilldown", focusNode, () => {
       if (customerId && topologyId) {
         const current = readSceneNav(customerId) ?? startSceneNav(customerId, { topologyId, name: sceneName });
@@ -624,15 +674,41 @@ export function RuntimeShell() {
         );
         writeSceneNav(next);
       }
-      nav(routes.twinRuntime(nextId));
+      nav(targetPath);
     });
   };
 
-  const goToCrumb = (id: string) => {
+  const openLinkedScreen = (target: LinkedScreenTarget) => {
+    const nextTrail = topologyId
+      ? appendScreenTrail(urlTrail, { kind: "3d", id: topologyId, title: sceneName })
+      : urlTrail;
+    const trailParam = serializeScreenTrail(nextTrail);
+    if (target.kind === "2d") {
+      if (topologyId) {
+        writeSceneNavRestore({
+          topologyId,
+          name: sceneName,
+          view: EngineManager.instance.captureCameraView() ?? undefined,
+          selectedNode,
+        });
+      }
+      nav(`${routes.twinHmiRuntime(target.id)}${trailParam ? `?trail=${trailParam}` : ""}`);
+      return;
+    }
+    enterTopology(
+      target.id,
+      visibleSceneLabel(target.title, undefined, target.id),
+      selectedNode,
+      trailParam || undefined,
+    );
+  };
+
+  const goToCrumb = (id: string, trailParam?: string) => {
     if (!customerId || id === topologyId) return;
     const current = readSceneNav(customerId);
     const targetCrumb = current?.path.find((item) => item.topologyId === id);
-    const targetLabel = targetCrumb?.name || "医院 · 院区冷热源总览";
+    const targetLabel = targetCrumb?.name || "上级三维孪生场景";
+    const targetPath = `${routes.twinRuntime(id)}${trailParam ? `?trail=${trailParam}` : ""}`;
     triggerSciFiTransition(id, targetLabel, "return", null, () => {
       if (current) {
         const result = returnToSceneNav(current, id);
@@ -641,7 +717,7 @@ export function RuntimeShell() {
           if (result.restore) writeSceneNavRestore(result.restore);
         }
       }
-      nav(routes.twinRuntime(id));
+      nav(targetPath);
     });
   };
 
@@ -689,14 +765,30 @@ export function RuntimeShell() {
     scopeType: "site",
     scopeLabel: document?.platform?.siteName || sceneName,
     customerId: customerId || undefined,
-    hasBackNav: crumbs.length > 1,
+    hasBackNav: urlTrail.length > 0 || crumbs.length > 1,
     weatherText: (showcaseSpec.kind === "tianjiao-chiller" || document?.platform?.siteName?.includes("天骄科技园"))
       ? "晴 · 15.2°C"
       : weatherPlace.place || "实时遥测在线",
     wsOnline: true,
-  }), [topologyId, sceneName, document?.platform?.siteId, document?.platform?.siteName, customerId, crumbs.length, weatherPlace.place, showcaseSpec.kind]);
+  }), [topologyId, sceneName, document?.platform?.siteId, document?.platform?.siteName, customerId, urlTrail.length, crumbs.length, weatherPlace.place, showcaseSpec.kind]);
   const handleCockpitSceneCommand = useCallback((cmd: string, extra?: Record<string, unknown>) => {
     if (cmd === "back-nav") {
+      if (urlTrail.length > 0) {
+        const prev = urlTrail[urlTrail.length - 1];
+        if (prev) {
+          const restParam = serializeScreenTrail(urlTrail.slice(0, -1));
+          if (prev.kind === "2d") {
+            nav(`${routes.twinHmiRuntime(prev.id)}${restParam ? `?trail=${restParam}` : ""}`);
+            return;
+          }
+          if (crumbs.some((item) => item.topologyId === prev.id)) {
+            goToCrumb(prev.id, restParam || undefined);
+          } else {
+            nav(`${routes.twinRuntime(prev.id)}${restParam ? `?trail=${restParam}` : ""}`);
+          }
+          return;
+        }
+      }
       const parent = crumbs.length > 1 ? crumbs[crumbs.length - 2] : undefined;
       if (parent) goToCrumb(parent.topologyId);
       else nav(customerScopePath(customerId));
@@ -714,7 +806,7 @@ export function RuntimeShell() {
       const id = typeof extra?.deviceId === "string" ? extra.deviceId : "";
       if (id) select(id, typeof extra?.deviceName === "string" ? extra.deviceName : id);
     }
-  }, [crumbs, customerId, goToCrumb, nav, select]);
+  }, [crumbs, customerId, goToCrumb, nav, select, urlTrail]);
   const enterSceneDesigner = useCallback(() => {
     const params = new URLSearchParams(location.search);
     params.set("mode", "design");
@@ -788,8 +880,32 @@ export function RuntimeShell() {
                 device={selectedTianjiaoDevice}
                 latest={latest}
                 siteId={document?.platform?.siteId}
+                linkedScreens={linkedScreens}
+                onOpenLinkedScreen={openLinkedScreen}
                 onClose={() => select(null, null)}
               />
+            ) : !pureScene && linkedScreens.length > 0 ? (
+              <aside className={styles.linkedJumpDock} data-testid="spatial-linked-screens" aria-label="节点关联大屏">
+                <div className={styles.linkedJumpHeader}>
+                  <strong>{selectionOwners[0]?.name || selectedNode || "当前选中节点"} · 关联大屏</strong>
+                  <button type="button" onClick={() => select(null, null)} aria-label="关闭关联大屏">×</button>
+                </div>
+                {linkedScreens.map((target) => (
+                  <button
+                    key={`${target.kind}:${target.id}`}
+                    type="button"
+                    className={styles.linkedJumpBtn}
+                    data-testid={`spatial-linked-screen-${target.kind}`}
+                    onClick={() => openLinkedScreen(target)}
+                  >
+                    <span>
+                      <em>{target.kind === "2d" ? "2D 工艺组态" : "3D 孪生场景"} · {target.source === "direct" ? "直接绑定" : "空间关联"}</em>
+                      <b>{target.title}</b>
+                    </span>
+                    <strong>进入 →</strong>
+                  </button>
+                ))}
+              </aside>
             ) : null}
             <ViewportFrame variant="hud" />
             {!pureScene ? (

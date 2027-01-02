@@ -23,18 +23,20 @@ function inferBuiltinPublicModelUrl(objectKey: string, rawName: string, explicit
    * 仅 `/api/…`（需要鉴权的下载接口）不在此列 —— 它走上面 `downloadAsset`。
    */
   const normalizedKey = objectKey.trim().toLowerCase();
-  const isBuiltinKey = normalizedKey.startsWith("builtin-model:");
+  const isBuiltinOrSeedDemoKey =
+    normalizedKey.startsWith("builtin-model:") ||
+    /^topology\/tenant-001\/inst-demo-/i.test(normalizedKey);
   if (explicitUrl) {
     const url = explicitUrl.trim();
-    // 站点静态路径只有在 objectKey 明确声明 builtin-model 时才可信。
-    // 新拓扑即使返回同名 /models URL，也必须以自己的 COS objectKey 为准。
+    // 站点静态路径只有在 builtin-model 或平台内置 inst-demo 种子场景时才直出。
+    // 真实客户新建拓扑即使返回同名 /models URL，也必须以自己的 COS objectKey 为准。
     if (url.startsWith("/models/")) {
-      if (isBuiltinKey) return url;
+      if (isBuiltinOrSeedDemoKey) return url;
     } else if (isAbsoluteUrl(url)) {
       return url;
     }
   }
-  if (!isBuiltinKey) return null;
+  if (!isBuiltinOrSeedDemoKey) return null;
   const hay = `${objectKey} ${rawName}`.toLowerCase();
   if (hay.includes("sx5h_basement_plant") || hay.includes("basement_plant")) {
     return "/models/sx5h_basement_plant.glb";
@@ -80,7 +82,8 @@ export async function hydrateRootModelFromPlatform(doc: SceneDocument): Promise<
     );
 
     if (objectKey.startsWith("builtin-model:")) {
-      const publicUrl = objectKey.slice("builtin-model:".length).trim();
+      const rawBuiltinTarget = objectKey.slice("builtin-model:".length).trim();
+      const publicUrl = directPublicUrl || rawBuiltinTarget;
       const res = await fetch(assetUrl(publicUrl));
       if (!res.ok) throw new Error(SCENE_MODEL_LOAD_FAILED_MESSAGE);
       buffer = await res.arrayBuffer();

@@ -324,6 +324,29 @@
   color: var(--ngx-hud-accent, #42d9ff);
 }
 
+.tianjiaoAiActive {
+  border-color: color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 62%, transparent) !important;
+  background: color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 14%, transparent);
+}
+
+.tianjiaoAiSchedule {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 26%, transparent);
+  background: color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 8%, transparent);
+  font-size: 10px;
+  color: var(--ngx-hud-muted, #a6c5dc);
+}
+
+.tianjiaoAiSchedule strong {
+  color: var(--ngx-hud-accent, #42d9ff);
+  font-weight: 600;
+}
+
 .tianjiaoAiActionStatus {
   padding: 5px 8px;
   border: 1px solid color-mix(in srgb, var(--ngx-hud-accent, #42d9ff) 28%, transparent);
@@ -579,6 +602,14 @@
   color: var(--ngx-hud-text, #dff4ff);
   font-size: 10px;
   text-align: center;
+}
+
+.tianjiaoAiCheckList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 76px;
+  overflow-y: auto;
 }
 
 .tianjiaoAiCheckRow {

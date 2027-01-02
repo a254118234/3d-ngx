@@ -799,11 +799,7 @@ export function ShowcaseViewport({
           rows,
           hasPortal: Boolean(b.entryFloor === "B1" || b.targetDashboardId || liveRefs.current.portalTarget),
         });
-        if (liveRefs.current.mode === "studio") {
-          onSelectNode?.(b.nodeName, b.nodeName);
-        } else {
-          onSelectNode?.(null, null);
-        }
+        onSelectNode?.(b.nodeName, b.nodeName);
       } else {
         liveRefs.current.activeFloorSlice = null;
         setFloorPanel(null);
@@ -2299,6 +2295,7 @@ export function ShowcaseViewport({
               onClick={() => {
                 setFloorPanel(null);
                 liveRefs.current.activeFloorSlice = null;
+                onSelectNode?.(null, null);
               }}
             >
               ✕

@@ -154,4 +154,40 @@ describe("hydrateRootModelFromPlatform", () => {
     expect(next.rootAssetId).toBe("asset-basement-1");
     fetchSpy.mockRestore();
   });
+
+  it("resolves semantic builtin-model and inst-demo gsplat keys to /models/demo_portalcam_exterior_gsplat.splat without 404", async () => {
+    const splatBytes = new Uint8Array([1, 2, 3, 4]).buffer;
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(splatBytes, { status: 200 }));
+    mocks.importAssetFile.mockResolvedValue({ id: "asset-gsplat-1" });
+    mocks.uniqueEntitiesFromParsed.mockReturnValue([]);
+
+    for (const glb of [
+      { objectKey: "builtin-model:demo-portalcam-gsplat", fileName: "demo_portalcam_exterior_gsplat.splat" },
+      {
+        objectKey: "topology/tenant-001/inst-demo-portalcam-gsplat/demo_portalcam_exterior_gsplat.splat",
+        fileName: "demo_portalcam_exterior_gsplat.splat",
+        url: "/models/demo_portalcam_exterior_gsplat.splat",
+      },
+    ]) {
+      const next = await hydrateRootModelFromPlatform(
+        stub({
+          platform: {
+            customerId: "cust-demo",
+            siteId: "site-demo",
+            topologyId: "inst-demo-portalcam-gsplat",
+            topologyName: "PortalCam 实景总览",
+            viewType: "space",
+            glb,
+          },
+        }),
+      );
+      expect(next.rootAssetId).toBe("asset-gsplat-1");
+    }
+
+    expect(mocks.downloadAsset).not.toHaveBeenCalled();
+    for (const call of fetchSpy.mock.calls) {
+      expect(String(call[0])).toContain("/models/demo_portalcam_exterior_gsplat.splat");
+    }
+    fetchSpy.mockRestore();
+  });
 });

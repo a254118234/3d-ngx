@@ -1377,6 +1377,8 @@ export function EditorShell() {
         {!previewing && workbenchPanel === "closed" ? (
           <DesignerInspectorRail
             widget={activeWidget}
+            devices={devices}
+            siteName={document.platform?.siteName}
             onChange={updateActiveWidget}
             onApplyRecommendation={applyRecommendedWidgetData}
             onDuplicate={duplicateActiveWidget}
