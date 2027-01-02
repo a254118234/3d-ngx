@@ -20,6 +20,8 @@ export class GuardHttpError extends Error {
   }
 }
 
+const DEFAULT_JSON_TIMEOUT_MS = 15_000;
+
 function joinUrl(apiBase: string, path: string): string {
   const base = apiBase.replace(/\/$/, "");
   const p = path.startsWith("/") ? path : `/${path}`;
@@ -134,7 +136,7 @@ export class GuardClient {
     method: string,
     path: string,
     body?: unknown,
-    options?: { auth?: boolean },
+    options?: { auth?: boolean; timeoutMs?: number },
   ): Promise<T> {
     const res = await this.request(method, path, body, options);
     if (res.status === 204 || res.headers.get("content-length") === "0") {
@@ -149,17 +151,34 @@ export class GuardClient {
     method: string,
     path: string,
     body?: unknown,
-    options?: { auth?: boolean },
+    options?: { auth?: boolean; timeoutMs?: number },
   ): Promise<Response> {
+    const timeoutMs = Math.max(50, options?.timeoutMs ?? DEFAULT_JSON_TIMEOUT_MS);
     const doFetch = async (token?: string) => {
       const headers: Record<string, string> = { Accept: "application/json" };
       if (body !== undefined) headers["Content-Type"] = "application/json";
       if (options?.auth !== false && token) headers["X-Authorization"] = `Bearer ${token}`;
-      return fetch(joinUrl(this.state.apiBase, path), {
-        method,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
+      const controller = new AbortController();
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
+      try {
+        return await fetch(joinUrl(this.state.apiBase, path), {
+          method,
+          headers,
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: controller.signal,
+        });
+      } catch (error) {
+        if (timedOut) {
+          throw new Error(`请求超时（${Math.ceil(timeoutMs / 1000)}秒）：${path}`);
+        }
+        throw error;
+      } finally {
+        clearTimeout(timer);
+      }
     };
 
     let res = await doFetch(this.state.token);

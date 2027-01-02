@@ -1,5 +1,6 @@
 import { getConnectedGuardClient } from "@idt/data-adapter";
-import { lazy, useEffect, useMemo, useState } from "react";
+import { Spin } from "antd";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useAuthSession } from "../../auth/AuthSession";
 import { isUsableCustomerId, readLastCustomerId, usableCustomerId } from "../../auth/customer-scope";
@@ -8,7 +9,38 @@ import styles from "./EmptyDefaultScene.module.css";
 import { EntryChrome, entryStyles } from "./EntryChrome";
 
 /** 3D 运行态统一复用 React RuntimeShell，默认入口不再初始化旧 iframe。 */
-const ClassicTwinRuntime = lazy(() => import("../digital-twin/ClassicTwinRuntime"));
+const loadClassicTwinRuntime = () => import("../digital-twin/ClassicTwinRuntime");
+const ClassicTwinRuntime = lazy(loadClassicTwinRuntime);
+
+/** 后台预取三维运行态模块，消除首次进入 /runtime?sceneId=... 的双层懒加载瀑布。 */
+export function preloadTwinRuntime(): void {
+  void loadClassicTwinRuntime();
+}
+
+function TwinRuntimeSuspense({ sceneId }: { sceneId: string }) {
+  return (
+    <Suspense
+      fallback={
+        <div
+          className="page"
+          style={{
+            minHeight: "100vh",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 12,
+            background: "#030915",
+            color: "var(--ngx-color-muted, #94a3b8)",
+          }}
+        >
+          <Spin />
+          <span>正在打开三维孪生大屏…</span>
+        </div>
+      }
+    >
+      <ClassicTwinRuntime sceneId={sceneId} />
+    </Suspense>
+  );
+}
 
 export interface RuntimeScreenItem {
   id: string;
@@ -252,7 +284,7 @@ export function DefaultRuntimePage() {
   }
 
   if (explicitSceneId) {
-    return <ClassicTwinRuntime sceneId={explicitSceneId} />;
+    return <TwinRuntimeSuspense sceneId={explicitSceneId} />;
   }
 
   if (loading) {
@@ -274,7 +306,7 @@ export function DefaultRuntimePage() {
     if (selection.screen.kind === "2d") {
       return <Navigate to={routes.twinHmiRuntime(selection.screen.id)} replace />;
     }
-    return <ClassicTwinRuntime sceneId={selection.screen.id} />;
+    return <TwinRuntimeSuspense sceneId={selection.screen.id} />;
   }
 
   return (

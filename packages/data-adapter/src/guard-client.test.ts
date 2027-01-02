@@ -128,4 +128,25 @@ describe("GuardClient", () => {
     expect(logoutCall?.headers?.["X-Authorization"]).toBe("Bearer access-live");
     expect(logoutCall?.headers?.Authorization).toBeUndefined();
   });
+
+  it("aborts stalled JSON requests when timeoutMs elapses", async () => {
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new DOMException("The operation was aborted.", "AbortError"));
+        });
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = new GuardClient({
+      apiBase: "/api",
+      username: "tenant@example.com",
+      token: "access-live",
+    });
+
+    await expect(
+      client.requestJson("GET", "/api/energy/topologies/stalled", undefined, { timeoutMs: 60 }),
+    ).rejects.toThrow("请求超时");
+  });
 });

@@ -14,6 +14,12 @@ export function SelectCustomerPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    void import("./DefaultRuntimePage").then(({ preloadTwinRuntime }) => {
+      preloadTwinRuntime();
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     let retryTimer = 0;
     const load = () => {

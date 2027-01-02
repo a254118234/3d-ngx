@@ -286,22 +286,32 @@ export async function inspectTopologyScene(topologyId: string, customerId?: stri
   try {
     const api = getTopologyApi();
     const query = customerId ? { customerId } : undefined;
-    // 图详情与场景卡片互不依赖，首屏并发读取，避免旧实现串行等待两次接口。
-    const [graphResult, listed] = await Promise.all([
+    // 图详情与场景卡片互不依赖，首屏并发读取；单路列表异常不能丢弃已加载的场景详情。
+    const [graphResult, listResult] = await Promise.all([
       api
         .load(topologyId)
         .then((value) => ({ graph: value, loadFailed: undefined as unknown }))
         .catch((error) => ({ graph: undefined, loadFailed: error as unknown })),
-      api.listAll({ ...query, sceneInstance: true }),
+      api
+        .listAll({ ...query, sceneInstance: true })
+        .then((value) => ({ items: value.items, listFailed: undefined as unknown }))
+        .catch((error) => ({ items: [] as TopologyCard[], listFailed: error as unknown })),
     ]);
     const graph = graphResult.graph;
-    const loadFailed = graphResult.loadFailed;
-    const sceneCard = listed.items.find((item) => item.id === topologyId);
+    const sceneCard = listResult.items.find((item) => item.id === topologyId);
     let graphCard: TopologyCard | undefined;
-    if (!sceneCard) {
-      const graphs = await api.listAll({ ...query, sceneInstance: false });
+    let graphListFailed: unknown;
+    if (!sceneCard && graph?.sceneInstance !== true) {
+      const graphs = await api
+        .listAll({ ...query, sceneInstance: false })
+        .then((value) => ({ items: value.items, listFailed: undefined as unknown }))
+        .catch((error) => ({ items: [] as TopologyCard[], listFailed: error as unknown }));
       graphCard = graphs.items.find((item) => item.id === topologyId);
+      graphListFailed = graphs.listFailed;
     }
+    const loadFailed =
+      graphResult.loadFailed ??
+      (!graph && !sceneCard && !graphCard ? (listResult.listFailed ?? graphListFailed) : undefined);
     return inspectTopologySceneResult({
       topologyId,
       graph,

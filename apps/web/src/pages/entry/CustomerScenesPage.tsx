@@ -44,8 +44,11 @@ export function CustomerScenesPage() {
   }, [customerId]);
 
   useEffect(() => {
-    // 项目场景库展示“设计”入口时，后台预取设计器代码模块。
-    // 这样首次打开设计页不需要再经历 StudioEditorPage -> ClassicStudioEditor 的串行懒加载。
+    // 项目场景库展示“运行 / 设计”入口时，后台预取三维运行态与设计器代码模块。
+    // 这样首次打开运行页或设计页不需要再经历两层串行懒加载。
+    void import("./DefaultRuntimePage").then(({ preloadTwinRuntime }) => {
+      preloadTwinRuntime();
+    }).catch(() => {});
     void import("../studio/StudioEditorPage").then(({ preloadStudioEditor }) => {
       preloadStudioEditor();
     }).catch(() => {

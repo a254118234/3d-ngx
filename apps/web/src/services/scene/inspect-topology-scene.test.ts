@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
-import type { TopologyCard, TopologyGraph } from "@idt/data-adapter";
-import { inspectTopologySceneResult } from "./sceneService";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as dataAdapter from "@idt/data-adapter";
+import type { TopologyApi, TopologyCard, TopologyGraph } from "@idt/data-adapter";
+import { inspectTopologyScene, inspectTopologySceneResult } from "./sceneService";
 
 const topologyId = "c2a42730-e5c2-11f1-8972-71dd197ec25f";
 
@@ -59,6 +60,25 @@ describe("inspectTopologySceneResult", () => {
       graph: graph({ sceneInstance: false }),
       graphCard: card({ sceneInstance: false }),
     });
-    expect(result.status).toBe("not-scene");
+    expect(result).toEqual({ status: "not-scene" });
+  });
+});
+
+describe("inspectTopologyScene", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("opens the loaded scene without waiting on a second listAll when sceneInstance list fails", async () => {
+    const load = vi.fn().mockResolvedValue(graph({ sceneInstance: true, customerId: "cust-1" }));
+    const listAll = vi.fn().mockRejectedValueOnce(new Error("请求超时"));
+    vi.spyOn(dataAdapter, "getTopologyApi").mockReturnValue({
+      load,
+      listAll,
+    } as unknown as TopologyApi);
+
+    const result = await inspectTopologyScene(topologyId, "cust-1");
+    expect(result.status).toBe("ok");
+    expect(listAll).toHaveBeenCalledTimes(1);
   });
 });

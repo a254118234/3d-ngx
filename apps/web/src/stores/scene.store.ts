@@ -339,10 +339,16 @@ export const useSceneStore = create<SceneState>((set, get) => ({
         const sceneId = document.scene.id;
         const client = getConnectedGuardClient();
         if (topologyId) {
-          const bindings = await resolveSceneBindings(client, topologyId, document.bindings).catch(() => ({
-            source: "local-draft" as const,
-            document: { schemaVersion: "1.0.0" as const, bindings: document.bindings },
-          }));
+          const [bindings, widgets] = await Promise.all([
+            resolveSceneBindings(client, topologyId, document.bindings).catch(() => ({
+              source: "local-draft" as const,
+              document: { schemaVersion: "1.0.0" as const, bindings: document.bindings },
+            })),
+            resolveSceneWidgets(client, topologyId, undefined, undefined, sceneId).catch(() => ({
+              source: "empty" as const,
+              document: EMPTY_WIDGET_LAYOUT,
+            })),
+          ]);
           // 平台返回的空数组也是权威结果，必须清掉本地残留绑定，避免跨浏览器
           // 删除后又被旧 IndexedDB 草稿复活。2D HMI 不经过这条 3D 场景链路。
           if (bindings.source === "platform") {
@@ -354,10 +360,6 @@ export const useSceneStore = create<SceneState>((set, get) => ({
                 : document.platform,
             };
           }
-          const widgets = await resolveSceneWidgets(client, topologyId, undefined, undefined, sceneId).catch(() => ({
-            source: "empty" as const,
-            document: EMPTY_WIDGET_LAYOUT,
-          }));
           const migratedWidgets = ensureTianjiaoSceneKit(migrateSceneKitLayout(widgets.document), document);
           sceneWidgets = isLegacySceneWidgetsDocument(migratedWidgets)
             ? EMPTY_WIDGET_LAYOUT
