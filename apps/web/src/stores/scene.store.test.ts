@@ -182,6 +182,35 @@ describe("scene kit migration", () => {
       "tianjiao-ai",
     ]);
   });
+
+  it("removes a generic extra card from an otherwise current Tianjiao layout", () => {
+    const migrated = migrateSceneKitLayout({
+      schemaVersion: "1.0.0",
+      kitId: "tianjiao-cockpit",
+      kitVersion: 9,
+      widgets: [
+        ...["tianjiao-efficiency", "tianjiao-running", "tianjiao-energy-trend", "tianjiao-usage", "tianjiao-ai"].map((variant, index) => ({
+          id: `current-${index}`,
+          type: index === 0 ? "gauge-ring" : index === 2 ? "trend-chart" : "summary-card",
+          variant,
+          x: index,
+          y: index,
+          w: 20,
+          h: 20,
+        })),
+        { id: "legacy-summary", type: "summary-card", title: "旧版统计卡", x: 40, y: 40, w: 20, h: 20 },
+      ],
+    });
+    expect(migrated.widgets).toHaveLength(6);
+    expect(migrated.widgets.some((widget) => widget.title === "旧版统计卡")).toBe(false);
+    expect(migrated.widgets.map((widget) => widget.variant).filter(Boolean)).toEqual([
+      "tianjiao-efficiency",
+      "tianjiao-running",
+      "tianjiao-energy-trend",
+      "tianjiao-usage",
+      "tianjiao-ai",
+    ]);
+  });
 });
 
 describe("scene store open path", () => {

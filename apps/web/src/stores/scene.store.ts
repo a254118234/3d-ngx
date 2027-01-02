@@ -78,7 +78,11 @@ function isCompleteTianjiaoKitLayout(layout: SceneWidgetsDocument): boolean {
   const variants = new Set(layout.widgets.map((widget) => widget.variant));
   const hasCoreCards = TIANJIAO_CORE_VARIANTS.every((variant) => variants.has(variant));
   const hasRetiredCards = layout.widgets.some((widget) => TIANJIAO_RETIRED_WIDGET_TYPES.has(widget.type) || widget.variant === "tianjiao-alarms");
-  return hasCoreCards && !hasRetiredCards;
+  // A current version can still contain an old generic card with no retired
+  // type marker. Keep the Tianjiao canvas closed to those leftovers by
+  // accepting only the title and the five declared kit variants.
+  const hasOnlyKitCards = layout.widgets.every((widget) => widget.type === "title" || TIANJIAO_CORE_VARIANTS.includes(widget.variant as typeof TIANJIAO_CORE_VARIANTS[number]));
+  return hasCoreCards && !hasRetiredCards && hasOnlyKitCards;
 }
 
 /**

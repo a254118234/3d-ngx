@@ -91,7 +91,11 @@ export function DesignerInspectorRail({
         <div className={styles.body}>
           <section className={styles.definitionCard}>
             <div className={styles.definitionThumb}>
-              <WidgetThumbnail type={widget.type} aria-label={`${widget.title || widgetLabelOf(widget.type)} 缩略图`} />
+              <WidgetThumbnail
+                type={widget.type}
+                variant={widget.variant}
+                aria-label={`${widget.title || widgetLabelOf(widget.type)} 缩略图`}
+              />
             </div>
             <div className={styles.definitionText}>
               <strong>{widgetLabelOf(widget.type)}</strong>
