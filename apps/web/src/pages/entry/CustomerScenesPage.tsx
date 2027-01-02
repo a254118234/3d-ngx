@@ -44,6 +44,16 @@ export function CustomerScenesPage() {
   }, [customerId]);
 
   useEffect(() => {
+    // 项目场景库展示“设计”入口时，后台预取设计器代码模块。
+    // 这样首次打开设计页不需要再经历 StudioEditorPage -> ClassicStudioEditor 的串行懒加载。
+    void import("../studio/StudioEditorPage").then(({ preloadStudioEditor }) => {
+      preloadStudioEditor();
+    }).catch(() => {
+      // 预取失败不阻断当前项目场景库，点击设计时仍会按正常路由加载。
+    });
+  }, []);
+
+  useEffect(() => {
     if (!customerId) return;
     const client = getConnectedGuardClient();
     if (!client) return;
