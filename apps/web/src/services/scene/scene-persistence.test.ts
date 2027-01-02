@@ -121,6 +121,24 @@ describe("persistSceneAggregate", () => {
     );
   });
 
+  it("名字没改过就不写回平台，改过才写", async () => {
+    const requestJson = vi.fn(async (..._args: unknown[]) => ({ id: "topology-1" }));
+    const client = { requestJson, getState: () => ({ authority: "TENANT_ADMIN" }) } as never;
+    const unchanged = {
+      ...document,
+      scene: { ...document.scene, name: "天骄科技园 · 风冷热泵冷热机柜组" },
+      platform: { ...document.platform, topologyName: "天骄科技园 · 风冷热泵冷热机柜组" },
+    } as SceneDocument;
+    await persistSceneAggregate({ document: unchanged, sceneWidgets: { schemaVersion: "1.0.0", widgets: [] }, client });
+    expect(requestJson.mock.calls[0]?.[2]).not.toHaveProperty("name");
+
+    requestJson.mockClear();
+    const renamed = { ...unchanged, scene: { ...unchanged.scene, name: "天骄 · 机柜组" } } as SceneDocument;
+    const result = await persistSceneAggregate({ document: renamed, sceneWidgets: { schemaVersion: "1.0.0", widgets: [] }, client });
+    expect(requestJson.mock.calls[0]?.[2]).toMatchObject({ name: "天骄 · 机柜组" });
+    expect(result.document.platform?.topologyName).toBe("天骄 · 机柜组");
+  });
+
   it("项目用户保存跳过企业管理员专用的拓扑元数据接口", async () => {
     const requestJson = vi.fn();
     await persistSceneAggregate({

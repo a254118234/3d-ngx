@@ -12,6 +12,7 @@ import { Modal } from "antd";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAppStore } from "../stores/app.store";
+import { clearAccountScopeOnLogout, ensureAccountScope } from "../services/storage/account-scope";
 import { homePath } from "./access";
 import { routes, withBasePath } from "../constants/routes";
 import { PlatformEntryRedirect, platformEntryHref } from "./PlatformEntryRedirect";
@@ -132,6 +133,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
           password,
         });
         const next = getAuthSnapshot();
+        await ensureAccountScope(next);
         setSnapshot(next);
         setTick((n) => n + 1);
         return next;
@@ -143,6 +145,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
           // ignore
         }
         await disconnectGuard();
+        await clearAccountScopeOnLogout();
         const next = getAuthSnapshot();
         setSnapshot(next);
         setTick((n) => n + 1);

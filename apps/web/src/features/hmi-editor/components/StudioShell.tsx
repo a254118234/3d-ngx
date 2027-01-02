@@ -7,6 +7,7 @@ import {
   DRAFT_RECOVERY_TEXT,
   DRAFT_RESTORE_LABEL,
   useDraftPersistence,
+  draftRecordKey,
 } from "@idt/hmi-core/draft";
 import { EgPanelRightOpen as PanelRightOpen } from "@/icons/energy-glyph";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -526,6 +527,7 @@ function StudioShellInner({
       store.setPrimary(null);
     },
     setStatusMessage,
+    draftKey: draftRecordKey(hmiId),
   });
 
   const bootTitle = screenMeta.title || resolveCachedHmiScreenTitle(hmiId);

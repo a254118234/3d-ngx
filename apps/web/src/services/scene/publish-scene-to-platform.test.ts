@@ -147,7 +147,6 @@ describe("publishSceneToPlatform", () => {
     const file = mocks.uploadAsset.mock.calls[0]?.[0] as File;
     expect(file?.name).toBe("天骄科技园.glb");
     expect(mocks.update.mock.calls[0]?.[1]).toEqual({
-      name: "测试场景",
       glb: { objectKey: "topology/tenant/topo-1/model.glb", fileName: "天骄科技园.glb" },
     });
     expect(mocks.putBindings).toHaveBeenCalled();

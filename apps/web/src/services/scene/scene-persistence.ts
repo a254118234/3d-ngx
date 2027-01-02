@@ -51,6 +51,19 @@ export function canUpdateTopologyMeta(client: GuardClient): boolean {
 }
 
 /**
+ * 只有用户真的改过名才把名字写回平台。
+ *
+ * 本机副本里的 `scene.name` 可能是旧模型文件名（例如换模型时留下的 GLB 内部名），
+ * 每次保存都带上它会把平台上已经改正的大屏名称冲掉。
+ * `platform.topologyName` 记录的是上次从平台读到或写成功的名字，两者一致就不发。
+ */
+export function topologyNamePatch(doc: SceneDocument): { name?: string } {
+  const name = doc.scene.name?.trim();
+  if (!name || name === doc.platform?.topologyName?.trim()) return {};
+  return { name };
+}
+
+/**
  * 场景聚合的唯一保存入口。
  *
  * 这里暂时复用现有三个存储适配器，先把保存顺序、数据源同步和回写状态
@@ -63,7 +76,7 @@ export async function persistSceneAggregate(
   if (scopeProblems.length) {
     throw new Error(`大屏范围绑定无效：${scopeProblems.join("；")}`);
   }
-  const saved = await saveScene(input.document, input.note);
+  let saved = await saveScene(input.document, input.note);
   const topologyId = saved.platform?.topologyId;
   let persistence: ScenePersistenceState = {
     available: false,
@@ -84,12 +97,16 @@ export async function persistSceneAggregate(
         ? /^builtin-model:\/models\/[A-Za-z0-9._-]+\.(glb|gltf)$/.test(objectKey)
         : Boolean(objectKey);
       const platformGlb = savable ? { objectKey, fileName: glb?.fileName } : undefined;
+      const namePatch = topologyNamePatch(saved);
       await topologyApi.update(topologyId, {
-        name: saved.scene.name,
+        ...namePatch,
         ...sceneScopeTopologyPatch(saved),
         // 换模型后保存即写入平台引用，换浏览器也能看到新模型（可用整改 A3）。
         ...(platformGlb ? { glb: platformGlb } : {}),
       });
+      if (namePatch.name && saved.platform) {
+        saved = { ...saved, platform: { ...saved.platform, topologyName: namePatch.name } };
+      }
     }
     const bindings = await saveSceneBindings(input.client, topologyId, saved.bindings);
     const layoutWithSources = sceneWidgets

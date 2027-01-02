@@ -11,6 +11,7 @@ import {
 } from "@idt/data-adapter";
 import type { SceneDocument } from "@idt/shared-types";
 import { getAsset, readAssetBuffer } from "../asset/assetService";
+import { topologyNamePatch } from "./scene-persistence";
 import { saveScene } from "./sceneService";
 
 export const PUBLISH_NEED_TOPOLOGY_MESSAGE = "还没有挂到平台拓扑，无法发布到平台";
@@ -67,7 +68,7 @@ export async function publishSceneToPlatform(input: {
 
   if (glb?.objectKey) {
     const card = await api.update(topologyId, {
-      name: doc.scene.name,
+      ...topologyNamePatch(doc),
       glb: { objectKey: glb.objectKey, fileName: glb.fileName },
       ...sceneScopeTopologyPatch(doc),
     });
@@ -111,6 +112,7 @@ export async function publishSceneToPlatform(input: {
       ...doc.platform!,
       topologyId,
       publishState: published.publishState || "published",
+      topologyName: topologyNamePatch(doc).name || doc.platform?.topologyName,
       ...(glb?.objectKey ? { glb } : {}),
     },
   };

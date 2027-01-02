@@ -152,6 +152,12 @@ export async function pruneLegacyLocalScenes(): Promise<void> {
 export async function ensureBaselineCustomerScenes(customerId: string): Promise<SceneDocument[]> {
   if (!customerId || typeof window === "undefined") return [];
   await pruneLegacyLocalScenes();
+  /*
+   * 连着平台时不再在本机造演示大屏（可用整改第三阶段）。
+   * 真实项目没有大屏就该显示“新建”，而不是凭空冒出一套医院大屏；
+   * 这些本机副本只在当前浏览器可见，换台电脑就没了，反而让人以为数据丢了。
+   */
+  if (getConnectedGuardClient()) return [];
 
   const markerKey = `${SEEDED_STORAGE_PREFIX}${customerId}`;
   try {

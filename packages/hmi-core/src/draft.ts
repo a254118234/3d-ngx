@@ -8,6 +8,16 @@ export const DRAFT_DB_VERSION = 1;
 export const DRAFT_STORE_NAME = "projects";
 export const DRAFT_RECORD_KEY = "draft";
 
+/**
+ * 每个 2D 工程各存一份草稿（可用整改第三阶段）。
+ * 原来所有工程共用一条 `draft` 记录，打开 B 工程会弹出 A 工程的恢复条，
+ * 点了恢复就把 A 的画面盖到 B 上。没有工程 ID 的独立页沿用旧键。
+ */
+export function draftRecordKey(projectId?: string | null): string {
+  const id = projectId?.trim();
+  return id ? `${DRAFT_RECORD_KEY}:${id}` : DRAFT_RECORD_KEY;
+}
+
 export const DRAFT_AUTOSAVE_DELAY = 900;
 
 export const DRAFT_STATUS_IDLE = "本机草稿";
@@ -85,14 +95,14 @@ async function draftDbExists(): Promise<boolean> {
 }
 
 /** 读存稿；没有库 / 没有记录都返回 `null`（绝不创建库）。 */
-export async function readDraft(): Promise<unknown | null> {
+export async function readDraft(key: string = DRAFT_RECORD_KEY): Promise<unknown | null> {
   if (!draftSupported()) return null;
   if (!(await draftDbExists())) return null;
   const db = await openDraftDb();
   try {
     return await new Promise<unknown | null>((resolve, reject) => {
       const tx = db.transaction(DRAFT_STORE_NAME, "readonly");
-      const request = tx.objectStore(DRAFT_STORE_NAME).get(DRAFT_RECORD_KEY);
+      const request = tx.objectStore(DRAFT_STORE_NAME).get(key);
       request.onsuccess = () => resolve(request.result ?? null);
       request.onerror = () => reject(request.error ?? new Error("draft read failed"));
     });
@@ -102,12 +112,12 @@ export async function readDraft(): Promise<unknown | null> {
 }
 
 /** 写存稿（会创建库与 store —— 与首次自动保存时的原站行为一致）。 */
-export async function writeDraft(payload: SgueDraftPayload): Promise<void> {
+export async function writeDraft(payload: SgueDraftPayload, key: string = DRAFT_RECORD_KEY): Promise<void> {
   const db = await openDraftDb();
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(DRAFT_STORE_NAME, "readwrite");
-      tx.objectStore(DRAFT_STORE_NAME).put(payload, DRAFT_RECORD_KEY);
+      tx.objectStore(DRAFT_STORE_NAME).put(payload, key);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error("draft write failed"));
       tx.onabort = () => reject(tx.error ?? new Error("draft write aborted"));
@@ -124,6 +134,8 @@ export interface SgueDraftOptions {
   applyProject: (project: SgueProject) => void;
   /** 状态栏左格（恢复/失败提示写这里）。 */
   setStatusMessage: (message: string) => void;
+  /** 草稿记录键，见 {@link draftRecordKey}。默认共用旧键。 */
+  draftKey?: string;
 }
 
 export interface SgueDraftState {
@@ -149,7 +161,10 @@ export function useDraftPersistence({
   project,
   applyProject,
   setStatusMessage,
+  draftKey = DRAFT_RECORD_KEY,
 }: SgueDraftOptions): SgueDraftState {
+  /** 已经读过存稿的键；换工程后读完新键之前不自动保存，免得把当前画面写进别的工程。 */
+  const readKey = useRef<string | null>(null);
   const [status, setStatus] = useState(DRAFT_STATUS_IDLE);
   const [offer, setOffer] = useState(false);
   /** 自动保存的闸门：有存稿时关着，直到用户恢复或丢弃。 */
@@ -177,15 +192,18 @@ export function useDraftPersistence({
     let cancelled = false;
     void (async () => {
       try {
-        const stored = await readDraft();
+        const stored = await readDraft(draftKey);
         if (cancelled) return;
+        readKey.current = draftKey;
         if (stored === null) setGate(true);
         else {
           mountDraft.current = stored;
+          setGate(false);
           setOffer(true);
         }
       } catch {
         if (cancelled) return;
+        readKey.current = draftKey;
         setStatusMessage(DRAFT_STATUS_READ_FAILED);
         setGate(true);
       }
@@ -193,11 +211,11 @@ export function useDraftPersistence({
     return () => {
       cancelled = true;
     };
-  }, [setStatusMessage]);
+  }, [setStatusMessage, draftKey]);
 
   // 自动保存：闸门开着时，工程每变一次就重置计时器，900ms 后写一笔。
   useEffect(() => {
-    if (!gate) return;
+    if (!gate || readKey.current !== draftKey) return;
     const timer = setTimeout(() => {
       const payload = toDraftPayload(project);
       chain.current = chain.current
@@ -207,7 +225,7 @@ export function useDraftPersistence({
         .then(async () => {
           setStatus(DRAFT_STATUS_SAVING);
           try {
-            await writeDraft(payload);
+            await writeDraft(payload, draftKey);
             setStatus(DRAFT_STATUS_SAVED);
           } catch {
             setStatus(DRAFT_STATUS_FAILED);
@@ -215,7 +233,7 @@ export function useDraftPersistence({
         });
     }, DRAFT_AUTOSAVE_DELAY);
     return () => clearTimeout(timer);
-  }, [gate, project]);
+  }, [gate, project, draftKey]);
 
   const restore = useCallback(() => {
     void (async () => {
@@ -223,7 +241,7 @@ export function useDraftPersistence({
       // 原站点击时用的正是挂载副本，所以「记录被删」不该让草稿丢掉。
       let stored = mountDraft.current;
       try {
-        const fresh = await readDraft();
+        const fresh = await readDraft(draftKey);
         if (fresh !== null) stored = fresh;
       } catch {
         /* 读库失败 ≠ 没有草稿：手里那份还能用 */
@@ -244,7 +262,7 @@ export function useDraftPersistence({
         announce(DRAFT_STATUS_READ_FAILED);
       }
     })();
-  }, [announce, applyProject]);
+  }, [announce, applyProject, draftKey]);
 
   const discard = useCallback(() => {
     // 原站实测：关条后不动左格、不动工程，900ms 后把当前示例存成新草稿。
