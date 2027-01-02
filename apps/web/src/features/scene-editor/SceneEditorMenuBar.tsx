@@ -1,5 +1,6 @@
 import { Button, Input } from "antd";
 import type { ReactNode } from "react";
+import { EnergyIcon } from "../cockpit/EnergyIcon";
 import styles from "./SceneEditorMenuBar.module.css";
 
 export interface SceneScopeLabels {
@@ -37,8 +38,6 @@ export interface SceneEditorMenuBarProps {
  */
 export function SceneEditorMenuBar({
   sceneName,
-  scope,
-  visualMode,
   settingsOpen,
   dirty,
   draftLabel,
@@ -72,21 +71,9 @@ export function SceneEditorMenuBar({
             onChange={(event) => onRename(event.target.value)}
           />
         )}
-        <nav className={styles.scope} data-testid="scene-scope" aria-label="当前作用域">
-          <span className={styles.scopeCrumb} title={`组织 — ${scope.orgFull}`}>{scope.org}</span>
-          <span className={styles.scopeSep} aria-hidden="true">›</span>
-          <span className={styles.scopeCrumb} title={`项目空间 — ${scope.siteFull}`}>{scope.site}</span>
-          <span className={styles.scopeSep} aria-hidden="true">›</span>
-          <span className={`${styles.scopeCrumb} ${styles.scopeCurrent}`} title={`分组 — ${scope.groupFull}`}>
-            {scope.group}
-          </span>
-          {scope.dimension ? <span className={styles.scopeDimension}>{scope.dimension === "logical" ? "逻辑区域" : "物理区域"}</span> : null}
-        </nav>
       </div>
 
       <div className={styles.fixedMenu} role="menubar" aria-label="场景操作">
-        <span className={styles.menuGroupLabel}>{projectDesignMode ? "当前大屏设计" : "场景"}</span>
-        <span className={styles.modeBadge} title="当前场景的中央画面类型">{visualMode}</span>
         {leading}
         {projectDesignMode ? (
           <>
@@ -125,7 +112,7 @@ export function SceneEditorMenuBar({
           aria-label={username ? `当前登录人 ${username}` : "当前登录人"}
           title={username || "当前登录人"}
         >
-          {(username || "管").trim().slice(0, 1).toUpperCase()}
+          <EnergyIcon name="user" size={16} />
         </button>
       </div>
     </header>

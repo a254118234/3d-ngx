@@ -1,4 +1,5 @@
 import { COCKPIT_MENUS } from "../cockpit/cockpit-role";
+import { EnergyIcon } from "../cockpit/EnergyIcon";
 import styles from "./DesignerCanvasMenu.module.css";
 
 export interface DesignerCanvasMenuProps {
@@ -47,10 +48,8 @@ export function DesignerCanvasMenu({ sceneName, username }: DesignerCanvasMenuPr
             ))}
           </nav>
           <div className={styles.metaCluster}>
-            <span>AI对话</span>
-            <span>12:19:11</span>
             <span className={styles.accountAvatar} title={username || "当前登录人"} aria-label={username || "当前登录人"}>
-              {(username || "管").trim().slice(0, 1).toUpperCase()}
+              <EnergyIcon name="user" size={14} />
             </span>
             <span aria-hidden="true">⌄</span>
           </div>

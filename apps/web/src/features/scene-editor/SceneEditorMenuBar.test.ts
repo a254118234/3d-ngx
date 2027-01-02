@@ -59,7 +59,8 @@ describe("SceneEditorMenuBar", () => {
       expect(view.host.querySelector('[data-testid="open-scene-settings"]')).not.toBeNull();
       expect(view.host.querySelector('[data-testid="build-save-toggle"]')?.textContent).toContain("保存草稿");
       expect(view.host.querySelector('[data-testid="enter-preview"]')?.textContent).toContain("预览大屏");
-      expect(view.host.querySelector('[data-testid="current-user-avatar"]')?.textContent).toBe("T");
+      expect(view.host.querySelector('[data-testid="current-user-avatar"] [data-energy-icon="user"]')).not.toBeNull();
+      expect(view.host.querySelector('[data-testid="current-user-avatar"]')?.textContent).toBe("");
       expect(view.host.querySelector('[data-testid="current-user-avatar"]')?.getAttribute("aria-label")).toContain("tenant@example.com");
       for (const testId of ["open-model-library", "open-ai-build", "update-thumbnail", "export-project"]) {
         expect(view.host.querySelector(`[data-testid="${testId}"]`)).toBeNull();

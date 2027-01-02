@@ -325,17 +325,6 @@ export function CockpitBigScreenHud({
   const [badges, setBadges] = useState<{ scope: string; alarm: number | null; ai: number; report?: ShiftReport }>();
   const alarmBadgeCount = badges?.scope === badgeScope ? badges.alarm : null;
   const aiBadgeCount = badges?.scope === badgeScope ? badges.ai : 0;
-  const [clockStr, setClockStr] = useState(() =>
-    new Date().toLocaleTimeString("zh-CN", { hour12: false }),
-  );
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setClockStr(new Date().toLocaleTimeString("zh-CN", { hour12: false }));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
   useEffect(() => {
     setLocalWeatherId(undefined);
     setLocalPeriod(undefined);
@@ -1074,6 +1063,7 @@ export function CockpitBigScreenHud({
               disabled={!validSite || !sceneMatches}
               aria-expanded={aiDrawerOpen && activeMenu === "home"}
               className={`${styles.aiDrawerToggleBtn} ${aiDrawerOpen && activeMenu === "home" ? styles.aiDrawerToggleBtnOn : ""}`}
+              aria-label={panelControl ? "AI对话" : "AI记录"}
               title={panelControl ? "打开项目空间智控对话，未获授权时查看巡检记录" : "查看已有巡检记录"}
               onClick={() => {
                 if (activeMenu === "home" && aiDrawerOpen) setAiDrawerOpen(false);
@@ -1083,7 +1073,6 @@ export function CockpitBigScreenHud({
               <EnergyIcon name="chat" size={15} />
               <span>{panelControl ? "AI对话" : "AI记录"}</span>
             </button>
-            <span className={styles.clockText}>{clockStr}</span>
             <div className={styles.userMenuWrap} ref={userMenuRef}>
               <button
                 type="button"
@@ -1098,7 +1087,7 @@ export function CockpitBigScreenHud({
                 }}
               >
                 <span className={styles.userAvatar} data-testid="cockpit-user-avatar" aria-hidden="true">
-                  {(username || formatCockpitRoleLabel(effectiveRole) || "管").trim().slice(0, 1).toUpperCase()}
+                  <EnergyIcon name="user" size={15} />
                 </span>
                 <EnergyIcon name="down" size={12} />
               </button>

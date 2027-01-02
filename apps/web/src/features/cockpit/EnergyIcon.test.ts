@@ -16,7 +16,7 @@ describe("智控与暖通图标", () => {
   it("图标共用描边、视窗和语义色，每种设备和动作都有独立矢量路径", () => {
     expect(energyIconNames).toEqual(expect.arrayContaining([
       "running", "inspect", "analyze", "think", "tune", "ai", "chat", "power", "alarm", "energy",
-      "pump", "heatPump", "fan", "meter", "temperature", "valve", "saving", "home", "users",
+      "pump", "heatPump", "fan", "meter", "temperature", "valve", "saving", "home", "users", "user",
       "settings", "log", "monitor", "close", "expand", "back",
     ]));
     const artwork = new Set<string>();

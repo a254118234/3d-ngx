@@ -1,4 +1,3 @@
-import { Tag } from "antd";
 import { listSceneKits, sceneKitSupportsVisual, type SceneKit } from "@idt/data-adapter";
 import type { SceneVisualType } from "@idt/shared-types";
 import styles from "./SceneKitLibrary.module.css";
@@ -9,24 +8,6 @@ export interface SceneKitLibraryProps {
   visualType?: SceneVisualType;
   /** Add one card to the canvas without requiring a drag gesture. */
   onAddWidget?: (kitId: string, widgetId: string) => void;
-}
-
-function visualLabel(kit: SceneKit): string {
-  const labels = kit.supportedVisualTypes.map((type) => {
-    if (type === "3d") return "3D";
-    if ((type as string) === "2d") return "2D";
-    return "高斯泼溅";
-  });
-  return labels.join(" / ");
-}
-
-function zoneLabel(kit: SceneKit): string {
-  const zones = new Set(kit.widgets.map((widget) => widget.zone));
-  return [
-    zones.has("top") ? "顶部标题" : "",
-    zones.has("left") || zones.has("right") ? "左右卡片" : "",
-    zones.has("bottom") ? "底部趋势" : "",
-  ].filter(Boolean).join(" · ");
 }
 
 /**
@@ -102,13 +83,6 @@ export function SceneKitLibrary({ onlyKitId = "tianjiao-cockpit", visualType, on
   const kits = listSceneKits().filter((kit) => kit.id === onlyKitId);
   return (
     <section className={styles.section} data-testid="scene-kit-library" aria-label="场景套件">
-      <div className={styles.heading}>
-        <div>
-          <div className={styles.title}>天骄场景套件</div>
-        <div className={styles.sub}>中央 3D 与统计卡片</div>
-        </div>
-        <Tag color="cyan">专用</Tag>
-      </div>
       <div className={styles.list}>
         {kits.map((kit) => (
           (() => {
@@ -122,18 +96,6 @@ export function SceneKitLibrary({ onlyKitId = "tianjiao-cockpit", visualType, on
             title={kit.description}
           >
             <KitThumbnail cards={kit.widgets.filter((widget) => widget.variant?.startsWith("tianjiao-") || widget.type === "summary-card")} />
-            <span className={styles.body}>
-              <span className={styles.name}>{kit.name}</span>
-              <span className={styles.meta}>
-                <Tag color={kit.id === "tianjiao-cockpit" ? "gold" : "blue"}>
-                  {kit.id === "tianjiao-cockpit" ? "推荐" : visualLabel(kit)}
-                </Tag>
-                {kit.id === "tianjiao-cockpit" ? <Tag color="blue">天骄 3D 模型</Tag> : null}
-                <span>{kit.widgets.filter((widget) => widget.type !== "title").length} 个统计卡片</span>
-              </span>
-              <span className={styles.zone}>{kit.id === "tianjiao-cockpit" ? "固定九项菜单 · 五张核心卡片" : zoneLabel(kit)}</span>
-            </span>
-            <div className={styles.dragHeading}>也可以逐张拖入画布</div>
             <div className={styles.dragList} data-testid={`scene-kit-drag-list-${kit.id}`}>
               {cardWidgets.map((widget) => (
                 <div
